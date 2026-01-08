@@ -668,6 +668,7 @@ async function loadConfig(
   }
 
   let videoUrl = '';
+  let nativeVideoPath: string | undefined;
   let imageData = [] as FrameImage[];
   let multiCamMedia: MultiCamMedia | null = null;
   const { subType } = projectMetaData;
@@ -683,8 +684,21 @@ async function loadConfig(
     imageData = defaultDisplay.imageData;
     videoUrl = defaultDisplay.videoUrl;
   } else if (projectMetaData.type === 'video') {
-    /* Use transcoded output only after it exists on disk. */
-    if (projectMetaData.transcodedVideoFile) {
+    // Get the original video path for native playback
+    const originalVideoPath = npath.join(
+      projectMetaData.originalBasePath,
+      projectMetaData.originalVideoFile,
+    );
+
+    /* If using native playback (no transcoding), provide the native video path */
+    if (projectMetaData.useNativePlayback) {
+      // For native playback, we pass the file path directly (not a URL)
+      // The frontend will use the frame extraction API
+      nativeVideoPath = originalVideoPath;
+      // Still provide videoUrl as empty - frontend will use nativeVideoPath instead
+      videoUrl = '';
+    } else if (projectMetaData.transcodedVideoFile) {
+      /* Use transcoded output only after it exists on disk. */
       const transcodedVideo = npath.join(projectDirData.basePath, projectMetaData.transcodedVideoFile);
       if (await fs.pathExists(transcodedVideo)) {
         videoUrl = makeMediaUrl(transcodedVideo);
@@ -731,6 +745,7 @@ async function loadConfig(
   return {
     ...projectMetaData,
     videoUrl,
+    nativeVideoPath,
     imageData,
     multiCamMedia,
     subType,
@@ -2905,6 +2920,7 @@ async function beginMediaImport(path: string): Promise<DesktopMediaImportRespons
     mediaConvertList,
     trackFileAbsPath,
     forceMediaTranscode: false,
+    useNativePlayback: false,
     multiCamTrackFiles: null,
     configFileAbsPath,
     speciesFileAbsPath,
@@ -3182,7 +3198,10 @@ async function finalizeMediaImport(
     jsonConfig.fps = (
       Math.max(1, Math.min(jsonConfig.fps, jsonConfig.originalFps))
     );
-    if (args.forceMediaTranscode) {
+    if (args.useNativePlayback) {
+      jsonConfig.useNativePlayback = true;
+      mediaConvertList = [];
+    } else if (args.forceMediaTranscode) {
       mediaConvertList.push(npath.join(jsonConfig.originalBasePath, jsonConfig.originalVideoFile));
     }
   }
