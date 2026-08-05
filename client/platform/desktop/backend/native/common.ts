@@ -1861,6 +1861,9 @@ async function saveConfig(settings: Settings, datasetId: string, args: DatasetCo
     if (args.taxonomySources) {
       existing.taxonomySources = args.taxonomySources;
     }
+    if (args.frameLabels !== undefined) {
+      existing.frameLabels = args.frameLabels;
+    }
     if (args.datasetInfo) {
       existing.datasetInfo = args.datasetInfo;
     }
