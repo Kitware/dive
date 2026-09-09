@@ -15,7 +15,7 @@ import {
   Pipelines, TrainingConfigs, useApi,
 } from 'dive-common/apispec';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
-import { itemsPerPageOptions, simplifyTrainingName } from 'dive-common/constants';
+import { itemsPerPageOptions, simplifyTrainingName, isValidEmail } from 'dive-common/constants';
 import { clientSettings } from 'dive-common/store/settings';
 import DatasetPicker from 'dive-common/components/DatasetPicker.vue';
 import TrainingSplitChip from 'dive-common/components/TrainingSplitChip.vue';
@@ -118,6 +118,9 @@ export default defineComponent({
     const nameRules = [
       (val: string) => (!trainedPipelines.value.includes(val) || 'A Trained pipeline with that name already exists'),
     ];
+    const emailRules = [
+      (val: string | null) => (!val || isValidEmail(val) || 'Enter a valid email address'),
+    ];
 
     const data = reactive({
       stagedItems: {} as Record<string, JsonConfigCache>,
@@ -133,6 +136,7 @@ export default defineComponent({
         models: {},
       } as TrainingConfigs,
       annotatedFramesOnly: false,
+      monitorEmail: '',
     });
 
     const headersTmpl: DataTableHeader[] = [
@@ -207,6 +211,7 @@ export default defineComponent({
         && splitSummary.value.trainable
         && data.selectedTrainingConfig
         && data.trainingOutputName
+        && (!data.monitorEmail || isValidEmail(data.monitorEmail))
     ));
 
     async function runTrainingOnFolder() {
@@ -224,6 +229,7 @@ export default defineComponent({
           data.annotatedFramesOnly,
           labelText.value || undefined,
           foundTrainingModel,
+          data.monitorEmail.trim() || undefined,
         );
         router.push({ name: 'jobs' });
       } catch (err) {
@@ -291,6 +297,7 @@ export default defineComponent({
       resumeJob,
       discardJob,
       nameRules,
+      emailRules,
       itemsPerPageOptions,
       clientSettings,
       modelNames,
@@ -428,6 +435,23 @@ export default defineComponent({
           label="Fine Tune Model"
         />
       </div>
+      <v-row
+        class="mt-4 pt-0"
+        dense
+      >
+        <v-col sm="5">
+          <v-text-field
+            v-model="data.monitorEmail"
+            :rules="emailRules"
+            outlined
+            dense
+            clearable
+            label="Email progress reports to (optional)"
+            hint="Sends training progress, error and completion reports; requires mail to be configured for VIAME"
+            persistent-hint
+          />
+        </v-col>
+      </v-row>
     </div>
     <div>
       <v-card-title class="text-h4 px-0">
