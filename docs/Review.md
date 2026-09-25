@@ -128,3 +128,31 @@ Type assignment, acceptance, and deletion apply across the entry's cameras. Geom
 edits and adding a missing box affect only the chosen camera. Saves target the
 individual camera folders; if one save fails, its edits remain pending for retry.
 Opening an entry in the viewer opens the whole rig at the selected frame and track.
+
+## Statistics
+
+Choose **Review → Statistics** to summarize every selected sequence. Queued
+sequences load when this tab opens; partial results are labelled while loading
+or if a sequence fails. Retry failed loads on Datasets.
+
+**Categories** counts each track once per category whose confidence meets that
+sequence's saved type-specific threshold (or its default threshold). Without
+saved filters, the viewer default of 0.1 applies. Unclassified tracks have their
+own row. A track with multiple qualifying labels can appear in multiple category
+counts. **Attributes** separates track and detection occurrences by name and
+value, including false and zero. Only attributes on qualifying tracks are counted.
+Stereo cameras contribute independently. Search, sorting, and pagination keep
+large category and attribute lists manageable.
+
+Statistics use the current loaded annotations, including unsaved edits, and do
+not inherit the Results tab's type, attribute, or confidence query. Changing the
+selected sequences, editing, deleting, or reloading annotations updates totals.
+
+Timeline rows show qualifying track spans in 200 bins on a common count scale.
+Each row uses its own elapsed seconds axis (frames when FPS is unknown). Image
+sequences include their full frame range; video rows use the annotated extent
+because review metadata does not provide the full video duration. No media is
+decoded to construct these plots. Capture timestamps on images or parsed from
+sequence names order rows newest first; undated sequences follow alphabetically.
+Import dates are not treated as capture dates. Scroll inside the timeline list
+to browse more rows, or click a sequence name to open its viewer.
