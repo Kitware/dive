@@ -468,19 +468,6 @@ export default defineComponent({
         <v-btn
           size="small"
           height="28"
-          value="results"
-        >
-          <v-icon
-            size="small"
-            start
-          >
-            mdi-view-grid
-          </v-icon>
-          Results
-        </v-btn>
-        <v-btn
-          size="small"
-          height="28"
           value="datasets"
         >
           <v-icon
@@ -497,6 +484,18 @@ export default defineComponent({
             mdi-chart-timeline-variant
           </v-icon>
           Statistics
+        </v-btn>
+        <v-btn
+          small
+          value="results"
+        >
+          <v-icon
+            small
+            left
+          >
+            mdi-view-grid
+          </v-icon>
+          Results
         </v-btn>
       </v-btn-toggle>
 
