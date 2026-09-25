@@ -42,7 +42,7 @@ beforeEach(() => {
 });
 afterEach(() => wrappers.splice(0).forEach((w) => w.unmount()));
 
-function harness() {
+function harness(server?: Parameters<typeof useWebSegmentation>[3]) {
   const tracks = new Map<string, Track>();
   const source = new Track(1, { begin: 0, end: 0 });
   source.setFeature({ frame: 0, keyframe: true, bounds: [20, 0, 30, 4] }, segmentationPolygonFeatures([shape(20)], 'SegmentationPolygon'));
@@ -70,7 +70,7 @@ function harness() {
   const error = vi.fn();
   let service!: ReturnType<typeof useWebSegmentation>;
   wrappers.push(mount(defineComponent({
-    setup() { service = useWebSegmentation(() => viewer, stereo as unknown as ReturnType<typeof useStereoOnnxWeb>, error); return {}; },
+    setup() { service = useWebSegmentation(() => viewer, stereo as unknown as ReturnType<typeof useStereoOnnxWeb>, error, server); return {}; },
     render: () => h('div'),
   })));
   return {
@@ -97,6 +97,29 @@ it('refreshes both lines and length after a second polygon arrives on the same d
     expect(track.getFeature(0)[0]?.head).toBeDefined();
     expect(track.getFeature(0)[0]?.attributes?.length).toBe(10);
   });
+});
+
+it('uses server stereo masks while available and falls back to the browser after a reset', async () => {
+  const enabled = ref(true);
+  const server = {
+    enabled: () => enabled.value,
+    predict: vi.fn(),
+    stereoSegment: vi.fn(async () => ({ id: '', ...result() })),
+  };
+  const { service, tracks, stereo } = harness(server);
+  await service.handleStereoAnnotationComplete(event);
+  expect(server.stereoSegment).toHaveBeenCalledWith(event, [{ exterior: [...shape(20).exterior, [20, 0]], holes: [] }]);
+  expect(tracks.get('right')?.getPolygonFeatures(0)).toHaveLength(1);
+  expect(stereo.getFrame).not.toHaveBeenCalled();
+  expect(mocks.predict).not.toHaveBeenCalled();
+  service.handleStereoAnnotationReset({ trackId: 1, frameNum: 0, sourceCamera: 'left' });
+  expect(tracks.has('right')).toBe(false);
+  enabled.value = false;
+  await nextTick();
+  await service.handleStereoAnnotationComplete(event);
+  expect(server.stereoSegment).toHaveBeenCalledTimes(1);
+  expect(mocks.predict).toHaveBeenCalledTimes(1);
+  expect(tracks.get('right')?.getPolygonFeatures(0)).toHaveLength(1);
 });
 
 it('does not overwrite a manually annotated counterpart', async () => {

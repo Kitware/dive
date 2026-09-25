@@ -6,7 +6,7 @@ import type Track from 'vue-media-annotator/track';
 import { headTailFeatures } from 'vue-media-annotator/headTail';
 import type { Feature } from 'vue-media-annotator/track';
 import { clientSettings } from 'dive-common/store/settings';
-import type { SegmentationPolygon, SegmentationPredictRequest } from 'dive-common/apispec';
+import type { SegmentationPolygon, SegmentationPredictRequest, SegmentationStereoSegmentResponse } from 'dive-common/apispec';
 import type {
   NewAnnotationGeometryParams, StereoAnnotationCompleteParams,
   StereoAnnotationResetParams, StereoSegmentationFinalizeParams,
@@ -25,6 +25,7 @@ import {
 import type { RgbaImage } from 'dive-common/use/stereo/image';
 import { STEREO_USER_LINE_ATTR } from 'dive-common/use/stereo/useStereoOnnxTransfer';
 import resegmentedLines from 'dive-common/use/stereo/resegmentedLines';
+import type useServerSegmentation from './useServerSegmentation';
 import type useStereoOnnxWeb from './useStereoOnnxWeb';
 
 type Point = [number, number];
@@ -44,6 +45,7 @@ export default function useWebSegmentation(
   getViewer: () => any,
   stereo: Stereo,
   onError: (message: string) => void,
+  server?: ReturnType<typeof useServerSegmentation>,
 ) {
   const status = ref<string | null>(null);
   const progress = ref<SamModelProgress | null>(null);
@@ -80,6 +82,11 @@ export default function useWebSegmentation(
   async function predict(camera: string, frame: number, request: SegmentationPredictRequest, captured?: Promise<RgbaImage | null>) {
     const viewer = getViewer();
     const generation = epoch;
+    if (server?.enabled()) {
+      const result = await server.predict(camera, frame, request);
+      if (viewer !== getViewer() || epoch !== generation) throw new Error('Segmentation request was cancelled.');
+      return result;
+    }
     const image = await (captured ?? stereo.getFrame(camera, frame));
     if (!image) throw new Error('The image or video frame is not ready for segmentation.');
     if (viewer !== getViewer() || epoch !== generation) throw new Error('Segmentation request was cancelled.');
@@ -104,7 +111,7 @@ export default function useWebSegmentation(
   async function populate(params: NewAnnotationGeometryParams, knownMask?: SegmentationPolygon[], orientLike?: Point[] | null) {
     const viewer = getViewer(); const generation = epoch;
     // Capture before model loading or auto-advance changes a video frame.
-    const captured = params.source === 'mask' || knownMask ? undefined : stereo.getFrame(params.camera, params.frameNum);
+    const captured = server?.enabled() || params.source === 'mask' || knownMask ? undefined : stereo.getFrame(params.camera, params.frameNum);
     let polygons: SegmentationPolygon[] = [];
     const result = await populateAnnotation(params, {
       mask: settings().autoPopulateMask,
@@ -120,7 +127,7 @@ export default function useWebSegmentation(
       getTrack: () => (getViewer() === viewer && epoch === generation ? trackAt(params) : undefined),
       getMedia: async () => ({ imagePath: params.camera }),
       ensureReady: async () => {},
-      predict: (request) => predict(params.camera, params.frameNum, params.source === 'box' ? {
+      predict: (request) => predict(params.camera, params.frameNum, params.source === 'box' && !server?.enabled() ? {
         ...request,
         points: [...request.points, [params.bounds[0], params.bounds[1]], [params.bounds[2], params.bounds[3]]],
         pointLabels: [...request.pointLabels, 2, 3],
@@ -150,6 +157,41 @@ export default function useWebSegmentation(
     jobs.set(key, job);
   }
 
+  async function transferMask(
+    params: StereoAnnotationCompleteParams,
+    components: SegmentationPolygon[],
+    camera: string,
+    stillCurrent: () => boolean,
+    capturedOther?: Promise<RgbaImage | null>,
+  ) {
+    // Desktop samples the source mask even for click segmentation; negative
+    // clicks have already carved the source mask and its holes.
+    const groups = components.map((polygon) => maskSeeds([polygon], Math.max(2, Math.ceil(5 / components.length))));
+    const sampled = groups.flat();
+    const mappedSeeds = sampled.length ? await stereo.warpPoints(sampled, params.camera, params.frameNum) : [];
+    let offset = 0;
+    let warped = groups.flatMap((points, i) => {
+      const matches = consistentMaskSeeds(points, mappedSeeds.slice(offset, offset + points.length), components[i]);
+      offset += points.length;
+      return matches;
+    });
+    let labels = warped.map(() => 1);
+    // Like desktop, fall back to the user's prompts only if mask sampling
+    // yielded no matches; keep the original positive/negative labels aligned.
+    if (!warped.length && params.type === 'segmentation') {
+      const direct = await stereo.warpPoints(params.points, params.camera, params.frameNum);
+      warped = []; labels = [];
+      direct.forEach((point, i) => {
+        if (point) { warped.push(point); labels.push(params.labels[i]); }
+      });
+    }
+    if (!warped.length) throw new Error('No confident stereo match for the segmentation prompts.');
+    if (!stillCurrent()) return undefined;
+    return predict(camera, params.frameNum, {
+      imagePath: camera, points: warped as Point[], pointLabels: labels,
+    }, capturedOther);
+  }
+
   async function handleStereoAnnotationComplete(params: StereoAnnotationCompleteParams) {
     if (params.type === 'line' || params.type === 'point') resegmented.forget(params.trackId, params.frameNum);
     if (params.type === 'line') trackAt(params)?.setFeatureAttribute(params.frameNum, STEREO_USER_LINE_ATTR, true);
@@ -161,7 +203,7 @@ export default function useWebSegmentation(
     const sourceJob = jobs.get(key);
     active.set(key, (active.get(key) ?? 0) + 1);
     const otherCamera: string | undefined = viewer.multiCamList.find((c: string) => c !== params.camera);
-    const capturedOther = otherCamera && (params.type === 'segmentation' || sourceJob)
+    const capturedOther = !server?.enabled() && otherCamera && (params.type === 'segmentation' || sourceJob)
       ? stereo.getFrame(otherCamera, params.frameNum) : undefined;
     let sourceMoved: Identity | null = null;
     try {
@@ -217,36 +259,16 @@ export default function useWebSegmentation(
       const targetBefore = signature(prior, params.frameNum);
       const replaces = follows ? polygonsAt(mapped) : undefined;
       const components = params.type === 'segmentation' ? polygonsAt(params) : sourceMask;
-      // Desktop samples the source mask even for click segmentation; negative
-      // clicks have already carved the source mask and its holes.
-      const groups = components.map((polygon) => maskSeeds([polygon], Math.max(2, Math.ceil(5 / components.length))));
-      const sampled = groups.flat();
-      const mappedSeeds = sampled.length ? await stereo.warpPoints(sampled, params.camera, params.frameNum) : [];
-      let offset = 0;
-      let warped = groups.flatMap((points, i) => {
-        const matches = consistentMaskSeeds(points, mappedSeeds.slice(offset, offset + points.length), components[i]);
-        offset += points.length;
-        return matches;
-      });
-      let labels = warped.map(() => 1);
-      // Like desktop, fall back to the user's prompts only if mask sampling
-      // yielded no matches; keep the original positive/negative labels aligned.
-      if (!warped.length && params.type === 'segmentation') {
-        const direct = await stereo.warpPoints(params.points, params.camera, params.frameNum);
-        warped = []; labels = [];
-        direct.forEach((point, i) => {
-          if (point) { warped.push(point); labels.push(params.labels[i]); }
-        });
-      }
-      if (!warped.length) throw new Error('No confident stereo match for the segmentation prompts.');
-      if (!valid() || !sourceUnchanged()) return;
       const warpedLine = params.type === 'line' ? await stereo.warpPoints(params.line, params.camera, params.frameNum, true) : null;
       if (params.type === 'line' && (!warpedLine || warpedLine.length !== params.line.length || warpedLine.some((p) => p === null))) {
         throw new Error('No confident stereo match for the line endpoints.');
       }
-      const response = await predict(camera, params.frameNum, {
-        imagePath: camera, points: warped as Point[], pointLabels: labels,
-      }, capturedOther);
+      const stillCurrent = () => valid() && !!sourceUnchanged();
+      if (!stillCurrent()) return;
+      const serverMask: SegmentationStereoSegmentResponse | undefined = params.type === 'segmentation' && server?.enabled()
+        ? await server.stereoSegment(params, components) : undefined;
+      const response = serverMask ?? await transferMask(params, components, camera, stillCurrent, capturedOther);
+      if (!response) return;
       const targetMask = segmentationComponents(response);
       if (!response.success || !targetMask.length) throw new Error(response.error || 'No mask found on the other camera.');
       if (!valid() || !sourceUnchanged() || trackAt(mapped) !== prior
@@ -278,7 +300,15 @@ export default function useWebSegmentation(
         track.setFeature({ frame: params.frameNum, keyframe: true }, geometries);
       }
       preview.written = signature(track, params.frameNum);
-      if (settings().autoPopulatePoints || params.type === 'line') {
+      if (serverMask?.generateLine && serverMask.lineOther) {
+        track.setFeature({ frame: params.frameNum, keyframe: true, bounds }, headTailFeatures(serverMask.lineOther));
+        ownLines.set(keyOf(mapped), serverMask.lineOther);
+        const source = trackAt(params);
+        if (source && serverMask.lineSource && !lineAt(params)) {
+          source.setFeature({ frame: params.frameNum, keyframe: true }, headTailFeatures(serverMask.lineSource));
+          ownLines.set(keyOf(params), serverMask.lineSource);
+        }
+      } else if (settings().autoPopulatePoints || params.type === 'line') {
         // Preserve a drawn line through correspondence; generated lines use
         // the same hull-extremes geometry method as native VIAME.
         if (params.type === 'line') {
@@ -348,6 +378,7 @@ export default function useWebSegmentation(
     getViewer()?.progress?.loaded,
     settings().segmentationModel,
     settings().segmentationDevice,
+    server?.enabled(),
   ], (_current, previous) => {
     const viewer = getViewer();
     if (!viewer?.segmentationRecipe || !viewer?.progress?.loaded) return;
@@ -366,7 +397,7 @@ export default function useWebSegmentation(
       sam.setDevice(settings().segmentationDevice),
     ]).catch(onError);
     viewer.segmentationRecipe.initialize({
-      initializeServiceFn: () => sam.ready(),
+      initializeServiceFn: () => (server?.enabled() ? Promise.resolve() : sam.ready()),
       getImagePath: () => viewer.selectedCamera,
       predictFn: (request: SegmentationPredictRequest, frame: number) => predict(request.imagePath, frame, request),
     });

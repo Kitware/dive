@@ -30,6 +30,12 @@ import { ANNOTATION_SOURCE_QUERY } from 'dive-common/scoring/viewerNavigation';
 import { parseViewerFocus } from 'dive-common/review/viewerNavigation';
 import useStereoOnnxWeb from 'platform/web-girder/useStereoOnnxWeb';
 import useWebSegmentation from 'platform/web-girder/useWebSegmentation';
+import useServerSegmentation from 'platform/web-girder/useServerSegmentation';
+import StereoServerMatcher from 'dive-common/use/stereo/StereoServerMatcher';
+import type { StereoMatchMethod } from 'dive-common/use/stereo/stereoMatcher';
+import {
+  interactiveStereoSetFrame, interactiveStereoTransferPoints,
+} from 'platform/web-girder/api/interactive.service';
 import type { StereoModelProgress } from 'platform/web-girder/useStereoOnnxWeb';
 import {
   STEREO_LENGTH_METHOD_ATTR, STEREO_MEASUREMENT_ATTRS,
@@ -175,9 +181,26 @@ export default defineComponent({
       }
     }
 
+    const {
+      interactiveEnabled, refreshInteractive,
+    } = useConfig();
+
+    // Stereo matching runs in the server's interactive service when it is up;
+    // otherwise the browser models do the work as before.
+    const serverStereo = {
+      enabled: () => interactiveEnabled.value,
+      matcher: (method: StereoMatchMethod) => new StereoServerMatcher({
+        transferPoints: (request) => interactiveStereoTransferPoints({
+          datasetId: parentDatasetId(props.id), ...request, strict: true,
+        }),
+        setFrame: (frame, method2) => interactiveStereoSetFrame(parentDatasetId(props.id), frame, method2),
+      }, method),
+    };
+
     const stereo = useStereoOnnxWeb({
       getViewer: () => viewerRef.value,
       getDatasetId: () => parentDatasetId(props.id),
+      server: serverStereo,
       ensureMeasurementAttributes,
       onStatus: (message, progress) => {
         stereoBusyMessage.value = message;
@@ -201,12 +224,21 @@ export default defineComponent({
     const {
       handleStereoTrackLinked, warpAllFromCamera, invalidateCalibration, stereoViewLink,
     } = stereo;
+    const serverSegmentation = useServerSegmentation(
+      () => parentDatasetId(props.id),
+      () => interactiveEnabled.value,
+    );
     const {
       status: segmentationStatus, progress: segmentationProgress,
       busy: autoPopulateBusy, cancel: cancelAutoPopulate,
       handleNewAnnotationGeometry, handleStereoAnnotationComplete,
       handleStereoAnnotationReset, handleStereoSegmentationFinalize,
-    } = useWebSegmentation(() => viewerRef.value, stereo, (message) => { stereoError.value = String(message); });
+    } = useWebSegmentation(
+      () => viewerRef.value,
+      stereo,
+      (message) => { stereoError.value = String(message); },
+      serverSegmentation,
+    );
 
     function closeStereoError() {
       stereoError.value = '';
@@ -516,6 +548,7 @@ export default defineComponent({
     });
 
     onMounted(() => {
+      refreshInteractive().catch(() => {});
       window.addEventListener('beforeunload', viewerRef.value.warnBrowserExit);
     });
 
