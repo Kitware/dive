@@ -466,26 +466,6 @@ export default defineComponent({
         @update:model-value="setView"
       >
         <v-btn
-          size="small"
-          height="28"
-          value="datasets"
-        >
-          <v-icon
-            size="small"
-            start
-          >
-            mdi-database
-          </v-icon>
-          Datasets
-          <span class="ml-1 text-grey">({{ review.datasets.value.length }})</span>
-        </v-btn>
-        <v-btn small value="statistics">
-          <v-icon small left>
-            mdi-chart-timeline-variant
-          </v-icon>
-          Statistics
-        </v-btn>
-        <v-btn
           small
           value="results"
         >
@@ -496,6 +476,25 @@ export default defineComponent({
             mdi-view-grid
           </v-icon>
           Results
+        </v-btn>
+        <v-btn small value="statistics">
+          <v-icon small left>
+            mdi-chart-timeline-variant
+          </v-icon>
+          Statistics
+        </v-btn>
+        <v-btn
+          small
+          value="datasets"
+        >
+          <v-icon
+            size="small"
+            start
+          >
+            mdi-database
+          </v-icon>
+          Datasets
+          <span class="ml-1 text-grey">({{ review.datasets.value.length }})</span>
         </v-btn>
       </v-btn-toggle>
 
