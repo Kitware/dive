@@ -2356,27 +2356,6 @@ export default defineComponent({
       defaultCamera.value,
     ));
     const selectedDisplay = computed(() => displayValue(selectedCamera.value, viewer3dMode.value));
-    /**
-     * The stereo selector is as wide as its current label, leaving no dead
-     * space: estimated from the label's length, then measured once rendered.
-     */
-    const DISPLAY_SELECT_CHROME = 42; // padding, border and the dropdown arrow
-    const displaySelect = ref(null as Vue | null);
-    const displayWidth = ref(undefined as string | undefined);
-    watch([selectedDisplay, isStereoPair, () => progress.loaded], async () => {
-      if (!isStereoPair.value) {
-        displayWidth.value = undefined;
-        return;
-      }
-      const text = displayItems.value
-        .find((item) => item.value === selectedDisplay.value)?.text ?? '';
-      displayWidth.value = `${Math.ceil(6.3 * text.length) + DISPLAY_SELECT_CHROME}px`;
-      await nextTick();
-      const label = displaySelect.value?.$el.querySelector('.v-select__selection--comma');
-      if (label) {
-        displayWidth.value = `${label.scrollWidth + DISPLAY_SELECT_CHROME}px`;
-      }
-    }, { immediate: true });
     function changeDisplay(value: string) {
       const { camera, mode } = parseDisplayValue(value);
       viewer3dRequested.value = mode;
@@ -2753,8 +2732,6 @@ export default defineComponent({
       viewer3dPaneOrder,
       rigCalibration,
       displayItems,
-      displayWidth,
-      displaySelect,
       selectedDisplay,
       changeDisplay,
       isCameraReplacedBy3dViewer,
@@ -3007,7 +2984,6 @@ export default defineComponent({
         </EditorMenu>
         <v-select
           v-if="showMultiCamToolbar && multiCamList.length > 1"
-          ref="displaySelect"
           :model-value="selectedDisplay"
           :items="displayItems"
           item-title="text"
@@ -3015,7 +2991,6 @@ export default defineComponent({
           :label="isStereoPair ? 'Display' : 'Camera'"
           class="mx-1 flex-grow-0 flex-shrink-1 camera-select"
           :class="{ 'display-select': isStereoPair }"
-          :style="displayWidth ? { width: displayWidth, maxWidth: displayWidth } : undefined"
           :menu-props="{ minWidth: isStereoPair ? 200 : 140 }"
           variant="outlined"
           hide-details
@@ -3526,7 +3501,11 @@ html {
   font-size: 0.9em;
 }
 
+// Fixed, so choosing another display never moves the buttons beside it; a
+// label too long for the box is cut short
 .camera-select.display-select {
+  width: 120px;
+  max-width: 120px;
   font-size: 0.8em;
 
   .v-input__slot {
