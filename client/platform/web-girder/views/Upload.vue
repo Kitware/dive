@@ -109,6 +109,8 @@ export interface PendingUpload {
 
 interface GirderUpload {
   formatSize: (a: number) => string;
+  /** The fileUploader mixin's current batch, one entry per file. */
+  files: { status: string }[];
   totalProgress: number;
   totalProgressPercent: number;
   totalSize: number;
@@ -135,6 +137,12 @@ const MULTICAM_CAMERA_UPLOAD_WEIGHT = 0.72;
 interface MulticamImportProgress {
   percent: number;
   message: string;
+  /** Concrete count for the current step, e.g. "812 / 2,955 files uploaded". */
+  detail?: string;
+}
+
+function countDetail(current: number, total: number, noun: string): string {
+  return `${current.toLocaleString()} / ${total.toLocaleString()} ${noun}`;
 }
 
 function multicamCameraSlotPercent(
@@ -238,10 +246,11 @@ export default defineComponent({
       }
     };
 
-    const setMulticamImportProgress = (percent: number, message: string) => {
+    const setMulticamImportProgress = (percent: number, message: string, detail?: string) => {
       multicamImportProgress.value = {
         percent: Math.max(0, Math.min(100, Math.round(percent))),
         message,
+        detail,
       };
     };
 
@@ -253,6 +262,8 @@ export default defineComponent({
       clearMulticamUploadProgressTimer();
       multicamUploadProgressTimer = setInterval(() => {
         const uploadPct = girderUpload.value?.totalProgressPercent ?? 0;
+        const files = girderUpload.value?.files ?? [];
+        const done = files.filter((file) => file.status === 'done').length;
         setMulticamImportProgress(
           multicamCameraSlotPercent(
             cameraIndex,
@@ -260,6 +271,8 @@ export default defineComponent({
             (uploadPct / 100) * MULTICAM_CAMERA_UPLOAD_WEIGHT,
           ),
           `Uploading ${cameraName} (${cameraIndex + 1} of ${totalCameras})`,
+          // The mixin empties its file list once post-processing starts.
+          files.length ? countDetail(done, files.length, 'files uploaded') : undefined,
         );
       }, 250);
     };
@@ -1004,7 +1017,10 @@ export default defineComponent({
             v-if="multicamImportProgress"
             class="text-body-small mt-1 text-grey-lighten-1"
           >
-            {{ multicamImportProgress.percent }}%
+            <template v-if="multicamImportProgress.detail">
+              {{ multicamImportProgress.detail }} &middot;
+            </template>
+            {{ multicamImportProgress.percent }}% overall
           </div>
         </v-card-title>
       </v-card>
