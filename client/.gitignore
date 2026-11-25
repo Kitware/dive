@@ -25,3 +25,7 @@ yarn-error.log*
 *.njsproj
 *.sln
 *.sw?
+
+# Visual parity harness outputs
+/parity/report
+/parity/baselines
