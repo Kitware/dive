@@ -53,7 +53,8 @@ export default defineComponent({
     const notesInputRef = ref<HTMLInputElement | null>(null);
     const editingAttributeKey = ref<string | null>(null);
     const editAttributeValue = ref('');
-    const attributeInputRef = ref<HTMLInputElement | null>(null);
+    // Rendered inside a v-for, where Vue collects the refs into an array
+    const attributeInputRef = ref<HTMLInputElement | HTMLInputElement[] | null>(null);
     const localAttributeDisplay = ref<Record<string, string>>({});
 
     function setAttributeInputRef(el: Element | ComponentPublicInstance | null) {
@@ -217,8 +218,9 @@ export default defineComponent({
       editingAttributeKey.value = attrKey;
       nextTick(() => {
         // Without focus the field would never blur, and so never close
-        attributeInputRef.value?.focus();
-        attributeInputRef.value?.select();
+        const input = [attributeInputRef.value].flat()[0];
+        input?.focus();
+        input?.select();
       });
     }
 

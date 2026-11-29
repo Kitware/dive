@@ -143,7 +143,7 @@ To hold datasets out of training, pick **Validation** or **Test** from a dataset
 
 ## Add-Ons
 
-The **Add-Ons** tab, before **Settings** in the main desktop menu, manages model packs in the configured VIAME installation. It is omitted from the shorter annotation viewer menu.
+The **Add-Ons** tab, before **Settings** in the main desktop menu, manages model packs in the configured VIAME installation. While annotating, it is available under **Other**.
 
 Use **Download and Install** to download a pack or replace an installed pack, or **Import Local ZIP** to use a previously downloaded archive. Public Google Drive packs, including SAM3, also support **Download and Install** with an updated VIAME installation (gdown 6.1 or later). ZIP import remains available for files downloaded in a browser. Installing a model pack does not install its prerequisite VIAME components.
 
