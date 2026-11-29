@@ -126,6 +126,12 @@ export default defineComponent({
         sortable: true,
       },
       {
+        text: 'Edit',
+        value: 'edit',
+        sortable: false,
+        width: 80,
+      },
+      {
         text: 'Export to ZIP',
         value: 'zip',
         sortable: false,
@@ -199,6 +205,18 @@ export default defineComponent({
           no-data-text="You don't have any trained model"
           :search="search"
         >
+          <template #[`item.edit`]="{ item }">
+            <v-btn
+              color="info"
+              small
+              title="Edit pipeline settings"
+              aria-label="Edit pipeline settings"
+              :to="{ name: 'pipeline-editor', query: { type: item.type, pipe: item.pipe } }"
+            >
+              <v-icon>mdi-pencil</v-icon>
+            </v-btn>
+          </template>
+
           <template #[`item.zip`]="{ item }">
             <v-btn color="info" small :disabled="busy" title="Export to ZIP" aria-label="Export to ZIP" @click="exportZip(item)">
               <v-icon>mdi-folder-zip</v-icon>

@@ -131,6 +131,23 @@ By default, training runs include all frames from the chosen input datasets, and
 | [object_classifier_netharn_resnet](https://github.com/VIAME/VIAME/blob/master/configs/pipelines/train_object_classifier_netharn_resnet.conf) | both | |
 | yolo | desktop only | can train, but resulting model **is not runnable with desktop** yet |
 
+## Editing pipelines
+
+DIVE Desktop can change a pipeline's settings and add stages to it without opening the `.pipe` file by hand.  Open the ==Pipelines== tab and click ==Edit pipelines==, or click the pencil next to one of your models in the ==Models== tab.
+
+* **Parameters** lists each process in the pipeline with its settings.  ==Common parameters only== narrows the list to the values people usually tune, such as thresholds, scales and model files; turn it off or use the search box to reach every setting.
+* A setting that comes from a shared file the pipeline includes (for example the default tracker) is changed for this pipeline only: DIVE writes an override into the pipeline's own file and leaves the shared file alone.  The small undo button next to an overridden value removes the override.
+* ==Add tracker== links a detector's output into tracks, using one of VIAME's shared trackers or the tracker from one of your own pipelines.
+* ==Add classifier== inserts a second model that re-scores the class of each detection, taken from an existing pipeline or from a deployed NetHarn model file you choose.
+* **Text** shows the whole file for anything the form does not cover.
+
+There are two ways to keep your edits:
+
+* ==Save== writes over the pipeline's file.  DIVE keeps the unedited version, and ==Restore original== brings it back.  Pipelines shipped with VIAME or an add-on are replaced when VIAME or the add-on is reinstalled, which drops edits saved this way.
+* ==Save as new pipeline== leaves the pipeline you started from untouched and adds the edited one to your own pipelines (the **trained** category).  This is available for detectors, trackers and your own pipelines.  Model files are not copied, so the new pipeline keeps working only while the models it refers to stay where they are.
+
+Pipeline editing is not available in DIVE Web.
+
 ## Pipeline Import and Export
 
 Pipelines created outside of VIAME Web can be upload and shared with other users.  See [Pipeline Import and Export](Pipeline-Import-Export.md) for upload steps and [pipe file headers](Pipeline-Import-Export.md#pipe-file-headers) (including `# Metadata File:` and `# Image List Keys:`).
