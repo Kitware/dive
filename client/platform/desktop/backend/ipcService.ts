@@ -7,7 +7,7 @@ import {
   app, ipcMain, dialog, BrowserWindow,
 } from 'electron';
 import { MultiCamImportArgs } from 'dive-common/apispec';
-import type { SavePipelineCopyArgs } from 'dive-common/pipelineEditor/types';
+import type { ConvertPipelineArgs, SavePipelineCopyArgs } from 'dive-common/pipelineEditor/types';
 import {
   DesktopJobUpdate, RunPipeline, RunTraining, Settings, ExportDatasetArgs,
   ExportMulticamEverythingArgs,
@@ -120,6 +120,7 @@ export default function register() {
   ipcMain.handle('pipeline-editor:resolve', (_, pipe: Pipe, text: string) => pipelineEditor.resolvePipelineText(settings.get(), pipe, text));
   ipcMain.handle('pipeline-editor:save', (_, pipe: Pipe, text: string) => pipelineEditor.savePipelineSource(settings.get(), pipe, text));
   ipcMain.handle('pipeline-editor:save-copy', (_, args: SavePipelineCopyArgs) => pipelineEditor.savePipelineCopy(settings.get(), args));
+  ipcMain.handle('pipeline-editor:convert', (_, args: ConvertPipelineArgs) => pipelineEditor.convertPipeline(settings.get(), args));
   ipcMain.handle('pipeline-editor:restore', (_, pipe: Pipe) => pipelineEditor.restorePipelineSource(settings.get(), pipe));
   ipcMain.handle('pipeline-editor:components', () => pipelineEditor.listPipelineComponents(settings.get()));
   ipcMain.handle('get-training-configs', async () => {

@@ -65,12 +65,14 @@ export default defineComponent({
       }
     }
 
-    const trainedModels = computed(() => {
-      if (unsortedPipelines.value.trained) {
-        return unsortedPipelines.value.trained.pipes;
-      }
-      return [];
-    });
+    /**
+     * The user's own pipelines: trained ones, plus stereo and N-camera ones
+     * (listed under those categories), which are told apart from shipped
+     * pipelines by carrying a full path.
+     */
+    const trainedModels = computed(() => Object.entries(unsortedPipelines.value)
+      .flatMap(([type, category]) => category.pipes
+        .filter((pipe) => type === 'trained' || /^(\/|[A-Za-z]:[\\/])/.test(pipe.pipe))));
 
     async function deleteModel(item: Pipe) {
       const confirmDelete = await prompt({

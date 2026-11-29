@@ -6,6 +6,7 @@ import type { Pipe } from 'dive-common/apispec';
 import { buildEditorModel, findDanglingConnections } from 'dive-common/pipelineEditor/pipeText';
 import { PipelinesFolderName, Settings } from 'platform/desktop/constants';
 import {
+  convertPipeline,
   listPipelineComponents,
   loadPipelineSource,
   resolvePipelineText,
@@ -166,5 +167,57 @@ describe('resolvePipelineText', () => {
     const model = buildEditorModel(await resolvePipelineText(settings, builtin, text));
     expect(model.sections.some((s) => s.name === 'tracker')).toBe(true);
     expect(findDanglingConnections(model)).toEqual([]);
+  });
+});
+
+describe('convertPipeline', () => {
+  const SINGLE = [
+    'include common_input.pipe',
+    '',
+    'process input',
+    '  :: video_input',
+    '',
+    'connect from input.image',
+    '        to   downsampler.input_1',
+    '',
+    'process detector',
+    '  :: image_object_detector',
+    '  relativepath deployed =                      models/detector.zip',
+    '',
+    'process detector_writer',
+    '  :: detected_object_output',
+    '',
+    'connect from downsampler.output_1',
+    '        to   detector.image',
+    'connect from detector.detected_object_set',
+    '        to   detector_writer.detected_object_set',
+    '',
+  ].join('\n');
+
+  it('saves a self-contained stereo pipeline DIVE lists as stereo', async () => {
+    const created = await convertPipeline(settings, {
+      pipe: builtin, text: SINGLE, name: 'Fish pair', layout: 'stereo',
+    });
+    const file = path.join(settings.dataPath, PipelinesFolderName, 'Fish pair', 'stereo_detector.pipe');
+    expect(created).toEqual({ name: 'Fish pair detector', type: 'stereo', pipe: file });
+    const text = await fs.readFile(file, 'utf-8');
+    expect(text).not.toMatch(/^include/m);
+    expect(text).toContain('# Title: Fish pair');
+    expect(text).toContain(path.join(pipelines, 'models/detector.zip').replace(/\\/g, '/'));
+    expect(text).toContain('process detector2');
+    // The new pipeline opens in the editor like any other of the user's.
+    const bundle = await loadPipelineSource(settings, created);
+    expect(bundle.builtin).toBe(false);
+    expect(findDanglingConnections(buildEditorModel(bundle.source))).toEqual([]);
+  });
+
+  it('names an N-camera pipeline for its camera count and keeps existing ones', async () => {
+    const args = {
+      pipe: builtin, text: SINGLE, name: 'Fish x2', layout: '2-cam' as const,
+    };
+    const created = await convertPipeline(settings, args);
+    expect(created.type).toBe('2-cam');
+    expect(path.basename(created.pipe)).toBe('detector_2-cam.pipe');
+    await expect(convertPipeline(settings, args)).rejects.toThrow('already exists');
   });
 });
