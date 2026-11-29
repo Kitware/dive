@@ -984,6 +984,12 @@ function getTileURL(itemId: string, x: number, y: number, level: number, query: 
   return `${_baseURL}/dataset/${itemId}/tiles/${level}/${x}/${y}${suffix}`;
 }
 
+/** Frame of an untranscoded video, extracted on demand by the backend. */
+async function nativeVideoFrameUrl(videoPath: string, frame: number, fps: number) {
+  await getClient();
+  return `${_baseURL}/frame?path=${encodeURIComponent(videoPath)}&frame=${frame}&fps=${fps}`;
+}
+
 /** Frame rate, size and length of a video file on disk, read by the backend. */
 async function videoInfo(videoPath: string) {
   const client = await getClient();
@@ -1139,6 +1145,7 @@ export {
   /* Standard Specification APIs */
   loadConfig,
   peekConfig,
+  nativeVideoFrameUrl,
   videoInfo,
   loadDetections,
   listRevisions,

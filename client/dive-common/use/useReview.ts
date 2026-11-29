@@ -52,7 +52,7 @@ export interface ReviewGeometryEdit {
 export type ReviewApi = Pick<Api,
   'loadConfig' | 'peekConfig' | 'loadDetections' | 'loadReviewTracks' | 'saveDetections'
   | 'listScoringDatasets' | 'pickScoringDataset' | 'listReviewDatasets' | 'pickReviewDataset'
-  | 'resolveReviewDatasetId'>;
+  | 'resolveReviewDatasetId' | 'nativeVideoFrameUrl'>;
 
 export interface ReviewServiceDeps {
   api: ReviewApi;
@@ -149,6 +149,8 @@ interface LoadedDataset {
   tracks: Map<AnnotationId, TrackData>;
   hierarchy: TypeHierarchyIndex;
   frameSource: FrameSource | null;
+  /** Why the media cannot be cropped, when it cannot. */
+  frameSourceIssue: string | null;
   pending: Set<AnnotationId>;
   /**
    * Monotonic edit version per pending track. A save snapshots these and only
@@ -306,6 +308,7 @@ function createScopedReviewService(deps: ReviewServiceDeps): ReviewService {
 
   const chipStore = createChipStore({
     frameSourceFor: (datasetId) => loaded.get(datasetId)?.frameSource ?? null,
+    frameSourceIssue: (datasetId) => loaded.get(datasetId)?.frameSourceIssue ?? null,
   }, {
     padding: grid.padding, size: 256, aspect: 1, outline: CHIP_OUTLINE,
   });
@@ -344,11 +347,11 @@ function createScopedReviewService(deps: ReviewServiceDeps): ReviewService {
     return api.peekConfig ? api.peekConfig(id) : api.loadConfig(id);
   }
 
-  function frameSourceFor(config: DatasetConfig): FrameSource | null {
+  function frameSourceFor(config: DatasetConfig): { source: FrameSource | null; issue: string | null } {
     try {
-      return createFrameSource(config, { cacheSize: 2, cacheBytes: 16 * 1024 * 1024 });
-    } catch {
-      return null;
+      return { source: createFrameSource(config, { nativeFrameUrl: api.nativeVideoFrameUrl, cacheSize: 2, cacheBytes: 16 * 1024 * 1024 }), issue: null };
+    } catch (err) {
+      return { source: null, issue: err instanceof Error ? err.message : String(err) };
     }
   }
 
@@ -414,7 +417,7 @@ function createScopedReviewService(deps: ReviewServiceDeps): ReviewService {
       dropLoaded(id);
       const tracks = new Map<AnnotationId, TrackData>();
       detections.forEach((track) => tracks.set(track.id, track));
-      const frameSource = frameSourceFor(config);
+      const { source: frameSource, issue: frameSourceIssue } = frameSourceFor(config);
       if (config.customTypeStyling) {
         styles.populateTypeStyles({ ...styles.customStyles.value, ...config.customTypeStyling });
       }
@@ -423,6 +426,7 @@ function createScopedReviewService(deps: ReviewServiceDeps): ReviewService {
         tracks,
         hierarchy: compileHierarchy(config.typeHierarchy || {}),
         frameSource,
+        frameSourceIssue,
         pending: new Set(),
         pendingVersions: new Map(),
         deleted: new Set(),
