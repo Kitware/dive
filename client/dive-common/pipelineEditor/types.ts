@@ -1,4 +1,5 @@
 import type { Pipe } from 'dive-common/apispec';
+import type { MultiCameraLayout, StereoPairing } from './multiCamera';
 import type { PipeSource } from './pipeText';
 
 /** A pipeline opened for editing. */
@@ -37,4 +38,10 @@ export interface SavePipelineCopyArgs {
   pipe: Pipe;
   text: string;
   name: string;
+}
+
+export interface ConvertPipelineArgs extends SavePipelineCopyArgs {
+  layout: MultiCameraLayout;
+  /** How a stereo tracker pairs left and right tracks. */
+  pairing?: StereoPairing;
 }

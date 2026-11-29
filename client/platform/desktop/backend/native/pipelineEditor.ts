@@ -18,8 +18,11 @@ import {
   Relocation,
   TRACKER_INPUT_PORTS,
 } from 'dive-common/pipelineEditor/pipeText';
+import {
+  flattenPipe, multiCameraFileName, toMultiCamera, userPipelineType,
+} from 'dive-common/pipelineEditor/multiCamera';
 import type {
-  PipelineComponent, PipelineComponents, PipelineSourceBundle, SavePipelineCopyArgs,
+  ConvertPipelineArgs, PipelineComponent, PipelineComponents, PipelineSourceBundle, SavePipelineCopyArgs,
 } from 'dive-common/pipelineEditor/types';
 import { PipelinesFolderName, Settings } from 'platform/desktop/constants';
 
@@ -40,7 +43,8 @@ const posix = (value: string) => value.replace(/\\/g, '/');
 
 /** Absolute path of a pipeline, refusing anything outside the two pipeline folders. */
 function resolvePipePath(settings: Settings, pipe: Pipe): { path: string; builtin: boolean } {
-  const builtin = pipe.type !== 'trained';
+  // The user's own pipelines are listed by absolute path, shipped ones by file name.
+  const builtin = !npath.isAbsolute(pipe.pipe);
   const path = builtin ? npath.resolve(builtinDir(settings), pipe.pipe) : npath.resolve(pipe.pipe);
   if (!isInside(builtin ? builtinDir(settings) : userDir(settings), path) || !path.endsWith('.pipe')) {
     throw new Error(`${pipe.pipe} is not an editable pipeline`);
@@ -193,7 +197,14 @@ function relocationFrom(settings: Settings, fromFile: string): Relocation {
  */
 export async function savePipelineCopy(settings: Settings, args: SavePipelineCopyArgs): Promise<Pipe> {
   const { path } = resolvePipePath(settings, args.pipe);
-  const name = args.name.trim();
+  const text = relocatePipe(args.text, relocationFrom(settings, path));
+  const model = buildEditorModel(await readSource(settings, path, args.text, new Set([path])));
+  return writeUserPipeline(settings, args.name, hasTracker(model) ? 'tracker.pipe' : 'detector.pipe', text);
+}
+
+/** Write pipe text as a new pipeline folder of the user's, refusing to replace one. */
+async function writeUserPipeline(settings: Settings, rawName: string, fileName: string, text: string): Promise<Pipe> {
+  const name = rawName.trim();
   if (!name || name.startsWith('.') || /[\\/:*?"<>|]/.test(name)) {
     throw new Error('Enter a name without path or special characters');
   }
@@ -201,16 +212,34 @@ export async function savePipelineCopy(settings: Settings, args: SavePipelineCop
   if (await fs.pathExists(folder)) {
     throw new Error(`A pipeline named "${name}" already exists`);
   }
-  const text = relocatePipe(args.text, relocationFrom(settings, path));
-  const model = buildEditorModel(await readSource(settings, path, args.text, new Set([path])));
-  const fileName = hasTracker(model) ? 'tracker.pipe' : 'detector.pipe';
   await fs.ensureDir(folder);
   await fs.writeFile(npath.join(folder, fileName), text, 'utf-8');
+  const kind = fileName.match(/(detector|tracker)\.pipe$/)?.[1];
   return {
-    name: `${name} ${fileName.replace('.pipe', '')}`,
-    type: 'trained',
+    name: kind ? `${name} ${kind}` : name,
+    type: userPipelineType(fileName),
     pipe: npath.join(folder, fileName),
   };
+}
+
+/**
+ * Save a stereo or multi-camera version of a single-camera pipeline as a new
+ * pipeline of the user's. The result is one self-contained file: included
+ * files are written into it, since each camera needs its own copy of every
+ * stage they declare.
+ */
+export async function convertPipeline(settings: Settings, args: ConvertPipelineArgs): Promise<Pipe> {
+  const { path } = resolvePipePath(settings, args.pipe);
+  const source = await readSource(settings, path, args.text, new Set([path]));
+  const flat = flattenPipe(source, (file) => relocationFrom(settings, file));
+  const text = toMultiCamera(flat, {
+    layout: args.layout,
+    pairing: args.pairing,
+    title: args.name.trim(),
+    sourceName: args.pipe.name,
+  });
+  const tracks = parsePipe(flat).sections.some((section) => section.processType === 'write_object_track');
+  return writeUserPipeline(settings, args.name, multiCameraFileName(args.layout, tracks), text);
 }
 
 function headerField(text: string, field: string): string {

@@ -146,6 +146,15 @@ There are two ways to keep your edits:
 * ==Save== writes over the pipeline's file.  DIVE keeps the unedited version, and ==Restore original== brings it back.  Pipelines shipped with VIAME or an add-on are replaced when VIAME or the add-on is reinstalled, which drops edits saved this way.
 * ==Save as new pipeline== leaves the pipeline you started from untouched and adds the edited one to your own pipelines (the **trained** category).  This is available for detectors, trackers and your own pipelines.  Model files are not copied, so the new pipeline keeps working only while the models it refers to stay where they are.
 
+### Stereo and multi-camera versions
+
+==Stereo / multi-camera== turns a single-camera detector or tracker into one that runs on several cameras, and saves it as a new pipeline of yours.  Every stage of the pipeline, with the settings and any tracker or classifier you have added, is repeated for each camera.
+
+* **Stereo pair with measurement** runs on the left and right cameras, then pairs the two cameras' results and measures them using the dataset's stereo calibration.  A detector pipeline produces one single-frame track per matched left/right detection; a tracker pipeline pairs whole tracks, either by box overlap (any detector) or by head and tail keypoints (detectors that produce them).  Lengths need head and tail keypoints when tracks are paired.  The new pipeline is listed under **Stereo** and offered for stereo datasets.
+* **2 cameras** and **3 cameras** run the pipeline on each camera on its own and write one result per camera.  The cameras are kept on the same frames.  The new pipeline is listed under **2-cam** or **3-cam** and offered for multi-camera datasets with that many cameras.
+
+The new pipeline is a single self-contained file: the shared files the original included are written into it, so later changes to those shared files do not reach it.  It can be opened in the editor like any other pipeline, where each camera's stages appear separately (`detector1`, `detector2`, ...) along with the stereo `measurer`.  Delete it from the ==Models== tab.
+
 Pipeline editing is not available in DIVE Web.
 
 ## Pipeline Import and Export

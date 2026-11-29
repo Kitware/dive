@@ -16,8 +16,10 @@ import {
   setParamValue,
   suggestWiring,
 } from 'dive-common/pipelineEditor/pipeText';
+import { multiCameraBlocker, MultiCameraLayout, StereoPairing } from 'dive-common/pipelineEditor/multiCamera';
 import type { PipelineComponents, PipelineSourceBundle } from 'dive-common/pipelineEditor/types';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
+import PipelineCamerasDialog from './PipelineCamerasDialog.vue';
 import PipelineStageDialog from './PipelineStageDialog.vue';
 
 const props = defineProps<{ pipe: Pipe }>();
@@ -41,6 +43,7 @@ const stageDialog = ref(false);
 const stageKind = ref<'tracker' | 'classifier'>('tracker');
 const copyDialog = ref(false);
 const copyName = ref('');
+const camerasDialog = ref(false);
 
 const text = computed(() => source.value?.text ?? '');
 const dirty = computed(() => !!bundle.value && text.value !== bundle.value.source.text);
@@ -49,6 +52,11 @@ const model = computed(() => (source.value ? buildEditorModel(source.value) : nu
 const problems = computed(() => (model.value ? findDanglingConnections(model.value) : []));
 /** Saving a copy renames the file detector.pipe/tracker.pipe, which only suits these. */
 const canCopy = computed(() => ['detector', 'tracker', 'trained'].includes(props.pipe.type));
+/** Why this pipeline cannot be made stereo / multi-camera, or '' when it can. */
+const camerasBlocker = computed(() => {
+  if (!canCopy.value) return 'Only single-camera detector and tracker pipelines can be converted';
+  return model.value ? multiCameraBlocker(model.value) : '';
+});
 const canAddTracker = computed(() => !!model.value && !hasTracker(model.value)
   && suggestWiring(model.value).detectionSources.length > 0);
 const canAddClassifier = computed(() => !!model.value
@@ -236,6 +244,17 @@ async function saveCopy() {
     emit('created', created);
   }
 }
+
+async function convert(options: { layout: MultiCameraLayout; pairing?: StereoPairing; name: string }) {
+  const created = await run(() => invoke<Pipe>('pipeline-editor:convert', {
+    pipe: props.pipe, text: text.value, ...options,
+  }));
+  if (created) {
+    camerasDialog.value = false;
+    discard();
+    emit('created', created);
+  }
+}
 </script>
 
 <template>
@@ -302,6 +321,17 @@ async function saveCopy() {
             mdi-plus
           </v-icon>
           Add classifier
+        </v-btn>
+        <v-btn
+          :disabled="busy || !!camerasBlocker"
+          :title="camerasBlocker || 'Save a stereo or multi-camera version of this pipeline'"
+          outlined
+          @click="camerasDialog = true"
+        >
+          <v-icon left>
+            mdi-camera-burst
+          </v-icon>
+          Stereo / multi-camera
         </v-btn>
       </div>
 
@@ -459,6 +489,15 @@ async function saveCopy() {
       :components="components"
       @add-tracker="onAddTracker"
       @add-classifier="onAddClassifier"
+    />
+
+    <pipeline-cameras-dialog
+      v-if="model"
+      v-model="camerasDialog"
+      :model="model"
+      :pipe-name="pipe.name"
+      :busy="busy"
+      @convert="convert"
     />
 
     <v-dialog v-model="copyDialog" max-width="520">

@@ -223,7 +223,9 @@ async function runPipeline(
   if (singleCamera) datasetId = `${singleCamera.parentId}/${singleCamera.camera}`;
 
   let pipelinePath = npath.join(settings.viamePath, PipelineRelativeDir, pipeline.pipe);
-  if (runPipelineArgs.pipeline.type === 'trained') {
+  // The user's own pipelines carry their full path, whichever category they
+  // are listed under (trained, or stereo / N-cam for multi-camera ones).
+  if (runPipelineArgs.pipeline.type === 'trained' || npath.isAbsolute(pipeline.pipe)) {
     pipelinePath = pipeline.pipe;
   }
   const projectInfo = await common.getValidatedProjectDir(settings, datasetId);
@@ -374,6 +376,16 @@ async function runPipeline(
       const renumber = isTranscodePipe || isFilterPipe || isDisparityPipe;
       command.push(`-s downsampler:renumber_frames=${renumber}`);
       command.push(`-s downsampler:adjust_timestamps=${renumber}`);
+    }
+    // N-camera pipes run one downsampler per camera (downsampler1..N). Each
+    // needs the same settings, or the frames a camera's results are written
+    // against would not be the dataset's. Keys for processes a pipe does not
+    // have are ignored by the runner.
+    if (multiCamPipelineMarkers.includes(pipeline.type) && meta.multiCam) {
+      const shared = command.filter((arg) => arg.startsWith('-s downsampler:'));
+      Object.keys(meta.multiCam.cameras).forEach((_, index) => {
+        shared.forEach((arg) => command.push(arg.replace('-s downsampler:', `-s downsampler${index + 1}:`)));
+      });
     }
     if (!stereoOrMultiCam) {
       command.push(`-s input:video_filename="${videoAbsPath}"`);

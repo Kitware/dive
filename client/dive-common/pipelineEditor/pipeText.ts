@@ -83,7 +83,7 @@ function joinLines(lines: string[], eol: string): string {
 }
 
 /** Index of the `#` that starts a comment, or the line length when there is none. */
-function commentStart(line: string): number {
+export function commentStart(line: string): number {
   for (let i = 0; i < line.length; i += 1) {
     if (line[i] === '#' && (i === 0 || /\s/.test(line[i - 1]))) {
       return i;
@@ -282,7 +282,7 @@ export function setEntryValue(text: string, line: number, value: string): string
   return joinLines(parsed.lines, parsed.eol);
 }
 
-function formatEntry(indent: string, key: string, value: string): string {
+export function formatEntry(indent: string, key: string, value: string): string {
   const head = `${indent}:${key}`;
   return `${head.padEnd(Math.max(VALUE_COLUMN, head.length + 1))}${value}`;
 }
@@ -523,7 +523,7 @@ export function setParamValue(text: string, param: EditorParam, value: string): 
   return addOverride(text, param.section, param.key, value, param.relativepath);
 }
 
-const KEY_PARAM_PATTERN = /(thresh|confidence|nms|overlap|prior|scale|chip|batch_size|gpu|iou|track_buffer|frame_rate|deployed|weight|model|min_|max_|_min|_max)/i;
+const KEY_PARAM_PATTERN = /(thresh|pairing|calibration|confidence|nms|overlap|prior|scale|chip|batch_size|gpu|iou|track_buffer|frame_rate|deployed|weight|model|min_|max_|_min|_max)/i;
 
 /** Whether a parameter is one people commonly tune, as opposed to plumbing. */
 export function isKeyParam(param: EditorParam): boolean {
@@ -627,7 +627,7 @@ export function uniqueProcessName(model: EditorModel, base: string): string {
   return `${base}${suffix}`;
 }
 
-function connectLines(from: string, to: string): string[] {
+export function connectLines(from: string, to: string): string[] {
   return [`connect from ${from}`, `        to   ${to}`];
 }
 
@@ -637,7 +637,7 @@ function appendBlock(text: string, block: string[]): string {
   return joinLines([...lines, '', ...block, ''], eol);
 }
 
-const RULE = `# ${'='.repeat(77)}`;
+export const RULE = `# ${'='.repeat(77)}`;
 
 export interface AddTrackerOptions {
   /** `include` target that declares `process tracker`... */
