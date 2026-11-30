@@ -101,6 +101,8 @@ The **Saved Styles** panel in User Settings lists the shared type and group styl
 
 Click the ==:material-cog:== button in the type list heading to open type settings.
 
+With **Filter Types by Frame** off (the default), a type used elsewhere in the sequence can appear even when its count on this frame is zero. Turn the filter on to list types annotated on the current frame across all cameras. DIVE remembers this choice when you open another sequence.
+
 ### Ad-hoc mode
 
 ![Type Settings](images/TypeSettings.png){ align=right width=260px }
