@@ -29,7 +29,7 @@ import {
 } from '../store/dataset';
 import {
   upgradedVersion, downgradedVersion, acknowledgeVersion, knownVersion,
-  currentVersion, viameVersion,
+  currentVersion, viameVersion, viamePathValid,
 } from '../store/settings';
 import { setOrGetConversionJob, cpuJobQueue, queuedCpuJobs } from '../store/jobs';
 import BrowserLink from './BrowserLink.vue';
@@ -424,6 +424,7 @@ export default defineComponent({
       knownVersion,
       currentVersion,
       viameVersion,
+      viamePathValid,
       checkingMedia,
       clientSettings,
       itemsPerPageOptions: [...itemsPerPageOptions, 1000, -1],
@@ -551,8 +552,8 @@ export default defineComponent({
             </h1>
             <div class="text-body-2 grey--text mb-4">
               <span>DIVE v{{ currentVersion }}</span>
-              <span v-if="viameVersion">
-                &middot; VIAME v{{ viameVersion }}
+              <span v-if="viamePathValid">
+                &middot; VIAME {{ viameVersion ? `v${viameVersion}` : '(version unknown)' }}
               </span>
             </div>
             <h3>Useful Links</h3>

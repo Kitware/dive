@@ -53,12 +53,28 @@ function validateSettings(s: Settings | null): Promise<string | boolean> {
   return window.diveDesktop.invoke<string | boolean>('validate-settings', s);
 }
 
-async function refreshViamePathValid() {
+let refreshRequest = 0;
+
+/**
+ * Re-validate the VIAME install and look up its version.
+ * Overlapping calls are possible (startup check + a Settings save), so only
+ * the most recent call writes its results.
+ * Returns the validation result for the current settings.
+ */
+async function refreshViamePathValid(): Promise<string | boolean> {
+  refreshRequest += 1;
+  const request = refreshRequest;
   const s = settings.value;
-  viamePathValid.value = (await validateSettings(s)) === true;
-  viameVersion.value = viamePathValid.value && s
+  const validation = await validateSettings(s);
+  const valid = validation === true;
+  const version = valid && s
     ? await window.diveDesktop.invoke<string | null>('desktop:get-viame-version', s)
     : null;
+  if (request === refreshRequest) {
+    viamePathValid.value = valid;
+    viameVersion.value = version;
+  }
+  return validation;
 }
 
 // Type Guard https://www.typescriptlang.org/docs/handbook/advanced-types.html
@@ -109,11 +125,12 @@ async function init() {
   return settings.value;
 }
 
-async function updateSettings(s: Settings) {
+/** Save settings and return the VIAME validation result for them. */
+async function updateSettings(s: Settings): Promise<string | boolean> {
   window.localStorage.setItem(SettingsKey, JSON.stringify(s));
   settings.value = cloneDeep(s);
   window.diveDesktop.send('update-settings', settings.value);
-  await refreshViamePathValid();
+  return refreshViamePathValid();
 }
 
 async function acknowledgeVersion() {

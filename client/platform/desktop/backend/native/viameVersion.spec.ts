@@ -24,6 +24,15 @@ describe('getViameVersion', () => {
     expect(await getViameVersion(root)).toBe('1.0.0');
   });
 
+  it('keeps pre-release suffixes but drops trailing punctuation', async () => {
+    await fs.writeFile(path.join(root, 'RELEASE_NOTES.md'), 'v0.24.0-rc1 - 01/02/2027\n');
+    expect(await getViameVersion(root)).toBe('0.24.0-rc1');
+    await fs.writeFile(path.join(root, 'RELEASE_NOTES.md'), 'v0.24.0. Initial release\n');
+    expect(await getViameVersion(root)).toBe('0.24.0');
+    await fs.writeFile(path.join(root, 'RELEASE_NOTES.md'), 'v0.24.0- 01/02/2027\n');
+    expect(await getViameVersion(root)).toBe('0.24.0');
+  });
+
   it('returns null when the first line has no version', async () => {
     await fs.writeFile(path.join(root, 'RELEASE_NOTES.md'), 'Release Notes\nv0.23.6\n');
     expect(await getViameVersion(root)).toBeNull();

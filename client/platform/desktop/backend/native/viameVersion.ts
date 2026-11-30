@@ -3,7 +3,8 @@ import fs from 'fs-extra';
 
 /** VIAME installs ship RELEASE_NOTES.md whose first line is e.g. "v0.23.6 - 10/08/2026". */
 const ReleaseNotesFile = 'RELEASE_NOTES.md';
-const VersionPattern = /^\s*v?(\d+\.\d+\.\d+[\w.-]*)/i;
+// Optional suffix like "-rc1" or ".dev2"; a bare trailing "." or "-" is not part of the version.
+const VersionPattern = /^\s*v?(\d+\.\d+\.\d+(?:[-.][0-9A-Za-z]+)*)/i;
 
 /**
  * Read the installed VIAME version from its release notes.
