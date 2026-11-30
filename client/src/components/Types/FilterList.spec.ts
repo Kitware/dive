@@ -196,6 +196,22 @@ describe('FilterList hierarchy members', () => {
     clientSettings.typeSettings.showFrameCount = true;
   });
 
+  it('opens bulk deletion from search without selecting the visible annotation filters', async () => {
+    const fixture = makeHierarchyFixture({ child: 'parent' });
+    const { wrapper, vm } = mountFilterList({ ...fixture, height: 240 });
+    await wrapper.get('#search-types').setValue('child');
+    const shortcut = wrapper.findAll('v-btn').wrappers.find((button) => button.text() === 'Delete types…');
+    expect(shortcut).toBeDefined();
+    await shortcut!.trigger('click');
+    const manager = wrapper.findComponent({ name: 'TypeManagementDialog' });
+    expect(manager.props('initialQuery')).toBe('child');
+    expect(vm.data.manageTypes).toBe(true);
+    manager.vm.$emit('close');
+    await nextTick();
+    expect(vm.data.manageTypes).toBe(false);
+    wrapper.destroy();
+  });
+
   it('restores expanded parents and collapsed branches before rendering a returning sequence', async () => {
     const hierarchy = {
       leaf: 'branch', sibling: 'branch', branch: 'parent', parent: 'root',

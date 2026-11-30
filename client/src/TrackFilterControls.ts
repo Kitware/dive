@@ -378,10 +378,40 @@ export default class TrackFilterControls extends BaseFilterControls<Track> {
     return result;
   }
 
+  /** Apply the disposition once per logical track, preserving each camera's own labels. */
+  deleteTypesWithTracks(types: readonly string[], disposition: 'unknown' | 'delete' | 'unused'): boolean {
+    const selected = new Set(types);
+    const usage = this.typeTrackIds();
+    const ids = new Set<AnnotationId>();
+    selected.forEach((type) => usage.get(type)?.forEach((id) => ids.add(id)));
+    if (disposition === 'unused' && ids.size) return false;
+    if (disposition === 'unknown' && ids.size && selected.has('unknown')) return false;
+
+    ids.forEach((id) => {
+      if (disposition === 'delete') {
+        this.remove(id);
+        return;
+      }
+      this.getTracks(id).forEach((track) => {
+        const removed = track.confidencePairs.filter(([name]) => selected.has(name));
+        if (!removed.length) return;
+        const retained = track.confidencePairs.filter(([name]) => !selected.has(name) && name !== 'unknown');
+        const previous = track.confidencePairs.find(([name]) => name === 'unknown');
+        const confidence = removed.reduce((max, [, score]) => Math.max(max, score), previous?.[1] ?? 0);
+        track.setConfidencePairs(setPairConfidence(retained, 'unknown', confidence));
+      });
+    });
+    const deleted = new Set([...selected].filter((name) => this.deleteType(name)));
+    const checked = this.checkedTypes.value.filter((name) => !deleted.has(name));
+    if (ids.size && disposition === 'unknown' && !checked.includes('unknown')) checked.push('unknown');
+    this.checkedTypes.value = checked;
+    return deleted.size === selected.size;
+  }
+
   /** Children are promoted; optional cleanup stops at any remaining usage or child types. */
   deleteTypeWithTracks(
     type: string,
-    disposition: 'unknown' | 'delete',
+    disposition: 'unknown' | 'delete' | 'unused',
     deleteEmptyParents = false,
     deleteEmptyChildren = false,
   ): boolean {
@@ -389,29 +419,7 @@ export default class TrackFilterControls extends BaseFilterControls<Track> {
       ? ancestorsOf(this.hierarchyIndex.value, type) : [];
     const descendants = deleteEmptyChildren && this.hierarchyIndex.value
       ? [...descendantsOf(this.hierarchyIndex.value, type)].reverse() : [];
-    const ids = this.typeTrackIds().get(type) ?? new Set<AnnotationId>();
-    if (type === 'unknown' && disposition === 'unknown' && ids.size) return false;
-    ids.forEach((id) => {
-      if (disposition === 'delete') {
-        this.remove(id);
-      } else {
-        // Work on each camera's own vector so camera-specific labels survive.
-        this.getTracks(id).forEach((track) => {
-          const removed = track.confidencePairs.find(([name]) => name === type);
-          if (!removed) return;
-          const unknown = track.confidencePairs.find(([name]) => name === 'unknown');
-          const pairs = track.confidencePairs.filter(([name]) => name !== type && name !== 'unknown');
-          track.setConfidencePairs(setPairConfidence(pairs, 'unknown', Math.max(removed[1], unknown?.[1] ?? 0)));
-        });
-      }
-    });
-    const deleted = this.deleteType(type);
-    if (deleted) {
-      this.checkedTypes.value = this.checkedTypes.value.filter((name) => name !== type);
-      if (ids.size && disposition === 'unknown' && !this.checkedTypes.value.includes('unknown')) {
-        this.checkedTypes.value.push('unknown');
-      }
-    }
+    const deleted = this.deleteTypesWithTracks([type], disposition);
     if (deleted && deleteEmptyChildren) {
       const remainingUsage = this.typeTrackIds();
       descendants.forEach((descendant) => {

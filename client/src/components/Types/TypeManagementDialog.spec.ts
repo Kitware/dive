@@ -168,3 +168,47 @@ it('offers descendant cleanup only for parents, applies it, and resets it betwee
   expect(state.trackFilters.allTypes.value).toEqual([]);
   wrapper.destroy();
 });
+
+it('selects search matches without contextual parents, retaining selections across searches', () => {
+  const { state, wrapper, manager } = mountManager();
+  state.trackFilters.importTypes(['typo', 'keep']);
+  manager.query = 'child';
+  manager.selectMatches();
+  expect(manager.selectedTypes).toEqual(['child']);
+  manager.query = 'typo';
+  manager.selectMatches();
+  manager.requestDelete(manager.selectedTypes);
+  expect(manager.deleting).toEqual(['child', 'typo']);
+  manager.selected = ['parent'];
+  expect(manager.canConfirm).toBe(false);
+  manager.disposition = 'unused';
+  manager.confirmDelete();
+  expect(state.trackFilters.allTypes.value).not.toContain('typo');
+  expect(state.trackFilters.allTypes.value).toEqual(expect.arrayContaining(['keep', 'child', 'parent']));
+  expect(state.cameraStore.getTrack(0).confidencePairs).toHaveLength(2);
+  wrapper.destroy();
+});
+
+it('counts a track once and deletes it once when several selected types share it', () => {
+  const { state, wrapper, manager } = mountManager();
+  const remove = vi.spyOn(state.trackFilters, 'remove');
+  manager.requestDelete(['child', 'parent']);
+  expect(manager.deleteCount).toBe(1);
+  expect(manager.canConfirm).toBe(false);
+  manager.disposition = 'delete';
+  manager.confirmDelete();
+  expect(remove).toHaveBeenCalledTimes(1);
+  expect(state.trackFilters.allTypes.value).toEqual([]);
+  wrapper.destroy();
+});
+
+it('requires deselecting unknown before transferring a batch to it', () => {
+  const { state, wrapper, manager } = mountManager();
+  state.trackFilters.importTypes(['unknown']);
+  manager.requestDelete(['parent', 'unknown']);
+  manager.disposition = 'unknown';
+  expect(manager.canConfirm).toBe(false);
+  manager.confirmDelete();
+  expect(state.trackFilters.allTypes.value).toContain('parent');
+  wrapper.destroy();
+});

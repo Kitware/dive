@@ -50,10 +50,12 @@ While a hierarchy is active, **Prevent Cascade Types** is disabled and shows: `N
 
 ## Manage Types
 
-Open the Type List settings cog and choose **Manage Types** to see every type, including empty types and parents hidden by the list's filters. Use the arrow beside a parent to collapse or expand its branch, or use **Expand All** / **Collapse All**. Search temporarily expands matching branches and restores the collapsed state when cleared. Branch counts remain visible when collapsed.
+Choose **Delete types…** beside the type list search box, or open the settings cog and choose **Manage Types** to see every type, including empty types and parents hidden by the list's filters. Use the arrow beside a parent to collapse or expand its branch, or use **Expand All** / **Collapse All**. Search temporarily expands matching branches and restores the collapsed state when cleared. Branch counts remain visible when collapsed.
 
 * Use the pencil to rename a type, change its parent, or adjust its appearance. Clearing **Parent Type** moves the type to the top level. Children follow their parent when it moves.
 * **Direct tracks** counts tracks that explicitly carry that label. **Branch tracks** includes descendants, counting each track only once. These counts include all cameras and ignore visibility, confidence, frame, and attribute filters.
+* To remove several label definitions, check their rows and choose **Delete selected types**. **Select search results** selects the matching rows. Selections carry across searches, and the confirmation lists every selected label and its direct track count. The type list’s visibility checkboxes are independent.
+* If some selected labels are in use, you can delete just the unused labels, transfer the selected labels to `unknown`, or delete the affected tracks across all cameras. A track using several selected labels counts once. Unselected children move to their nearest remaining parent or to the top level.
 * Use the trash button to delete a type. Its children move to its parent, or to the top level if it has no parent. For types with a parent, optionally check **Delete empty parents too** to remove ancestors left without child types or directly assigned tracks. For types with children, optionally check **Delete empty children too** to remove descendant types left without child types or directly assigned tracks. Cleanup stops at the first type still in use; both options start unchecked.
 * If tracks directly carry the deleted type, choose either to transfer that label to `unknown` (keeping other labels and annotations) or to delete those entire tracks from every camera. Tracks carrying only descendant labels are kept. Cancel leaves the type and tracks unchanged.
 

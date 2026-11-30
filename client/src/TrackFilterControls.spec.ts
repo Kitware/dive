@@ -1464,6 +1464,27 @@ describe('type management deletion', () => {
     expect(markPending).toHaveBeenCalled();
   });
 
+  it('rechecks unused labels before deleting any definitions or touching tracks', () => {
+    const { filters, cameraStore } = makePairFixture([[['used', 1]]]);
+    filters.importTypes(['typo']);
+    expect(filters.deleteTypesWithTracks(['typo', 'used'], 'unused')).toBe(false);
+    expect(filters.configuredTypes.value).toContain('typo');
+    expect(cameraStore.getTrack(0).confidencePairs).toEqual([['used', 1]]);
+  });
+
+  it('transfers several types per camera and promotes children past every removed ancestor', () => {
+    const { filters, cameraStore } = makePairFixture([[['parent', 0.8], ['child', 0.9], ['keep', 0.4]]]);
+    filters.setTypeHierarchy({ parent: 'root', child: 'parent', leaf: 'child' });
+    cameraStore.addCamera('right');
+    const right = cameraStore.camMap.value.get('right')!.trackStore;
+    right.insert(new Track(0, { confidencePairs: [['child', 0.7], ['unknown', 0.95]], features }));
+    right.setEnableSorting();
+    expect(filters.deleteTypesWithTracks(['parent', 'child'], 'unknown')).toBe(true);
+    expect(cameraStore.getTrack(0).confidencePairs).toEqual([['unknown', 0.9], ['keep', 0.4]]);
+    expect(right.get(0).confidencePairs).toEqual([['unknown', 0.95]]);
+    expect(filters.typeHierarchySavePatch()).toEqual({ typeHierarchy: { leaf: 'root' } });
+  });
+
   it('counts secondary-camera labels and preserves each camera vector on transfer', () => {
     const { filters, cameraStore } = makePairFixture([[['other', 1]]]);
     cameraStore.addCamera('right');
