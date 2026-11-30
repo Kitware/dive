@@ -19,6 +19,7 @@ import {
 import TooltipBtn from '../TooltipButton.vue';
 import TypeEditor from './TypeEditor.vue';
 import TypeItem from './TypeItem.vue';
+import TypeManagementDialog from './TypeManagementDialog.vue';
 import BaseFilterControls, { AnnotationWithContext } from '../../BaseFilterControls';
 import TrackFilterControls from '../../TrackFilterControls';
 import Track from '../../track';
@@ -73,7 +74,9 @@ function typeRowLabels(
 export default defineComponent({
   name: 'FilterList',
 
-  components: { TypeEditor, TooltipBtn, TypeItem },
+  components: {
+    TypeEditor, TooltipBtn, TypeItem, TypeManagementDialog,
+  },
 
   props: {
     showEmptyTypes: {
@@ -124,6 +127,7 @@ export default defineComponent({
 
     const data = reactive({
       showPicker: false,
+      manageTypes: false,
       selectedColor: '',
       selectedType: '',
       editingType: '',
@@ -694,13 +698,27 @@ export default defineComponent({
         </v-col>
       </v-row>
     </v-container>
-    <input
-      id="search-types"
-      v-model="data.filterText"
-      type="text"
-      placeholder="Search types"
-      class="mx-2 mt-2 shrink input-box"
-    >
+    <div class="type-search d-flex align-center mx-2 mt-2">
+      <input
+        id="search-types"
+        v-model="data.filterText"
+        type="text"
+        placeholder="Search types"
+        class="flex-grow-1 input-box"
+      >
+      <v-btn
+        v-if="!group && !readOnlyMode"
+        text
+        x-small
+        class="ml-1"
+        @click="data.manageTypes = true"
+      >
+        Delete types…
+      </v-btn>
+    </div>
+    <v-dialog v-model="data.manageTypes" max-width="1000" scrollable>
+      <TypeManagementDialog v-if="data.manageTypes" :initial-query="data.filterText" @close="data.manageTypes = false" />
+    </v-dialog>
     <div
       v-if="showSharedLineageControl"
       class="shared-lineage d-flex align-center mx-2"
@@ -794,9 +812,14 @@ $row-height: 30px;
 }
 
 .type-list-root > .container,
-.type-list-root > .input-box,
+.type-list-root > .type-search,
 .type-list-root > .shared-lineage {
   flex-shrink: 0;
+}
+
+.type-search input {
+  min-width: 0;
+  width: 0;
 }
 
 .type-list-viewport {
