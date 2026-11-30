@@ -10,6 +10,7 @@ import {
   app, ipcMain, dialog, BrowserWindow,
 } from 'electron';
 import { MultiCamImportArgs } from 'dive-common/apispec';
+import type { ConvertPipelineArgs, SavePipelineCopyArgs } from 'dive-common/pipelineEditor/types';
 import {
   DesktopJobUpdate, RunPipeline, RunTraining, Settings, ExportDatasetArgs,
   ExportMulticamEverythingArgs,
@@ -29,6 +30,7 @@ import linux from './native/linux';
 import win32 from './native/windows';
 import * as common from './native/common';
 import { importModelPack, exportModelPack } from './native/modelPack';
+import * as pipelineEditor from './native/pipelineEditor';
 import beginMultiCamImport from './native/multiCamImport';
 import scanMultiCamBatch from './native/multiCollectImport';
 import scanStereoBatch from './native/stereoCollectImport';
@@ -118,6 +120,13 @@ export default function register() {
     const ret = await common.deleteTrainedPipeline(args);
     return ret;
   });
+  ipcMain.handle('pipeline-editor:load', (_, pipe: Pipe) => pipelineEditor.loadPipelineSource(settings.get(), pipe));
+  ipcMain.handle('pipeline-editor:resolve', (_, pipe: Pipe, text: string) => pipelineEditor.resolvePipelineText(settings.get(), pipe, text));
+  ipcMain.handle('pipeline-editor:save', (_, pipe: Pipe, text: string) => pipelineEditor.savePipelineSource(settings.get(), pipe, text));
+  ipcMain.handle('pipeline-editor:save-copy', (_, args: SavePipelineCopyArgs) => pipelineEditor.savePipelineCopy(settings.get(), args));
+  ipcMain.handle('pipeline-editor:convert', (_, args: ConvertPipelineArgs) => pipelineEditor.convertPipeline(settings.get(), args));
+  ipcMain.handle('pipeline-editor:restore', (_, pipe: Pipe) => pipelineEditor.restorePipelineSource(settings.get(), pipe));
+  ipcMain.handle('pipeline-editor:components', () => pipelineEditor.listPipelineComponents(settings.get()));
   ipcMain.handle('get-training-configs', async () => {
     const ret = await common.getTrainingConfigs(settings.get());
     return ret;

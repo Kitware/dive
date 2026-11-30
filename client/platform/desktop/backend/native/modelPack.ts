@@ -156,7 +156,8 @@ export async function extractModelPackTo(filename: string, destination: string):
 export async function exportModelPack(settings: Settings, model: Pipe, destination: string): Promise<void> {
   const root = await fs.realpath(path.join(settings.dataPath, PipelinesFolderName));
   const folder = await fs.realpath(path.dirname(model.pipe));
-  if (model.type !== 'trained' || path.dirname(folder) !== root) throw new Error('Select a trained model pack to export.');
+  // Any pipeline folder of the user's, whichever category its pipe is listed under.
+  if (!path.isAbsolute(model.pipe) || path.dirname(folder) !== root) throw new Error('Select a trained model pack to export.');
   const output = path.resolve(destination);
   const relativeOutput = path.relative(folder, output);
   if (!relativeOutput.startsWith(`..${path.sep}`) && !path.isAbsolute(relativeOutput)) throw new Error('Save the ZIP outside the model pack.');

@@ -32,6 +32,7 @@ import {
   FrameMetadataSourcesResponse,
 } from 'dive-common/apispec';
 import { orderedMultiCamCameraNames } from 'dive-common/multicamDisplay';
+import { userPipelineType } from 'dive-common/pipelineEditor/multiCamera';
 import { parseCameraOrderHeader } from 'dive-common/pipelineCameraOrder';
 import isFrameMetadataSourceName from 'dive-common/frameMetadata/naming';
 import {
@@ -1504,28 +1505,36 @@ async function getPipelineList(settings: Settings): Promise<Pipelines> {
       // A training run can emit both a detector and a tracker; list each one
       // separately and disambiguate them the way web does.
       const pipeNames = pipesInFolder.filter((p) => p.endsWith('.pipe')).sort();
-      pipeNames.forEach((pipeName) => {
+      await Promise.all(pipeNames.map(async (pipeName) => {
         let suffix = '';
         if (pipeName.endsWith('tracker.pipe')) {
           suffix = ' tracker';
         } else if (pipeName.endsWith('detector.pipe')) {
           suffix = ' detector';
         }
-        const pipeInfo = {
+        // A stereo or N-camera pipe (e.g. one the pipeline editor made from a
+        // single-camera pipeline) is recognised by its file name, like the
+        // shipped ones, and joins that category so it is offered for, and run
+        // on, the matching datasets. Its header says what it needs to run.
+        const type = userPipelineType(pipeName);
+        const pipeInfo: Pipe = {
           name: `${item}${suffix || (pipeNames.length > 1 ? ` ${npath.basename(pipeName, '.pipe')}` : '')}`,
-          type: 'trained',
+          type,
           pipe: npath.join(pipeFolder, pipeName),
           onnxConvertible,
+          ...(type !== 'trained'
+            ? { metadata: await extractPipeMetadata(npath.join(pipeFolder, pipeName)) }
+            : {}),
         };
-        if ('trained' in ret) {
-          ret.trained.pipes.push(pipeInfo);
+        if (type in ret) {
+          ret[type].pipes.push(pipeInfo);
         } else {
-          ret.trained = {
+          ret[type] = {
             pipes: [pipeInfo],
-            description: 'trained pipes',
+            description: type === 'trained' ? 'trained pipes' : '',
           };
         }
-      });
+      }));
     }
     return true;
   }));
@@ -1600,7 +1609,11 @@ async function getTrainingConfigs(settings: Settings): Promise<TrainingConfigs> 
  * delete a trained pipeline
  */
 async function deleteTrainedPipeline(pipeline: Pipe): Promise<void> {
-  if (pipeline.type !== 'trained') throw new Error(`${pipeline.name} is not a trained pipeline`);
+  // The user's own pipelines are listed by absolute path; a stereo or
+  // N-camera one of theirs is listed under that category instead of 'trained'.
+  const own = pipeline.type === 'trained' || (npath.isAbsolute(pipeline.pipe)
+    && userPipelineType(npath.basename(pipeline.pipe)) === pipeline.type);
+  if (!own) throw new Error(`${pipeline.name} is not a trained pipeline`);
 
   const parent = npath.parse(pipeline.pipe).dir;
   await fs.remove(parent);
