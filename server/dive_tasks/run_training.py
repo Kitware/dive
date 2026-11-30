@@ -263,17 +263,6 @@ def train_pipeline(self: Task, params: TrainingJob):
             if legacy_path.exists() and any(legacy_path.iterdir()):
                 training_results_path = legacy_path
 
-        # Current VIAME packs the whole output into one zip; older releases and
-        # SVM trainers leave a folder (category_models before the rename)
-        pack_path = output_path / "trained_model.zip"
-        if pack_path.exists():
-            training_results_path = utils.make_directory(output_path / "trained_model")
-            model_pack.extract_model_pack(pack_path, training_results_path)
-        elif len(list(training_results_path.glob("*"))) == 0:
-            legacy_path = output_path / "category_models"
-            if legacy_path.exists() and any(legacy_path.iterdir()):
-                training_results_path = legacy_path
-
         # Check that there are results in the output path
         if len(list(training_results_path.glob("*"))) == 0:
             raise RuntimeError("Training output didn't produce results, discarding...")

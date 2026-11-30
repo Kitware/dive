@@ -231,6 +231,7 @@ export default defineComponent({
     // The dialog explains how to install whichever model is missing, so it
     // opens even when nothing is installed yet.
     const handleTextQueryClick = () => {
+      if (toolsDisabled.value) return;
       openTextQueryDialog();
     };
 
