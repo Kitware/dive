@@ -240,6 +240,7 @@ export default defineComponent({
     const {
       aggregateController,
       onResize,
+      preserveViews,
       clear: mediaControllerClear,
       setAlignedFrameResolver,
       setResetZoomOverride,
@@ -411,6 +412,16 @@ export default defineComponent({
         preRegistrationSidebarMode = null;
       }
     });
+
+    // 'bottom' renders the camera panes in a different template branch than
+    // 'left'/'collapsed', so switching between them remounts every annotator
+    // on a fresh, fit-to-image map. Snapshot the views first (pre-flush, while
+    // the old maps still exist) so the remounted panes reopen where they were.
+    watch(sidebarMode, (mode, previous) => {
+      if ((mode === 'bottom') !== (previous === 'bottom')) {
+        preserveViews();
+      }
+    }, { flush: 'pre' });
 
     watch(sidebarMode, (mode) => {
       if (mode === 'left' || mode === 'bottom') {
@@ -2233,8 +2244,8 @@ export default defineComponent({
     function handleResize() {
       if (controlsRef.value) {
         controlsHeight.value = controlsRef.value.$el.clientHeight;
-        onResize();
       }
+      onResize();
     }
     const observer = new ResizeObserver(handleResize);
     /* On a reload this will watch the controls element and add on observer
@@ -2243,6 +2254,14 @@ export default defineComponent({
     watch(controlsRef, (previous) => {
       if (previous) observer.unobserve(previous.$el);
       if (controlsRef.value) observer.observe(controlsRef.value.$el);
+    });
+    // Also watch the camera-pane area itself. The bottom layout has its own
+    // panes container (and its controls live in BottomPanel, which never sets
+    // controlsRef), so without this nothing resizes the panes there.
+    const cameraPanesRef = ref<HTMLElement>();
+    watch(cameraPanesRef, (el, previous) => {
+      if (previous) observer.unobserve(previous);
+      if (el) observer.observe(el);
     });
     // Opening/closing the context sidebar shrinks or widens the camera panes,
     // but nothing else notices: the only ResizeObserver watches the controls
@@ -2260,7 +2279,7 @@ export default defineComponent({
       debouncedFetchHistogram.cancel();
       Object.values(debouncedSaves).forEach((fn) => fn.flush());
       scheduleGlobalStylePersist.flush();
-      if (controlsRef.value) observer.unobserve(controlsRef.value.$el);
+      observer.disconnect();
     });
 
     const globalHandler = {
@@ -2524,6 +2543,7 @@ export default defineComponent({
       confidenceFilters: trackFilters.confidenceFilters,
       cameraStore,
       controlsRef,
+      cameraPanesRef,
       controlsHeight,
       controlsCollapsed,
       sideBarCollapsed,
@@ -2992,7 +3012,7 @@ export default defineComponent({
           ]"
           class="d-flex flex-column grow"
         >
-          <div class="d-flex grow">
+          <div ref="cameraPanesRef" class="d-flex grow">
             <!--
               Hidden panes swap to Vuetify's d-none instead of using v-show:
               d-flex is `display: flex !important`, which defeats v-show's
@@ -3099,7 +3119,7 @@ export default defineComponent({
           style="min-height: 0; min-width: 0;"
         >
           <!-- Video/annotator area -->
-          <div class="d-flex grow" style="min-height: 0;">
+          <div ref="cameraPanesRef" class="d-flex grow" style="min-height: 0;">
             <div
               v-for="camera in multiCamList"
               :key="camera"
