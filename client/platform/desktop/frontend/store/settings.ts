@@ -9,6 +9,8 @@ const VersionKey = 'desktop.currentVersion';
 const settings = ref(null as Settings | null);
 /** True when the configured VIAME install path validates (setup script + binary). */
 const viamePathValid = ref(false);
+/** Installed VIAME version, or null when VIAME is missing or its version is unknown. */
+const viameVersion = ref(null as string | null);
 const currentVersion = window.diveDesktop.getAppVersionSync();
 const knownVersion = ref(window.localStorage.getItem(VersionKey));
 
@@ -52,7 +54,11 @@ function validateSettings(s: Settings | null): Promise<string | boolean> {
 }
 
 async function refreshViamePathValid() {
-  viamePathValid.value = (await validateSettings(settings.value)) === true;
+  const s = settings.value;
+  viamePathValid.value = (await validateSettings(s)) === true;
+  viameVersion.value = viamePathValid.value && s
+    ? await window.diveDesktop.invoke<string | null>('desktop:get-viame-version', s)
+    : null;
 }
 
 // Type Guard https://www.typescriptlang.org/docs/handbook/advanced-types.html
@@ -121,6 +127,8 @@ const initializedSettings = init();
 export {
   settings,
   viamePathValid,
+  viameVersion,
+  currentVersion,
   initializedSettings,
   upgradedVersion,
   downgradedVersion,
