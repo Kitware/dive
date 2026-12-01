@@ -31,6 +31,7 @@ import scanMultiCamBatch from './native/multiCollectImport';
 import scanStereoBatch from './native/stereoCollectImport';
 import settings from './state/settings';
 import { cancelAddon, getAddons, installAddon } from './native/addons';
+import getViameVersion from './native/viameVersion';
 import type { AddonInstallRequest } from '../addons';
 import { listen } from './server';
 import {
@@ -379,6 +380,7 @@ export default function register() {
     return job;
   });
 
+  ipcMain.handle('desktop:get-viame-version', (_, s: Settings) => getViameVersion(s.viamePath));
   ipcMain.handle('validate-settings', async (_, s: Settings) => {
     const ret = await currentPlatform.validateViamePath(s);
     return ret;

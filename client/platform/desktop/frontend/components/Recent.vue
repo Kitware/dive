@@ -29,6 +29,7 @@ import {
 } from '../store/dataset';
 import {
   upgradedVersion, downgradedVersion, acknowledgeVersion, knownVersion,
+  currentVersion, viameVersion, viamePathValid,
 } from '../store/settings';
 import { setOrGetConversionJob, cpuJobQueue, queuedCpuJobs } from '../store/jobs';
 import BrowserLink from './BrowserLink.vue';
@@ -421,6 +422,9 @@ export default defineComponent({
       upgradedVersion,
       downgradedVersion,
       knownVersion,
+      currentVersion,
+      viameVersion,
+      viamePathValid,
       checkingMedia,
       clientSettings,
       itemsPerPageOptions: [...itemsPerPageOptions, 1000, -1],
@@ -543,9 +547,15 @@ export default defineComponent({
             md="6"
             sm="6"
           >
-            <h1 class="text-h3 mb-4 font-weight-light">
+            <h1 class="text-h3 mb-1 font-weight-light">
               DIVE Annotation Tool
             </h1>
+            <div class="text-body-2 grey--text mb-4">
+              <span>DIVE v{{ currentVersion }}</span>
+              <span v-if="viamePathValid">
+                &middot; VIAME {{ viameVersion ? `v${viameVersion}` : '(version unknown)' }}
+              </span>
+            </div>
             <h3>Useful Links</h3>
             <div>
               <BrowserLink

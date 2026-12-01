@@ -41,8 +41,11 @@ export default defineComponent({
       smi.value = await nvidiaSmi();
     });
 
+    // save() gets the validation result from updateSettings, so skip re-validating here.
+    let saving = false;
     watch([settings], async () => {
       localSettings.value = cloneDeep(settings.value);
+      if (saving) return;
       settingsAreValid.value = await validateSettings(localSettings.value);
     });
 
@@ -62,8 +65,12 @@ export default defineComponent({
     async function save() {
       if (localSettings.value !== null) {
         settingsAreValid.value = false;
-        settingsAreValid.value = await validateSettings(localSettings.value);
-        updateSettings(localSettings.value);
+        saving = true;
+        try {
+          settingsAreValid.value = await updateSettings(localSettings.value);
+        } finally {
+          saving = false;
+        }
       }
     }
 
