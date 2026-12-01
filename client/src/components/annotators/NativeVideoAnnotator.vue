@@ -530,22 +530,4 @@ export default defineComponent({
 
 <style lang="scss" scoped>
 @import "./annotator.scss";
-
-.native-video-annotator {
-  // Indicator that this is using native playback
-  &::after {
-    content: "Native";
-    position: absolute;
-    top: 4px;
-    right: 4px;
-    background: rgba(0, 0, 0, 0.6);
-    color: #4caf50;
-    padding: 2px 6px;
-    border-radius: 3px;
-    font-size: 10px;
-    font-weight: bold;
-    z-index: 100;
-    pointer-events: none;
-  }
-}
 </style>

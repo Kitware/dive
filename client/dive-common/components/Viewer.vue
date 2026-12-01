@@ -261,6 +261,8 @@ export default defineComponent({
     const saveInProgress = ref(false);
     const videoUrl: Ref<Record<string, string>> = ref({});
     const nativeVideoPath: Ref<Record<string, string>> = ref({});
+    // Desktop datasets imported with native playback decode frames on demand.
+    const usesNativePlayback = computed(() => Object.keys(nativeVideoPath.value).length > 0);
     const stitchedSideByCamera: Ref<Record<string, StitchedSide>> = ref({});
     const {
       loadDetections, loadConfig, saveConfig, getTiles, getTileURL, getTileHistogram,
@@ -2589,6 +2591,7 @@ export default defineComponent({
       trackFilters,
       videoUrl,
       nativeVideoPath,
+      usesNativePlayback,
       visibleModes,
       frameRate: time.frameRate,
       originalFps: time.originalFps,
@@ -2747,6 +2750,38 @@ export default defineComponent({
             <template v-if="annotationSourceReturnable">
               Click the close icon to return to the dataset's current annotations.
             </template>
+          </span>
+        </v-tooltip>
+        <v-tooltip
+          v-if="usesNativePlayback"
+          bottom
+          max-width="360"
+        >
+          <template #activator="{ on }">
+            <v-chip
+              class="ml-2 native-playback-chip"
+              small
+              outlined
+              color="success"
+              v-on="on"
+            >
+              <v-icon
+                small
+                left
+              >
+                mdi-filmstrip
+              </v-icon>
+              Native playback
+            </v-chip>
+          </template>
+          <span>
+            This video wasn't transcoded. Frames are decoded on demand from the
+            original file, so it was available right away and uses no extra disk space.
+            Playback is limited: it's best for stepping through frames, and continuous
+            playback may stutter or run slower than real time on large or
+            high-resolution videos. Jumping to a new spot can take a moment,
+            there is no audio, and the playback speed setting has no effect.
+            The original video file must stay where it was imported from.
           </span>
         </v-tooltip>
         <div
