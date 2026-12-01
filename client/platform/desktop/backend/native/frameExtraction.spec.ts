@@ -1,7 +1,7 @@
 import { EventEmitter } from 'events';
 import { spawn } from 'child_process';
 import {
-  clearCache, extractFrame, FrameNotFoundError, setCacheBudget,
+  clearCache, extractFrame, FrameNotFoundError, isCanceled, setCacheBudget,
 } from './frameExtraction';
 
 vi.mock('./utils', () => ({ getBinaryPath: (path: string) => path, spawnResult: vi.fn() }));
@@ -140,8 +140,13 @@ it('limits how many ffmpeg processes run at once', async () => {
   const frames = Array.from({ length: 10 }, (_, i) => extractFrame('clip.mp4', i * 1000, 30));
   await new Promise((resolve) => { setTimeout(resolve, 0); });
   expect(spawn).toHaveBeenCalledTimes(4);
-  // Finishing processes lets queued ones start until all have run.
-  for (let i = 0; i < 10; i += 1) {
+  // Finishing processes lets queued ones start, newest request first.
+  // Frames 0-3000 started; 4000-9000 are waiting, so 9000 (300s) goes next.
+  children[0].stdout.emit('data', fakeJpeg('x'));
+  children[0].emit('close', 0);
+  await new Promise((resolve) => { setTimeout(resolve, 0); });
+  expect(argOf(spawnArgs(4), '-ss')).toBe('300.000000');
+  for (let i = 1; i < 10; i += 1) {
     children[i].stdout.emit('data', fakeJpeg('x'));
     children[i].emit('close', 0);
     // eslint-disable-next-line no-await-in-loop
@@ -207,5 +212,69 @@ describe('frame cache', () => {
     expect(spawn).toHaveBeenCalledTimes(2);
     await extractFrame('a.mp4', 0, 30);
     expect(spawn).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('abandoned requests', () => {
+  let children: FakeChild[] = [];
+  const tick = () => new Promise((resolve) => { setTimeout(resolve, 0); });
+
+  // Processes left running would hold extraction slots in the next test.
+  afterEach(async () => {
+    children.forEach((child) => child.emit('close', 0));
+    children = [];
+    await tick();
+  });
+
+  function manualFfmpeg() {
+    vi.mocked(spawn).mockImplementation((() => {
+      const child = makeChild();
+      child.kill = vi.fn(() => { setTimeout(() => child.emit('close', null), 0); });
+      children.push(child);
+      return child;
+    }) as unknown as typeof spawn);
+    return children;
+  }
+
+  it('rejects only the aborted caller; others waiting on the frame still get it', async () => {
+    const children = manualFfmpeg();
+    const aborted = new AbortController();
+    const first = extractFrame('clip.mp4', 0, 30, aborted.signal);
+    const second = extractFrame('clip.mp4', 0, 30);
+    aborted.abort();
+    await expect(first).rejects.toSatisfy(isCanceled);
+    children[0].stdout.emit('data', fakeJpeg('frame0'));
+    expect(labelOf(await second)).toBe('frame0');
+  });
+
+  it('skips a queued batch whose requests were all abandoned', async () => {
+    const children = manualFfmpeg();
+    // Fill every slot, then queue one more and abandon it.
+    const running = [0, 1, 2, 3].map((i) => extractFrame('clip.mp4', i * 1000, 30));
+    const aborted = new AbortController();
+    const stale = extractFrame('clip.mp4', 9000, 30, aborted.signal);
+    aborted.abort();
+    await expect(stale).rejects.toSatisfy(isCanceled);
+    children[0].stdout.emit('data', fakeJpeg('x'));
+    children[0].emit('close', 0);
+    await running[0];
+    await tick();
+    expect(spawn).toHaveBeenCalledTimes(4);
+  });
+
+  it('stops a running batch nobody waits on when newer work needs the slot', async () => {
+    const children = manualFfmpeg();
+    const controllers = [0, 1, 2, 3].map(() => new AbortController());
+    const stale = controllers.map((c, i) => extractFrame('clip.mp4', i * 1000, 30, c.signal));
+    controllers.forEach((c) => c.abort());
+    await Promise.allSettled(stale);
+    // Nothing is waiting for a slot yet, so the abandoned batches keep running.
+    children.forEach((child) => expect(child.kill).not.toHaveBeenCalled());
+    const wanted = extractFrame('clip.mp4', 9000, 30);
+    children.forEach((child) => expect(child.kill).toHaveBeenCalled());
+    await tick();
+    expect(argOf(spawnArgs(4), '-ss')).toBe('300.000000');
+    children[4].stdout.emit('data', fakeJpeg('wanted'));
+    expect(labelOf(await wanted)).toBe('wanted');
   });
 });

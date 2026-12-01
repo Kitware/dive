@@ -97,8 +97,22 @@ export default defineComponent({
     // Frame loading
     const frameCache = new Map<number, HTMLImageElement>();
     // Loads already requested (seek or prefetch) are shared, not re-requested.
-    const pendingFrames = new Map<number, Promise<HTMLImageElement>>();
+    interface PendingLoad {
+      promise: Promise<HTMLImageElement>;
+      cancel(): void;
+    }
+    const pendingFrames = new Map<number, PendingLoad>();
+
+    /** A load abandoned because a newer seek made it irrelevant. */
+    class FrameLoadCanceled extends Error {}
+
     const MAX_CACHE_SIZE = 50;
+    // While playing, request this many frames ahead. The backend decodes in
+    // batches and a new batch costs ~200ms to start, so looking well ahead
+    // starts the next batch before playback reaches it.
+    const PLAYBACK_LOOKAHEAD = 12;
+    // While paused, frames on each side of the current one to keep ready.
+    const PREFETCH_RANGE = 3;
 
     // API base URL (fetched from IPC)
     let baseApiUrl = '';
@@ -158,9 +172,10 @@ export default defineComponent({
       }
       const pending = pendingFrames.get(frameNumber);
       if (pending) {
-        return pending;
+        return pending.promise;
       }
 
+      let canceled = false;
       const img = new Image();
       img.crossOrigin = 'anonymous';
       img.src = getFrameUrl(frameNumber);
@@ -178,12 +193,33 @@ export default defineComponent({
         frameCache.set(frameNumber, img);
         return img;
       }, () => {
+        if (canceled) throw new FrameLoadCanceled(`Canceled frame ${frameNumber}`);
         throw new Error(`Failed to load frame ${frameNumber}`);
       }).finally(() => {
-        pendingFrames.delete(frameNumber);
+        if (pendingFrames.get(frameNumber)?.promise === request) {
+          pendingFrames.delete(frameNumber);
+        }
       });
-      pendingFrames.set(frameNumber, request);
+      pendingFrames.set(frameNumber, {
+        promise: request,
+        cancel: () => {
+          canceled = true;
+          // Clearing src aborts the HTTP request, freeing one of the browser's
+          // few connections to the backend for frames that still matter.
+          img.src = '';
+          pendingFrames.delete(frameNumber);
+        },
+      });
       return request;
+    }
+
+    /** Abandon loads outside the window around `frame` (e.g. positions scrubbed past). */
+    function cancelLoadsAwayFrom(frame: number) {
+      Array.from(pendingFrames.entries()).forEach(([pendingFrame, { cancel }]) => {
+        if (pendingFrame < frame - PREFETCH_RANGE || pendingFrame > frame + PLAYBACK_LOOKAHEAD) {
+          cancel();
+        }
+      });
     }
 
     /**
@@ -212,21 +248,17 @@ export default defineComponent({
       try {
         return await frameRenderer.render(frameNumber) ? 'drawn' : 'stale';
       } catch (err) {
+        if (err instanceof FrameLoadCanceled) return 'stale';
         console.error(`Failed to render frame ${frameNumber}:`, err);
         return 'failed';
       }
     }
 
-    // While playing, request this many frames ahead. The backend decodes in
-    // batches and a new batch costs ~200ms to start, so looking well ahead
-    // starts the next batch before playback reaches it.
-    const PLAYBACK_LOOKAHEAD = 12;
-
     /**
      * Prefetch frames around the current frame for smoother navigation,
      * or ahead of it during playback.
      */
-    function prefetchFrames(centerFrame: number, range: number = 3) {
+    function prefetchFrames(centerFrame: number, range: number = PREFETCH_RANGE) {
       const first = isPlaying.value ? 1 : -range;
       const last = isPlaying.value ? PLAYBACK_LOOKAHEAD : range;
       for (let i = first; i <= last; i += 1) {
@@ -247,6 +279,7 @@ export default defineComponent({
         return 'failed';
       }
 
+      cancelLoadsAwayFrom(requestedFrame);
       // Keep the annotations and displayed image on the same frame while loading.
       const result = await renderFrame(requestedFrame);
       if (result !== 'drawn') return result;
@@ -408,7 +441,7 @@ export default defineComponent({
       pause();
       frameRenderer.dispose();
       frameCache.clear();
-      pendingFrames.clear();
+      Array.from(pendingFrames.values()).forEach(({ cancel }) => cancel());
     });
 
     return {

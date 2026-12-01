@@ -111,25 +111,6 @@ function cacheFrame(batch: CachedBatch, key: string, data: Buffer) {
 /** Raised when ffmpeg succeeds but the timestamp is past the last decodable frame. */
 class FrameNotFoundError extends Error {}
 
-// Each batch is a separate ffmpeg process; cap how many run at once so a
-// burst of seeks/prefetches cannot saturate the CPU.
-const MAX_CONCURRENT_EXTRACTIONS = 4;
-let activeExtractions = 0;
-const extractionQueue: (() => void)[] = [];
-
-async function withExtractionSlot<T>(task: () => Promise<T>): Promise<T> {
-  if (activeExtractions >= MAX_CONCURRENT_EXTRACTIONS) {
-    await new Promise<void>((resolve) => { extractionQueue.push(resolve); });
-  }
-  activeExtractions += 1;
-  try {
-    return await task();
-  } finally {
-    activeExtractions -= 1;
-    extractionQueue.shift()?.();
-  }
-}
-
 /**
  * Starting ffmpeg and opening the file costs far more than decoding a frame
  * (~150ms vs a few ms at 1080p), so a cache miss decodes this many consecutive
@@ -137,13 +118,24 @@ async function withExtractionSlot<T>(task: () => Promise<T>): Promise<T> {
  */
 const BATCH_SIZE = 48;
 
+/** Name of the error a caller gets after aborting its request. */
+const CANCELED = 'FrameRequestCanceled';
+
+function canceledError() {
+  const err = new Error('Frame request canceled');
+  err.name = CANCELED;
+  return err;
+}
+
 interface PendingFrame {
   promise: Promise<Buffer>;
   resolve: (data: Buffer) => void;
   reject: (err: Error) => void;
+  /** Callers still waiting for this frame (aborted requests are subtracted). */
+  waiters: number;
 }
 
-// Frames a running batch will produce; requests for them wait on the batch.
+// Frames a queued or running batch will produce; requests for them wait on it.
 const pendingFrames: Map<string, PendingFrame> = new Map();
 
 function frameKey(videoPath: string, timestamp: number) {
@@ -156,7 +148,49 @@ function createPendingFrame(): PendingFrame {
   const promise = new Promise<Buffer>((res, rej) => { resolve = res; reject = rej; });
   // Batches decode frames nobody may ask for; don't let their rejection go unhandled.
   promise.catch(() => undefined);
-  return { promise, resolve, reject };
+  return {
+    promise, resolve, reject, waiters: 0,
+  };
+}
+
+interface DecodeBatch {
+  keys: string[];
+  start: () => void;
+  stop: () => void;
+  /** Reject every frame not produced yet. */
+  settle: (err: Error) => void;
+}
+
+// Each batch is a separate ffmpeg process; cap how many run at once so a
+// burst of seeks/prefetches cannot saturate the CPU.
+const MAX_CONCURRENT_EXTRACTIONS = 4;
+const queuedBatches: DecodeBatch[] = [];
+const runningBatches: Set<DecodeBatch> = new Set();
+
+function hasWaiters(batch: DecodeBatch) {
+  return batch.keys.some((key) => (pendingFrames.get(key)?.waiters ?? 0) > 0);
+}
+
+/**
+ * Start queued batches, newest first: when scrubbing, the viewer only shows
+ * the latest position, so it shouldn't wait behind positions passed on the
+ * way. Batches whose requests were all abandoned are skipped, and running
+ * ones nobody waits on are stopped while newer work is waiting for a slot.
+ */
+function schedule() {
+  if (runningBatches.size >= MAX_CONCURRENT_EXTRACTIONS && queuedBatches.some(hasWaiters)) {
+    runningBatches.forEach((batch) => {
+      if (!hasWaiters(batch)) batch.stop();
+    });
+  }
+  while (runningBatches.size < MAX_CONCURRENT_EXTRACTIONS && queuedBatches.length) {
+    const next = queuedBatches.pop() as DecodeBatch;
+    if (hasWaiters(next)) {
+      next.start();
+    } else {
+      next.settle(canceledError());
+    }
+  }
 }
 
 /**
@@ -220,20 +254,20 @@ function createJpegSplitter(onImage: (image: Buffer) => void) {
 }
 
 /**
- * Decode `count` consecutive frames starting at `startFrame` in one ffmpeg run.
- * Every frame is cached as it arrives and handed to anyone waiting on it.
+ * Queue `count` consecutive frames starting at `startFrame` for decoding in
+ * one ffmpeg run. Every frame is cached as it arrives and handed to anyone
+ * waiting on it.
  */
-function runFrameBatch(
+function queueFrameBatch(
   videoPath: string,
   startFrame: number,
   count: number,
   fps: number,
-): Promise<void> {
-  const batch: CachedBatch = { videoPath, keys: [] };
+) {
+  const cacheEntry: CachedBatch = { videoPath, keys: [] };
   const timestamps = Array.from({ length: count }, (_, k) => (startFrame + k) / fps);
-  timestamps.forEach((timestamp) => {
-    pendingFrames.set(frameKey(videoPath, timestamp), createPendingFrame());
-  });
+  const keys = timestamps.map((timestamp) => frameKey(videoPath, timestamp));
+  keys.forEach((key) => pendingFrames.set(key, createPendingFrame()));
 
   // -ss BEFORE -i seeks to the nearest keyframe and then decodes forward to the
   // exact timestamp (ffmpeg's default accurate_seek), so it stays frame-accurate
@@ -253,64 +287,96 @@ function runFrameBatch(
   ];
 
   let produced = 0;
-  const settle = (err: Error) => {
-    timestamps.slice(produced).forEach((timestamp) => {
-      const key = frameKey(videoPath, timestamp);
-      pendingFrames.get(key)?.reject(err);
-      pendingFrames.delete(key);
-    });
-  };
+  let stopProcess: () => void = () => undefined;
 
-  return withExtractionSlot(() => new Promise<void>((resolve) => {
-    const ffmpeg = spawn(ffmpegPath, args);
-    let failed: Error | null = null;
-    let finished = false;
-    const finish = (err: Error) => {
-      if (finished) return;
-      finished = true;
-      settle(err);
-      resolve();
-    };
-    const split = createJpegSplitter((image) => {
-      if (produced >= count) return;
-      const timestamp = timestamps[produced];
-      produced += 1;
-      const key = frameKey(videoPath, timestamp);
-      cacheFrame(batch, key, image);
-      pendingFrames.get(key)?.resolve(image);
-      pendingFrames.delete(key);
-    });
-
-    ffmpeg.stdout.on('data', (chunk: Buffer) => {
-      if (failed) return;
-      try {
-        split(chunk);
-      } catch (err) {
-        failed = err as Error;
+  const batch: DecodeBatch = {
+    keys,
+    settle(err: Error) {
+      keys.slice(produced).forEach((key) => {
+        pendingFrames.get(key)?.reject(err);
+        pendingFrames.delete(key);
+      });
+    },
+    stop() {
+      stopProcess();
+    },
+    start() {
+      runningBatches.add(batch);
+      const ffmpeg = spawn(ffmpegPath, args);
+      let failed: Error | null = null;
+      let finished = false;
+      stopProcess = () => {
+        if (!failed) failed = canceledError();
         ffmpeg.kill();
-      }
-    });
+      };
+      const finish = (err: Error) => {
+        if (finished) return;
+        finished = true;
+        runningBatches.delete(batch);
+        batch.settle(err);
+        schedule();
+      };
+      const split = createJpegSplitter((image) => {
+        if (produced >= count) return;
+        const key = keys[produced];
+        produced += 1;
+        cacheFrame(cacheEntry, key, image);
+        pendingFrames.get(key)?.resolve(image);
+        pendingFrames.delete(key);
+      });
 
-    ffmpeg.stderr.on('data', () => {
-      // Ignore stderr output (progress info)
-    });
+      ffmpeg.stdout.on('data', (chunk: Buffer) => {
+        if (failed) return;
+        try {
+          split(chunk);
+        } catch (err) {
+          failed = err as Error;
+          ffmpeg.kill();
+        }
+      });
 
-    ffmpeg.on('close', (code) => {
-      if (failed) {
-        finish(failed);
-      } else if (code === 0) {
-        // ffmpeg stops early, without error, when it runs past the last frame.
-        finish(new FrameNotFoundError(`No frame at ${timestamps[produced]?.toFixed(6)}s in ${videoPath}`));
-      } else {
-        finish(new Error(`FFmpeg exited with code ${code}`));
-      }
-    });
+      ffmpeg.stderr.on('data', () => {
+        // Ignore stderr output (progress info)
+      });
 
-    // e.g. the binary is missing; 'close' is not guaranteed to follow.
-    ffmpeg.on('error', (err) => {
-      finish(err);
+      ffmpeg.on('close', (code) => {
+        if (failed) {
+          finish(failed);
+        } else if (code === 0) {
+          // ffmpeg stops early, without error, when it runs past the last frame.
+          finish(new FrameNotFoundError(`No frame at ${timestamps[produced]?.toFixed(6)}s in ${videoPath}`));
+        } else {
+          finish(new Error(`FFmpeg exited with code ${code}`));
+        }
+      });
+
+      // e.g. the binary is missing; 'close' is not guaranteed to follow.
+      ffmpeg.on('error', (err) => {
+        finish(err);
+      });
+    },
+  };
+  queuedBatches.push(batch);
+}
+
+/** Wait for a pending frame, counting this caller as a waiter until it aborts. */
+function waitForFrame(pending: PendingFrame, signal?: AbortSignal): Promise<Buffer> {
+  if (signal?.aborted) return Promise.reject(canceledError());
+  // eslint-disable-next-line no-param-reassign
+  pending.waiters += 1;
+  if (!signal) return pending.promise;
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      // eslint-disable-next-line no-param-reassign
+      pending.waiters -= 1;
+      reject(canceledError());
+      schedule();
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+    pending.promise.then(resolve, reject).finally(() => {
+      signal.removeEventListener('abort', onAbort);
     });
-  }));
+  });
 }
 
 /**
@@ -321,6 +387,7 @@ async function extractFrame(
   videoPath: string,
   frameNumber: number,
   fps: number,
+  signal?: AbortSignal,
 ): Promise<Buffer> {
   // Keyed by time, not frame number: a file can be opened in datasets with
   // different annotation rates.
@@ -332,18 +399,24 @@ async function extractFrame(
     return cached.data;
   }
 
-  const pending = pendingFrames.get(key);
-  if (pending) return pending.promise;
-
-  // Decode forward from here, stopping before frames already cached or on the way.
-  let count = 1;
-  while (count < BATCH_SIZE) {
-    const next = frameKey(videoPath, (frameNumber + count) / fps);
-    if (cachedFrames.has(next) || pendingFrames.has(next)) break;
-    count += 1;
+  if (!pendingFrames.has(key)) {
+    // Decode forward from here, stopping before frames already cached or on the way.
+    let count = 1;
+    while (count < BATCH_SIZE) {
+      const next = frameKey(videoPath, (frameNumber + count) / fps);
+      if (cachedFrames.has(next) || pendingFrames.has(next)) break;
+      count += 1;
+    }
+    queueFrameBatch(videoPath, frameNumber, count, fps);
   }
-  runFrameBatch(videoPath, frameNumber, count, fps);
-  return pendingFrames.get(key)!.promise;
+  // Count this caller before scheduling, so its batch isn't skipped as abandoned.
+  const frame = waitForFrame(pendingFrames.get(key) as PendingFrame, signal);
+  schedule();
+  return frame;
+}
+
+function isCanceled(err: unknown) {
+  return err instanceof Error && err.name === CANCELED;
 }
 
 /**
@@ -362,6 +435,7 @@ function setCacheBudget(bytes = DEFAULT_CACHE_BYTES) {
 
 export {
   FrameNotFoundError,
+  isCanceled,
   setCacheBudget,
   extractFrame,
   getVideoInfo,
