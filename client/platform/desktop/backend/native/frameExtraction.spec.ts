@@ -1,6 +1,8 @@
 import { EventEmitter } from 'events';
 import { spawn } from 'child_process';
-import { clearCache, extractFrame, FrameNotFoundError } from './frameExtraction';
+import {
+  clearCache, extractFrame, FrameNotFoundError, setCacheBudget,
+} from './frameExtraction';
 
 vi.mock('./utils', () => ({ getBinaryPath: (path: string) => path, spawnResult: vi.fn() }));
 vi.mock('child_process', () => ({ spawn: vi.fn() }));
@@ -68,6 +70,7 @@ function spawnArgs(call = 0) {
 
 beforeEach(() => {
   clearCache();
+  setCacheBudget();
   vi.mocked(spawn).mockReset();
   mockFfmpeg();
 });
@@ -167,4 +170,42 @@ it('rejects every waiting frame when ffmpeg fails', async () => {
   }) as unknown as typeof spawn);
   await expect(extractFrame('clip.mp4', 0, 30)).rejects.toThrow('FFmpeg exited with code 1');
   await expect(extractFrame('clip.mp4', 3, 30)).rejects.toThrow('FFmpeg exited with code 1');
+});
+
+describe('frame cache', () => {
+  // Each mocked batch below holds two images of this size.
+  const imageBytes = fakeJpeg('0.000000#0').length;
+
+  it('drops the least recently used batch, across videos, when over budget', async () => {
+    mockFfmpeg({ available: 2 });
+    setCacheBudget(5 * imageBytes);
+    await extractFrame('a.mp4', 0, 30); // batch A
+    await extractFrame('b.mp4', 0, 30); // batch B
+    await extractFrame('a.mp4', 0, 30); // touch A, so B is now least recent
+    await extractFrame('c.mp4', 0, 30); // batch C: over budget, B is dropped
+    expect(spawn).toHaveBeenCalledTimes(3);
+    await extractFrame('a.mp4', 1, 30);
+    await extractFrame('c.mp4', 1, 30);
+    expect(spawn).toHaveBeenCalledTimes(3);
+    await extractFrame('b.mp4', 1, 30);
+    expect(spawn).toHaveBeenCalledTimes(4);
+  });
+
+  it('keeps the batch being decoded even if it alone is over budget', async () => {
+    setCacheBudget(1);
+    const frames = await Promise.all([0, 1, 47].map((f) => extractFrame('a.mp4', f, 30)));
+    expect(frames.map(labelOf)).toEqual(['0.000000#0', '0.000000#1', '0.000000#47']);
+    await extractFrame('a.mp4', 5, 30);
+    expect(spawn).toHaveBeenCalledTimes(1);
+  });
+
+  it('clears one video without touching others', async () => {
+    await extractFrame('a.mp4', 0, 30);
+    await extractFrame('b.mp4', 0, 30);
+    clearCache('a.mp4');
+    await extractFrame('b.mp4', 0, 30);
+    expect(spawn).toHaveBeenCalledTimes(2);
+    await extractFrame('a.mp4', 0, 30);
+    expect(spawn).toHaveBeenCalledTimes(3);
+  });
 });

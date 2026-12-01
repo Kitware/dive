@@ -9,21 +9,24 @@ import { getBinaryPath, spawnResult } from './utils';
 const ffmpegPath = getBinaryPath('ffmpeg-ffprobe-static/ffmpeg');
 const ffprobePath = getBinaryPath('ffmpeg-ffprobe-static/ffprobe');
 
-// LRU cache for extracted frames
-interface CachedFrame {
-  data: Buffer;
-  timestamp: number;
+/**
+ * Decoded frames are cached by decode batch, shared across all videos, within
+ * one memory budget. When it is exceeded, the least recently used batches are
+ * dropped whole, so frames from videos no longer being viewed age out as
+ * other frames are decoded.
+ */
+interface CachedBatch {
+  videoPath: string;
+  keys: string[];
 }
 
-interface FrameCache {
-  frames: Map<number, CachedFrame>;
-  maxSize: number;
-}
-
-const frameCaches: Map<string, FrameCache> = new Map();
-// Max frames per video: room for a few decode batches (~320KB each at 1080p).
-const MAX_CACHE_SIZE = 150;
-const CACHE_EXPIRY_MS = 5 * 60 * 1000; // 5 minutes
+// ~800 frames of 1080p JPEG at the quality used below.
+const DEFAULT_CACHE_BYTES = 256 * 1024 * 1024;
+let cacheBudgetBytes = DEFAULT_CACHE_BYTES;
+const cachedFrames: Map<string, { data: Buffer; batch: CachedBatch }> = new Map();
+// A Set iterates in insertion order; re-inserting a batch marks it most recent.
+const cachedBatches: Set<CachedBatch> = new Set();
+let cachedBytes = 0;
 
 interface VideoInfo {
   fps: number;
@@ -77,43 +80,31 @@ async function getVideoInfo(videoPath: string): Promise<VideoInfo> {
   };
 }
 
-/**
- * Get or create a frame cache for a video
- */
-function getFrameCache(videoPath: string): FrameCache {
-  let cache = frameCaches.get(videoPath);
-  if (!cache) {
-    cache = {
-      frames: new Map(),
-      maxSize: MAX_CACHE_SIZE,
-    };
-    frameCaches.set(videoPath, cache);
-  }
-  return cache;
+function touchBatch(batch: CachedBatch) {
+  cachedBatches.delete(batch);
+  cachedBatches.add(batch);
 }
 
-/**
- * Evict old entries from the cache
- */
-function evictOldEntries(cache: FrameCache) {
-  const now = Date.now();
-  const entries = Array.from(cache.frames.entries());
-
-  // Remove expired entries
-  entries.forEach(([frame, cached]) => {
-    if (now - cached.timestamp > CACHE_EXPIRY_MS) {
-      cache.frames.delete(frame);
-    }
+function dropBatch(batch: CachedBatch) {
+  // Emptying keys lets a batch that is still decoding start over cleanly.
+  batch.keys.splice(0).forEach((key) => {
+    cachedBytes -= cachedFrames.get(key)?.data.length ?? 0;
+    cachedFrames.delete(key);
   });
+  cachedBatches.delete(batch);
+}
 
-  // If still over capacity, remove oldest entries
-  if (cache.frames.size > cache.maxSize) {
-    const sortedEntries = entries
-      .filter(([frame]) => cache.frames.has(frame))
-      .sort((a, b) => a[1].timestamp - b[1].timestamp);
-
-    const toRemove = sortedEntries.slice(0, cache.frames.size - cache.maxSize);
-    toRemove.forEach(([frame]) => cache.frames.delete(frame));
+function cacheFrame(batch: CachedBatch, key: string, data: Buffer) {
+  if (cachedFrames.has(key)) return;
+  cachedFrames.set(key, { data, batch });
+  batch.keys.push(key);
+  cachedBytes += data.length;
+  touchBatch(batch);
+  // Evict least recently used batches, never the one being filled.
+  // eslint-disable-next-line no-restricted-syntax
+  for (const oldest of cachedBatches) {
+    if (cachedBytes <= cacheBudgetBytes) break;
+    if (oldest !== batch) dropBatch(oldest);
   }
 }
 
@@ -237,8 +228,8 @@ function runFrameBatch(
   startFrame: number,
   count: number,
   fps: number,
-  cache: FrameCache,
 ): Promise<void> {
+  const batch: CachedBatch = { videoPath, keys: [] };
   const timestamps = Array.from({ length: count }, (_, k) => (startFrame + k) / fps);
   timestamps.forEach((timestamp) => {
     pendingFrames.set(frameKey(videoPath, timestamp), createPendingFrame());
@@ -277,7 +268,6 @@ function runFrameBatch(
     const finish = (err: Error) => {
       if (finished) return;
       finished = true;
-      evictOldEntries(cache);
       settle(err);
       resolve();
     };
@@ -285,8 +275,8 @@ function runFrameBatch(
       if (produced >= count) return;
       const timestamp = timestamps[produced];
       produced += 1;
-      cache.frames.set(timestamp, { data: image, timestamp: Date.now() });
       const key = frameKey(videoPath, timestamp);
+      cacheFrame(batch, key, image);
       pendingFrames.get(key)?.resolve(image);
       pendingFrames.delete(key);
     });
@@ -332,102 +322,49 @@ async function extractFrame(
   frameNumber: number,
   fps: number,
 ): Promise<Buffer> {
-  const cache = getFrameCache(videoPath);
-
-  // Check cache first
-  // A file can be opened in datasets with different annotation rates.
+  // Keyed by time, not frame number: a file can be opened in datasets with
+  // different annotation rates.
   const timestamp = frameNumber / fps;
-  const cached = cache.frames.get(timestamp);
+  const key = frameKey(videoPath, timestamp);
+  const cached = cachedFrames.get(key);
   if (cached) {
-    cached.timestamp = Date.now(); // Update access time
+    touchBatch(cached.batch);
     return cached.data;
   }
 
-  const pending = pendingFrames.get(frameKey(videoPath, timestamp));
+  const pending = pendingFrames.get(key);
   if (pending) return pending.promise;
 
   // Decode forward from here, stopping before frames already cached or on the way.
   let count = 1;
   while (count < BATCH_SIZE) {
-    const next = (frameNumber + count) / fps;
-    if (cache.frames.has(next) || pendingFrames.has(frameKey(videoPath, next))) break;
+    const next = frameKey(videoPath, (frameNumber + count) / fps);
+    if (cachedFrames.has(next) || pendingFrames.has(next)) break;
     count += 1;
   }
-  runFrameBatch(videoPath, frameNumber, count, fps, cache);
-  return pendingFrames.get(frameKey(videoPath, timestamp))!.promise;
+  runFrameBatch(videoPath, frameNumber, count, fps);
+  return pendingFrames.get(key)!.promise;
 }
 
 /**
- * Process frames in batches with limited concurrency
- */
-async function processBatches(
-  batches: number[][],
-  videoPath: string,
-  fps: number,
-): Promise<void> {
-  if (batches.length === 0) return;
-  const [batch, ...remaining] = batches;
-  await Promise.all(batch.map((frame) => extractFrame(videoPath, frame, fps).catch(() => null)));
-  await processBatches(remaining, videoPath, fps);
-}
-
-/**
- * Pre-extract multiple frames around a given frame (for smoother playback)
- */
-async function prefetchFrames(
-  videoPath: string,
-  centerFrame: number,
-  fps: number,
-  range: number = 5,
-): Promise<void> {
-  const cache = getFrameCache(videoPath);
-  const framesToFetch: number[] = [];
-
-  // Determine which frames to prefetch (not already cached)
-  for (let i = -range; i <= range; i += 1) {
-    const frame = centerFrame + i;
-    if (frame >= 0 && !cache.frames.has(frame / fps)) {
-      framesToFetch.push(frame);
-    }
-  }
-
-  // Fetch in parallel (limited concurrency)
-  const concurrency = 3;
-  const batches: number[][] = [];
-  for (let i = 0; i < framesToFetch.length; i += concurrency) {
-    batches.push(framesToFetch.slice(i, i + concurrency));
-  }
-  await processBatches(batches, videoPath, fps);
-}
-
-/**
- * Clear the frame cache for a specific video
+ * Drop cached frames for one video, or for all videos.
  */
 function clearCache(videoPath?: string) {
-  if (videoPath) {
-    frameCaches.delete(videoPath);
-  } else {
-    frameCaches.clear();
-  }
+  Array.from(cachedBatches)
+    .filter((batch) => videoPath === undefined || batch.videoPath === videoPath)
+    .forEach(dropBatch);
 }
 
-/**
- * Get cache statistics
- */
-function getCacheStats(videoPath: string): { cachedFrames: number; maxSize: number } {
-  const cache = frameCaches.get(videoPath);
-  return {
-    cachedFrames: cache?.frames.size || 0,
-    maxSize: MAX_CACHE_SIZE,
-  };
+/** Change the cache's memory budget (for tests); resets to the default without an argument. */
+function setCacheBudget(bytes = DEFAULT_CACHE_BYTES) {
+  cacheBudgetBytes = bytes;
 }
 
 export {
   FrameNotFoundError,
+  setCacheBudget,
   extractFrame,
-  prefetchFrames,
   getVideoInfo,
   clearCache,
-  getCacheStats,
 };
 export type { VideoInfo };

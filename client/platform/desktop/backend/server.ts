@@ -305,29 +305,6 @@ apirouter.get('/frame', async (req, res, next) => {
   }
 });
 
-/* PREFETCH frames for native video playback */
-apirouter.post('/prefetch-frames', async (req, res, next) => {
-  const {
-    path, centerFrame, fps, range,
-  } = req.body;
-  if (!path || typeof path !== 'string') {
-    return next({
-      status: 400,
-      statusMessage: 'Invalid path',
-    });
-  }
-  try {
-    await frameExtraction.prefetchFrames(path, centerFrame, fps, range);
-    return res.json({ success: true });
-  } catch (err) {
-    return next({
-      status: 500,
-      statusMessage: `Failed to prefetch frames: ${err}`,
-    });
-  }
-  return null;
-});
-
 /**
  * Return a compact histogram (256 bins) for the ORIGINAL source image frame.
  * Bounds are computed with the same percentile parameters as /media/display.
