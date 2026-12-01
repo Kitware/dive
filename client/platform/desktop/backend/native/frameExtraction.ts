@@ -62,7 +62,10 @@ async function getVideoInfo(videoPath: string): Promise<VideoInfo> {
   const fps = den ? num / den : num;
 
   const duration = parseFloat(info.format?.duration || videoStream.duration || '0');
-  const frameCount = Math.floor(duration * fps);
+  // Prefer the container's frame count; duration * fps often overshoots the
+  // last real frame, which would make the viewer ask for frames that don't exist.
+  const nbFrames = parseInt(videoStream.nb_frames, 10);
+  const frameCount = nbFrames > 0 ? nbFrames : Math.floor(duration * fps);
 
   return {
     fps,
@@ -113,33 +116,41 @@ function evictOldEntries(cache: FrameCache) {
   }
 }
 
-/**
- * Extract a single frame from a video at the specified frame number
- * Returns the frame as a JPEG buffer
- */
-async function extractFrame(
-  videoPath: string,
-  frameNumber: number,
-  fps: number,
-): Promise<Buffer> {
-  const cache = getFrameCache(videoPath);
+/** Raised when ffmpeg succeeds but the timestamp is past the last decodable frame. */
+class FrameNotFoundError extends Error {}
 
-  // Check cache first
-  // A file can be opened in datasets with different annotation rates.
-  const timestamp = frameNumber / fps;
-  const cached = cache.frames.get(timestamp);
-  if (cached) {
-    cached.timestamp = Date.now(); // Update access time
-    return cached.data;
+// Each extraction is a separate ffmpeg process; cap how many run at once so a
+// burst of seeks/prefetches cannot saturate the CPU.
+const MAX_CONCURRENT_EXTRACTIONS = 4;
+let activeExtractions = 0;
+const extractionQueue: (() => void)[] = [];
+
+async function withExtractionSlot<T>(task: () => Promise<T>): Promise<T> {
+  if (activeExtractions >= MAX_CONCURRENT_EXTRACTIONS) {
+    await new Promise<void>((resolve) => { extractionQueue.push(resolve); });
   }
+  activeExtractions += 1;
+  try {
+    return await task();
+  } finally {
+    activeExtractions -= 1;
+    extractionQueue.shift()?.();
+  }
+}
 
-  // Use -ss AFTER -i for frame-accurate seeking.
-  // This is slower (decodes from start) but guarantees correct frames.
-  // The -noaccurate_seek flag is NOT used, ensuring precise positioning.
+// Requests for a frame that is already being decoded share that decode.
+const inFlight: Map<string, Promise<Buffer>> = new Map();
+
+function runFfmpegFrame(videoPath: string, timestamp: number): Promise<Buffer> {
+  // -ss BEFORE -i seeks to the nearest keyframe and then decodes forward to the
+  // exact timestamp (ffmpeg's default accurate_seek), so it stays frame-accurate
+  // while only decoding one GOP instead of the whole file up to this point.
   const args = [
-    '-i', videoPath,
+    '-nostdin',
     '-ss', timestamp.toFixed(6),
-    '-vframes', '1',
+    '-i', videoPath,
+    '-an', '-sn',
+    '-frames:v', '1',
     '-f', 'image2pipe',
     '-vcodec', 'mjpeg',
     '-q:v', '2',
@@ -160,16 +171,9 @@ async function extractFrame(
 
     ffmpeg.on('close', (code) => {
       if (code === 0 && chunks.length > 0) {
-        const frameData = Buffer.concat(chunks);
-
-        // Cache the frame
-        cache.frames.set(timestamp, {
-          data: frameData,
-          timestamp: Date.now(),
-        });
-        evictOldEntries(cache);
-
-        resolve(frameData);
+        resolve(Buffer.concat(chunks));
+      } else if (code === 0) {
+        reject(new FrameNotFoundError(`No frame at ${timestamp.toFixed(6)}s in ${videoPath}`));
       } else {
         reject(new Error(`FFmpeg exited with code ${code}`));
       }
@@ -179,6 +183,46 @@ async function extractFrame(
       reject(err);
     });
   });
+}
+
+/**
+ * Extract a single frame from a video at the specified frame number
+ * Returns the frame as a JPEG buffer
+ */
+async function extractFrame(
+  videoPath: string,
+  frameNumber: number,
+  fps: number,
+): Promise<Buffer> {
+  const cache = getFrameCache(videoPath);
+
+  // Check cache first
+  // A file can be opened in datasets with different annotation rates.
+  const timestamp = frameNumber / fps;
+  const cached = cache.frames.get(timestamp);
+  if (cached) {
+    cached.timestamp = Date.now(); // Update access time
+    return cached.data;
+  }
+
+  const key = `${videoPath}\0${timestamp}`;
+  const pending = inFlight.get(key);
+  if (pending) return pending;
+
+  const request = withExtractionSlot(() => runFfmpegFrame(videoPath, timestamp))
+    .then((frameData) => {
+      cache.frames.set(timestamp, {
+        data: frameData,
+        timestamp: Date.now(),
+      });
+      evictOldEntries(cache);
+      return frameData;
+    })
+    .finally(() => {
+      inFlight.delete(key);
+    });
+  inFlight.set(key, request);
+  return request;
 }
 
 /**
@@ -247,6 +291,7 @@ function getCacheStats(videoPath: string): { cachedFrames: number; maxSize: numb
 }
 
 export {
+  FrameNotFoundError,
   extractFrame,
   prefetchFrames,
   getVideoInfo,

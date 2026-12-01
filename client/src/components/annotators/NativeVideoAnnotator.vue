@@ -96,6 +96,8 @@ export default defineComponent({
 
     // Frame loading
     const frameCache = new Map<number, HTMLImageElement>();
+    // Loads already requested (seek or prefetch) are shared, not re-requested.
+    const pendingFrames = new Map<number, Promise<HTMLImageElement>>();
     const MAX_CACHE_SIZE = 50;
 
     // API base URL (fetched from IPC)
@@ -154,8 +156,12 @@ export default defineComponent({
       if (cached) {
         return Promise.resolve(cached);
       }
+      const pending = pendingFrames.get(frameNumber);
+      if (pending) {
+        return pending;
+      }
 
-      return new Promise((resolve, reject) => {
+      const request = new Promise<HTMLImageElement>((resolve, reject) => {
         const img = new Image();
         img.crossOrigin = 'anonymous';
         img.onload = () => {
@@ -174,7 +180,11 @@ export default defineComponent({
           reject(new Error(`Failed to load frame ${frameNumber}`));
         };
         img.src = getFrameUrl(frameNumber);
+      }).finally(() => {
+        pendingFrames.delete(frameNumber);
       });
+      pendingFrames.set(frameNumber, request);
+      return request;
     }
 
     /**
@@ -196,12 +206,15 @@ export default defineComponent({
       }
     });
 
-    async function renderFrame(frameNumber: number): Promise<boolean> {
+    /** 'drawn', 'stale' (a newer request superseded it), or 'failed'. */
+    type RenderResult = 'drawn' | 'stale' | 'failed';
+
+    async function renderFrame(frameNumber: number): Promise<RenderResult> {
       try {
-        return await frameRenderer.render(frameNumber);
+        return await frameRenderer.render(frameNumber) ? 'drawn' : 'stale';
       } catch (err) {
         console.error(`Failed to render frame ${frameNumber}:`, err);
-        return false;
+        return 'failed';
       }
     }
 
@@ -221,14 +234,15 @@ export default defineComponent({
     /**
      * Seek to a specific frame
      */
-    async function seek(frame: number) {
+    async function seek(frame: number): Promise<RenderResult> {
       const requestedFrame = Math.round(frame);
       if (requestedFrame < 0 || requestedFrame > data.maxFrame) {
-        return;
+        return 'failed';
       }
 
       // Keep the annotations and displayed image on the same frame while loading.
-      if (!await renderFrame(requestedFrame)) return;
+      const result = await renderFrame(requestedFrame);
+      if (result !== 'drawn') return result;
       data.frame = requestedFrame;
       data.currentTime = requestedFrame / props.frameRate;
       data.flick = Math.round(data.currentTime * Flick);
@@ -237,6 +251,7 @@ export default defineComponent({
       prefetchFrames(requestedFrame);
 
       props.updateTime(data);
+      return result;
     }
 
     /**
@@ -280,7 +295,12 @@ export default defineComponent({
 
         playbackPending = true;
         try {
-          await seek(nextFrame);
+          // A frame that can't be decoded (e.g. past the real end of the file)
+          // would otherwise be retried every tick forever; stop instead.
+          if (await seek(nextFrame) === 'failed') {
+            console.warn(`Native playback stopped: frame ${nextFrame} could not be loaded`);
+            pause();
+          }
         } finally {
           playbackPending = false;
         }
@@ -382,6 +402,7 @@ export default defineComponent({
       pause();
       frameRenderer.dispose();
       frameCache.clear();
+      pendingFrames.clear();
     });
 
     return {

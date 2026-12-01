@@ -299,7 +299,7 @@ apirouter.get('/frame', async (req, res, next) => {
     return res.send(frameData);
   } catch (err) {
     return next({
-      status: 500,
+      status: err instanceof frameExtraction.FrameNotFoundError ? 404 : 500,
       statusMessage: `Failed to extract frame: ${err}`,
     });
   }
