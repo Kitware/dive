@@ -621,6 +621,133 @@ describe('FilterList hierarchy members', () => {
     expect(vm.deletableTypes).toEqual(['leaf']);
   });
 
+  describe('trash dialog', () => {
+    function setup(usage: () => Map<string, Set<number>>) {
+      clientSettings.typeSettings.trackSortDir = 'a-z';
+      clientSettings.typeSettings.filterTypesByFrame = false;
+      const { checkedTypes, filterControls, styleManager } = makeHierarchyFixture();
+      checkedTypes.value = ['leaf', 'sibling'];
+      // The controls instance is non-extensible, so spy on the prototype.
+      const proto = TrackFilterControls.prototype;
+      const spies = {
+        removeLabels: vi.spyOn(proto, 'removeTypeAnnotations').mockImplementation(() => undefined),
+        deleteTypes: vi.spyOn(proto, 'deleteTypesWithTracks').mockImplementation(() => true),
+        usage: vi.spyOn(proto, 'typeTrackIds').mockImplementation(usage),
+      };
+      const { vm } = mountFilterList({
+        filterControls, styleManager, showEmptyTypes: true, height: 240, headerHeight: 80,
+      });
+      return { vm, filterControls, ...spies };
+    }
+    afterEach(() => vi.restoreAllMocks());
+
+    it('opens with the listed types and requires at least one option', () => {
+      const { vm } = setup(() => new Map());
+      vm.clickDelete();
+      expect(vm.deleteDialog).toMatchObject({
+        open: true, types: ['leaf', 'sibling'], visibleAction: 'label', definitions: false, keptAction: 'keep',
+      });
+      vm.deleteDialog.visibleAction = 'none';
+      expect(vm.canConfirmDelete).toBe(false);
+      vm.deleteDialog.definitions = true;
+      expect(vm.canConfirmDelete).toBe(true);
+    });
+
+    it('previews tracks the visible removal would not reach, before confirming', () => {
+      // Track 1 is the visible leaf track; track 2 stands in for a hidden one.
+      const { vm } = setup(() => new Map([['leaf', new Set([1, 2])]]));
+      vm.clickDelete();
+      vm.deleteDialog.definitions = true;
+      expect(vm.keptPreview).toEqual({ kept: [{ type: 'leaf', tracks: 1 }], trackCount: 1 });
+      vm.deleteDialog.visibleAction = 'none';
+      expect(vm.keptPreview).toEqual({ kept: [{ type: 'leaf', tracks: 2 }], trackCount: 2 });
+    });
+
+    it.each([
+      ['keep', 'Delete', [[['sibling'], 'unused']]],
+      ['unknown', 'Relabel and delete', [[['sibling'], 'unused'], [['leaf'], 'unknown']]],
+      ['delete', 'Delete tracks and types', [[['sibling'], 'unused'], [['leaf'], 'delete']]],
+    ] as const)('applies "%s" to types still in use in one confirmation', (action, label, calls) => {
+      const { vm, removeLabels, deleteTypes } = setup(() => new Map([['leaf', new Set([2])]]));
+      vm.clickDelete();
+      vm.deleteDialog.definitions = true;
+      vm.deleteDialog.keptAction = action;
+      expect(vm.confirmDeleteLabel).toBe(label);
+      vm.confirmDelete();
+      expect(removeLabels).toHaveBeenCalledWith(['leaf', 'sibling']);
+      expect(deleteTypes.mock.calls).toEqual(calls);
+      expect(vm.deleteDialog.open).toBe(false);
+    });
+
+    it('leaves definitions alone when only visible tracks are chosen', () => {
+      const { vm, removeLabels, deleteTypes } = setup(() => new Map());
+      vm.clickDelete();
+      vm.confirmDelete();
+      expect(removeLabels).toHaveBeenCalledTimes(1);
+      expect(deleteTypes).not.toHaveBeenCalled();
+      expect(vm.deleteDialog.open).toBe(false);
+    });
+
+    it('deletes whole visible tracks, keeping the type, when chosen', () => {
+      const {
+        vm, filterControls, removeLabels, deleteTypes,
+      } = setup(() => new Map());
+      vm.clickDelete();
+      expect(vm.deleteDialog.visibleAction).toBe('label');
+      expect(vm.visibleCount).toBe(1);
+      vm.deleteDialog.visibleAction = 'track';
+      expect(vm.confirmDeleteLabel).toBe('Delete tracks');
+      vm.confirmDelete();
+      // Track 1 is the only visible track, labeled leaf.
+      expect(filterControls.remove).toHaveBeenCalledWith(1);
+      expect(filterControls.remove).toHaveBeenCalledTimes(1);
+      expect(removeLabels).not.toHaveBeenCalled();
+      expect(deleteTypes).not.toHaveBeenCalled();
+      expect(vm.deleteDialog.open).toBe(false);
+    });
+
+    it('stops without touching tracks it did not preview', () => {
+      let usage = new Map<string, Set<number>>();
+      const { vm, deleteTypes } = setup(() => usage);
+      vm.clickDelete();
+      vm.deleteDialog.definitions = true;
+      vm.deleteDialog.keptAction = 'delete';
+      expect(vm.keptPreview.kept).toEqual([]);
+      usage = new Map([['leaf', new Set([3])]]);
+      vm.confirmDelete();
+      expect(deleteTypes.mock.calls).toEqual([[['sibling'], 'unused']]);
+      expect(vm.deleteDialog).toMatchObject({
+        open: true, types: ['leaf'], visibleAction: 'none', keptAction: 'keep',
+      });
+      expect(vm.deleteDialog.notice).toContain('leaf');
+    });
+
+    it('does not relabel unknown as unknown, and reports a failed deletion', () => {
+      const { vm, deleteTypes } = setup(() => new Map([['unknown', new Set([5])]]));
+      vm.clickDelete();
+      vm.deleteDialog.types = ['unknown'];
+      vm.deleteDialog.visibleAction = 'none';
+      vm.deleteDialog.definitions = true;
+      expect(vm.canRelabelKept).toBe(false);
+      vm.deleteDialog.keptAction = 'unknown';
+      expect(vm.canConfirmDelete).toBe(false);
+      vm.deleteDialog.keptAction = 'delete';
+      deleteTypes.mockImplementation(() => false);
+      vm.confirmDelete();
+      expect(deleteTypes).toHaveBeenCalledWith(['unknown'], 'delete');
+      expect(vm.deleteDialog.error).not.toBe('');
+      expect(vm.deleteDialog.open).toBe(true);
+    });
+  });
+
+  it('never offers type-definition deletion in the group list', () => {
+    const { filterControls, styleManager } = makeHierarchyFixture();
+    const { vm } = mountFilterList({
+      filterControls, styleManager, group: true, height: 240, headerHeight: 80,
+    });
+    expect(vm.canDeleteTypeDefinitions).toBe(false);
+  });
+
   it('reaches the whole branch through a collapsed row', async () => {
     clientSettings.typeSettings.trackSortDir = 'a-z';
     clientSettings.typeSettings.filterTypesByFrame = false;

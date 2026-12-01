@@ -7,7 +7,6 @@ import {
   debounce, difference, union,
 } from 'lodash';
 
-import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 import { clientSettings } from 'dive-common/store/settings';
 import { parentDatasetId } from 'dive-common/compositeDatasetId';
 import { compileHierarchy } from 'dive-common/typeHierarchy';
@@ -20,6 +19,7 @@ import TooltipBtn from '../TooltipButton.vue';
 import TypeEditor from './TypeEditor.vue';
 import TypeItem from './TypeItem.vue';
 import BaseFilterControls, { AnnotationWithContext } from '../../BaseFilterControls';
+import type { AnnotationId } from '../../BaseAnnotation';
 import TrackFilterControls from '../../TrackFilterControls';
 import Track from '../../track';
 import Group from '../../Group';
@@ -108,7 +108,6 @@ export default defineComponent({
   },
 
   setup(props) {
-    const { prompt } = usePrompt();
     const handler = useHandler();
     const readOnlyMode = useReadOnlyMode();
     const datasetId = useDatasetId();
@@ -379,19 +378,115 @@ export default defineComponent({
     /* The delete button carries out what the header selected, so it reads the
        same displayed rows rather than every type that happens to be checked. */
     const deletableTypes = computed(() => typeListModel.value.actionableCheckedTypes);
-    async function clickDelete() {
-      const preamble = props.group
-        ? 'This will remove the group assignment from any visible tracks and delete the group. Do you want to delete all groups of the following types:'
-        : 'This will remove the type from any visible track or delete the track if it is the only type. Do you want to delete all tracks of following types:';
-
-      const result = await prompt({
-        title: 'Really delete types?',
-        text: [preamble, '-------', ...deletableTypes.value],
-        confirm: true,
+    /* Track filters can also remove type definitions; group types are left alone. */
+    const canDeleteTypeDefinitions = computed(() => !props.group && trackFilters instanceof TrackFilterControls);
+    type KeptAction = 'keep' | 'unknown' | 'delete';
+    const deleteDialog = reactive({
+      open: false,
+      types: [] as string[],
+      /** What happens to each visible track: strip the label, delete the track, or nothing. */
+      visibleAction: 'label' as 'label' | 'track' | 'none',
+      definitions: false,
+      keptAction: 'keep' as KeptAction,
+      notice: '',
+      error: '',
+    });
+    function clickDelete() {
+      if (readOnlyMode.value || !deletableTypes.value.length) return;
+      deleteDialog.types = [...deletableTypes.value];
+      deleteDialog.visibleAction = 'label';
+      deleteDialog.definitions = false;
+      deleteDialog.keptAction = 'keep';
+      deleteDialog.notice = '';
+      deleteDialog.error = '';
+      deleteDialog.open = true;
+    }
+    /** IDs whose labels the visible-track removal would strip, mirroring `removeTypeAnnotations`. */
+    function visibleTrackIds(types: readonly string[]) {
+      const wanted = new Set(types);
+      const ids = new Set<AnnotationId>();
+      const seen = new Set<AnnotationId>();
+      filteredTracksRef.value.forEach(({ annotation, context }) => {
+        if (seen.has(annotation.id)) return;
+        seen.add(annotation.id);
+        const type = annotation.getType(context.confidencePairIndex);
+        if (type && wanted.has(type)) ids.add(annotation.id);
       });
-      if (result) {
-        trackFilters.removeTypeAnnotations([...deletableTypes.value]);
+      return ids;
+    }
+    /** Visible tracks the first choice acts on, shown as a count beside it. */
+    const visibleCount = computed(() => (deleteDialog.open ? visibleTrackIds(deleteDialog.types).size : 0));
+    /**
+     * Selected types that tracks would still use after the first option runs: these cannot be
+     * deleted unless the user also picks what happens to those tracks.
+     */
+    const keptPreview = computed(() => {
+      // Re-evaluate after annotation edits, which are not otherwise reactive here.
+      const revision = pendingSaveCount.value;
+      if (!deleteDialog.open || !deleteDialog.definitions || !(trackFilters instanceof TrackFilterControls)
+        || props.group || revision < 0) {
+        return { kept: [] as { type: string; tracks: number }[], trackCount: 0 };
       }
+      const usage = trackFilters.typeTrackIds();
+      const stripped = deleteDialog.visibleAction !== 'none' ? visibleTrackIds(deleteDialog.types) : new Set<AnnotationId>();
+      const all = new Set<AnnotationId>();
+      const kept = deleteDialog.types.flatMap((type) => {
+        const remaining = [...(usage.get(type) ?? [])].filter((id) => !stripped.has(id));
+        remaining.forEach((id) => all.add(id));
+        return remaining.length ? [{ type, tracks: remaining.length }] : [];
+      });
+      return { kept, trackCount: all.size };
+    });
+    /** `unknown` cannot absorb itself, so relabeling is only offered when it is not kept. */
+    const canRelabelKept = computed(() => !keptPreview.value.kept.some(({ type }) => type === 'unknown'));
+    const canConfirmDelete = computed(() => !readOnlyMode.value && deleteDialog.types.length > 0
+      && (deleteDialog.visibleAction !== 'none' || (deleteDialog.definitions && canDeleteTypeDefinitions.value))
+      && !(deleteDialog.keptAction === 'unknown' && keptPreview.value.kept.length && !canRelabelKept.value));
+    const confirmDeleteLabel = computed(() => {
+      const deletingTracks = deleteDialog.visibleAction === 'track';
+      if (!deleteDialog.definitions) return deletingTracks ? 'Delete tracks' : 'Delete';
+      if (keptPreview.value.kept.length && deleteDialog.keptAction === 'unknown') return 'Relabel and delete';
+      if (keptPreview.value.kept.length && deleteDialog.keptAction === 'delete') return 'Delete tracks and types';
+      return 'Delete';
+    });
+    /**
+     * One confirmation: strip visible labels, delete unused types, then apply the chosen action to
+     * types still in use. If more types remain in use than the preview showed, stay open and say so.
+     */
+    function confirmDelete() {
+      if (!canConfirmDelete.value) return;
+      const types = [...deleteDialog.types];
+      const expected = new Set(keptPreview.value.kept.map(({ type }) => type));
+      deleteDialog.notice = '';
+      deleteDialog.error = '';
+      if (deleteDialog.visibleAction === 'track') {
+        visibleTrackIds(types).forEach((id) => trackFilters.remove(id));
+      } else if (deleteDialog.visibleAction === 'label') {
+        trackFilters.removeTypeAnnotations(types);
+      }
+      if (deleteDialog.definitions && trackFilters instanceof TrackFilterControls && !props.group) {
+        const usage = trackFilters.typeTrackIds();
+        const unused = types.filter((type) => !usage.has(type));
+        const remaining = types.filter((type) => usage.has(type));
+        if (unused.length) trackFilters.deleteTypesWithTracks(unused, 'unused');
+        const action = deleteDialog.keptAction;
+        const surprise = remaining.filter((type) => !expected.has(type));
+        if (remaining.length && surprise.length === 0 && action !== 'keep') {
+          if (!trackFilters.deleteTypesWithTracks(remaining, action)) {
+            deleteDialog.error = 'Some types could not be deleted. Open Manage Types to review their tracks.';
+            return;
+          }
+        } else if (surprise.length) {
+          // Nothing irreversible happens to tracks the user was not shown.
+          deleteDialog.types = remaining;
+          deleteDialog.visibleAction = 'none';
+          deleteDialog.keptAction = 'keep';
+          deleteDialog.notice = `More tracks than expected still use: ${surprise.join(', ')}. `
+            + 'Review the choices below and confirm again, or close to keep them.';
+          return;
+        }
+      }
+      deleteDialog.open = false;
     }
 
     const virtualTypes: Ref<readonly VirtualTypeItem[]> = computed(() => {
@@ -596,6 +691,14 @@ export default defineComponent({
       disableAnnotationFilters,
       /* methods */
       clickDelete,
+      confirmDelete,
+      canConfirmDelete,
+      canRelabelKept,
+      keptPreview,
+      visibleCount,
+      confirmDeleteLabel,
+      canDeleteTypeDefinitions,
+      deleteDialog,
       clickEdit,
       clickSortToggle,
       headCheckClicked,
@@ -687,7 +790,9 @@ export default defineComponent({
                   </v-icon>
                 </v-btn>
               </template>
-              <span>Delete visible items</span>
+              <span>{{ group
+                ? 'Delete visible groups of the listed types'
+                : 'Delete the listed types, their visible tracks, or both' }}</span>
             </v-tooltip>
             <slot name="header-trailing" />
           </div>
@@ -780,6 +885,152 @@ export default defineComponent({
         @close="data.showPicker = false"
       />
     </v-dialog>
+    <v-dialog
+      v-model="deleteDialog.open"
+      max-width="520"
+    >
+      <v-card>
+        <v-card-title>Delete {{ group ? 'groups' : 'types' }}</v-card-title>
+        <v-card-text>
+          <p class="mb-2">
+            Selected {{ group ? 'group types' : 'types' }} shown in the list:
+          </p>
+          <ul class="mb-3 delete-type-list">
+            <li
+              v-for="type in deleteDialog.types"
+              :key="type"
+            >
+              {{ type }}
+            </li>
+          </ul>
+          <v-alert
+            v-if="deleteDialog.notice"
+            type="warning"
+            dense
+          >
+            {{ deleteDialog.notice }}
+          </v-alert>
+          <p class="mb-0 font-weight-medium">
+            Visible {{ group ? 'groups' : 'tracks' }} of these types ({{ visibleCount }}):
+          </p>
+          <p class="mb-1 text-caption">
+            A {{ group ? 'group' : 'track' }} counts when it passes the current filters and the
+            {{ group ? 'type' : 'label' }} it is showing is one of these types.
+          </p>
+          <v-radio-group
+            v-model="deleteDialog.visibleAction"
+            dense
+            hide-details
+            class="mt-0 mb-3"
+          >
+            <v-radio
+              value="label"
+              :label="group
+                ? 'Remove the group type: groups with no type left are deleted; groups with other types are kept.'
+                : 'Remove the label: tracks with no label left are deleted; tracks with other labels are kept.'"
+            />
+            <v-radio
+              value="track"
+              color="error"
+              :label="group
+                ? 'Delete the whole group, including any other types it has.'
+                : 'Delete the whole track, including any other labels it has.'"
+            />
+            <v-radio
+              value="none"
+              label="Leave unchanged"
+            />
+          </v-radio-group>
+          <v-checkbox
+            v-if="canDeleteTypeDefinitions"
+            v-model="deleteDialog.definitions"
+            dense
+            hide-details
+            label="Delete these types from the type list (child types move to the deleted type's parent)"
+          />
+          <div
+            v-if="canDeleteTypeDefinitions && deleteDialog.definitions"
+            class="ml-8 mt-2"
+          >
+            <p
+              v-if="keptPreview.kept.length === 0"
+              class="mb-0 text-caption"
+            >
+              No other tracks use these types, so all of them will be deleted.
+            </p>
+            <template v-else>
+              <p class="mb-1 text-body-2">
+                {{ keptPreview.trackCount }} track(s) not covered by the option above still use
+                some of these types. They may be hidden by filters, outside the time range, or on
+                another camera:
+              </p>
+              <ul class="mb-2 delete-type-list text-body-2">
+                <li
+                  v-for="item in keptPreview.kept"
+                  :key="item.type"
+                >
+                  {{ item.type }} ({{ item.tracks }} track(s))
+                </li>
+              </ul>
+              <p class="mb-1 text-body-2">
+                What should happen to those tracks?
+              </p>
+              <v-radio-group
+                v-model="deleteDialog.keptAction"
+                dense
+                hide-details
+                class="mt-0"
+              >
+                <v-radio
+                  value="keep"
+                  label="Keep them: leave those tracks unchanged and keep the types they use."
+                />
+                <v-radio
+                  value="unknown"
+                  :disabled="!canRelabelKept"
+                  label="Relabel as unknown: replace these types with &quot;unknown&quot; on those tracks, then delete the types. Tracks, their geometry, and their other labels are kept."
+                />
+                <v-radio
+                  value="delete"
+                  color="error"
+                  label="Delete tracks: delete every one of those tracks on every camera, including any other labels they carry, then delete the types."
+                />
+              </v-radio-group>
+              <p
+                v-if="!canRelabelKept"
+                class="mt-2 mb-0 text-caption"
+              >
+                Relabeling is unavailable because "unknown" is one of these types.
+              </p>
+            </template>
+          </div>
+          <v-alert
+            v-if="deleteDialog.error"
+            type="error"
+            dense
+            class="mt-2 mb-0"
+          >
+            {{ deleteDialog.error }}
+          </v-alert>
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn
+            text
+            @click="deleteDialog.open = false"
+          >
+            Cancel
+          </v-btn>
+          <v-btn
+            color="error"
+            :disabled="!canConfirmDelete"
+            @click="confirmDelete"
+          >
+            {{ confirmDeleteLabel }}
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
   </div>
 </template>
 
@@ -797,6 +1048,11 @@ $row-height: 30px;
 .type-list-root > .input-box,
 .type-list-root > .shared-lineage {
   flex-shrink: 0;
+}
+
+.delete-type-list {
+  max-height: 12rem;
+  overflow-y: auto;
 }
 
 .type-list-viewport {
