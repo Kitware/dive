@@ -1916,6 +1916,10 @@ export default defineComponent({
           multiCamList.value.map((camera) => [camera, [] as FrameImage[]]),
         );
         stitchedSideByCamera.value = {};
+        // The Viewer is reused across datasets; a leftover path would make the
+        // next dataset's camera play the previous dataset's video.
+        videoUrl.value = {};
+        nativeVideoPath.value = {};
         for (let i = 0; i < multiCamList.value.length; i += 1) {
           const camera = multiCamList.value[i];
           let cameraId = baseMulticamDatasetId.value;
@@ -1944,10 +1948,10 @@ export default defineComponent({
           VueSet(rawImageData.value, camera, cloneDeep(subCameraMeta.imageData) as FrameImage[]);
           applyDisplayUrls(camera);
           if (subCameraMeta.videoUrl) {
-            videoUrl.value[camera] = subCameraMeta.videoUrl;
+            VueSet(videoUrl.value, camera, subCameraMeta.videoUrl);
           }
           if (subCameraMeta.nativeVideoPath) {
-            nativeVideoPath.value[camera] = subCameraMeta.nativeVideoPath;
+            VueSet(nativeVideoPath.value, camera, subCameraMeta.nativeVideoPath);
           }
           if (subCameraMeta.stitchedSide) {
             VueSet(stitchedSideByCamera.value, camera, subCameraMeta.stitchedSide);
