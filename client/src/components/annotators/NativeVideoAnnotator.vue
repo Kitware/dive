@@ -161,25 +161,24 @@ export default defineComponent({
         return pending;
       }
 
-      const request = new Promise<HTMLImageElement>((resolve, reject) => {
-        const img = new Image();
-        img.crossOrigin = 'anonymous';
-        img.onload = () => {
-          // Add to cache
-          if (frameCache.size >= MAX_CACHE_SIZE) {
-            // Remove oldest entry
-            const firstKey = frameCache.keys().next().value;
-            if (firstKey !== undefined) {
-              frameCache.delete(firstKey);
-            }
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.src = getFrameUrl(frameNumber);
+      // decode() resolves once the image is loaded *and* decoded (off the main
+      // thread), so drawing a large frame later doesn't stall playback.
+      const request = img.decode().then(() => {
+        // Add to cache
+        if (frameCache.size >= MAX_CACHE_SIZE) {
+          // Remove oldest entry
+          const firstKey = frameCache.keys().next().value;
+          if (firstKey !== undefined) {
+            frameCache.delete(firstKey);
           }
-          frameCache.set(frameNumber, img);
-          resolve(img);
-        };
-        img.onerror = () => {
-          reject(new Error(`Failed to load frame ${frameNumber}`));
-        };
-        img.src = getFrameUrl(frameNumber);
+        }
+        frameCache.set(frameNumber, img);
+        return img;
+      }, () => {
+        throw new Error(`Failed to load frame ${frameNumber}`);
       }).finally(() => {
         pendingFrames.delete(frameNumber);
       });
@@ -218,11 +217,19 @@ export default defineComponent({
       }
     }
 
+    // While playing, request this many frames ahead. The backend decodes in
+    // batches and a new batch costs ~200ms to start, so looking well ahead
+    // starts the next batch before playback reaches it.
+    const PLAYBACK_LOOKAHEAD = 12;
+
     /**
-     * Prefetch frames around the current frame for smoother navigation
+     * Prefetch frames around the current frame for smoother navigation,
+     * or ahead of it during playback.
      */
     function prefetchFrames(centerFrame: number, range: number = 3) {
-      for (let i = -range; i <= range; i += 1) {
+      const first = isPlaying.value ? 1 : -range;
+      const last = isPlaying.value ? PLAYBACK_LOOKAHEAD : range;
+      for (let i = first; i <= last; i += 1) {
         const frame = centerFrame + i;
         if (frame >= 0 && frame <= data.maxFrame && !frameCache.has(frame)) {
           // Load in background, don't await
@@ -269,9 +276,9 @@ export default defineComponent({
     }
 
     /**
-     * Start playback
-     * Note: Playback will be slower than real-time due to frame extraction overhead.
-     * This is intended for frame-by-frame annotation work, not smooth video playback.
+     * Start playback at the annotation frame rate. If a frame isn't ready in
+     * time, that tick is skipped rather than queued, so playback slows down
+     * instead of falling behind.
      */
     async function play() {
       if (isPlaying.value) return;
@@ -280,9 +287,8 @@ export default defineComponent({
       data.playing = true;
       props.updateTime(data);
 
-      // Calculate frame interval based on desired framerate
-      // We use a slower rate to account for frame extraction time
-      const targetInterval = Math.max(100, 1000 / props.frameRate);
+      const targetInterval = 1000 / props.frameRate;
+      prefetchFrames(data.frame);
 
       playbackInterval = window.setInterval(async () => {
         if (!isPlaying.value || playbackPending) return;
