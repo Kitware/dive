@@ -174,10 +174,11 @@ export default defineComponent({
                 class="my-0"
               />
               <div class="text-caption grey--text mt-1">
-                When enabled, videos will be played using on-demand frame extraction instead of
-                being transcoded to MP4. This saves disk space and allows faster initial access,
-                but playback may be slower for smooth video review.
-                Best for frame-by-frame annotation work.
+                When enabled, videos that would otherwise need transcoding are played by
+                extracting frames on demand instead. This saves disk space and makes them
+                available right away, but playback is slower and the dataset depends on the
+                original video staying in place. Videos the app can already play are not
+                affected. Best for frame-by-frame annotation work.
               </div>
             </v-col>
           </v-row>
