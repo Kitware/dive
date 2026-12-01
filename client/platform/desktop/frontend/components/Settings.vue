@@ -170,6 +170,25 @@ export default defineComponent({
               />
             </v-col>
           </v-row>
+
+          <v-row>
+            <v-col>
+              <v-switch
+                v-model="localSettings.nativeVideoPlayback"
+                color="primary"
+                label="Native video playback (experimental)"
+                hide-details
+                class="my-0"
+              />
+              <div class="text-caption grey--text mt-1">
+                When enabled, videos that would otherwise need transcoding are played by
+                extracting frames on demand instead. This saves disk space and makes them
+                available right away, but playback is slower and the dataset depends on the
+                original video staying in place. Videos the app can already play are not
+                affected. Best for frame-by-frame annotation work.
+              </div>
+            </v-col>
+          </v-row>
         </v-card-text>
 
         <v-card-text>

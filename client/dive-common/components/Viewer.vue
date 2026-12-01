@@ -1,6 +1,6 @@
 <script lang="ts">
 import {
-  defineComponent, ref, toRef, computed, Ref,
+  defineComponent, defineAsyncComponent, ref, toRef, computed, Ref,
   reactive, watch, inject, provide, nextTick, onBeforeUnmount, PropType, set as VueSet,
 } from 'vue';
 import type { Vue } from 'vue/types/vue';
@@ -104,6 +104,12 @@ import PrimaryAttributeTrackFilter from './PrimaryAttributeTrackFilter.vue';
 import UserSettingsDialog from './UserSettingsDialog.vue';
 import UnsavedChangesDialog from './UnsavedChangesDialog.vue';
 
+// NativeVideoAnnotator talks to the desktop backend, so it is lazy-loaded and
+// only fetched when a dataset has a nativeVideoPath (desktop only).
+const NativeVideoAnnotator = defineAsyncComponent(
+  () => import('vue-media-annotator/components/annotators/NativeVideoAnnotator.vue'),
+);
+
 export interface StereoViewLinkParams {
   camera: string;
   frameNum: number;
@@ -126,6 +132,7 @@ export default defineComponent({
     Sidebar,
     LayerManager,
     VideoAnnotator,
+    NativeVideoAnnotator,
     ImageAnnotator,
     LargeImageAnnotator,
     ConfidenceFilter,
@@ -254,6 +261,9 @@ export default defineComponent({
     const subType = ref(null as string | null);
     const saveInProgress = ref(false);
     const videoUrl: Ref<Record<string, string>> = ref({});
+    const nativeVideoPath: Ref<Record<string, string>> = ref({});
+    // Desktop datasets imported with native playback decode frames on demand.
+    const usesNativePlayback = computed(() => Object.keys(nativeVideoPath.value).length > 0);
     const stitchedSideByCamera: Ref<Record<string, StitchedSide>> = ref({});
     const {
       loadDetections, loadConfig, saveConfig, getTiles, getTileURL, getTileHistogram,
@@ -1919,6 +1929,10 @@ export default defineComponent({
           multiCamList.value.map((camera) => [camera, [] as FrameImage[]]),
         );
         stitchedSideByCamera.value = {};
+        // The Viewer is reused across datasets; a leftover path would make the
+        // next dataset's camera play the previous dataset's video.
+        videoUrl.value = {};
+        nativeVideoPath.value = {};
         for (let i = 0; i < multiCamList.value.length; i += 1) {
           const camera = multiCamList.value[i];
           let cameraId = baseMulticamDatasetId.value;
@@ -1947,7 +1961,10 @@ export default defineComponent({
           VueSet(rawImageData.value, camera, cloneDeep(subCameraMeta.imageData) as FrameImage[]);
           applyDisplayUrls(camera);
           if (subCameraMeta.videoUrl) {
-            videoUrl.value[camera] = subCameraMeta.videoUrl;
+            VueSet(videoUrl.value, camera, subCameraMeta.videoUrl);
+          }
+          if (subCameraMeta.nativeVideoPath) {
+            VueSet(nativeVideoPath.value, camera, subCameraMeta.nativeVideoPath);
           }
           if (subCameraMeta.stitchedSide) {
             VueSet(stitchedSideByCamera.value, camera, subCameraMeta.stitchedSide);
@@ -2509,7 +2526,7 @@ export default defineComponent({
         return 'image-annotator';
       }
       if (type === 'video') {
-        return 'video-annotator';
+        return nativeVideoPath.value[camera] ? 'native-video-annotator' : 'video-annotator';
       }
       return 'large-image-annotator';
     }
@@ -2593,6 +2610,8 @@ export default defineComponent({
       selectedKey,
       trackFilters,
       videoUrl,
+      nativeVideoPath,
+      usesNativePlayback,
       visibleModes,
       frameRate: time.frameRate,
       originalFps: time.originalFps,
@@ -2751,6 +2770,38 @@ export default defineComponent({
             <template v-if="annotationSourceReturnable">
               Click the close icon to return to the dataset's current annotations.
             </template>
+          </span>
+        </v-tooltip>
+        <v-tooltip
+          v-if="usesNativePlayback"
+          bottom
+          max-width="360"
+        >
+          <template #activator="{ on }">
+            <v-chip
+              class="ml-2 native-playback-chip"
+              small
+              outlined
+              color="success"
+              v-on="on"
+            >
+              <v-icon
+                small
+                left
+              >
+                mdi-filmstrip
+              </v-icon>
+              Native playback
+            </v-chip>
+          </template>
+          <span>
+            This video wasn't transcoded. Frames are decoded on demand from the
+            original file, so it was available right away and uses no extra disk space.
+            Playback is limited: it's best for stepping through frames, and continuous
+            playback may stutter or run slower than real time on large or
+            high-resolution videos. Jumping to a new spot can take a moment,
+            there is no audio, and the playback speed setting has no effect.
+            The original video file must stay where it was imported from.
           </span>
         </v-tooltip>
         <div
@@ -3030,13 +3081,14 @@ export default defineComponent({
             >
               <component
                 :is="cameraAnnotatorComponent(camera)"
-                v-if="(imageData[camera].length || videoUrl[camera]) && progress.loaded"
+                v-if="(imageData[camera].length || videoUrl[camera] || nativeVideoPath[camera]) && progress.loaded"
                 ref="subPlaybackComponent"
                 class="fill-height"
                 :class="{ 'selected-camera': selectedCamera === camera && camera !== 'singleCam' }"
                 v-bind="{
                   imageData: imageData[camera],
                   videoUrl: videoUrl[camera],
+                  nativeVideoPath: nativeVideoPath[camera],
                   updateTime: selectedCameraUpdateTime(camera),
                   frameRate,
                   originalFps,
@@ -3130,13 +3182,14 @@ export default defineComponent({
             >
               <component
                 :is="cameraAnnotatorComponent(camera)"
-                v-if="(imageData[camera].length || videoUrl[camera]) && progress.loaded"
+                v-if="(imageData[camera].length || videoUrl[camera] || nativeVideoPath[camera]) && progress.loaded"
                 ref="subPlaybackComponent"
                 class="fill-height"
                 :class="{ 'selected-camera': selectedCamera === camera && camera !== 'singleCam' }"
                 v-bind="{
                   imageData: imageData[camera],
                   videoUrl: videoUrl[camera],
+                  nativeVideoPath: nativeVideoPath[camera],
                   updateTime: selectedCameraUpdateTime(camera),
                   frameRate,
                   originalFps,

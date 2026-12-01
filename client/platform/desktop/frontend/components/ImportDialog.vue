@@ -8,6 +8,7 @@ import { MediaTypes, FPSOptions } from 'dive-common/constants';
 import { filterByGlob } from 'platform/desktop/sharedUtils';
 import { DesktopMediaImportResponse } from 'platform/desktop/constants';
 import { locateDuplicates } from 'platform/desktop/frontend/store/dataset';
+import { settings } from 'platform/desktop/frontend/store/settings';
 import { useApi } from 'dive-common/apispec';
 import { clientSettings } from 'dive-common/store/settings';
 
@@ -61,6 +62,15 @@ export default defineComponent({
       return filteredOptions;
     });
 
+    // Mirrors finalizeMediaImport: native playback only replaces transcoding a
+    // video that needs it, and force-transcode still wins.
+    const usesNativePlayback = computed(() => (
+      argCopy.value.jsonConfig.type === 'video'
+      && !!settings.value?.nativeVideoPlayback
+      && props.importData.mediaConvertList.length > 0
+      && !argCopy.value.forceMediaTranscode
+    ));
+
     const ready = computed(() => {
       if (argCopy.value.globPattern) {
         return filteredImages.value.length > 0;
@@ -100,6 +110,7 @@ export default defineComponent({
       filteredImages,
       ready,
       showAdvanced,
+      usesNativePlayback,
       MediaTypes,
       FPSOptions,
       sortedFpsOptions,
@@ -155,7 +166,17 @@ export default defineComponent({
         </p>
       </v-alert>
       <v-alert
-        v-if="importData.mediaConvertList.length"
+        v-if="usesNativePlayback"
+        type="info"
+        outlined
+        dense
+      >
+        This video can't be played directly, so it will use native playback
+        (frames decoded on demand) instead of being transcoded.
+        It will be available right away, but playback is slower than a transcoded video.
+      </v-alert>
+      <v-alert
+        v-else-if="importData.mediaConvertList.length"
         type="info"
         outlined
         dense

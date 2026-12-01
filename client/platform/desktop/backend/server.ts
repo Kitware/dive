@@ -248,6 +248,75 @@ apirouter.get('/media/display', async (req, res, next) => {
   return null;
 });
 
+/* GET video info for native playback */
+apirouter.get('/video-info', async (req, res, next) => {
+  const { path } = req.query;
+  if (!path || Array.isArray(path)) {
+    return next({
+      status: 400,
+      statusMessage: `Invalid path: ${path}`,
+    });
+  }
+  try {
+    const info = await frameExtraction.getVideoInfo(path.toString());
+    return res.json(info);
+  } catch (err) {
+    return next({
+      status: 500,
+      statusMessage: `Failed to get video info: ${err}`,
+    });
+  }
+});
+
+/* EXTRACT frame for native video playback */
+apirouter.get('/frame', async (req, res, next) => {
+  const { path, frame, fps } = req.query;
+  if (!path || Array.isArray(path)) {
+    return next({
+      status: 400,
+      statusMessage: `Invalid path: ${path}`,
+    });
+  }
+  const frameNum = parseInt(frame as string, 10);
+  const fpsNum = parseFloat(fps as string);
+  if (Number.isNaN(frameNum) || frameNum < 0) {
+    return next({
+      status: 400,
+      statusMessage: `Invalid frame number: ${frame}`,
+    });
+  }
+  if (Number.isNaN(fpsNum) || fpsNum <= 0) {
+    return next({
+      status: 400,
+      statusMessage: `Invalid fps: ${fps}`,
+    });
+  }
+  // The viewer abandons requests it no longer needs (e.g. positions scrubbed
+  // past); tell the extractor so it can skip or stop decoding them.
+  const abort = new AbortController();
+  res.on('close', () => {
+    if (!res.writableFinished) abort.abort();
+  });
+  try {
+    const frameData = await frameExtraction.extractFrame(
+      path.toString(),
+      frameNum,
+      fpsNum,
+      abort.signal,
+    );
+    res.setHeader('Content-Type', 'image/jpeg');
+    res.setHeader('Content-Length', frameData.length);
+    res.setHeader('Cache-Control', 'public, max-age=3600'); // Cache for 1 hour
+    return res.send(frameData);
+  } catch (err) {
+    if (frameExtraction.isCanceled(err)) return null; // client already gone
+    return next({
+      status: err instanceof frameExtraction.FrameNotFoundError ? 404 : 500,
+      statusMessage: `Failed to extract frame: ${err}`,
+    });
+  }
+});
+
 /**
  * Return a compact histogram (256 bins) for the ORIGINAL source image frame.
  * Bounds are computed with the same percentile parameters as /media/display.
@@ -293,26 +362,6 @@ apirouter.get('/media/histogram', async (req, res, next) => {
     }
     (err as { status?: number }).status = 500;
     return next(err);
-  }
-});
-
-/* Probe a video file for fps / size (Query page frame extraction). */
-apirouter.get('/video-info', async (req, res, next) => {
-  const { path } = req.query;
-  if (!path || Array.isArray(path)) {
-    return next({
-      status: 400,
-      statusMessage: `Invalid path: ${path}`,
-    });
-  }
-  try {
-    const info = await frameExtraction.getVideoInfo(path.toString());
-    return res.json(info);
-  } catch (err) {
-    return next({
-      status: 500,
-      statusMessage: `Failed to get video info: ${err}`,
-    });
   }
 });
 

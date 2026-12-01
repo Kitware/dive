@@ -103,6 +103,7 @@ const settings: Settings = {
   dataPath: '/home/user/viamedata',
   viamePath: '/opt/viame',
   readonlyMode: false,
+  nativeVideoPlayback: false,
   overrides: {},
 };
 const urlMapper = (a: string) => `http://localhost:8888/api/media?path=${a}`;
@@ -3072,6 +3073,39 @@ describe('native.common', () => {
     const payload = await common.beginMediaImport('/home/user/data/videoSuccess/video1.avi');
     const conversionArgs = await common.finalizeMediaImport(settings, payload);
     expect(conversionArgs.mediaList.length).toBeGreaterThan(0);
+  });
+
+  it('native playback replaces transcoding for a video that needs it', async () => {
+    const payload = await common.beginMediaImport('/home/user/data/videoSuccess/video1.avi');
+    payload.useNativePlayback = true;
+    const { meta, mediaList } = await common.finalizeMediaImport(settings, payload);
+    expect(mediaList).toEqual([]);
+    expect(meta.useNativePlayback).toBe(true);
+    expect(meta.transcodedVideoFile).toBe('');
+    const loaded = await common.loadConfig(settings, meta.id, urlMapper);
+    expect(loaded.nativeVideoPath).toBe('/home/user/data/videoSuccess/video1.avi');
+    expect(loaded.videoUrl).toBe('');
+  });
+
+  it('native playback leaves browser-playable videos on the normal player', async () => {
+    const payload = await common.beginMediaImport('/home/user/data/videoSuccess/video1.mp4');
+    expect(payload.mediaConvertList).toEqual([]);
+    payload.useNativePlayback = true;
+    const { meta, mediaList } = await common.finalizeMediaImport(settings, payload);
+    expect(mediaList).toEqual([]);
+    expect(meta.useNativePlayback).toBeUndefined();
+    const loaded = await common.loadConfig(settings, meta.id, urlMapper);
+    expect(loaded.nativeVideoPath).toBeUndefined();
+    expect(loaded.videoUrl).not.toBe('');
+  });
+
+  it('force transcoding wins over native playback', async () => {
+    const payload = await common.beginMediaImport('/home/user/data/videoSuccess/video1.mp4');
+    payload.useNativePlayback = true;
+    payload.forceMediaTranscode = true;
+    const { meta, mediaList } = await common.finalizeMediaImport(settings, payload);
+    expect(mediaList.length).toBe(1);
+    expect(meta.useNativePlayback).toBeUndefined();
   });
 
   it('check Dastset existence', async () => {
