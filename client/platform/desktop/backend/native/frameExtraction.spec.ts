@@ -251,6 +251,8 @@ describe('abandoned requests', () => {
     const children = manualFfmpeg();
     // Fill every slot, then queue one more and abandon it.
     const running = [0, 1, 2, 3].map((i) => extractFrame('clip.mp4', i * 1000, 30));
+    // The rest are closed by afterEach without output; don't leave that unhandled.
+    running.slice(1).forEach((frame) => frame.catch(() => undefined));
     const aborted = new AbortController();
     const stale = extractFrame('clip.mp4', 9000, 30, aborted.signal);
     aborted.abort();
