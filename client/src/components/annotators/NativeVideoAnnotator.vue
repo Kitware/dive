@@ -2,8 +2,6 @@
 import {
   defineComponent, onBeforeUnmount, PropType, ref, watch,
 } from 'vue';
-// eslint-disable-next-line import/no-extraneous-dependencies
-import { ipcRenderer } from 'electron';
 import { ImageEnhancementOutputs } from 'vue-media-annotator/use/useImageEnhancements';
 import { StitchedSide, stitchedFrame } from 'vue-media-annotator/stitchedStereo';
 import { Flick, SetTimeFunc } from '../../use/useTimeObserver';
@@ -104,12 +102,18 @@ export default defineComponent({
     let baseApiUrl = '';
 
     /**
-     * Get the API base URL from the backend server
+     * Get the API base URL from the backend server.
+     * The renderer is context-isolated, so IPC goes through the preload bridge.
      */
     async function getApiBaseUrl(): Promise<string> {
       if (baseApiUrl) return baseApiUrl;
-      const addr = await ipcRenderer.invoke('server-info');
-      baseApiUrl = `http://${addr.address}:${addr.port}/api`;
+      if (!window.diveDesktop) {
+        throw new Error('NativeVideoAnnotator requires the desktop app');
+      }
+      const addr = await window.diveDesktop.invoke<{ address: string; port: number }>('server-info');
+      const host = addr.address.includes(':') && !addr.address.startsWith('[')
+        ? `[${addr.address}]` : addr.address;
+      baseApiUrl = `http://${host}:${addr.port}/api`;
       return baseApiUrl;
     }
 

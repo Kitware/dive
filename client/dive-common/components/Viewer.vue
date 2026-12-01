@@ -104,10 +104,10 @@ import PrimaryAttributeTrackFilter from './PrimaryAttributeTrackFilter.vue';
 import UserSettingsDialog from './UserSettingsDialog.vue';
 import UnsavedChangesDialog from './UnsavedChangesDialog.vue';
 
-// NativeVideoAnnotator uses electron APIs - only load in desktop app
-// The webpackIgnore comment prevents bundling in web builds
+// NativeVideoAnnotator talks to the desktop backend, so it is lazy-loaded and
+// only fetched when a dataset has a nativeVideoPath (desktop only).
 const NativeVideoAnnotator = defineAsyncComponent(
-  () => import(/* webpackIgnore: true */ 'vue-media-annotator/components/annotators/NativeVideoAnnotator.vue'),
+  () => import('vue-media-annotator/components/annotators/NativeVideoAnnotator.vue'),
 );
 
 export interface StereoViewLinkParams {
