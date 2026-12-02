@@ -67,8 +67,10 @@ jobs:
         node-version: '24.15.0'
         cache: npm
         cache-dependency-path: client/package-lock.json
-    - run: npm ci --ignore-scripts
-    - run: npx --no-install vitest run platform/desktop/backend/native/indexProcess.spec.ts
+    - name: Test the native index process
+      run: |
+        $version = node -p "require('./package-lock.json').packages['node_modules/vitest'].version"
+        npx --yes "vitest@$version" run --globals --root platform/desktop/backend/native indexProcess.spec.ts
 
   test-server:
     name: Server Tests
