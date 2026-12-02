@@ -95,6 +95,16 @@ function whenProcessEnds(child: ChildProcess, drainMs = OutputDrainMs):
 Promise<{ code: number | null; signal: NodeJS.Signals | null; error?: Error }> {
   return new Promise((resolve) => {
     let settled = false;
+    if (hasExited(child)) {
+      // 'exit' fired before anyone listened; 'close' may have as well.
+      const exited = { code: child.exitCode, signal: child.signalCode };
+      const timer = setTimeout(() => resolve(exited), Math.min(drainMs, 1_000));
+      child.once('close', () => {
+        clearTimeout(timer);
+        resolve(exited);
+      });
+      return;
+    }
     child.once('error', (error) => {
       // Only a failed spawn ends the job; a failed kill leaves it running.
       if (!settled && child.pid === undefined) {

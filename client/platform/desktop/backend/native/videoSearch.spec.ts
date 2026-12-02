@@ -16,7 +16,7 @@ vi.mock('./common', () => ({ getValidatedProjectDir: vi.fn(), loadJsonConfig: vi
 vi.mock('./utils', () => ({
   createCustomWorkingDirectory: vi.fn(), jobFileEchoMiddleware: (job: DesktopJobUpdate, update: (value: DesktopJobUpdate) => void) => (data: Buffer) => update({ ...job, body: [data.toString()] }), getBinaryPath: vi.fn(), spawnResult: vi.fn(),
 }));
-vi.mock('./processManager', () => ({ observeChild: (child: unknown) => child }));
+vi.mock('./processManager', () => ({ observeChild: (child: unknown) => child, processTreeOptions: (options: unknown) => options }));
 vi.mock('child_process', () => ({ spawn: vi.fn() }));
 let root: string;
 let settings: Settings;

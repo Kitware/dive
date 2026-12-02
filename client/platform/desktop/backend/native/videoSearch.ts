@@ -45,7 +45,7 @@ import type {
   VideoSearchIndexStatus, VideoSearchIndexInfo, SearchIndexBackend,
 } from 'dive-common/apispec';
 import { serialize } from 'platform/desktop/backend/serializers/viame';
-import { observeChild } from './processManager';
+import { observeChild, processTreeOptions } from './processManager';
 import * as common from './common';
 import {
   jobFileEchoMiddleware, createCustomWorkingDirectory, getBinaryPath, spawnResult,
@@ -119,7 +119,7 @@ async function runIndexTool(settings: Settings, args: string[]): Promise<void> {
     viameConstants.setupScriptAbs,
     `"${pythonExe}" "${indexScript}" ${quoted}`,
   ].join(' && ');
-  const child = observeChild(spawn(command, { shell: viameConstants.shell, cwd: getIndexDir(settings) }));
+  const child = observeChild(spawn(command, processTreeOptions({ shell: viameConstants.shell, cwd: getIndexDir(settings) })));
   let stderr = '';
   child.stderr?.on('data', (chunk) => { stderr += chunk.toString('utf-8'); });
   const exitCode = await new Promise<number | null>((resolve) => { child.on('exit', resolve); });
@@ -377,10 +377,10 @@ async function startIndexBuild(settings: Settings, args: BuildSearchIndex, updat
   const jobWorkDir = await createCustomWorkingDirectory(settings, 'search_index', datasetId.replace('/', '_'));
   const joblog = npath.join(jobWorkDir, 'runlog.txt');
 
-  const job = observeChild(spawn(fullCommand, {
+  const job = observeChild(spawn(fullCommand, processTreeOptions({
     shell: viameConstants.shell,
     cwd: indexDir,
-  }));
+  })));
   if (job.pid === undefined) {
     job.on('error', () => { /* The preparation failure is reported below. */ });
     throw new Error('Failed to spawn the search index build');
@@ -597,11 +597,11 @@ export class QueryServiceManager extends EventEmitter {
       const stderrLines: string[] = [];
       const maxStderrLines = 20;
 
-      this.process = observeChild(spawn(command, {
+      this.process = observeChild(spawn(command, processTreeOptions({
         shell: viameConstants.shell,
         cwd: settings.viamePath,
         stdio: ['pipe', 'pipe', 'pipe'],
-      }));
+      })));
 
       if (this.process.stdout) {
         this.readline = readline.createInterface({
