@@ -126,7 +126,7 @@ export default defineComponent({
             <v-btn
               size="x-small"
               variant="flat"
-              :href="`/girder/#job/${item._id}`"
+              :to="{ name: 'job', params: { jobId: item._id } }"
               color="info"
               class="mr-2"
               v-bind="props"
