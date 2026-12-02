@@ -45,10 +45,11 @@ import type {
   VideoSearchIndexStatus, VideoSearchIndexInfo, SearchIndexBackend,
 } from 'dive-common/apispec';
 import { serialize } from 'platform/desktop/backend/serializers/viame';
-import { observeChild, processTreeOptions } from './processManager';
+import { observeChild, processTreeOptions, whenProcessEnds } from './processManager';
+import spawnIndexTool from './indexProcess';
 import * as common from './common';
 import {
-  jobFileEchoMiddleware, createCustomWorkingDirectory, getBinaryPath, spawnResult,
+  jobFileEchoMiddleware, createCustomWorkingDirectory, getBinaryPath, spawnResult, finishJob,
 } from './utils';
 import linux from './linux';
 import win32 from './windows';
@@ -110,19 +111,13 @@ async function isVideoSearchInstalled(
 
 /** Run `viame index <args>` inside the shared index folder and wait for it. */
 async function runIndexTool(settings: Settings, args: string[]): Promise<void> {
-  const platform = getCurrentPlatform();
-  const viameConstants = platform.getViameConstants(settings);
-  const pythonExe = platform.getViamePythonExe(settings);
-  const indexScript = npath.join(settings.viamePath, 'configs', 'index.py');
-  const quoted = args.map((a) => `"${a}"`).join(' ');
-  const command = [
-    viameConstants.setupScriptAbs,
-    `"${pythonExe}" "${indexScript}" ${quoted}`,
-  ].join(' && ');
-  const child = observeChild(spawn(command, processTreeOptions({ shell: viameConstants.shell, cwd: getIndexDir(settings) })));
+  const platform = getCurrentPlatform().getViameConstants(settings);
+  const child = await spawnIndexTool(settings.viamePath, platform, args, getIndexDir(settings));
+  child.stdout.resume();
   let stderr = '';
-  child.stderr?.on('data', (chunk) => { stderr += chunk.toString('utf-8'); });
-  const exitCode = await new Promise<number | null>((resolve) => { child.on('exit', resolve); });
+  child.stderr.on('data', (chunk) => { stderr += chunk.toString('utf-8'); });
+  const { code: exitCode, error } = await whenProcessEnds(child);
+  if (error) throw error;
   if (exitCode !== 0) {
     throw new Error(`viame index ${args[0]} failed (exit ${exitCode}): ${stderr.trim().split('\n').slice(-3).join(' ')}`);
   }
@@ -316,28 +311,25 @@ async function startIndexBuild(settings: Settings, args: BuildSearchIndex, updat
   // stream, so results attribute back to the dataset; a video is passed as
   // the video itself (a list would be read as images and fail to decode).
   const ingestList = npath.join(indexDir, `${sanitizeName(streamName)}.txt`);
-  let inputArg: string;
+  let inputArgs: string[];
   if (meta.type === 'video') {
     const videoAbsPath = npath.join(meta.originalBasePath, meta.originalVideoFile);
-    inputArg = `-v "${videoAbsPath}"`;
+    inputArgs = ['-v', videoAbsPath];
   } else {
     const fileData = meta.originalImageFiles
       .map((f: string) => npath.join(meta.originalBasePath, f))
       .join('\n');
     await fs.writeFile(ingestList, `${fileData}\n`);
-    inputArg = `-l "${ingestList}"`;
+    inputArgs = ['-l', ingestList];
   }
 
   const viameConstants = platform.getViameConstants(settings);
-  const pythonExe = platform.getViamePythonExe(settings);
-  const configsDir = npath.join(settings.viamePath, 'configs');
   // The backend is fixed when the shared index is first built; every later
   // build joins the same store. Indexes from before the backend was
   // recorded were always postgres.
   const backend: SearchIndexBackend = indexMeta.backend
     ?? (Object.keys(indexMeta.streams).length > 0 ? 'postgres' : DefaultSearchIndexBackend);
 
-  const command: string[] = [viameConstants.setupScriptAbs];
   if (backend === 'files' && existing) {
     // Rebuilding a stream: drop its previous bundle so stale files are not
     // mistaken for current ones by the bundle builder.
@@ -346,17 +338,12 @@ async function startIndexBuild(settings: Settings, args: BuildSearchIndex, updat
 
   // viame index add owns the rest: database initialisation and start for
   // the postgres backend, the ingest pipeline, and the hash refresh.
-  const indexInvocation = [
-    `"${pythonExe}" "${npath.join(configsDir, 'index.py')}" add`,
-    inputArg,
-    `--method ${IndexMethods[method]}`,
-    '--database database',
-    `--backend ${backend}`,
-    '--yes',
-    `-install "${settings.viamePath}"`,
+  const indexArgs = [
+    'add', ...inputArgs, '--method', IndexMethods[method], '--database', 'database',
+    '--backend', backend, '--yes', '-install', settings.viamePath,
   ];
   if (meta.type === 'video') {
-    indexInvocation.push(`-frate ${meta.fps}`);
+    indexArgs.push('-frate', String(meta.fps));
   }
   const readerSettings = Object.entries(stitchedReaderSettings('input', meta.stitchedSide));
   if (method === 'existing') {
@@ -365,24 +352,20 @@ async function startIndexBuild(settings: Settings, args: BuildSearchIndex, updat
     const inputData = await common.loadAnnotationFile(projectInfo.trackFileAbsPath);
     await serialize(csvStream, inputData, meta);
     csvStream.end();
-    indexInvocation.push(`-id "${detectionsCsv}"`);
+    indexArgs.push('-id', detectionsCsv);
   }
   if (readerSettings.length) {
     // Everything after -- goes to the batch runner, so it has to come last.
-    indexInvocation.push('--', ...readerSettings.map(([key, value]) => `-s ${key}=${value}`));
+    indexArgs.push('--', ...readerSettings.flatMap(([key, value]) => ['-s', `${key}=${value}`]));
   }
-  command.push(indexInvocation.join(' '));
 
-  const fullCommand = command.join(' && ');
+  const fullCommand = [viameConstants.viameExe, 'index', ...indexArgs]
+    .map((arg) => (/\s/.test(arg) ? `"${arg}"` : arg)).join(' ');
   const jobWorkDir = await createCustomWorkingDirectory(settings, 'search_index', datasetId.replace('/', '_'));
   const joblog = npath.join(jobWorkDir, 'runlog.txt');
 
-  const job = observeChild(spawn(fullCommand, processTreeOptions({
-    shell: viameConstants.shell,
-    cwd: indexDir,
-  })));
+  const job = await spawnIndexTool(settings.viamePath, viameConstants, indexArgs, indexDir);
   if (job.pid === undefined) {
-    job.on('error', () => { /* The preparation failure is reported below. */ });
     throw new Error('Failed to spawn the search index build');
   }
 
@@ -401,13 +384,7 @@ async function startIndexBuild(settings: Settings, args: BuildSearchIndex, updat
   job.stdout.on('data', jobFileEchoMiddleware(jobBase, updater, joblog));
   job.stderr.on('data', jobFileEchoMiddleware(jobBase, updater, joblog));
 
-  job.on('error', (error) => {
-    jobBase.exitCode = 1;
-    jobBase.endTime = new Date();
-    updater({ ...jobBase, body: [`ERROR: ${error.message}`] });
-  });
-  job.on('close', async (code) => {
-    if (jobBase.endTime) return;
+  finishJob(job, jobBase, updater, joblog, async (code) => {
     if (code === 0) {
       try {
         // A successful exit must have left a queryable index where DIVE
@@ -428,7 +405,7 @@ async function startIndexBuild(settings: Settings, args: BuildSearchIndex, updat
         updater({ ...jobBase, body: [`ERROR: ${err instanceof Error ? err.message : `Failed to write search index metadata: ${err}`}`] });
       }
     }
-    jobBase.exitCode = jobBase.exitCode ?? code;
+    jobBase.exitCode = jobBase.exitCode ?? code ?? 1;
     jobBase.endTime = new Date();
     updater({ ...jobBase, body: [''] });
   });

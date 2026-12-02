@@ -3,21 +3,25 @@ import { PassThrough } from 'stream';
 import fs from 'fs-extra';
 import os from 'os';
 import path from 'path';
-import { spawn } from 'child_process';
 import { DesktopJobUpdate, JobType, Settings } from 'platform/desktop/constants';
+import spawnIndexTool from './indexProcess';
+import { OutputDrainMs } from './processManager';
 import linux from './linux';
 import * as common from './common';
 import { createCustomWorkingDirectory } from './utils';
 import * as videoSearch from './videoSearch';
 
-vi.mock('./linux', () => ({ default: { validateViamePath: vi.fn(), getViameConstants: () => ({ setupScriptAbs: 'setup', shell: '/bin/bash' }), getViamePythonExe: () => 'python3' } }));
+vi.mock('./linux', () => ({ default: { validateViamePath: vi.fn(), getViameConstants: () => ({ setupScriptAbs: 'setup', shell: '/bin/bash', viameExe: 'viame' }) } }));
 vi.mock('./windows', () => ({ default: {} }));
 vi.mock('./common', () => ({ getValidatedProjectDir: vi.fn(), loadJsonConfig: vi.fn() }));
-vi.mock('./utils', () => ({
-  createCustomWorkingDirectory: vi.fn(), jobFileEchoMiddleware: (job: DesktopJobUpdate, update: (value: DesktopJobUpdate) => void) => (data: Buffer) => update({ ...job, body: [data.toString()] }), getBinaryPath: vi.fn(), spawnResult: vi.fn(),
+vi.mock('./utils', async (importOriginal) => ({
+  ...await importOriginal<typeof import('./utils')>(),
+  createCustomWorkingDirectory: vi.fn(),
+  jobFileEchoMiddleware: (job: DesktopJobUpdate, update: (value: DesktopJobUpdate) => void) => (data: Buffer) => update({ ...job, body: [data.toString()] }),
+  getBinaryPath: vi.fn(),
+  spawnResult: vi.fn(),
 }));
-vi.mock('./processManager', () => ({ observeChild: (child: unknown) => child, processTreeOptions: (options: unknown) => options }));
-vi.mock('child_process', () => ({ spawn: vi.fn() }));
+vi.mock('./indexProcess', () => ({ default: vi.fn() }));
 let root: string;
 let settings: Settings;
 let updates: DesktopJobUpdate[];
@@ -50,11 +54,15 @@ it('registers preparation immediately and keeps startup failures in history', as
 });
 it('updates the same job with its process and finishes only after index metadata is saved', async () => {
   const child = Object.assign(new EventEmitter(), {
-    pid: 123, exitCode: null, stdout: new PassThrough(), stderr: new PassThrough(),
+    pid: 123, exitCode: null, signalCode: null, stdout: new PassThrough(), stderr: new PassThrough(),
   });
-  vi.mocked(spawn).mockReturnValue(child as never);
+  vi.mocked(spawnIndexTool).mockResolvedValue(child as never);
   const job = await videoSearch.buildIndex(settings, args, (update) => updates.push(update));
   expect(updates.at(-1)).toMatchObject({ key: updates[0].key, pid: 123, workingDir: root });
+  expect(spawnIndexTool).toHaveBeenCalledWith(root, expect.anything(), [
+    'add', '-v', '/video/fish.mp4', '--method', 'detections', '--database', 'database',
+    '--backend', 'files', '--yes', '-install', root, '-frate', '30',
+  ], path.join(root, 'DIVE_SearchIndex'));
   child.stdout.write('Extracting descriptors');
   child.stderr.write('Example diagnostic');
   expect(updates.flatMap((update) => update.body || [])).toContain('Extracting descriptors');
@@ -66,11 +74,34 @@ it('updates the same job with its process and finishes only after index metadata
   expect(await fs.pathExists(path.join(root, 'DIVE_SearchIndex/index_meta.json'))).toBe(true);
 });
 
+it('publishes one terminal update when the runner exits with an open output pipe', async () => {
+  const child = Object.assign(new EventEmitter(), {
+    pid: 123, exitCode: null, signalCode: null, stdout: new PassThrough(), stderr: new PassThrough(),
+  });
+  vi.mocked(spawnIndexTool).mockResolvedValue(child as never);
+  const job = await videoSearch.buildIndex(settings, args, (update) => updates.push(update));
+  const kill = vi.spyOn(process, 'kill').mockReturnValue(true);
+  vi.useFakeTimers();
+  try {
+    Object.assign(child, { exitCode: 7 });
+    child.emit('exit', 7, null);
+    expect(job.endTime).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(OutputDrainMs);
+    expect(job.exitCode).toBe(7);
+    expect(job.endTime).toBeDefined();
+    child.emit('close', 7, null);
+    expect(updates.filter((update) => update.endTime)).toHaveLength(1);
+  } finally {
+    vi.useRealTimers();
+    kill.mockRestore();
+  }
+});
+
 it('fails a build that exits successfully without leaving a queryable index behind', async () => {
   const child = Object.assign(new EventEmitter(), {
-    pid: 125, exitCode: null, stdout: new PassThrough(), stderr: new PassThrough(),
+    pid: 125, exitCode: null, signalCode: null, stdout: new PassThrough(), stderr: new PassThrough(),
   });
-  vi.mocked(spawn).mockReturnValue(child as never);
+  vi.mocked(spawnIndexTool).mockResolvedValue(child as never);
   const job = await videoSearch.buildIndex(settings, args, (update) => updates.push(update));
   await fs.outputFile(path.join(root, 'DIVE_SearchIndex/database/fish_descriptors.csv'), '');
   child.emit('close', 0);
@@ -102,9 +133,9 @@ it('indexes the first configured stereo camera and names it in the job log', asy
     },
   } as never);
   const child = Object.assign(new EventEmitter(), {
-    pid: 124, exitCode: null, stdout: new PassThrough(), stderr: new PassThrough(),
+    pid: 124, exitCode: null, signalCode: null, stdout: new PassThrough(), stderr: new PassThrough(),
   });
-  vi.mocked(spawn).mockReturnValue(child as never);
+  vi.mocked(spawnIndexTool).mockResolvedValue(child as never);
   const job = await videoSearch.buildIndex(settings, args, (update) => updates.push(update));
   expect(common.getValidatedProjectDir).toHaveBeenLastCalledWith(settings, 'fish/left');
   expect(job.datasetIds).toEqual(['fish', 'fish/left']);
