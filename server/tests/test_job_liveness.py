@@ -46,6 +46,11 @@ def test_query_only_matches_jobs_that_have_sent_heartbeats():
     assert query[constants.JOBCONST_HEARTBEAT] == {
         '$lt': NOW - datetime.timedelta(seconds=server_liveness.STALE_HEARTBEAT_SECONDS)
     }
+    assert {
+        constants.JOBCONST_REAPED: {
+            '$lt': NOW - datetime.timedelta(seconds=server_liveness.REAP_INTERVAL_SECONDS)
+        }
+    } in query['$or']
     assert JobStatus.QUEUED not in query['status']['$in']
     assert JobStatus.INACTIVE not in query['status']['$in']
 
@@ -185,11 +190,13 @@ def test_user_token_needs_write_access_to_heartbeat():
     resource.ensureTokenScopes.assert_not_called()
 
 
-def test_job_token_needs_this_jobs_scope_to_heartbeat():
+def test_job_token_needs_this_jobs_scope_to_heartbeat(monkeypatch):
     resource, model = MagicMock(), MagicMock()
     resource.getCurrentUser.return_value = None
+    tokens = MagicMock()
+    monkeypatch.setattr(server_liveness, 'Token', lambda: tokens)
     server_liveness.require_heartbeat_access(resource, model, {'_id': 'j1'})
-    resource.ensureTokenScopes.assert_called_once_with('jobs.job_j1')
+    tokens.requireScope.assert_called_once_with(resource.getCurrentToken(), 'jobs.job_j1')
     model.requireAccess.assert_not_called()
 
 

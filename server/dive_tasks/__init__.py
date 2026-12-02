@@ -8,11 +8,11 @@ logging.basicConfig(format="%(levelname)s:%(message)s", level=logging.INFO)
 class DIVEPlugin(GirderWorkerPluginABC):
     def __init__(self, app, *args, **kwargs):
         self.app = app
+
+    def task_imports(self):
         from dive_tasks.job_liveness import patch_task_class
 
         patch_task_class()
-
-    def task_imports(self):
         # Return a list of python importable paths to the
         # plugin's path directory
         # worker_girder_events first: bind Girder handlers before any task module loads.

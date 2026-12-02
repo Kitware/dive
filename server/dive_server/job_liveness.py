@@ -17,6 +17,7 @@ from girder.api import access
 from girder.api.describe import Description, autoDescribeRoute
 from girder.api.rest import boundHandler
 from girder.constants import AccessType
+from girder.models.token import Token
 from girder_jobs.models.job import Job
 from girder_worker.utils import JobStatus
 
@@ -60,7 +61,7 @@ def require_heartbeat_access(resource, job_model, job: dict) -> None:
     if user:
         job_model.requireAccess(job, user, level=AccessType.WRITE)
     else:
-        resource.ensureTokenScopes('jobs.job_' + str(job['_id']))
+        Token().requireScope(resource.getCurrentToken(), 'jobs.job_' + str(job['_id']))
 
 
 @access.token
@@ -84,11 +85,20 @@ def job_heartbeat(self, job, start):
 
 def reap_stale_jobs(job_model, now: datetime.datetime) -> List[str]:
     cutoff = now - datetime.timedelta(seconds=STALE_HEARTBEAT_SECONDS)
+    # A server can die after acquiring the claim and before publishing the
+    # terminal status. Another sweep may take over after one sweep interval.
+    expired_claim = now - datetime.timedelta(seconds=REAP_INTERVAL_SECONDS)
+    claimable = {
+        '$or': [
+            {constants.JOBCONST_REAPED: {'$exists': False}},
+            {constants.JOBCONST_REAPED: {'$lt': expired_claim}},
+        ]
+    }
     stale = job_model.find(
         {
             'status': {'$in': LIVE_STATUSES},
             constants.JOBCONST_HEARTBEAT: {'$lt': cutoff},
-            constants.JOBCONST_REAPED: {'$exists': False},
+            **claimable,
         },
         includeLog=False,
     )
@@ -101,7 +111,7 @@ def reap_stale_jobs(job_model, now: datetime.datetime) -> List[str]:
                 '_id': job['_id'],
                 'status': job['status'],
                 constants.JOBCONST_HEARTBEAT: job[constants.JOBCONST_HEARTBEAT],
-                constants.JOBCONST_REAPED: {'$exists': False},
+                **claimable,
             },
             {'$set': {constants.JOBCONST_REAPED: now}},
             multi=False,
