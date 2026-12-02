@@ -13,7 +13,7 @@ import {
 } from 'platform/desktop/constants';
 import { cleanString } from 'platform/desktop/sharedUtils';
 import { serialize } from 'platform/desktop/backend/serializers/viame';
-import { observeChild } from 'platform/desktop/backend/native/processManager';
+import { observeChild, processTreeOptions } from 'platform/desktop/backend/native/processManager';
 import { convertMedia } from 'platform/desktop/backend/native/mediaJobs';
 import sendToRenderer from 'platform/desktop/background';
 
@@ -39,7 +39,7 @@ import { prepareSingleCameraRun, finishSingleCameraRun } from './singleCameraPip
 import { offsetCsvFrames } from './pipelineFrameRange';
 import {
   jobFileEchoMiddleware, createWorkingDirectory, createCustomWorkingDirectory, splitExt,
-  buildTrainingExitManifest,
+  buildTrainingExitManifest, finishJob,
 } from './utils';
 import { buildRegistrationPipelineArgs, ingestPipelineRegistration } from './cameraRegistration';
 import {
@@ -555,10 +555,10 @@ async function runPipeline(
     });
   }
 
-  const job = observeChild(spawn(command.join(' '), {
+  const job = observeChild(spawn(command.join(' '), processTreeOptions({
     shell: viameConstants.shell,
     cwd: jobWorkDir,
-  }));
+  })));
   if (job.pid === undefined) {
     const err = new Error('Failed to spawn pipeline process');
     failedToStart(err);
@@ -592,7 +592,7 @@ async function runPipeline(
   job.stdout.on('data', jobFileEchoMiddleware(jobBase, updater, joblog));
   job.stderr.on('data', jobFileEchoMiddleware(jobBase, updater, joblog));
 
-  job.on('close', async (code) => {
+  finishJob(job, jobBase, updater, joblog, async (code) => {
     let exitCode = code;
     const bodyText = [''];
     if (code === 0) {
@@ -624,10 +624,10 @@ async function runPipeline(
           if (singleCamera) {
             await finishSingleCameraRun(settings, singleCamera, [finalDetectorOutput, finalTrackOutput], jobWorkDir, async (directory) => {
               updater({ ...jobBase, body: ['Associating stereo detections...'] });
-              const association = observeChild(spawn(`${viameConstants.setupScriptAbs} && "${viameConstants.viameExe}" run associate.pipe`, {
+              const association = observeChild(spawn(`${viameConstants.setupScriptAbs} && "${viameConstants.viameExe}" run associate.pipe`, processTreeOptions({
                 shell: viameConstants.shell,
                 cwd: directory,
-              }));
+              })));
               // Keep cancellation pointed at the process that is currently running.
               jobBase.pid = association.pid ?? -1;
               updater({ ...jobBase, body: ['Associating stereo detections...'] });
@@ -831,10 +831,10 @@ async function exportTrainedPipeline(
     `-s "onnx_convert:onnx_model_prefix=${converterOutput}"`,
   ];
 
-  const job = observeChild(spawn(command.join(' '), {
+  const job = observeChild(spawn(command.join(' '), processTreeOptions({
     shell: viameConstants.shell,
     cwd: jobWorkDir,
-  }));
+  })));
   if (job.pid === undefined) {
     throw new Error('Failed to spawn export process');
   }
@@ -862,7 +862,9 @@ async function exportTrainedPipeline(
   job.stdout.on('data', jobFileEchoMiddleware(jobBase, updater, joblog));
   job.stderr.on('data', jobFileEchoMiddleware(jobBase, updater, joblog));
 
-  job.on('close', async (code) => {
+  finishJob(job, jobBase, updater, joblog, async (code) => {
+    let exitCode = code;
+    const body = [''];
     if (code === 0) {
       if (fs.existsSync(converterOutput)) {
         if (fs.existsSync(path)) {
@@ -871,13 +873,14 @@ async function exportTrainedPipeline(
         // We move instead of copying because .onnx files can be huge
         fs.moveSync(converterOutput, path);
       } else {
-        console.error('An error occured while creating the ONNX file.');
+        exitCode = 1;
+        body.unshift('The export finished without writing an ONNX file.');
       }
     }
     updater({
       ...jobBase,
-      body: [''],
-      exitCode: code,
+      body,
+      exitCode,
       endTime: new Date(),
     });
   });
@@ -1027,10 +1030,10 @@ async function train(
     command.push(labelsPath);
   }
 
-  const job = observeChild(spawn(command.join(' '), {
+  const job = observeChild(spawn(command.join(' '), processTreeOptions({
     shell: viameConstants.shell,
     cwd: jobWorkDir,
-  }));
+  })));
   if (job.pid === undefined) {
     throw new Error('Failed to spawn training process');
   }
@@ -1059,7 +1062,7 @@ async function train(
 
   job.stdout.on('data', jobFileEchoMiddleware(jobBase, updater, joblog));
   job.stderr.on('data', jobFileEchoMiddleware(jobBase, updater, joblog));
-  job.on('close', async (code) => {
+  finishJob(job, jobBase, updater, joblog, async (code) => {
     const manifestPath = npath.join(jobWorkDir, DiveJobManifestName);
     // Cancel updates the manifest before killing the child; read that first so
     // we do not clobber cancelledJob with a null/signal exit code.
@@ -1163,10 +1166,10 @@ async function runScoring(
     '--input-ext', '.csv',
   ];
 
-  const job = observeChild(spawn(command.join(' '), {
+  const job = observeChild(spawn(command.join(' '), processTreeOptions({
     shell: viameConstants.shell,
     cwd: jobWorkDir,
-  }));
+  })));
   if (job.pid === undefined) {
     throw new Error('Failed to spawn scoring process');
   }
@@ -1207,7 +1210,7 @@ async function runScoring(
   });
   job.stderr.on('data', echo);
 
-  job.on('close', async (code) => {
+  finishJob(job, jobBase, updater, joblog, async (code) => {
     let existingManifest: DesktopJob | undefined;
     try {
       if (await fs.pathExists(manifestPath)) {

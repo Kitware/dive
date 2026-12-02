@@ -2459,6 +2459,36 @@ async function discardResumableTraining(settings: Settings, workingDir: string):
   await fs.remove(resolved);
 }
 
+const JobLogTailBytes = 4 * 1024 * 1024;
+
+/** The end of a job's runlog.txt, up to `JobLogTailBytes`. */
+async function readJobLog(settings: Settings, workingDir: string):
+Promise<{ text: string; truncated: boolean; path: string }> {
+  const jobsDir = npath.resolve(settings.dataPath, JobsFolderName);
+  const resolved = npath.resolve(workingDir);
+  if (npath.dirname(resolved) !== jobsDir) {
+    throw new Error(`${workingDir} is not a job working directory`);
+  }
+  const logPath = npath.join(resolved, 'runlog.txt');
+  if (!(await fs.pathExists(logPath))) {
+    return { text: '', truncated: false, path: logPath };
+  }
+  const { size } = await fs.stat(logPath);
+  const start = Math.max(0, size - JobLogTailBytes);
+  const handle = await fs.open(logPath, 'r');
+  try {
+    const buffer = Buffer.alloc(size - start);
+    await fs.read(handle, buffer, 0, buffer.length, start);
+    let text = buffer.toString('utf-8');
+    if (start > 0) {
+      text = text.slice(text.indexOf('\n') + 1);
+    }
+    return { text, truncated: start > 0, path: logPath };
+  } finally {
+    await fs.close(handle);
+  }
+}
+
 async function _initializeAppDataDir(settings: Settings) {
   await fs.ensureDir(settings.dataPath);
   await fs.ensureDir(npath.join(settings.dataPath, ProjectsFolderName));
@@ -3651,6 +3681,7 @@ export {
   processTrainedPipeline,
   findResumableTrainingJobs,
   discardResumableTraining,
+  readJobLog,
   saveAttributes,
   saveAttributeTrackFilters,
   findImagesInFolder,

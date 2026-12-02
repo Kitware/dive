@@ -1,10 +1,10 @@
-import { spawn } from 'child_process';
+import { ChildProcess, spawn } from 'child_process';
 import fs from 'fs-extra';
 import moment from 'moment';
 import path from 'path';
 import os from 'os';
 
-import { observeChild } from 'platform/desktop/backend/native/processManager';
+import { observeChild, whenProcessEnds } from 'platform/desktop/backend/native/processManager';
 import {
   DesktopJob, DesktopJobUpdater, JsonConfig, Settings, JobsFolderName,
 } from 'platform/desktop/constants';
@@ -34,6 +34,59 @@ function getBinaryPath(name: string) {
   return existing || candidates[0];
 }
 
+const pendingLogWrites = new Map<string, Promise<void>>();
+
+/**
+ * Append to a job log in call order. A failed write (disk full, job folder
+ * removed) is reported and does not stop the job.
+ */
+function appendJobLog(logfile: string, text: string): Promise<void> {
+  const previous = pendingLogWrites.get(logfile) ?? Promise.resolve();
+  const next = previous
+    .then(() => fs.appendFile(logfile, text))
+    .catch((err) => console.error(`Could not write job log ${logfile}`, err));
+  pendingLogWrites.set(logfile, next);
+  next.then(() => {
+    if (pendingLogWrites.get(logfile) === next) {
+      pendingLogWrites.delete(logfile);
+    }
+  });
+  return next;
+}
+
+/**
+ * Run `onEnd` with the exit code once the job process has finished, and make
+ * sure the job always reports an end even if `onEnd` throws.
+ */
+function finishJob(
+  child: ChildProcess,
+  jobBase: DesktopJob,
+  updater: DesktopJobUpdater,
+  logfile: string | undefined,
+  onEnd: (code: number | null) => Promise<void> | void,
+): Promise<void> {
+  const fail = async (message: string) => {
+    if (logfile) {
+      await appendJobLog(logfile, `\n${message}\n`);
+    }
+    updater({
+      ...jobBase, body: [message], exitCode: 1, endTime: new Date(),
+    });
+  };
+  return whenProcessEnds(child)
+    .then(async ({ code, error }) => {
+      if (error) {
+        await fail(`Failed to run the job: ${error.message}`);
+        return;
+      }
+      await onEnd(code);
+    })
+    .catch((err) => {
+      console.error(err);
+      return fail(`Job finalization failed: ${err instanceof Error ? err.message : String(err)}`);
+    });
+}
+
 /**
  * Middleware to echo to stdout and write to file
  */
@@ -46,9 +99,7 @@ function jobFileEchoMiddleware(
     process.stdout.write(chunk.toString('utf-8'));
     // No way in windows to display and log stdout at same time without 3rd party tools
     if (logfile) {
-      fs.appendFile(logfile, chunk.toString('utf-8'), (err) => {
-        if (err) throw err;
-      });
+      appendJobLog(logfile, chunk.toString('utf-8'));
     }
     updater({
       ...jobBase,
@@ -201,6 +252,8 @@ function buildTrainingExitManifest(
 
 export {
   getBinaryPath,
+  appendJobLog,
+  finishJob,
   jobFileEchoMiddleware,
   createWorkingDirectory,
   createCustomWorkingDirectory,
