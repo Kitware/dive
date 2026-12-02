@@ -8,6 +8,9 @@ logging.basicConfig(format="%(levelname)s:%(message)s", level=logging.INFO)
 class DIVEPlugin(GirderWorkerPluginABC):
     def __init__(self, app, *args, **kwargs):
         self.app = app
+        from dive_tasks.manager import patch_job_manager_class
+
+        patch_job_manager_class()
 
     def task_imports(self):
         # Return a list of python importable paths to the

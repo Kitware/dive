@@ -1,9 +1,10 @@
 <script lang="ts">
 import {
-  defineComponent, ref, watch,
+  defineComponent, onBeforeUnmount, ref, watch,
 } from 'vue';
 import { GirderJobList } from '@girder/components/src';
 import { setUsePrivateQueue } from 'platform/web-girder/api';
+import eventBus from 'platform/web-girder/eventBus';
 import { useGirderRest } from 'platform/web-girder/plugins/girder';
 import { useConfig } from '../store/useConfig';
 import { useJobs } from '../store/useJobs';
@@ -18,6 +19,12 @@ export default defineComponent({
     const { distributedWorkerEnabled } = useConfig();
     const { runningJobIds } = useJobs();
     const outstandingJobs = ref(0);
+    const jobList = ref<{ refreshJobList:() => void } | null>(null);
+
+    // The list only reloads on job notifications, which a dropped socket misses.
+    const refreshJobList = () => jobList.value?.refreshJobList();
+    eventBus.$on('jobs-synced', refreshJobList);
+    onBeforeUnmount(() => eventBus.$off('jobs-synced', refreshJobList));
 
     watch(runningJobIds, () => {
       restClient.get('job/queued').then(({ data }) => {
@@ -46,6 +53,7 @@ export default defineComponent({
       distributedWorkerEnabled,
       loading,
       outstandingJobs,
+      jobList,
       /* methods */
       setPrivateQueueEnabled,
     };
@@ -62,7 +70,7 @@ export default defineComponent({
       There are {{ outstandingJobs }} jobs currently in the job queue (including yours).
       Jobs will be processed in the order in which they are received.
     </v-alert>
-    <GirderJobList>
+    <GirderJobList ref="jobList">
       <template #jobwidget="{ item }">
         <v-tooltip
           v-if="item.dataset_id"
