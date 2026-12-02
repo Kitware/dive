@@ -9,6 +9,8 @@ const VersionKey = 'desktop.currentVersion';
 const settings = ref(null as Settings | null);
 /** True when the configured VIAME install path validates (setup script + binary). */
 const viamePathValid = ref(false);
+/** Installed VIAME version, or null when VIAME is missing or its version is unknown. */
+const viameVersion = ref(null as string | null);
 const currentVersion = window.diveDesktop.getAppVersionSync();
 const knownVersion = ref(window.localStorage.getItem(VersionKey));
 
@@ -51,8 +53,28 @@ function validateSettings(s: Settings | null): Promise<string | boolean> {
   return window.diveDesktop.invoke<string | boolean>('validate-settings', s);
 }
 
-async function refreshViamePathValid() {
-  viamePathValid.value = (await validateSettings(settings.value)) === true;
+let refreshRequest = 0;
+
+/**
+ * Re-validate the VIAME install and look up its version.
+ * Overlapping calls are possible (startup check + a Settings save), so only
+ * the most recent call writes its results.
+ * Returns the validation result for the current settings.
+ */
+async function refreshViamePathValid(): Promise<string | boolean> {
+  refreshRequest += 1;
+  const request = refreshRequest;
+  const s = settings.value;
+  const validation = await validateSettings(s);
+  const valid = validation === true;
+  const version = valid && s
+    ? await window.diveDesktop.invoke<string | null>('desktop:get-viame-version', s)
+    : null;
+  if (request === refreshRequest) {
+    viamePathValid.value = valid;
+    viameVersion.value = version;
+  }
+  return validation;
 }
 
 // Type Guard https://www.typescriptlang.org/docs/handbook/advanced-types.html
@@ -103,11 +125,12 @@ async function init() {
   return settings.value;
 }
 
-async function updateSettings(s: Settings) {
+/** Save settings and return the VIAME validation result for them. */
+async function updateSettings(s: Settings): Promise<string | boolean> {
   window.localStorage.setItem(SettingsKey, JSON.stringify(s));
   settings.value = cloneDeep(s);
   window.diveDesktop.send('update-settings', settings.value);
-  await refreshViamePathValid();
+  return refreshViamePathValid();
 }
 
 async function acknowledgeVersion() {
@@ -121,6 +144,8 @@ const initializedSettings = init();
 export {
   settings,
   viamePathValid,
+  viameVersion,
+  currentVersion,
   initializedSettings,
   upgradedVersion,
   downgradedVersion,

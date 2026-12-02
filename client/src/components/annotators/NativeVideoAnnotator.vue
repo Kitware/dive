@@ -2,8 +2,6 @@
 import {
   defineComponent, onBeforeUnmount, PropType, ref, watch,
 } from 'vue';
-// eslint-disable-next-line import/no-extraneous-dependencies
-import { ipcRenderer } from 'electron';
 import { ImageEnhancementOutputs } from 'vue-media-annotator/use/useImageEnhancements';
 import { StitchedSide, stitchedFrame } from 'vue-media-annotator/stitchedStereo';
 import { Flick, SetTimeFunc } from '../../use/useTimeObserver';
@@ -98,18 +96,40 @@ export default defineComponent({
 
     // Frame loading
     const frameCache = new Map<number, HTMLImageElement>();
+    // Loads already requested (seek or prefetch) are shared, not re-requested.
+    interface PendingLoad {
+      promise: Promise<HTMLImageElement>;
+      cancel(): void;
+    }
+    const pendingFrames = new Map<number, PendingLoad>();
+
+    /** A load abandoned because a newer seek made it irrelevant. */
+    class FrameLoadCanceled extends Error {}
+
     const MAX_CACHE_SIZE = 50;
+    // While playing, request this many frames ahead. The backend decodes in
+    // batches and a new batch costs ~200ms to start, so looking well ahead
+    // starts the next batch before playback reaches it.
+    const PLAYBACK_LOOKAHEAD = 12;
+    // While paused, frames on each side of the current one to keep ready.
+    const PREFETCH_RANGE = 3;
 
     // API base URL (fetched from IPC)
     let baseApiUrl = '';
 
     /**
-     * Get the API base URL from the backend server
+     * Get the API base URL from the backend server.
+     * The renderer is context-isolated, so IPC goes through the preload bridge.
      */
     async function getApiBaseUrl(): Promise<string> {
       if (baseApiUrl) return baseApiUrl;
-      const addr = await ipcRenderer.invoke('server-info');
-      baseApiUrl = `http://${addr.address}:${addr.port}/api`;
+      if (!window.diveDesktop) {
+        throw new Error('NativeVideoAnnotator requires the desktop app');
+      }
+      const addr = await window.diveDesktop.invoke<{ address: string; port: number }>('server-info');
+      const host = addr.address.includes(':') && !addr.address.startsWith('[')
+        ? `[${addr.address}]` : addr.address;
+      baseApiUrl = `http://${host}:${addr.port}/api`;
       return baseApiUrl;
     }
 
@@ -150,26 +170,55 @@ export default defineComponent({
       if (cached) {
         return Promise.resolve(cached);
       }
+      const pending = pendingFrames.get(frameNumber);
+      if (pending) {
+        return pending.promise;
+      }
 
-      return new Promise((resolve, reject) => {
-        const img = new Image();
-        img.crossOrigin = 'anonymous';
-        img.onload = () => {
-          // Add to cache
-          if (frameCache.size >= MAX_CACHE_SIZE) {
-            // Remove oldest entry
-            const firstKey = frameCache.keys().next().value;
-            if (firstKey !== undefined) {
-              frameCache.delete(firstKey);
-            }
+      let canceled = false;
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.src = getFrameUrl(frameNumber);
+      // decode() resolves once the image is loaded *and* decoded (off the main
+      // thread), so drawing a large frame later doesn't stall playback.
+      const request = img.decode().then(() => {
+        // Add to cache
+        if (frameCache.size >= MAX_CACHE_SIZE) {
+          // Remove oldest entry
+          const firstKey = frameCache.keys().next().value;
+          if (firstKey !== undefined) {
+            frameCache.delete(firstKey);
           }
-          frameCache.set(frameNumber, img);
-          resolve(img);
-        };
-        img.onerror = () => {
-          reject(new Error(`Failed to load frame ${frameNumber}`));
-        };
-        img.src = getFrameUrl(frameNumber);
+        }
+        frameCache.set(frameNumber, img);
+        return img;
+      }, () => {
+        if (canceled) throw new FrameLoadCanceled(`Canceled frame ${frameNumber}`);
+        throw new Error(`Failed to load frame ${frameNumber}`);
+      }).finally(() => {
+        if (pendingFrames.get(frameNumber)?.promise === request) {
+          pendingFrames.delete(frameNumber);
+        }
+      });
+      pendingFrames.set(frameNumber, {
+        promise: request,
+        cancel: () => {
+          canceled = true;
+          // Clearing src aborts the HTTP request, freeing one of the browser's
+          // few connections to the backend for frames that still matter.
+          img.src = '';
+          pendingFrames.delete(frameNumber);
+        },
+      });
+      return request;
+    }
+
+    /** Abandon loads outside the window around `frame` (e.g. positions scrubbed past). */
+    function cancelLoadsAwayFrom(frame: number) {
+      Array.from(pendingFrames.entries()).forEach(([pendingFrame, { cancel }]) => {
+        if (pendingFrame < frame - PREFETCH_RANGE || pendingFrame > frame + PLAYBACK_LOOKAHEAD) {
+          cancel();
+        }
       });
     }
 
@@ -192,20 +241,27 @@ export default defineComponent({
       }
     });
 
-    async function renderFrame(frameNumber: number): Promise<boolean> {
+    /** 'drawn', 'stale' (a newer request superseded it), or 'failed'. */
+    type RenderResult = 'drawn' | 'stale' | 'failed';
+
+    async function renderFrame(frameNumber: number): Promise<RenderResult> {
       try {
-        return await frameRenderer.render(frameNumber);
+        return await frameRenderer.render(frameNumber) ? 'drawn' : 'stale';
       } catch (err) {
+        if (err instanceof FrameLoadCanceled) return 'stale';
         console.error(`Failed to render frame ${frameNumber}:`, err);
-        return false;
+        return 'failed';
       }
     }
 
     /**
-     * Prefetch frames around the current frame for smoother navigation
+     * Prefetch frames around the current frame for smoother navigation,
+     * or ahead of it during playback.
      */
-    function prefetchFrames(centerFrame: number, range: number = 3) {
-      for (let i = -range; i <= range; i += 1) {
+    function prefetchFrames(centerFrame: number, range: number = PREFETCH_RANGE) {
+      const first = isPlaying.value ? 1 : -range;
+      const last = isPlaying.value ? PLAYBACK_LOOKAHEAD : range;
+      for (let i = first; i <= last; i += 1) {
         const frame = centerFrame + i;
         if (frame >= 0 && frame <= data.maxFrame && !frameCache.has(frame)) {
           // Load in background, don't await
@@ -217,14 +273,16 @@ export default defineComponent({
     /**
      * Seek to a specific frame
      */
-    async function seek(frame: number) {
+    async function seek(frame: number): Promise<RenderResult> {
       const requestedFrame = Math.round(frame);
       if (requestedFrame < 0 || requestedFrame > data.maxFrame) {
-        return;
+        return 'failed';
       }
 
+      cancelLoadsAwayFrom(requestedFrame);
       // Keep the annotations and displayed image on the same frame while loading.
-      if (!await renderFrame(requestedFrame)) return;
+      const result = await renderFrame(requestedFrame);
+      if (result !== 'drawn') return result;
       data.frame = requestedFrame;
       data.currentTime = requestedFrame / props.frameRate;
       data.flick = Math.round(data.currentTime * Flick);
@@ -233,6 +291,7 @@ export default defineComponent({
       prefetchFrames(requestedFrame);
 
       props.updateTime(data);
+      return result;
     }
 
     /**
@@ -250,9 +309,9 @@ export default defineComponent({
     }
 
     /**
-     * Start playback
-     * Note: Playback will be slower than real-time due to frame extraction overhead.
-     * This is intended for frame-by-frame annotation work, not smooth video playback.
+     * Start playback at the annotation frame rate. If a frame isn't ready in
+     * time, that tick is skipped rather than queued, so playback slows down
+     * instead of falling behind.
      */
     async function play() {
       if (isPlaying.value) return;
@@ -261,9 +320,8 @@ export default defineComponent({
       data.playing = true;
       props.updateTime(data);
 
-      // Calculate frame interval based on desired framerate
-      // We use a slower rate to account for frame extraction time
-      const targetInterval = Math.max(100, 1000 / props.frameRate);
+      const targetInterval = 1000 / props.frameRate;
+      prefetchFrames(data.frame);
 
       playbackInterval = window.setInterval(async () => {
         if (!isPlaying.value || playbackPending) return;
@@ -276,7 +334,12 @@ export default defineComponent({
 
         playbackPending = true;
         try {
-          await seek(nextFrame);
+          // A frame that can't be decoded (e.g. past the real end of the file)
+          // would otherwise be retried every tick forever; stop instead.
+          if (await seek(nextFrame) === 'failed') {
+            console.warn(`Native playback stopped: frame ${nextFrame} could not be loaded`);
+            pause();
+          }
         } finally {
           playbackPending = false;
         }
@@ -378,6 +441,7 @@ export default defineComponent({
       pause();
       frameRenderer.dispose();
       frameCache.clear();
+      Array.from(pendingFrames.values()).forEach(({ cancel }) => cancel());
     });
 
     return {
@@ -466,22 +530,4 @@ export default defineComponent({
 
 <style lang="scss" scoped>
 @import "./annotator.scss";
-
-.native-video-annotator {
-  // Indicator that this is using native playback
-  &::after {
-    content: "Native";
-    position: absolute;
-    top: 4px;
-    right: 4px;
-    background: rgba(0, 0, 0, 0.6);
-    color: #4caf50;
-    padding: 2px 6px;
-    border-radius: 3px;
-    font-size: 10px;
-    font-weight: bold;
-    z-index: 100;
-    pointer-events: none;
-  }
-}
 </style>

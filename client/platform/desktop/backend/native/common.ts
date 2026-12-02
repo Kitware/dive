@@ -3234,7 +3234,9 @@ async function finalizeMediaImport(
     jsonConfig.fps = (
       Math.max(1, Math.min(jsonConfig.fps, jsonConfig.originalFps))
     );
-    if (args.useNativePlayback) {
+    // Native playback only replaces transcoding. Videos the browser can already
+    // play keep using the HTML5 player, and an explicit force-transcode wins.
+    if (args.useNativePlayback && mediaConvertList.length > 0 && !args.forceMediaTranscode) {
       jsonConfig.useNativePlayback = true;
       mediaConvertList = [];
     } else if (args.forceMediaTranscode) {

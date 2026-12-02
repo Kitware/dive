@@ -112,10 +112,10 @@ import PrimaryAttributeTrackFilter from './PrimaryAttributeTrackFilter.vue';
 import UserSettingsDialog from './UserSettingsDialog.vue';
 import UnsavedChangesDialog from './UnsavedChangesDialog.vue';
 
-// NativeVideoAnnotator uses electron APIs - only load in desktop app
-// The webpackIgnore comment prevents bundling in web builds
+// NativeVideoAnnotator talks to the desktop backend, so it is lazy-loaded and
+// only fetched when a dataset has a nativeVideoPath (desktop only).
 const NativeVideoAnnotator = defineAsyncComponent(
-  () => import(/* webpackIgnore: true */ 'vue-media-annotator/components/annotators/NativeVideoAnnotator.vue'),
+  () => import('vue-media-annotator/components/annotators/NativeVideoAnnotator.vue'),
 );
 
 export interface StereoViewLinkParams {
@@ -256,6 +256,7 @@ export default defineComponent({
     const {
       aggregateController,
       onResize,
+      preserveViews,
       clear: mediaControllerClear,
       setAlignedFrameResolver,
       setResetZoomOverride,
@@ -270,6 +271,8 @@ export default defineComponent({
     const saveInProgress = ref(false);
     const videoUrl: Ref<Record<string, string>> = ref({});
     const nativeVideoPath: Ref<Record<string, string>> = ref({});
+    // Desktop datasets imported with native playback decode frames on demand.
+    const usesNativePlayback = computed(() => Object.keys(nativeVideoPath.value).length > 0);
     const stitchedSideByCamera: Ref<Record<string, StitchedSide>> = ref({});
     const {
       loadDetections, loadConfig, saveConfig, getTiles, getTileURL, getTileHistogram,
@@ -434,6 +437,16 @@ export default defineComponent({
         preRegistrationSidebarMode = null;
       }
     });
+
+    // 'bottom' renders the camera panes in a different template branch than
+    // 'left'/'collapsed', so switching between them remounts every annotator
+    // on a fresh, fit-to-image map. Snapshot the views first (pre-flush, while
+    // the old maps still exist) so the remounted panes reopen where they were.
+    watch(sidebarMode, (mode, previous) => {
+      if ((mode === 'bottom') !== (previous === 'bottom')) {
+        preserveViews();
+      }
+    }, { flush: 'pre' });
 
     watch(sidebarMode, (mode) => {
       if (mode === 'left' || mode === 'bottom') {
@@ -1931,6 +1944,10 @@ export default defineComponent({
           multiCamList.value.map((camera) => [camera, [] as FrameImage[]]),
         );
         stitchedSideByCamera.value = {};
+        // The Viewer is reused across datasets; a leftover path would make the
+        // next dataset's camera play the previous dataset's video.
+        videoUrl.value = {};
+        nativeVideoPath.value = {};
         for (let i = 0; i < multiCamList.value.length; i += 1) {
           const camera = multiCamList.value[i];
           let cameraId = baseMulticamDatasetId.value;
@@ -1959,7 +1976,10 @@ export default defineComponent({
           VueSet(rawImageData.value, camera, cloneDeep(subCameraMeta.imageData) as FrameImage[]);
           applyDisplayUrls(camera);
           if (subCameraMeta.videoUrl) {
-            videoUrl.value[camera] = subCameraMeta.videoUrl;
+            VueSet(videoUrl.value, camera, subCameraMeta.videoUrl);
+          }
+          if (subCameraMeta.nativeVideoPath) {
+            VueSet(nativeVideoPath.value, camera, subCameraMeta.nativeVideoPath);
           }
           if (subCameraMeta.nativeVideoPath) {
             nativeVideoPath.value[camera] = subCameraMeta.nativeVideoPath;
@@ -2271,8 +2291,8 @@ export default defineComponent({
     function handleResize() {
       if (controlsRef.value) {
         controlsHeight.value = controlsRef.value.$el.clientHeight;
-        onResize();
       }
+      onResize();
     }
     const observer = new ResizeObserver(handleResize);
     /* On a reload this will watch the controls element and add on observer
@@ -2281,6 +2301,14 @@ export default defineComponent({
     watch(controlsRef, (previous) => {
       if (previous) observer.unobserve(previous.$el);
       if (controlsRef.value) observer.observe(controlsRef.value.$el);
+    });
+    // Also watch the camera-pane area itself. The bottom layout has its own
+    // panes container (and its controls live in BottomPanel, which never sets
+    // controlsRef), so without this nothing resizes the panes there.
+    const cameraPanesRef = ref<HTMLElement>();
+    watch(cameraPanesRef, (el, previous) => {
+      if (previous) observer.unobserve(previous);
+      if (el) observer.observe(el);
     });
     // Opening/closing the context sidebar shrinks or widens the camera panes,
     // but nothing else notices: the only ResizeObserver watches the controls
@@ -2298,7 +2326,7 @@ export default defineComponent({
       debouncedFetchHistogram.cancel();
       Object.values(debouncedSaves).forEach((fn) => fn.flush());
       scheduleGlobalStylePersist.flush();
-      if (controlsRef.value) observer.unobserve(controlsRef.value.$el);
+      observer.disconnect();
     });
 
     const globalHandler = {
@@ -2606,6 +2634,7 @@ export default defineComponent({
       confidenceFilters: trackFilters.confidenceFilters,
       cameraStore,
       controlsRef,
+      cameraPanesRef,
       controlsHeight,
       controlsCollapsed,
       sideBarCollapsed,
@@ -2656,6 +2685,7 @@ export default defineComponent({
       trackFilters,
       videoUrl,
       nativeVideoPath,
+      usesNativePlayback,
       visibleModes,
       frameRate: time.frameRate,
       originalFps: time.originalFps,
@@ -2822,6 +2852,38 @@ export default defineComponent({
             <template v-if="annotationSourceReturnable">
               Click the close icon to return to the dataset's current annotations.
             </template>
+          </span>
+        </v-tooltip>
+        <v-tooltip
+          v-if="usesNativePlayback"
+          bottom
+          max-width="360"
+        >
+          <template #activator="{ on }">
+            <v-chip
+              class="ml-2 native-playback-chip"
+              small
+              outlined
+              color="success"
+              v-on="on"
+            >
+              <v-icon
+                small
+                left
+              >
+                mdi-filmstrip
+              </v-icon>
+              Native playback
+            </v-chip>
+          </template>
+          <span>
+            This video wasn't transcoded. Frames are decoded on demand from the
+            original file, so it was available right away and uses no extra disk space.
+            Playback is limited: it's best for stepping through frames, and continuous
+            playback may stutter or run slower than real time on large or
+            high-resolution videos. Jumping to a new spot can take a moment,
+            there is no audio, and the playback speed setting has no effect.
+            The original video file must stay where it was imported from.
           </span>
         </v-tooltip>
         <div
@@ -3084,7 +3146,7 @@ export default defineComponent({
           ]"
           class="d-flex flex-column grow"
         >
-          <div class="d-flex grow">
+          <div ref="cameraPanesRef" class="d-flex grow">
             <!--
               Hidden panes swap to Vuetify's d-none instead of using v-show:
               d-flex is `display: flex !important`, which defeats v-show's
@@ -3206,7 +3268,7 @@ export default defineComponent({
           style="min-height: 0; min-width: 0;"
         >
           <!-- Video/annotator area -->
-          <div class="d-flex grow" style="min-height: 0;">
+          <div ref="cameraPanesRef" class="d-flex grow" style="min-height: 0;">
             <div
               v-for="camera in multiCamList"
               :key="camera"

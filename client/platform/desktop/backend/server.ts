@@ -291,41 +291,30 @@ apirouter.get('/frame', async (req, res, next) => {
       statusMessage: `Invalid fps: ${fps}`,
     });
   }
+  // The viewer abandons requests it no longer needs (e.g. positions scrubbed
+  // past); tell the extractor so it can skip or stop decoding them.
+  const abort = new AbortController();
+  res.on('close', () => {
+    if (!res.writableFinished) abort.abort();
+  });
   try {
-    const frameData = await frameExtraction.extractFrame(path.toString(), frameNum, fpsNum);
+    const frameData = await frameExtraction.extractFrame(
+      path.toString(),
+      frameNum,
+      fpsNum,
+      abort.signal,
+    );
     res.setHeader('Content-Type', 'image/jpeg');
     res.setHeader('Content-Length', frameData.length);
     res.setHeader('Cache-Control', 'public, max-age=3600'); // Cache for 1 hour
     return res.send(frameData);
   } catch (err) {
+    if (frameExtraction.isCanceled(err)) return null; // client already gone
     return next({
-      status: 500,
+      status: err instanceof frameExtraction.FrameNotFoundError ? 404 : 500,
       statusMessage: `Failed to extract frame: ${err}`,
     });
   }
-});
-
-/* PREFETCH frames for native video playback */
-apirouter.post('/prefetch-frames', async (req, res, next) => {
-  const {
-    path, centerFrame, fps, range,
-  } = req.body;
-  if (!path || typeof path !== 'string') {
-    return next({
-      status: 400,
-      statusMessage: 'Invalid path',
-    });
-  }
-  try {
-    await frameExtraction.prefetchFrames(path, centerFrame, fps, range);
-    return res.json({ success: true });
-  } catch (err) {
-    return next({
-      status: 500,
-      statusMessage: `Failed to prefetch frames: ${err}`,
-    });
-  }
-  return null;
 });
 
 /**

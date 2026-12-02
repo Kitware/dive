@@ -258,6 +258,7 @@ export function useMediaController(options?: {
     subControllers = [];
     state = {};
     cameraControllerSymbols = {};
+    preservedViews = {};
     setAlignedFrameResolver(null);
   }
 
@@ -359,6 +360,26 @@ export function useMediaController(options?: {
   function recordFitViews() {
     Object.entries(geoViewers).forEach(([camera, viewerRef]) => {
       if (viewerRef.value) fitViews[camera] = viewOf(viewerRef.value);
+    });
+  }
+  // Views captured by preserveViews() before a layout switch remounts the
+  // annotators, keyed by camera name (the per-mount symbols change). The
+  // remounted pane's initializeViewer consumes its entry instead of keeping
+  // the fresh fit. Only zoomed/panned panes are kept; a pane at its fit
+  // refits to the new layout.
+  let preservedViews: Record<string, PaneView & { right: number; bottom: number }> = {};
+  function preserveViews() {
+    preservedViews = {};
+    subControllers.forEach((mc) => {
+      const name = mc.cameraName.value;
+      const camera = cameraControllerSymbols[name]?.toString();
+      const map = camera ? geoViewers[camera]?.value : undefined;
+      if (!map || !state[camera]) return;
+      const view = viewOf(map);
+      const fit = fitViews[camera];
+      if (fit && sameView(view, fit)) return;
+      const { right, bottom } = state[camera].originalBounds;
+      preservedViews[name] = { ...view, right, bottom };
     });
   }
   function setResetZoomOverride(override: (() => boolean) | null) {
@@ -595,6 +616,15 @@ export function useMediaController(options?: {
       geoViewers[camera].value = geo.map(params.map);
       if (!isMap || !geoSpatial) {
         resetMapDimensions(width, height, isMap);
+        // Reopen on the view this camera had before a layout remount, as long
+        // as it is still showing the same image size.
+        const preserved = preservedViews[cameraName];
+        delete preservedViews[cameraName];
+        const bounds = state[camera].originalBounds;
+        if (preserved && preserved.right === bounds.right && preserved.bottom === bounds.bottom) {
+          geoViewers[camera].value.zoom(preserved.zoom);
+          geoViewers[camera].value.center(preserved.center);
+        }
       }
       const interactorOpts = geoViewers[camera].value.interactor().options();
       interactorOpts.keyboard.focusHighlight = false;
@@ -651,6 +681,12 @@ export function useMediaController(options?: {
           bus.$emit('zoom', { camera: camera.toString(), event: e });
         }
       });
+      // geo.map takes its size from the container when it's created. A pane
+      // remounted by a layout switch can be created before its container
+      // has its final size, and with no later container resize to trigger
+      // onResize the map stays at the old size (an unrendered strip). Re-check
+      // once the layout has settled.
+      window.requestAnimationFrame(() => onResize());
     }
 
     function prevFrame() {
@@ -924,6 +960,7 @@ export function useMediaController(options?: {
     imageCursors,
     initialize,
     onResize,
+    preserveViews,
     clear,
     setAlignedFrameResolver,
     setResetZoomOverride,

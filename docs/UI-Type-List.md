@@ -15,7 +15,22 @@ The Type List is used to control visual styles of the different types as well as
 * The checkbox in the list heading toggles only the types the list is currently showing. A checked type that a filter has hidden keeps its checked state.
 * ==:material-sort-alphabetical-ascending:== toggles the sort order between alphabetical and by number of annotations of each type.
 * ==:material-cog:== opens the type settings menu.
-* ==:material-delete:=={ .error } will remove the type from any visible track or delete the track if it is the only type. Like the heading checkbox, it acts only on the types the list is showing.
+* ==:material-delete:=={ .error } deletes the checked types the list is showing, the tracks associated with them, or both. Like the heading checkbox, it acts only on the types the list is showing; use the search box to narrow them first. The confirmation lists the types and has two parts:
+    * **Visible tracks of these types** shows how many tracks it will act on. A track counts when it passes the current filters and the label it is showing is one of these types. Choose one:
+        * **Remove the label** (default) removes these types from the track. A track with no label left is deleted; a track with other labels is kept with those labels.
+        * **Delete the whole track**, including any other labels it has. The type itself stays in the list unless you also check the next option.
+        * **Leave unchanged** does nothing to visible tracks.
+    * **Delete these types from the type list** removes the type definitions, so empty or misspelled types disappear from the list. Child types move to the deleted type's parent.
+
+        Before you confirm, the dialog checks whether any other tracks still use these types: tracks hidden by filters, outside the time range, or on another camera (or visible tracks, if you chose **Leave unchanged**). If so, it lists each type with its track count and asks what should happen to those tracks:
+
+        * **Keep them** (default) leaves those tracks unchanged and keeps the types they use. Types no track uses are still deleted.
+        * **Relabel as unknown** replaces these types with `unknown` on those tracks, then deletes the types. The tracks, their geometry, and their other labels are kept. Not available if `unknown` is one of the types.
+        * **Delete tracks** deletes every one of those tracks on every camera, including any other labels they carry, then deletes the types.
+
+        If more tracks use a type when you confirm than the dialog showed, nothing is done to those tracks; the dialog stays open, names the types, and asks you to choose again.
+
+    Choose **Delete the whole track** and check **Delete these types** to delete the types and their visible tracks together. In the group type list, only the first part is available, and it acts on groups instead of tracks.
 * ==:material-swap-horizontal:== will switch the left sidebar panel to show the track attribute editor (and group editor) view.
 
 <div style="clear: both;"/>
