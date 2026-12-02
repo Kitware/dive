@@ -3,7 +3,7 @@ import Vue, { defineComponent, ref } from 'vue';
 
 import girderRest from 'platform/web-girder/plugins/girder';
 import {
-  LogTailLines, StaleLogMs, tailStart, useJobLog,
+  LogTailLines, OtherUserStaleLogMs, StaleLogMs, tailStart, useJobLog,
 } from './useJobLog';
 
 type LogState = ReturnType<typeof useJobLog>;
@@ -96,6 +96,34 @@ describe('useJobLog', () => {
     const { wrapper } = mountLog();
     await vi.advanceTimersByTimeAsync(StaleLogMs * 3);
     expect(get).toHaveBeenCalledTimes(1);
+    wrapper.destroy();
+  });
+
+  it('keeps log events that arrive during a fetch without duplicating them', async () => {
+    let finishFetch!: (value: unknown) => void;
+    vi.spyOn(girderRest, 'get')
+      .mockResolvedValueOnce(serverJob(2, ['one\n']) as never)
+      .mockReturnValueOnce(new Promise((resolve) => { finishFetch = resolve; }) as never);
+    const { wrapper, state } = mountLog();
+    await flush();
+    const pending = state.refresh();
+    girderRest.$emit('message:job_log', { data: { _id: 'job1', text: 'two\n', overwrite: false } });
+    girderRest.$emit('message:job_log', { data: { _id: 'job1', text: 'three\n', overwrite: false } });
+    finishFetch(serverJob(2, ['one\n', 'two\n']));
+    await pending;
+    expect(state.log.value).toBe('one\ntwo\nthree\n');
+    wrapper.destroy();
+  });
+
+  it("polls another user's running job sooner, since its log events are not delivered", async () => {
+    vi.useFakeTimers();
+    const job = serverJob(2, ['x\n']);
+    (job.data as Record<string, unknown>).userId = 'someone-else';
+    const get = vi.spyOn(girderRest, 'get').mockResolvedValue(job as never);
+    const { wrapper } = mountLog();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(OtherUserStaleLogMs + 6_000);
+    expect(get.mock.calls.length).toBeGreaterThan(1);
     wrapper.destroy();
   });
 

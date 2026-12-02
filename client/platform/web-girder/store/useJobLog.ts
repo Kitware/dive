@@ -10,7 +10,11 @@ import { isJobFinished } from './useJobs';
 export const LogTailLines = 5000;
 /** Re-fetch a running job's log when no live log event arrived for this long. */
 export const StaleLogMs = 30_000;
-const PollMs = 10_000;
+/** Log events only reach a job's owner, so anyone else's view is polled. */
+export const OtherUserStaleLogMs = 10_000;
+const PollMs = 5_000;
+/** How much of a fetched log is searched for text also received as an event. */
+const DedupeWindowChars = 256 * 1024;
 
 export type JobSummary = Omit<GirderJob, 'log'> & {
   title?: string;
@@ -50,6 +54,8 @@ export function useJobLog(jobId: Ref<string>) {
   const showFullLog = ref(false);
   let lastUpdate = 0;
   let fetchSeq = 0;
+  /** Log events received while a fetch is in flight; it may or may not include them. */
+  let duringFetch: string[] | null = null;
 
   const running = computed(() => !!job.value && !isJobFinished(job.value.status));
   const tailOffset = computed(() => (showFullLog.value ? 0 : tailStart(log.value, LogTailLines)));
@@ -59,14 +65,21 @@ export function useJobLog(jobId: Ref<string>) {
     fetchSeq += 1;
     const seq = fetchSeq;
     loading.value = true;
+    duringFetch = [];
     try {
       const { data } = await girderRest.get<GirderJob>(`job/${jobId.value}`);
       if (seq !== fetchSeq) {
         return;
       }
       const { log: entries, ...summary } = data;
+      let text: string = Array.isArray(entries) ? entries.join('') : (entries || '');
+      (duringFetch || []).forEach((eventText) => {
+        if (!text.slice(-DedupeWindowChars).includes(eventText)) {
+          text += eventText;
+        }
+      });
       job.value = summary as JobSummary;
-      log.value = Array.isArray(entries) ? entries.join('') : (entries || '');
+      log.value = text;
       lastUpdate = Date.now();
       error.value = null;
     } catch (err) {
@@ -76,6 +89,7 @@ export function useJobLog(jobId: Ref<string>) {
     } finally {
       if (seq === fetchSeq) {
         loading.value = false;
+        duringFetch = null;
       }
     }
   }
@@ -85,7 +99,13 @@ export function useJobLog(jobId: Ref<string>) {
       return;
     }
     lastUpdate = Date.now();
-    log.value = data.overwrite ? data.text : log.value + data.text;
+    if (data.overwrite) {
+      log.value = data.text;
+      duringFetch = duringFetch && [];
+      return;
+    }
+    log.value += data.text;
+    duringFetch?.push(data.text);
   }
 
   function onStatus({ data }: { data: JobSummary }) {
@@ -107,8 +127,10 @@ export function useJobLog(jobId: Ref<string>) {
   }
 
   const poll = window.setInterval(() => {
-    if (running.value && document.visibilityState === 'visible'
-      && Date.now() - lastUpdate > StaleLogMs) {
+    const ownJob = !!job.value && job.value.userId === girderRest.user?._id;
+    const staleMs = ownJob ? StaleLogMs : OtherUserStaleLogMs;
+    if (running.value && !loading.value && document.visibilityState === 'visible'
+      && Date.now() - lastUpdate > staleMs) {
       refresh();
     }
   }, PollMs);

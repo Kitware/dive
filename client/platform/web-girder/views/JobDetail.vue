@@ -2,10 +2,12 @@
 import {
   computed, defineComponent, nextTick, ref, toRef, watch,
 } from 'vue';
-import { getByValue } from '@girder/components/src/components/Job/status';
+import { all, getByValue } from '@girder/components/src/components/Job/status';
 
 import girderRest from 'platform/web-girder/plugins/girder';
 import { useJobLog } from '../store/useJobLog';
+
+const JobStatus = all();
 
 export default defineComponent({
   name: 'JobDetail',
@@ -48,11 +50,19 @@ export default defineComponent({
       }
     });
 
+    const cancelError = ref('');
+    const cancelRequested = computed(
+      () => !!job.value && job.value.status === JobStatus.WORKER_CANCELING.value,
+    );
+
     async function cancel() {
       canceling.value = true;
+      cancelError.value = '';
       try {
         await girderRest.put(`job/${props.jobId}/cancel`);
         await refresh();
+      } catch (err) {
+        cancelError.value = `Could not cancel the job: ${(err as Error).message}`;
       } finally {
         canceling.value = false;
       }
@@ -78,6 +88,8 @@ export default defineComponent({
       status,
       follow,
       canceling,
+      cancelError,
+      cancelRequested,
       logContainer,
       refresh,
       scrollToEnd,
@@ -195,17 +207,18 @@ export default defineComponent({
         depressed
         color="error"
         :loading="canceling"
+        :disabled="cancelRequested"
         @click="cancel"
       >
-        Cancel job
+        {{ cancelRequested ? 'Canceling…' : 'Cancel job' }}
       </v-btn>
     </div>
     <v-alert
-      v-if="error"
+      v-if="error || cancelError"
       type="error"
       dense
     >
-      {{ error }}
+      {{ error || cancelError }}
     </v-alert>
     <div
       v-if="hiddenChars"
