@@ -33,7 +33,6 @@
     "artifactName": "DIVE-Desktop-${version}.${ext}"
   },
   "win": {
-    "extraResources": [{ "from": ".electron/tools/dive-job.exe", "to": "dive-job.exe" }],
     "target": [
       "portable",
       "zip"

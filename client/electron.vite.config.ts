@@ -1,4 +1,4 @@
-import { execFileSync, execSync } from 'node:child_process';
+import { execSync } from 'node:child_process';
 import { resolve } from 'node:path';
 
 import vue from '@vitejs/plugin-vue2';
@@ -26,20 +26,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     main: {
-      plugins: [
-        externalizeDepsPlugin(),
-        {
-          name: 'windows-job-launcher',
-          buildStart() {
-            if (process.platform === 'win32') {
-              const build = resolve(__dirname, '.electron/windows-job');
-              execFileSync('cmake', ['-S', resolve(__dirname, 'platform/desktop/windows-job'), '-B', build]);
-              execFileSync('cmake', ['--build', build, '--config', 'Release']);
-              execFileSync('cmake', ['--install', build, '--config', 'Release', '--prefix', resolve(__dirname, '.electron/tools')]);
-            }
-          },
-        },
-      ],
+      plugins: [externalizeDepsPlugin()],
       resolve: {
         alias: {
           'dive-common': resolve(__dirname, 'dive-common'),

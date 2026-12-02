@@ -54,19 +54,6 @@ jobs:
       if: ${{ matrix.target == 'electron' }}
       run: npm run build:electron -- --linux AppImage
 
-  windows-job-lifecycle:
-    name: Windows job lifecycle
-    runs-on: windows-latest
-    defaults:
-      run:
-        working-directory: client
-    steps:
-    - uses: actions/checkout@v4
-    - run: cmake -S platform/desktop/windows-job -B .electron/windows-job
-    - run: cmake --build .electron/windows-job --config Release
-    - run: cmake --install .electron/windows-job --config Release --prefix .electron/tools
-    - run: node --test platform/desktop/windows-job/test-launcher.cjs
-
   test-server:
     name: Server Tests
     runs-on: ubuntu-latest
