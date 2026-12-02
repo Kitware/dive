@@ -13,6 +13,9 @@ class DIVEPlugin(GirderWorkerPluginABC):
         patch_job_manager_class()
 
     def task_imports(self):
+        from dive_tasks.job_liveness import patch_task_class
+
+        patch_task_class()
         # Return a list of python importable paths to the
         # plugin's path directory
         # worker_girder_events first: bind Girder handlers before any task module loads.

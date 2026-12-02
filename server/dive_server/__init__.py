@@ -16,6 +16,7 @@ from dive_utils import constants
 
 from .crud_annotation import GroupItem, RevisionLogItem, TrackItem
 from .event import send_new_user_email
+from .job_liveness import job_heartbeat, start_reaper
 from .views_annotation import AnnotationResource
 from .views_configuration import ConfigurationResource
 from .views_dataset import DatasetResource
@@ -50,6 +51,8 @@ class GirderPlugin(plugin.GirderPlugin):
         SettingDefault.defaults[LargeImageSettings.LARGE_IMAGE_AUTO_SET] = False
         # Setup route additions for exsting resources
         info['apiRoot'].job.route("GET", ("queued",), countJobs)
+        info['apiRoot'].job.route("PUT", (":id", "dive_heartbeat"), job_heartbeat)
+        start_reaper()
         info["apiRoot"].user.route("PUT", (":id", "use_private_queue"), use_private_queue)
         info["apiRoot"].folder.route("GET", ("shared-folders",), list_shared_folders)
         info["apiRoot"].folder.route(
