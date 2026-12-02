@@ -42,7 +42,6 @@ export default function registerNotifications(_rc: any) {
     }
     reconnectTimer = window.setTimeout(() => {
       reconnectTimer = null;
-      // eslint-disable-next-line @typescript-eslint/no-use-before-define
       connect();
     }, retryMsDefault);
   }

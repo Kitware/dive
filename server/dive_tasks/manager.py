@@ -6,8 +6,11 @@ import requests
 
 RETRY_DELAYS_SECONDS = (1, 2, 5, 10, 20, 30, 60)
 TRANSIENT_HTTP_STATUS = frozenset({502, 503, 504})
+REQUEST_TIMEOUT_SECONDS = (10, 120)
 MAX_BUFFERED_LOG_BYTES = 1024**2
-OVERSIZE_CHUNK_TAIL_BYTES = 64 * 1024
+# Girder keeps the last ``4 MB // len(chunk)`` log entries on every append, so
+# one large chunk discards most of the stored log. Small pieces keep it.
+MAX_LOG_CHUNK_BYTES = 16 * 1024
 
 
 def _send(self, data: dict) -> requests.Response:
@@ -21,6 +24,7 @@ def _send(self, data: dict) -> requests.Response:
                 allow_redirects=True,
                 headers=self.headers,
                 data=data,
+                timeout=REQUEST_TIMEOUT_SECONDS,
             )
             if response.status_code not in TRANSIENT_HTTP_STATUS:
                 response.raise_for_status()
@@ -36,6 +40,19 @@ def _send(self, data: dict) -> requests.Response:
     return response
 
 
+def _next_log_chunk(buf: bytes) -> bytes:
+    """Leading piece of ``buf``, ended on a line or UTF-8 character boundary."""
+    if len(buf) <= MAX_LOG_CHUNK_BYTES:
+        return buf
+    newline = buf.rfind(b'\n', 0, MAX_LOG_CHUNK_BYTES)
+    if newline >= 0:
+        return buf[: newline + 1]
+    end = MAX_LOG_CHUNK_BYTES
+    while end > 1 and (buf[end] & 0xC0) == 0x80:
+        end -= 1
+    return buf[:end]
+
+
 def _flush(self):
     """
     Send buffered log and progress to Girder without ever raising.
@@ -46,37 +63,30 @@ def _flush(self):
     """
     if not self.url:
         return
-    if not (
-        len(self._buf)
-        or self._progressTotal
-        or self._progressMessage
-        or self._progressCurrent is not None
-    ):
-        return
-
-    data = {
+    progress = {
         'progressTotal': self._progressTotal,
         'progressCurrent': self._progressCurrent,
         'progressMessage': self._progressMessage,
     }
-    if self._buf:
-        data['log'] = self._buf
-
-    try:
-        _send(self, data)
-    except requests.HTTPError as err:
-        status = err.response.status_code if err.response is not None else None
-        if self._buf and status in (413, 500):
-            # Too large for the request or the job record; keep only its tail.
-            data['log'] = b'\n[log chunk truncated]\n' + self._buf[-OVERSIZE_CHUNK_TAIL_BYTES:]
-            try:
-                _send(self, data)
-            except requests.RequestException:
-                pass
-    except requests.RequestException:
-        self._buf = self._buf[-MAX_BUFFERED_LOG_BYTES:]
-        return
-    self._buf = b''
+    send_progress = bool(
+        self._progressTotal or self._progressMessage or self._progressCurrent is not None
+    )
+    while self._buf or send_progress:
+        chunk = _next_log_chunk(self._buf)
+        data = dict(progress) if send_progress else {}
+        if chunk:
+            data['log'] = chunk
+        try:
+            _send(self, data)
+        except requests.HTTPError:
+            # Rejected rather than unreachable; retrying the same text cannot help.
+            self._buf = b''
+            return
+        except requests.RequestException:
+            self._buf = self._buf[-MAX_BUFFERED_LOG_BYTES:]
+            return
+        self._buf = self._buf[len(chunk) :]
+        send_progress = False
 
 
 def _update_status(self, status):

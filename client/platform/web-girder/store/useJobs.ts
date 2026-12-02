@@ -15,6 +15,7 @@ const ActiveStates = Object.values(JobStatus)
   .map((status) => status.value)
   .filter((value) => !NonRunningStates.includes(value));
 const RunningJobPollMs = 60_000;
+const RecentlyFinishedLimit = 100;
 
 /** True once a job reached a terminal state (success, error or canceled). */
 export function isJobFinished(status: number): boolean {
@@ -220,18 +221,29 @@ async function fetchActiveJobs(): Promise<GirderJob[]> {
   return data;
 }
 
-async function resolveMissingJob(jobId: string): Promise<boolean> {
+/** Recently finished jobs, without their logs. */
+async function fetchRecentlyFinishedJobs(): Promise<GirderJob[]> {
+  const { data } = await girderRest.get<GirderJob[]>('/job', {
+    params: {
+      statuses: JSON.stringify(NonRunningStates),
+      limit: RecentlyFinishedLimit,
+      sort: 'updated',
+      sortdir: -1,
+    },
+  });
+  return data;
+}
+
+/** Look a job up by id; this returns its whole log, so it is the fallback. */
+async function resolveMissingJob(jobId: string): Promise<void> {
   try {
     const { data: job } = await girderRest.get<GirderJob>(`/job/${jobId}`);
     updateJobFromMessage(job);
-    return true;
   } catch (err) {
     const status = (err as { response?: { status?: number } }).response?.status;
     if (status !== undefined && status >= 400 && status < 500) {
       useJobs().forgetJob(jobId);
-      return true;
     }
-    return false;
   }
 }
 
@@ -246,12 +258,19 @@ export function syncJobs(): Promise<void> {
       const active = await fetchActiveJobs();
       const activeIds = new Set(active.map((job) => job._id));
       active.forEach(updateJobFromMessage);
-      const missing = Object.entries(jobIds.value)
-        .filter(([jobId, status]) => !isJobFinished(status) && !activeIds.has(jobId))
-        .map(([jobId]) => jobId);
-      await Promise.all(missing.map(resolveMissingJob));
+      const isMissing = ([jobId, status]: [string, number]) => (
+        !isJobFinished(status) && !activeIds.has(jobId));
+      if (Object.entries(jobIds.value).some(isMissing)) {
+        (await fetchRecentlyFinishedJobs())
+          .filter((job) => job._id in jobIds.value)
+          .forEach(updateJobFromMessage);
+        await Promise.all(Object.entries(jobIds.value)
+          .filter(isMissing)
+          .map(([jobId]) => resolveMissingJob(jobId)));
+      }
       if (JSON.stringify(jobIds.value) !== before) {
         eventBus.$emit('refresh-data-browser');
+        eventBus.$emit('jobs-synced');
       }
     })().finally(() => {
       syncInFlight = null;

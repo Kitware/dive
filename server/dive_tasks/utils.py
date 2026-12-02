@@ -4,8 +4,8 @@ from datetime import datetime, timedelta
 from functools import lru_cache
 import json
 import os
-import queue
 from pathlib import Path
+import queue
 import re
 import shutil
 import signal
@@ -14,7 +14,7 @@ from subprocess import Popen
 import tempfile
 import threading
 import time
-from typing import Callable, Deque, Iterator, List, Optional, Sequence, Tuple, Union
+from typing import Callable, Deque, Dict, Iterator, List, Optional, Sequence, Tuple, Union
 from urllib import request
 from urllib.parse import urlencode, urljoin
 
@@ -447,13 +447,18 @@ def _kill_process_group(
 _LINE_END = re.compile(rb'\r\n|\n|\r')
 
 
-def _pump_lines(stream, emit: Callable[[bytes], None]) -> None:
+def _pump_lines(
+    stream,
+    emit: Callable[[bytes], None],
+    hold: Optional[Callable[[bytes], None]] = None,
+) -> None:
     """
     Split a byte stream into newline-terminated lines.
 
     Segments ended by a bare carriage return are progress-bar redraws; only one
-    every ``PROGRESS_LOG_INTERVAL_SECONDS`` is kept so the log shows progress
-    without one entry per redraw.
+    every ``PROGRESS_LOG_INTERVAL_SECONDS`` is emitted so the log shows progress
+    without one entry per redraw. The redraws in between go to ``hold``, which
+    lets the caller show the latest one if the stream then goes quiet.
     """
     pending = b''
     last_progress = float('-inf')
@@ -465,22 +470,38 @@ def _pump_lines(stream, emit: Callable[[bytes], None]) -> None:
             pending += chunk
             while True:
                 match = _LINE_END.search(pending)
-                # A trailing \r may be the first half of a \r\n split across reads.
-                if match is None or (match.group() == b'\r' and match.end() == len(pending)):
+                if match is None:
+                    break
+                if match.group() == b'\r' and match.end() == len(pending):
+                    # May be the first half of a \r\n split across reads, so it
+                    # stays pending, but is shown meanwhile if nothing follows.
+                    if hold is not None and pending.strip():
+                        hold(pending[:-1] + b'\n')
                     break
                 segment = pending[: match.start()]
                 pending = pending[match.end() :]
                 if match.group() != b'\r':
                     emit(segment + b'\n')
                     continue
+                if not segment.strip():
+                    continue
                 now = time.monotonic()
-                if segment.strip() and now - last_progress >= PROGRESS_LOG_INTERVAL_SECONDS:
+                if now - last_progress >= PROGRESS_LOG_INTERVAL_SECONDS:
                     last_progress = now
                     emit(segment + b'\n')
+                elif hold is not None:
+                    hold(segment + b'\n')
     except (ValueError, OSError):
         pass
-    if pending.strip(b'\r'):
+    # A trailing redraw was already handed to ``hold`` when it became pending.
+    if pending.strip(b'\r') and not (hold is not None and pending.endswith(b'\r')):
         emit(pending.rstrip(b'\r') + b'\n')
+
+
+def _kill_leftover_group(pgid: int) -> None:
+    """Kill what remains of a process group whose leader has already exited."""
+    with suppress(ProcessLookupError, PermissionError):
+        os.killpg(pgid, signal.SIGKILL)
 
 
 def stream_subprocess(
@@ -566,15 +587,29 @@ def stream_subprocess(
     stdout_parts: List[str] = []
     stderr_parts: List[str] = []
     stderr_tail: Deque[str] = deque(maxlen=ERROR_STDERR_TAIL_LINES)
-    segments: 'queue.Queue[Tuple[str, Optional[bytes]]]' = queue.Queue()
+    segments: 'queue.Queue[Tuple[str, Optional[bytes], bool]]' = queue.Queue()
+    # Latest throttled progress redraw per stream, logged if output then stops.
+    held_progress: Dict[str, str] = {}
 
     def read_stream(stream, name: str) -> None:
-        _pump_lines(stream, lambda segment: segments.put((name, segment)))
-        segments.put((name, None))
+        _pump_lines(
+            stream,
+            lambda segment: segments.put((name, segment, False)),
+            lambda segment: segments.put((name, segment, True)),
+        )
+        segments.put((name, None, False))
 
+    def log_line(name: str, text: str) -> None:
+        if name == 'stdout' or log_stderr:
+            manager.write(text)
+
+    readers = {
+        name: threading.Thread(target=read_stream, args=(stream, name), daemon=True)
+        for stream, name in ((process.stdout, 'stdout'), (process.stderr, 'stderr'))
+    }
     try:
-        for stream, name in ((process.stdout, 'stdout'), (process.stderr, 'stderr')):
-            threading.Thread(target=read_stream, args=(stream, name), daemon=True).start()
+        for reader in readers.values():
+            reader.start()
         cancel_thread = threading.Thread(target=monitor_cancellation, daemon=True)
         cancel_thread.start()
 
@@ -582,8 +617,10 @@ def stream_subprocess(
         exited_at: Optional[float] = None
         while open_streams:
             try:
-                name, segment = segments.get(timeout=IDLE_LOG_FLUSH_SECONDS)
+                name, segment, held = segments.get(timeout=IDLE_LOG_FLUSH_SECONDS)
             except queue.Empty:
+                for held_name in list(held_progress):
+                    log_line(held_name, held_progress.pop(held_name))
                 if manager._buf:
                     manager._flush()
                 if process.poll() is None:
@@ -593,22 +630,29 @@ def stream_subprocess(
                 exited_at = exited_at or time.monotonic()
                 stopping = cancel_requested.is_set() or abort_requested.is_set()
                 if stopping or time.monotonic() - exited_at > POST_EXIT_DRAIN_SECONDS:
+                    if launch_kwargs['start_new_session']:
+                        _kill_leftover_group(process.pid)
                     break
                 continue
             if segment is None:
                 open_streams -= 1
                 continue
             text = segment.decode('utf-8', errors='replace')
+            if held:
+                held_progress[name] = text
+                continue
+            held_progress.pop(name, None)
             if name == 'stdout':
                 if keep_stdout:
                     stdout_parts.append(text)
-                manager.write(text)
             else:
                 stderr_tail.append(text)
                 if keep_stderr:
                     stderr_parts.append(text)
-                if log_stderr:
-                    manager.write(text)
+            log_line(name, text)
+
+        for held_name in list(held_progress):
+            log_line(held_name, held_progress.pop(held_name))
 
         stop_event.set()
         cancel_thread.join(timeout=CANCEL_TERM_GRACE_SECONDS + 5)
@@ -640,9 +684,13 @@ def stream_subprocess(
         raise
     finally:
         stop_event.set()
-        for stream in (process.stdout, process.stderr):
-            with suppress(OSError, ValueError):
-                stream.close()
+        for name, stream in (('stdout', process.stdout), ('stderr', process.stderr)):
+            readers[name].join(timeout=1)
+            # Closing a pipe that a reader is still blocked on waits for that
+            # read, i.e. for whichever escaped descendant holds the pipe open.
+            if not readers[name].is_alive():
+                with suppress(OSError, ValueError):
+                    stream.close()
 
     if abort_requested.is_set():
         raise RuntimeError(abort_message)

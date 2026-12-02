@@ -1,3 +1,4 @@
+import os
 import signal
 import threading
 import time
@@ -371,3 +372,41 @@ def test_cancel_monitor_survives_status_poll_errors(monkeypatch):
             manager,
             {'args': 'while true; do sleep 0.05; done', 'shell': True, 'executable': '/bin/bash'},
         )
+
+
+def test_orphan_holding_the_pipes_does_not_hang_and_is_killed(monkeypatch, tmp_path):
+    monkeypatch.setattr(utils, 'POST_EXIT_DRAIN_SECONDS', 0.5)
+    pid_file = tmp_path / 'orphan.pid'
+    start = time.monotonic()
+    run_command(['bash', '-c', f'sleep 30 & echo $! > {pid_file}; exit 0'])
+    assert time.monotonic() - start < 10
+    time.sleep(0.2)
+    with pytest.raises(ProcessLookupError):
+        os.kill(int(pid_file.read_text()), 0)
+
+
+def test_descendant_in_another_session_does_not_hang(monkeypatch, tmp_path):
+    monkeypatch.setattr(utils, 'POST_EXIT_DRAIN_SECONDS', 0.5)
+    pid_file = tmp_path / 'escaped.pid'
+    start = time.monotonic()
+    run_command(['bash', '-c', f'setsid sleep 30 & echo $! > {pid_file}; exit 0'])
+    assert time.monotonic() - start < 10
+    os.kill(int(pid_file.read_text()), signal.SIGKILL)
+
+
+def test_last_progress_redraw_is_logged_when_output_goes_quiet(monkeypatch):
+    monkeypatch.setattr(utils, 'PROGRESS_LOG_INTERVAL_SECONDS', 3600)
+    monkeypatch.setattr(utils, 'IDLE_LOG_FLUSH_SECONDS', 0.2)
+    manager = _quiet_manager()
+    task = MagicMock()
+    task.canceled = False
+    stream_subprocess(
+        task,
+        {},
+        manager,
+        {'args': ['bash', '-c', r'printf "a 1%%\rb 50%%\rc 99%%\r" >&2; sleep 1; echo end']},
+    )
+    written = _written(manager)
+    assert 'b 50%' not in written
+    assert written.index('c 99%\n') < written.index('end\n')
+    assert written.count('c 99%') == 1

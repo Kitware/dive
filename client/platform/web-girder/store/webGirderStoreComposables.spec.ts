@@ -8,6 +8,7 @@ import {
 
 import type { Route } from 'vue-router';
 
+import eventBus from 'platform/web-girder/eventBus';
 import { MultiType, VideoType } from '../../../dive-common/constants';
 
 import * as api from '../api';
@@ -574,20 +575,42 @@ describe('web-girder store composables', () => {
   });
 
   describe('syncJobs', () => {
-    it('picks up a job that finished while notifications were down', async () => {
+    it('picks up a job that finished while notifications were down from the job list', async () => {
       updateJobFromMessage({
         _id: 'missed', status: 2, dataset_id: 'dsMissed', type: 'pipelines', title: 'P',
       } as never);
-      vi.spyOn(girderRest, 'get').mockImplementation(((url: string) => Promise.resolve({
-        data: url === '/job' ? [] : {
-          _id: 'missed', status: 3, dataset_id: 'dsMissed', type: 'pipelines', title: 'P',
-        },
+      const finished = {
+        _id: 'missed', status: 3, dataset_id: 'dsMissed', type: 'pipelines', title: 'P',
+      };
+      const get = vi.spyOn(girderRest, 'get').mockImplementation(((
+        _url: string,
+        config: { params: { statuses: string } },
+      ) => Promise.resolve({
+        data: JSON.parse(config.params.statuses).includes(3) ? [finished] : [],
       })) as never);
+      const synced = vi.fn();
+      eventBus.$on('jobs-synced', synced);
       await syncJobs();
-      expect(girderRest.get).toHaveBeenCalledWith('/job/missed');
+      eventBus.$off('jobs-synced', synced);
+      expect(get.mock.calls.every(([url]) => url === '/job')).toBe(true);
       expect(useJobs().getJobIds().missed).toBe(3);
       expect(useJobs().getDatasetRunningState('dsMissed')).toBe(false);
       expect(useJobs().getDatasetCompleteJobs('dsMissed')).toMatchObject({ success: true });
+      expect(synced).toHaveBeenCalledTimes(1);
+    });
+
+    it('looks a job up by id when it is not among the recently finished', async () => {
+      updateJobFromMessage({
+        _id: 'old', status: 2, dataset_id: 'dsOld', type: 'pipelines', title: 'P',
+      } as never);
+      vi.spyOn(girderRest, 'get').mockImplementation(((url: string) => Promise.resolve({
+        data: url === '/job' ? [] : {
+          _id: 'old', status: 4, dataset_id: 'dsOld', type: 'pipelines', title: 'P',
+        },
+      })) as never);
+      await syncJobs();
+      expect(girderRest.get).toHaveBeenCalledWith('/job/old');
+      expect(useJobs().getJobIds().old).toBe(4);
     });
 
     it('forgets a running job that no longer exists', async () => {
