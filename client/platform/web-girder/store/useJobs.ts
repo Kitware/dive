@@ -148,7 +148,7 @@ export function useJobs() {
     if (!running) {
       return false;
     }
-    return `/girder/#job/${running[0]}`;
+    return `/#/jobs/${running[0]}`;
   }
 
   function getDatasetCompleteJobs(datasetId: string):
