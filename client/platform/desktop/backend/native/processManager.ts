@@ -4,7 +4,11 @@
  * to make sure they exit.
  */
 
-import { ChildProcess, spawn, SpawnOptions } from 'child_process';
+import {
+  ChildProcess, spawn, SpawnOptions, SpawnOptionsWithoutStdio,
+} from 'child_process';
+import fs from 'fs';
+import path from 'path';
 
 /** How long a closed child gets to exit after SIGTERM before it is killed. */
 export const CloseGraceMs = 5_000;
@@ -16,6 +20,7 @@ export const OutputDrainMs = 10_000;
 
 const isWindows = process.platform === 'win32';
 const children: ChildProcess[] = [];
+const closedChildren = new WeakSet<ChildProcess>();
 
 function hasExited(child: ChildProcess) {
   return child.exitCode !== null || child.signalCode !== null;
@@ -63,6 +68,7 @@ function signalProcessTree(child: ChildProcess, signal: NodeJS.Signals) {
 function observeChild<T extends ChildProcess>(child: T) {
   if (child.exitCode === null) {
     children.push(child);
+    child.once('close', () => closedChildren.add(child));
     const forget = () => {
       const index = children.indexOf(child);
       if (index >= 0) {
@@ -85,6 +91,18 @@ function observeChild<T extends ChildProcess>(child: T) {
   return child;
 }
 
+/** Launch a finite batch job. Persistent services manage their own lifetime. */
+function spawnJob(command: string, args: string[], options: SpawnOptionsWithoutStdio) {
+  if (!isWindows) return observeChild(spawn(command, args, processTreeOptions(options)));
+  const packaged = process.resourcesPath && path.join(process.resourcesPath, 'dive-job.exe');
+  const launcher = packaged && fs.existsSync(packaged)
+    ? packaged : path.resolve(__dirname, '../tools/dive-job.exe');
+  const launchArgs = options.shell
+    ? ['--shell', typeof options.shell === 'string' ? options.shell : process.env.ComSpec || 'cmd.exe', command]
+    : ['--exec', command, ...args];
+  return observeChild(spawn(launcher, launchArgs, { ...options, shell: false, windowsHide: true }));
+}
+
 /**
  * Resolve when a job process has finished: on 'close' once all of its output
  * has been read, or `drainMs` after 'exit' when descendants still hold the
@@ -94,40 +112,26 @@ function observeChild<T extends ChildProcess>(child: T) {
 function whenProcessEnds(child: ChildProcess, drainMs = OutputDrainMs):
 Promise<{ code: number | null; signal: NodeJS.Signals | null; error?: Error }> {
   return new Promise((resolve) => {
-    let settled = false;
-    if (hasExited(child)) {
-      // 'exit' fired before anyone listened; 'close' may have as well.
-      const exited = { code: child.exitCode, signal: child.signalCode };
-      const timer = setTimeout(() => resolve(exited), Math.min(drainMs, 1_000));
-      child.once('close', () => {
-        clearTimeout(timer);
-        resolve(exited);
-      });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onExit = (code: number | null, signal: NodeJS.Signals | null) => {
+      timer = setTimeout(() => {
+        signalProcessTree(child, 'SIGKILL');
+        resolve({ code, signal });
+      }, drainMs);
+    };
+    if (closedChildren.has(child)) {
+      resolve({ code: child.exitCode, signal: child.signalCode });
       return;
     }
+    child.once('close', (code, signal) => {
+      clearTimeout(timer);
+      resolve({ code, signal });
+    });
     child.once('error', (error) => {
-      // Only a failed spawn ends the job; a failed kill leaves it running.
-      if (!settled && child.pid === undefined) {
-        settled = true;
-        resolve({ code: null, signal: null, error });
-      }
+      if (child.pid === undefined) resolve({ code: null, signal: null, error });
     });
-    child.once('exit', (code, signal) => {
-      const timer = setTimeout(() => {
-        if (!settled) {
-          settled = true;
-          signalProcessTree(child, 'SIGKILL');
-          resolve({ code, signal });
-        }
-      }, drainMs);
-      child.once('close', () => {
-        clearTimeout(timer);
-        if (!settled) {
-          settled = true;
-          resolve({ code, signal });
-        }
-      });
-    });
+    if (hasExited(child)) onExit(child.exitCode, child.signalCode);
+    else child.once('exit', onExit);
   });
 }
 
@@ -184,6 +188,7 @@ function closeAll() {
 export {
   observeChild,
   processTreeOptions,
+  spawnJob,
   signalProcessTree,
   whenProcessEnds,
   close,

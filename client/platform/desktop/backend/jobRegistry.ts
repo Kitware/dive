@@ -38,6 +38,9 @@ function recordJobUpdate(update: DesktopJobUpdate) {
   existing.job = {
     ...existing.job,
     ...job,
+    // A pipeline may launch an output conversion under its original queue key.
+    jobType: existing.job.jobType,
+    args: existing.job.args,
     exitCode: job.exitCode ?? existing.job.exitCode,
     endTime: job.endTime ?? existing.job.endTime,
   };
@@ -74,6 +77,9 @@ function finalizeManifest(update: DesktopJobUpdate): Promise<void> {
     })
     .catch((err) => console.error(`Could not finalize ${manifestPath}`, err));
   manifestWrites.set(manifestPath, write);
+  write.then(() => {
+    if (manifestWrites.get(manifestPath) === write) manifestWrites.delete(manifestPath);
+  });
   return write;
 }
 

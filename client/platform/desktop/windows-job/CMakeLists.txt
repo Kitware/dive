@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.15)
+project(dive_job C)
+add_executable(dive-job launcher.c)
+if(MINGW)
+  target_link_options(dive-job PRIVATE -municode)
+endif()
+install(TARGETS dive-job RUNTIME DESTINATION .)
