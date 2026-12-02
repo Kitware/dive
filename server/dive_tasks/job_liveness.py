@@ -8,6 +8,7 @@ its worker (e.g. host OOM) would otherwise restart forever while showing RUNNING
 import threading
 from typing import Callable, Optional
 
+from celery.exceptions import Ignore
 from girder_worker.task import Task
 from girder_worker.utils import JobManager, JobStatus
 import requests
@@ -48,6 +49,29 @@ def _start_heartbeats(manager: JobManager, session: requests.Session) -> Callabl
     return stop_heartbeats
 
 
+def _treat_finished_job_as_canceled(manager: JobManager) -> Callable[[], None]:
+    """
+    Make cancel monitors stop work on a job the server already finished.
+
+    The server fails a job whose heartbeats stop, which also happens when this
+    worker is alive but could not reach it. Reporting that as CANCELING reuses
+    the task's cancel handling, so the subprocess is killed and the GPU freed.
+    """
+    refresh_status = manager.refreshStatus
+
+    def refresh_status_or_cancel():
+        if refresh_status() in (JobStatus.ERROR, JobStatus.CANCELED):
+            manager.status = JobStatus.CANCELING
+        return manager.status
+
+    manager.refreshStatus = refresh_status_or_cancel
+
+    def restore():
+        manager.refreshStatus = refresh_status
+
+    return restore
+
+
 def run_with_liveness(task: Task, run: Callable[[], object]) -> object:
     manager: Optional[JobManager] = getattr(task, 'job_manager', None)
     if manager is None or not manager.url:
@@ -60,7 +84,7 @@ def run_with_liveness(task: Task, run: Callable[[], object]) -> object:
             if state['status'] in TERMINAL_STATUSES:
                 # Redelivered after the job was already finished, e.g. marked
                 # failed by the server while its worker was down.
-                return None
+                raise Ignore()
             if state['attempts'] > MAX_TASK_ATTEMPTS:
                 raise RuntimeError(
                     f'This job stopped its worker {state["attempts"] - 1} times '
@@ -72,9 +96,11 @@ def run_with_liveness(task: Task, run: Callable[[], object]) -> object:
                     f'(attempt {state["attempts"]} of {MAX_TASK_ATTEMPTS}).\n'
                 )
         stop_heartbeats = _start_heartbeats(manager, session)
+        restore_refresh = _treat_finished_job_as_canceled(manager)
         try:
             return run()
         finally:
+            restore_refresh()
             stop_heartbeats()
     finally:
         session.close()
@@ -86,8 +112,8 @@ def patch_task_class() -> None:
         return
     original_call = Task.__call__
 
-    def __call__(self, *args, **kwargs):
+    def call_with_liveness(self, *args, **kwargs):
         return run_with_liveness(self, lambda: original_call(self, *args, **kwargs))
 
-    __call__._dive_liveness = True  # type: ignore[attr-defined]
-    Task.__call__ = __call__
+    call_with_liveness._dive_liveness = True  # type: ignore[attr-defined]
+    Task.__call__ = call_with_liveness

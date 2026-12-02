@@ -2,6 +2,8 @@ import datetime
 import time
 from unittest.mock import MagicMock
 
+from celery.app.trace import task_has_custom
+from celery.exceptions import Ignore
 from girder_worker.utils import JobStatus
 import pytest
 import requests
@@ -110,11 +112,85 @@ def test_redelivery_past_the_cap_fails_without_running(heartbeat_state):
     run.assert_not_called()
 
 
-def test_redelivery_of_a_finished_job_is_skipped(heartbeat_state):
+def test_redelivery_of_a_finished_job_is_ignored(heartbeat_state):
     heartbeat_state['state'] = {'status': JobStatus.ERROR, 'attempts': 2}
     run = MagicMock()
-    assert worker_liveness.run_with_liveness(_task(), run) is None
+    with pytest.raises(Ignore):
+        worker_liveness.run_with_liveness(_task(), run)
     run.assert_not_called()
+
+
+@pytest.mark.parametrize('server_status', [JobStatus.ERROR, JobStatus.CANCELED])
+def test_job_finished_by_the_server_reads_as_canceling_while_running(
+    heartbeat_state, server_status
+):
+    heartbeat_state['state'] = {'status': JobStatus.RUNNING, 'attempts': 1}
+    task = _task()
+    manager = task.job_manager
+    original_refresh = manager.refreshStatus
+    original_refresh.return_value = server_status
+    seen = {}
+
+    def run():
+        seen['status'] = manager.refreshStatus()
+        seen['cached'] = manager.status
+
+    worker_liveness.run_with_liveness(task, run)
+    assert seen == {'status': JobStatus.CANCELING, 'cached': JobStatus.CANCELING}
+    assert manager.refreshStatus is original_refresh
+
+
+def test_running_job_status_is_passed_through(heartbeat_state):
+    heartbeat_state['state'] = {'status': JobStatus.RUNNING, 'attempts': 1}
+    task = _task()
+    manager = task.job_manager
+
+    def refresh():
+        manager.status = JobStatus.RUNNING
+        return manager.status
+
+    manager.refreshStatus = refresh
+    assert worker_liveness.run_with_liveness(task, manager.refreshStatus) == JobStatus.RUNNING
+
+
+def test_patched_task_class_runs_tasks_through_liveness(monkeypatch):
+    from girder_worker.app import app
+    from girder_worker.task import Task
+
+    monkeypatch.setattr(Task, '__call__', Task.__call__)
+    calls = []
+    monkeypatch.setattr(
+        worker_liveness, 'run_with_liveness', lambda task, run: (calls.append(task), run())[1]
+    )
+    worker_liveness.patch_task_class()
+    worker_liveness.patch_task_class()
+
+    @app.task(bind=True, name='dive_tasks.tests.liveness_probe')
+    def probe(self, value):
+        return value * 2
+
+    try:
+        assert task_has_custom(probe, '__call__')
+        assert probe(21) == 42
+        assert calls == [probe]
+    finally:
+        app.tasks.unregister(probe.name)
+
+
+def test_user_token_needs_write_access_to_heartbeat():
+    resource, model, job = MagicMock(), MagicMock(), {'_id': 'j1'}
+    resource.getCurrentUser.return_value = {'_id': 'someone'}
+    server_liveness.require_heartbeat_access(resource, model, job)
+    assert model.requireAccess.call_args.args[:2] == (job, {'_id': 'someone'})
+    resource.ensureTokenScopes.assert_not_called()
+
+
+def test_job_token_needs_this_jobs_scope_to_heartbeat():
+    resource, model = MagicMock(), MagicMock()
+    resource.getCurrentUser.return_value = None
+    server_liveness.require_heartbeat_access(resource, model, {'_id': 'j1'})
+    resource.ensureTokenScopes.assert_called_once_with('jobs.job_j1')
+    model.requireAccess.assert_not_called()
 
 
 def test_unreachable_heartbeat_endpoint_still_runs_the_task(heartbeat_state):

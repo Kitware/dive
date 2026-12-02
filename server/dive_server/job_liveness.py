@@ -16,6 +16,7 @@ from typing import List
 from girder.api import access
 from girder.api.describe import Description, autoDescribeRoute
 from girder.api.rest import boundHandler
+from girder.constants import AccessType
 from girder_jobs.models.job import Job
 from girder_worker.utils import JobStatus
 
@@ -53,11 +54,20 @@ def record_heartbeat(job_model, job: dict, start: bool) -> dict:
     }
 
 
+def require_heartbeat_access(resource, job_model, job: dict) -> None:
+    """Same rule as Girder's job update: write access, or this job's own token."""
+    user = resource.getCurrentUser()
+    if user:
+        job_model.requireAccess(job, user, level=AccessType.WRITE)
+    else:
+        resource.ensureTokenScopes('jobs.job_' + str(job['_id']))
+
+
 @access.token
 @boundHandler
 @autoDescribeRoute(
     Description('Record that the worker running this job is alive.')
-    .notes('Requires the "jobs.job_<id>" token scope given to the job\'s worker.')
+    .notes('Requires write access to the job, or the "jobs.job_<id>" token scope.')
     .modelParam('id', 'The ID of the job.', model=Job, force=True, includeLog=False)
     .param(
         'start',
@@ -68,7 +78,7 @@ def record_heartbeat(job_model, job: dict, start: bool) -> dict:
     )
 )
 def job_heartbeat(self, job, start):
-    self.ensureTokenScopes('jobs.job_' + str(job['_id']))
+    require_heartbeat_access(self, Job(), job)
     return record_heartbeat(Job(), job, start)
 
 
