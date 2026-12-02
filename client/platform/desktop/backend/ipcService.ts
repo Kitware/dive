@@ -430,6 +430,9 @@ export default function register() {
   ipcMain.handle('discard-resumable-training', async (_event, workingDir: string) => {
     await common.discardResumableTraining(settings.get(), workingDir);
   });
+  ipcMain.handle('read-job-log', async (_event, workingDir: string) => (
+    common.readJobLog(settings.get(), workingDir)
+  ));
 
   /**
    * Interactive Segmentation Service
