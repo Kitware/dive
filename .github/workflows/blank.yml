@@ -70,7 +70,9 @@ jobs:
     - name: Test the native index process
       run: |
         $version = node -p "require('./package-lock.json').packages['node_modules/vitest'].version"
-        npx --yes "vitest@$version" run --globals --root platform/desktop/backend/native indexProcess.spec.ts
+        $config = Join-Path $env:RUNNER_TEMP 'vitest-index.config.mjs'
+        Set-Content $config 'export default {}'
+        npx --yes "vitest@$version" run --config $config --globals platform/desktop/backend/native/indexProcess.spec.ts
 
   test-server:
     name: Server Tests
