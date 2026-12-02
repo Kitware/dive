@@ -9,10 +9,51 @@ import {
   DesktopJob, DesktopJobUpdater, JsonConfig, Settings, JobsFolderName,
 } from 'platform/desktop/constants';
 
-const processChunk = (chunk: Buffer) => chunk
-  .toString('utf-8')
-  .split('\n')
-  .filter((a) => a);
+const ProgressRedrawIntervalMs = 1_000;
+const PartialLineFlushMs = 1_000;
+const MaxPartialLineChars = 64 * 1024;
+
+/** What a terminal would show for a line holding carriage-return redraws. */
+const lastRedraw = (line: string) => line.split('\r').filter((a) => a).pop() ?? '';
+
+/**
+ * Turn output chunks into whole lines. A chunk boundary can fall mid-line, and
+ * progress bars redraw one line with carriage returns: each redraw would
+ * otherwise be its own entry and push real output out of the line limit.
+ * Redraws are passed on at most once per `ProgressRedrawIntervalMs`.
+ */
+function createLineSplitter(now: () => number = Date.now) {
+  let pending = '';
+  let lastProgress = Number.NEGATIVE_INFINITY;
+
+  const flush = (): string[] => {
+    const line = lastRedraw(pending);
+    pending = '';
+    return line ? [line] : [];
+  };
+
+  const push = (text: string): string[] => {
+    const parts = (pending + text).split('\n');
+    pending = parts.pop() ?? '';
+    const lines = parts.map(lastRedraw).filter((a) => a);
+    // A trailing \r may be the first half of a \r\n split across chunks.
+    const redrawEnd = pending.lastIndexOf('\r', pending.length - 2);
+    if (redrawEnd >= 0) {
+      const redraw = lastRedraw(pending.slice(0, redrawEnd));
+      pending = pending.slice(redrawEnd + 1);
+      if (redraw && now() - lastProgress >= ProgressRedrawIntervalMs) {
+        lastProgress = now();
+        lines.push(redraw);
+      }
+    }
+    if (pending.length > MaxPartialLineChars) {
+      lines.push(...flush());
+    }
+    return lines;
+  };
+
+  return { push, flush };
+}
 
 function getBinaryPath(name: string) {
   const platform = process.env.npm_config_platform || os.platform();
@@ -95,16 +136,25 @@ function jobFileEchoMiddleware(
   updater: DesktopJobUpdater,
   logfile?: string,
 ) {
+  const splitter = createLineSplitter();
+  let partialLineTimer: ReturnType<typeof setTimeout> | undefined;
+  const report = (body: string[]) => {
+    if (body.length) {
+      updater({ ...jobBase, body });
+    }
+  };
   return (chunk: Buffer) => {
-    process.stdout.write(chunk.toString('utf-8'));
+    const text = chunk.toString('utf-8');
+    process.stdout.write(text);
     // No way in windows to display and log stdout at same time without 3rd party tools
     if (logfile) {
-      appendJobLog(logfile, chunk.toString('utf-8'));
+      appendJobLog(logfile, text);
     }
-    updater({
-      ...jobBase,
-      body: processChunk(chunk),
-    });
+    report(splitter.push(text));
+    // Show an unterminated line (a prompt, the last line before exit) once output pauses.
+    clearTimeout(partialLineTimer);
+    partialLineTimer = setTimeout(() => report(splitter.flush()), PartialLineFlushMs);
+    partialLineTimer.unref?.();
   };
 }
 
@@ -261,4 +311,6 @@ export {
   splitExt,
   updateJobFilesOnCancel,
   buildTrainingExitManifest,
+  createLineSplitter,
+  DiveJobManifestName,
 };

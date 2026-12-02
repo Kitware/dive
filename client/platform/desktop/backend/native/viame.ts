@@ -39,7 +39,7 @@ import { prepareSingleCameraRun, finishSingleCameraRun } from './singleCameraPip
 import { offsetCsvFrames } from './pipelineFrameRange';
 import {
   jobFileEchoMiddleware, createWorkingDirectory, createCustomWorkingDirectory, splitExt,
-  buildTrainingExitManifest, finishJob,
+  buildTrainingExitManifest, finishJob, appendJobLog,
 } from './utils';
 import { buildRegistrationPipelineArgs, ingestPipelineRegistration } from './cameraRegistration';
 import {
@@ -718,28 +718,24 @@ async function runPipeline(
           });
           const datasetName = outputDatasetName || outputDir;
           if (isTranscodePipe) {
-            fs.readdir(outputDir, async (err, entries) => {
-              if (err) {
-                console.error(`Failed to traverse ${outputDir}.`);
+            const entries = await fs.readdir(outputDir);
+            entries.forEach((entry: string) => {
+              if (entry.startsWith(`${pipeline.name}_${datasetId}`)) {
+                transcodedFilename = npath.join(outputDir, entry);
               }
-              if (!transcodedFilename) {
-                console.error('Could not determine name of output video file.');
-              }
-              entries.forEach((entry: string) => {
-                if (entry.startsWith(`${pipeline.name}_${datasetId}`)) {
-                  transcodedFilename = npath.join(outputDir, entry);
-                }
-              });
-              await importNewMedia(
-                transcodedFilename,
-                datasetName,
-                code,
-                settings,
-                updater,
-                jobBase,
-                outputDir,
-              );
             });
+            if (!transcodedFilename) {
+              throw new Error('Could not determine name of output video file.');
+            }
+            await importNewMedia(
+              transcodedFilename,
+              datasetName,
+              code,
+              settings,
+              updater,
+              jobBase,
+              outputDir,
+            );
             return;
           }
           await importNewMedia(
@@ -1084,9 +1080,7 @@ async function train(
         console.error(err);
         exitCode = 1;
         bodyText.unshift((err as Error).toString());
-        fs.appendFile(joblog, bodyText[0], (error) => {
-          if (error) throw error;
-        });
+        appendJobLog(joblog, bodyText[0]);
       }
     }
     const endTime = new Date();

@@ -51,6 +51,14 @@ describe.runIf(posix)('processManager', () => {
     expect(output).toBe('hello\n');
   });
 
+  it('ends a job whose process exited before anyone was listening', async () => {
+    const child = sh('exit 4');
+    child.stdout?.resume();
+    await new Promise((resolve) => { child.once('close', resolve); });
+    const result = await whenProcessEnds(child);
+    expect(result.code).toBe(4);
+  });
+
   it('close kills the whole process tree, not only the shell', async () => {
     const pidFile = path.join(dir, 'child.pid');
     const child = sh(`sleep 30 & echo $! > ${pidFile}; wait`);

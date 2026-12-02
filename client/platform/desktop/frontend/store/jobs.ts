@@ -10,6 +10,8 @@ import {
   ConversionArgs,
   DesktopJob,
   DesktopJobUpdate,
+  JobLogLineLimit,
+  JobRecord,
   ExportTrainedPipeline,
   JobArgs,
   JobType,
@@ -32,7 +34,7 @@ interface DesktopJobHistory {
   errorNotified?: boolean;
 }
 
-const truncateOutputAtLines = 500;
+const truncateOutputAtLines = JobLogLineLimit;
 const cancelledJobExitCode = 143; // SIGTERM (128 + 15)
 // A finished process that still reports a null exit code was killed by a signal
 // (e.g. SIGSEGV from a native crash, or SIGKILL from the OOM killer) rather than
@@ -204,6 +206,41 @@ const reactiveCpuQueue = reactive(cpuJobQueue);
 
 const queuedCpuJobs = computed(() => reactiveCpuQueue.jobSpecs);
 const queuedGpuJobs = computed(() => reactiveGpuQueue.jobSpecs);
+
+const GpuJobTypes: DesktopJob['jobType'][] = ['pipeline', 'training', 'indexing'];
+
+/**
+ * Reload this session's jobs from the main process. After a window reload the
+ * job processes are still running, and without their queue slots the next GPU
+ * job would start alongside them.
+ */
+export async function restoreJobs(): Promise<void> {
+  const records = await window.diveDesktop.invoke('list-jobs') as JobRecord[];
+  (records || []).forEach(({ job, logs, totalLogLength }) => {
+    const restored = { ...job };
+    if (restored.cancelledJob) {
+      restored.exitCode = cancelledJobExitCode;
+    } else if (restored.endTime !== undefined && restored.exitCode === null) {
+      restored.exitCode = abnormalTerminationExitCode;
+    }
+    set<DesktopJobHistory>(jobHistory.value, job.key, {
+      job: restored,
+      truncatedLogs: logs,
+      totalLogLength,
+      // Its failure, if any, was already reported before the reload.
+      errorNotified: restored.endTime !== undefined,
+    });
+    if (restored.endTime !== undefined) {
+      return;
+    }
+    if (restored.jobType === 'conversion') {
+      setOrGetConversionJob(restored.datasetIds[0], true);
+    }
+    (GpuJobTypes.includes(restored.jobType) ? gpuJobQueue : cpuJobQueue).trackStartedJob(restored);
+  });
+}
+
+restoreJobs().catch((err) => console.error('Could not restore jobs', err));
 
 function removeJobFromQueue(jobArgs: JobArgs) {
   switch (jobArgs.type) {

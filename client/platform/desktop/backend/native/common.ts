@@ -2396,9 +2396,9 @@ async function processTrainedPipeline(settings: Settings, args: RunTraining, wor
   return folderContents;
 }
 
-function processIsRunning(pid: number): boolean {
+function signalTargetExists(target: number): boolean {
   try {
-    process.kill(pid, 0);
+    process.kill(target, 0);
     return true;
   } catch (err) {
     // ESRCH: no such process. EPERM/EACCES: process exists but we cannot signal it
@@ -2406,6 +2406,14 @@ function processIsRunning(pid: number): boolean {
     const { code } = err as NodeJS.ErrnoException;
     return code === 'EPERM' || code === 'EACCES';
   }
+}
+
+/**
+ * The manifest pid is the job's shell, which leads the job's process group on
+ * POSIX. The trainer can outlive that shell, so the group counts as running too.
+ */
+function processIsRunning(pid: number): boolean {
+  return signalTargetExists(pid) || (process.platform !== 'win32' && signalTargetExists(-pid));
 }
 
 /**
