@@ -32,7 +32,7 @@ export default class AsyncCpuJobQueue extends AsyncJobQueue<CpuJob> {
     } else {
       throw new Error('CPU job type not able to be queued');
     }
-    this.processingJobs.push(newJob);
+    this.trackStartedJob(newJob);
   }
 
   removeJobFromQueue(removeSpec: CpuJob): void {

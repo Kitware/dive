@@ -39,7 +39,7 @@ export default class AsyncGpuJobQueue extends AsyncJobQueue<GpuJobSpec> {
     } else {
       throw new Error('Unsupported job arguments provided to beginJob.');
     }
-    if (!newJob.endTime) this.processingJobs.push(newJob);
+    this.trackStartedJob(newJob);
   }
 
   removeJobFromQueue(removeSpec: GpuJobSpec): void {

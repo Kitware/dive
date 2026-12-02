@@ -354,6 +354,16 @@ export interface DesktopJobUpdate extends DesktopJob {
 
 export type DesktopJobUpdater = (msg: DesktopJobUpdate) => void;
 
+/** Console lines kept per job in memory; the full log is runlog.txt. */
+export const JobLogLineLimit = 500;
+
+/** A job and the end of its console output, as kept by the main process. */
+export interface JobRecord {
+  job: DesktopJob;
+  logs: string[];
+  totalLogLength: number;
+}
+
 interface FFProbeFrame {
   best_effort_timestamp_time: number;
 }

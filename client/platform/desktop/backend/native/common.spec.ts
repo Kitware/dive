@@ -3524,6 +3524,15 @@ describe('resumable training jobs', () => {
     expect(found.map((j) => j.workingDir)).toEqual([npath.join(jobsDir, 'legacyInterrupted')]);
   });
 
+  it('reads a pipeline output conversion log and protects its directory from discard', async () => {
+    const dir = npath.join(settings.dataPath, 'DIVE_Jobs_Output', 'converted');
+    mockJobsFolder({});
+    await fs.ensureDir(dir);
+    await fs.writeFile(npath.join(dir, 'runlog.txt'), 'converted');
+    expect((await common.readJobLog(settings, dir)).text).toBe('converted');
+    await expect(common.discardResumableTraining(settings, dir)).rejects.toThrow('not a job working directory');
+  });
+
   it('discard removes only job working directories', async () => {
     mockJobsFolder({
       discardMe: jobDirConfig('discardMe', { endTime: new Date(), exitCode: 1 }),
