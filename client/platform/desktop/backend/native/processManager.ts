@@ -89,21 +89,15 @@ function observeChild<T extends ChildProcess>(child: T) {
   return child;
 }
 
-/** Asks `viame` to take everything it starts down with it; see tools/viame.cxx in VIAME. */
-const KillChildrenOnExitEnv = 'VIAME_KILL_CHILDREN_ON_EXIT';
-
 /**
  * Launch a finite batch job whose whole process tree can be stopped.
  *
  * POSIX signals the job's process group. Windows has none, and `taskkill /T`
- * only reaches descendants whose parents are still alive, so there `viame` is
- * asked to own a kill-on-close job object for everything it starts.
+ * only reaches descendants whose parents are still alive; there `viame` itself
+ * ends everything it started when it exits (see tools/viame.cxx in VIAME).
  */
 function spawnJob(command: string, args: string[], options: SpawnOptionsWithoutStdio) {
-  const jobOptions = isWindows
-    ? { ...options, env: { ...(options.env ?? process.env), [KillChildrenOnExitEnv]: '1' } }
-    : options;
-  return observeChild(spawn(command, args, processTreeOptions(jobOptions)));
+  return observeChild(spawn(command, args, processTreeOptions(options)));
 }
 
 /**
