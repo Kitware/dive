@@ -1,4 +1,4 @@
-import fs from 'fs-extra';
+import { existsSync, promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
 import spawnIndexTool from './indexProcess';
@@ -11,9 +11,9 @@ let cwd: string;
 beforeEach(async () => {
   install = await fs.mkdtemp(path.join(os.tmpdir(), 'dive index '));
   cwd = path.join(install, 'search index');
-  await fs.ensureDir(cwd);
+  await fs.mkdir(cwd);
   const bin = path.join(install, 'bin');
-  await fs.ensureDir(bin);
+  await fs.mkdir(bin);
   const runner = path.join(bin, win ? 'viame.exe' : 'viame');
   // Use Node as an observable runner: its first argument is the "index" script.
   await fs.link(process.execPath, runner).catch(() => fs.copyFile(process.execPath, runner));
@@ -21,7 +21,7 @@ beforeEach(async () => {
     ? '@echo off\r\nset "INDEX_TEST_ENV=from setup"\r\n'
     : 'export INDEX_TEST_ENV="from setup"\n');
 });
-afterEach(async () => { await fs.remove(install); });
+afterEach(async () => { await fs.rm(install, { recursive: true, force: true }); });
 
 function launch(args: string[]) {
   return spawnIndexTool(install, {
@@ -51,7 +51,7 @@ it('cancels the index runner and its worker', async () => {
   const ended = whenProcessEnds(child);
   const pidFile = path.join(cwd, 'worker.pid');
   try {
-    await vi.waitFor(() => expect(fs.existsSync(pidFile)).toBe(true), { timeout: 5000 });
+    await vi.waitFor(() => expect(existsSync(pidFile)).toBe(true), { timeout: 5000 });
     const pid = Number(await fs.readFile(pidFile, 'utf8'));
     await close(child);
     await ended;
