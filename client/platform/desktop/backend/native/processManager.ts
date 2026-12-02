@@ -7,8 +7,6 @@
 import {
   ChildProcess, spawn, SpawnOptions, SpawnOptionsWithoutStdio,
 } from 'child_process';
-import fs from 'fs';
-import path from 'path';
 
 /** How long a closed child gets to exit after SIGTERM before it is killed. */
 export const CloseGraceMs = 5_000;
@@ -91,16 +89,21 @@ function observeChild<T extends ChildProcess>(child: T) {
   return child;
 }
 
-/** Launch a finite batch job. Persistent services manage their own lifetime. */
+/** Asks `viame` to take everything it starts down with it; see tools/viame.cxx in VIAME. */
+const KillChildrenOnExitEnv = 'VIAME_KILL_CHILDREN_ON_EXIT';
+
+/**
+ * Launch a finite batch job whose whole process tree can be stopped.
+ *
+ * POSIX signals the job's process group. Windows has none, and `taskkill /T`
+ * only reaches descendants whose parents are still alive, so there `viame` is
+ * asked to own a kill-on-close job object for everything it starts.
+ */
 function spawnJob(command: string, args: string[], options: SpawnOptionsWithoutStdio) {
-  if (!isWindows) return observeChild(spawn(command, args, processTreeOptions(options)));
-  const packaged = process.resourcesPath && path.join(process.resourcesPath, 'dive-job.exe');
-  const launcher = packaged && fs.existsSync(packaged)
-    ? packaged : path.resolve(__dirname, '../tools/dive-job.exe');
-  const launchArgs = options.shell
-    ? ['--shell', typeof options.shell === 'string' ? options.shell : process.env.ComSpec || 'cmd.exe', command]
-    : ['--exec', command, ...args];
-  return observeChild(spawn(launcher, launchArgs, { ...options, shell: false, windowsHide: true }));
+  const jobOptions = isWindows
+    ? { ...options, env: { ...(options.env ?? process.env), [KillChildrenOnExitEnv]: '1' } }
+    : options;
+  return observeChild(spawn(command, args, processTreeOptions(jobOptions)));
 }
 
 /**
