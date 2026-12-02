@@ -115,6 +115,19 @@ describe('useJobLog', () => {
     wrapper.destroy();
   });
 
+  it.each([false, true])('preserves a repeated append or overwrite during refresh (%s)', async (overwrite) => {
+    const get = vi.spyOn(girderRest, 'get').mockResolvedValue(serverJob(2, ['repeat', 'old']) as never);
+    const { wrapper, state } = mountLog();
+    await flush();
+    const pending = state.refresh();
+    girderRest.$emit('message:job_log', { data: { _id: 'job1', text: 'repeat', overwrite } });
+    await pending;
+    expect(state.log.value).toBe(overwrite ? 'repeat' : 'repeatoldrepeat');
+    girderRest.$emit('notifications:connected');
+    expect(get).toHaveBeenCalledTimes(3);
+    wrapper.destroy();
+  });
+
   it("polls another user's running job sooner, since its log events are not delivered", async () => {
     vi.useFakeTimers();
     const job = serverJob(2, ['x\n']);
