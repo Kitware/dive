@@ -236,12 +236,13 @@ async function fetchRecentlyFinishedJobs(): Promise<GirderJob[]> {
 
 /** Look a job up by id; this returns its whole log, so it is the fallback. */
 async function resolveMissingJob(jobId: string): Promise<void> {
+  const previous = jobIds.value[jobId];
   try {
     const { data: job } = await girderRest.get<GirderJob>(`/job/${jobId}`);
-    updateJobFromMessage(job);
+    if (jobIds.value[jobId] === previous) updateJobFromMessage(job);
   } catch (err) {
     const status = (err as { response?: { status?: number } }).response?.status;
-    if (status !== undefined && status >= 400 && status < 500) {
+    if ((status === 400 || status === 404 || status === 403) && jobIds.value[jobId] === previous) {
       useJobs().forgetJob(jobId);
     }
   }
@@ -254,21 +255,23 @@ async function resolveMissingJob(jobId: string): Promise<void> {
 export function syncJobs(): Promise<void> {
   if (!syncInFlight) {
     syncInFlight = (async () => {
-      const before = JSON.stringify(jobIds.value);
+      const before = { ...jobIds.value };
       const active = await fetchActiveJobs();
       const activeIds = new Set(active.map((job) => job._id));
-      active.forEach(updateJobFromMessage);
+      active.filter((job) => jobIds.value[job._id] === before[job._id])
+        .forEach(updateJobFromMessage);
       const isMissing = ([jobId, status]: [string, number]) => (
         !isJobFinished(status) && !activeIds.has(jobId));
-      if (Object.entries(jobIds.value).some(isMissing)) {
+      const missingIds = new Set(Object.entries(jobIds.value).filter(isMissing).map(([id]) => id));
+      if (missingIds.size) {
         (await fetchRecentlyFinishedJobs())
-          .filter((job) => job._id in jobIds.value)
+          .filter((job) => missingIds.has(job._id) && !isJobFinished(jobIds.value[job._id]))
           .forEach(updateJobFromMessage);
         await Promise.all(Object.entries(jobIds.value)
           .filter(isMissing)
           .map(([jobId]) => resolveMissingJob(jobId)));
       }
-      if (JSON.stringify(jobIds.value) !== before) {
+      if (JSON.stringify(jobIds.value) !== JSON.stringify(before)) {
         eventBus.$emit('refresh-data-browser');
         eventBus.$emit('jobs-synced');
       }

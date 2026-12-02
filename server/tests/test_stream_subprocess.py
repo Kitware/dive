@@ -280,17 +280,14 @@ def test_carriage_return_progress_is_throttled(monkeypatch):
 
 
 def test_crlf_split_across_reads_is_one_line():
-    emitted = []
-
-    class Chunks:
-        def __init__(self, parts):
-            self.parts = list(parts)
-
-        def read1(self, _size):
-            return self.parts.pop(0) if self.parts else b''
-
-    utils._pump_lines(Chunks([b'one\r', b'\ntwo\n']), emitted.append)
-    assert emitted == [b'one\n', b'two\n']
+    lines = utils._OutputLines()
+    emitted = [
+        text
+        for chunk in (b'one\r', b'\ntwo\n', b'')
+        for text, held in lines.feed(chunk)
+        if not held
+    ]
+    assert emitted == ['one\n', 'two\n']
 
 
 def test_quiet_subprocess_output_is_flushed_without_more_writes():
@@ -410,3 +407,11 @@ def test_last_progress_redraw_is_logged_when_output_goes_quiet(monkeypatch):
     assert 'b 50%' not in written
     assert written.index('c 99%\n') < written.index('end\n')
     assert written.count('c 99%') == 1
+
+
+def test_noisy_orphan_cannot_extend_drain_deadline(monkeypatch):
+    monkeypatch.setattr(utils, 'POST_EXIT_DRAIN_SECONDS', 0.15)
+    monkeypatch.setattr(utils, 'IDLE_LOG_FLUSH_SECONDS', 0.05)
+    start = time.monotonic()
+    run_command(['bash', '-c', '(for i in {1..150}; do echo tick; sleep .02; done) & exit 0'])
+    assert time.monotonic() - start < 2

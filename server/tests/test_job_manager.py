@@ -50,6 +50,13 @@ def test_flush_never_raises_and_keeps_the_log_when_girder_is_down():
     assert jm._buf == b'line\n'
 
 
+def test_gateway_outage_keeps_the_unsent_log():
+    jm = _manager(lambda *_a, **_k: _response(503))
+    jm._buf = b'line'
+    jm._flush()
+    assert jm._buf == b'line'
+
+
 def test_flush_sends_a_large_buffer_in_small_line_aligned_pieces():
     jm = _manager(lambda *_a, **_k: _response(200))
     line = ('é' * 499 + '\n').encode()

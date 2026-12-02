@@ -625,13 +625,21 @@ describe('web-girder store composables', () => {
       expect(useJobs().getDatasetStatus().dsDeleted).toBeUndefined();
     });
 
-    it('keeps a running job when the server cannot be reached', async () => {
+    it('preserves a completion received while the active list is in flight', async () => {
+      vi.spyOn(girderRest, 'get').mockResolvedValue({ data: [{ _id: 'fast', status: 2 }] } as never);
+      const pending = syncJobs();
+      updateJobFromMessage({ _id: 'fast', status: 3 } as never);
+      await pending;
+      expect(useJobs().getJobIds().fast).toBe(3);
+    });
+
+    it.each([408, 429, 503])('keeps a running job after HTTP %i', async (status) => {
       updateJobFromMessage({
         _id: 'offline', status: 2, dataset_id: 'dsOffline', type: 'pipelines', title: 'P',
       } as never);
       vi.spyOn(girderRest, 'get').mockImplementation(((url: string) => (url === '/job'
         ? Promise.resolve({ data: [] })
-        : Promise.reject(new Error('Network Error')))) as never);
+        : Promise.reject(Object.assign(new Error('Temporary error'), { response: { status } })))) as never);
       await syncJobs();
       expect(useJobs().getJobIds().offline).toBe(2);
     });

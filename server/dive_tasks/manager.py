@@ -5,7 +5,7 @@ from girder_worker.utils import JobManager, StateTransitionException
 import requests
 
 RETRY_DELAYS_SECONDS = (1, 2, 5, 10, 20, 30, 60)
-TRANSIENT_HTTP_STATUS = frozenset({502, 503, 504})
+TRANSIENT_HTTP_STATUS = frozenset({408, 429, 502, 503, 504})
 REQUEST_TIMEOUT_SECONDS = (10, 120)
 MAX_BUFFERED_LOG_BYTES = 1024**2
 # Girder keeps the last ``4 MB // len(chunk)`` log entries on every append, so
@@ -78,9 +78,11 @@ def _flush(self):
             data['log'] = chunk
         try:
             _send(self, data)
-        except requests.HTTPError:
-            # Rejected rather than unreachable; retrying the same text cannot help.
-            self._buf = b''
+        except requests.HTTPError as err:
+            if err.response is not None and err.response.status_code in TRANSIENT_HTTP_STATUS:
+                self._buf = self._buf[-MAX_BUFFERED_LOG_BYTES:]
+            else:
+                self._buf = b''
             return
         except requests.RequestException:
             self._buf = self._buf[-MAX_BUFFERED_LOG_BYTES:]
