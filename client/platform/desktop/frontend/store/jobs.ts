@@ -72,6 +72,8 @@ export function updateHistory(args: DesktopJobUpdate) {
     existing.truncatedLogs.splice(0, existing.truncatedLogs.length - truncateOutputAtLines);
     existing.totalLogLength += args.body.length;
   }
+  // A delayed partial log line carries the state from spawn time.
+  if (existing.job.endTime && !args.endTime) return;
   // Preparation registers a job before its process and working directory exist.
   ['pid', 'command', 'title', 'workingDir', 'datasetIds'].forEach((field) => {
     const key = field as 'pid' | 'command' | 'title' | 'workingDir' | 'datasetIds';
@@ -181,7 +183,7 @@ function init() {
   window.diveDesktop.on('job-update', (args: DesktopJobUpdate) => {
     updateHistory(args);
     if (args.jobType === 'conversion') {
-      setOrGetConversionJob(args.datasetIds[0], !args.endTime);
+      setOrGetConversionJob(args.datasetIds[0], !jobHistory.value[args.key].job.endTime);
     }
   });
   window.diveDesktop.on('cancel-job', (args: DesktopJob) => {

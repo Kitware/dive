@@ -2472,9 +2472,9 @@ const JobLogTailBytes = 4 * 1024 * 1024;
 /** The end of a job's runlog.txt, up to `JobLogTailBytes`. */
 async function readJobLog(settings: Settings, workingDir: string):
 Promise<{ text: string; truncated: boolean; path: string }> {
-  const jobsDir = npath.resolve(settings.dataPath, JobsFolderName);
   const resolved = npath.resolve(workingDir);
-  if (npath.dirname(resolved) !== jobsDir) {
+  const parent = npath.dirname(resolved);
+  if (![JobsFolderName, JobsOutputFolderName].some((name) => parent === npath.resolve(settings.dataPath, name))) {
     throw new Error(`${workingDir} is not a job working directory`);
   }
   const logPath = npath.join(resolved, 'runlog.txt');
@@ -3124,7 +3124,7 @@ export async function completeConversion(settings: Settings, datasetId: string, 
   if (meta.transcodingJobKey === transcodingJobKey) {
     // eslint-disable-next-line no-param-reassign
     meta.transcodingJobKey = undefined;
-    saveConfig(settings, datasetId, meta);
+    await saveConfig(settings, datasetId, meta);
   }
 }
 
@@ -3132,7 +3132,7 @@ export async function failConversion(settings: Settings, datasetId: string, meta
   await getValidatedProjectDir(settings, datasetId);
   // eslint-disable-next-line no-param-reassign
   meta.error = errorMessage;
-  saveConfig(settings, datasetId, meta);
+  await saveConfig(settings, datasetId, meta);
 }
 
 /**

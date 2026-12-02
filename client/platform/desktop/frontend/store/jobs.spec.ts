@@ -72,3 +72,12 @@ it('restores running and finished jobs from the main process after a reload', as
   expect(jobHistory.value.killed.job.exitCode).toBe(139);
   expect(prompt).not.toHaveBeenCalled();
 });
+
+it('keeps a successful exit when an unterminated log line arrives later', async () => {
+  const { updateHistory, jobHistory } = await import('./jobs');
+  const job = indexingJob();
+  updateHistory({ ...job, exitCode: 0, endTime: new Date() });
+  updateHistory({ ...job, body: ['last line'] });
+  expect(jobHistory.value[job.key].job.exitCode).toBe(0);
+  expect(jobHistory.value[job.key].truncatedLogs).toContain('last line');
+});
