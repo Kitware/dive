@@ -18,7 +18,9 @@ import { bindWebGirderRouter, useLocation } from './useLocation';
 import { BrandCacheKey, useBrand } from './useBrand';
 import { useConfig } from './useConfig';
 import { useDataset } from './useDataset';
-import { initJobs, updateJobFromMessage, useJobs } from './useJobs';
+import {
+  initJobs, syncJobs, updateJobFromMessage, useJobs,
+} from './useJobs';
 import { useUser } from './useUser';
 
 function resetAllStoreState() {
@@ -560,6 +562,55 @@ describe('web-girder store composables', () => {
       expect(girderRest.get).toHaveBeenCalled();
       expect(girderRest.$on).toHaveBeenCalledWith('message:job_status', expect.any(Function));
       expect(useJobs().getJobIds().job1).toBe(2);
+    });
+
+    it('asks for every non-terminal status, including worker and canceling states', async () => {
+      vi.spyOn(girderRest, 'get').mockResolvedValue({ data: [] } as never);
+      vi.spyOn(girderRest, '$on').mockImplementation(() => girderRest);
+      await initJobs();
+      const { statuses } = (vi.mocked(girderRest.get).mock.calls[0][1] as { params: { statuses: string } }).params;
+      expect(JSON.parse(statuses).sort()).toEqual([0, 1, 2, 820, 821, 822, 823, 824]);
+    });
+  });
+
+  describe('syncJobs', () => {
+    it('picks up a job that finished while notifications were down', async () => {
+      updateJobFromMessage({
+        _id: 'missed', status: 2, dataset_id: 'dsMissed', type: 'pipelines', title: 'P',
+      } as never);
+      vi.spyOn(girderRest, 'get').mockImplementation(((url: string) => Promise.resolve({
+        data: url === '/job' ? [] : {
+          _id: 'missed', status: 3, dataset_id: 'dsMissed', type: 'pipelines', title: 'P',
+        },
+      })) as never);
+      await syncJobs();
+      expect(girderRest.get).toHaveBeenCalledWith('/job/missed');
+      expect(useJobs().getJobIds().missed).toBe(3);
+      expect(useJobs().getDatasetRunningState('dsMissed')).toBe(false);
+      expect(useJobs().getDatasetCompleteJobs('dsMissed')).toMatchObject({ success: true });
+    });
+
+    it('forgets a running job that no longer exists', async () => {
+      updateJobFromMessage({
+        _id: 'deleted', status: 2, dataset_id: 'dsDeleted', type: 'pipelines', title: 'P',
+      } as never);
+      vi.spyOn(girderRest, 'get').mockImplementation(((url: string) => (url === '/job'
+        ? Promise.resolve({ data: [] })
+        : Promise.reject(Object.assign(new Error('Invalid job id'), { response: { status: 400 } })))) as never);
+      await syncJobs();
+      expect('deleted' in useJobs().getJobIds()).toBe(false);
+      expect(useJobs().getDatasetStatus().dsDeleted).toBeUndefined();
+    });
+
+    it('keeps a running job when the server cannot be reached', async () => {
+      updateJobFromMessage({
+        _id: 'offline', status: 2, dataset_id: 'dsOffline', type: 'pipelines', title: 'P',
+      } as never);
+      vi.spyOn(girderRest, 'get').mockImplementation(((url: string) => (url === '/job'
+        ? Promise.resolve({ data: [] })
+        : Promise.reject(new Error('Network Error')))) as never);
+      await syncJobs();
+      expect(useJobs().getJobIds().offline).toBe(2);
     });
   });
 });

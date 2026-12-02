@@ -1,8 +1,10 @@
+from collections import deque
 from contextlib import contextmanager, suppress
 from datetime import datetime, timedelta
 from functools import lru_cache
 import json
 import os
+import queue
 from pathlib import Path
 import re
 import shutil
@@ -12,7 +14,7 @@ from subprocess import Popen
 import tempfile
 import threading
 import time
-from typing import Iterator, List, Optional, Sequence, Tuple, Union
+from typing import Callable, Deque, Iterator, List, Optional, Sequence, Tuple, Union
 from urllib import request
 from urllib.parse import urlencode, urljoin
 
@@ -38,6 +40,14 @@ CANCEL_TERM_GRACE_SECONDS = 5
 ABORT_POLL_SECONDS = 1
 # How often a job waiting for GPU memory checks whether it was canceled.
 GPU_WAIT_CANCEL_CHECK_SECONDS = 10
+# Longest a quiet subprocess's last log lines wait before being sent to Girder.
+IDLE_LOG_FLUSH_SECONDS = 1
+# Minimum spacing of logged carriage-return progress redraws (tqdm, ffmpeg).
+PROGRESS_LOG_INTERVAL_SECONDS = 10
+# How long to keep reading pipes held open by descendants after the process exits.
+POST_EXIT_DRAIN_SECONDS = 30
+# stderr lines included in the exception when a subprocess fails.
+ERROR_STDERR_TAIL_LINES = 50
 
 
 def make_directory(path: Path):
@@ -311,7 +321,13 @@ def ffprobe_format_and_streams(
     def _run(command: List[str]):
         if headers:
             stdout, stderr = stream_subprocess(
-                task, context, manager, {'args': command}, keep_stdout=True, keep_stderr=True
+                task,
+                context,
+                manager,
+                {'args': command},
+                keep_stdout=True,
+                keep_stderr=True,
+                log_stderr=False,
             )
             log_ffprobe_http_bytes(manager, stderr, label='ffprobe format/streams')
             return stdout
@@ -428,6 +444,45 @@ def _kill_process_group(
                 time.sleep(0.1)
 
 
+_LINE_END = re.compile(rb'\r\n|\n|\r')
+
+
+def _pump_lines(stream, emit: Callable[[bytes], None]) -> None:
+    """
+    Split a byte stream into newline-terminated lines.
+
+    Segments ended by a bare carriage return are progress-bar redraws; only one
+    every ``PROGRESS_LOG_INTERVAL_SECONDS`` is kept so the log shows progress
+    without one entry per redraw.
+    """
+    pending = b''
+    last_progress = float('-inf')
+    try:
+        while True:
+            chunk = stream.read1(65536)
+            if not chunk:
+                break
+            pending += chunk
+            while True:
+                match = _LINE_END.search(pending)
+                # A trailing \r may be the first half of a \r\n split across reads.
+                if match is None or (match.group() == b'\r' and match.end() == len(pending)):
+                    break
+                segment = pending[: match.start()]
+                pending = pending[match.end() :]
+                if match.group() != b'\r':
+                    emit(segment + b'\n')
+                    continue
+                now = time.monotonic()
+                if segment.strip() and now - last_progress >= PROGRESS_LOG_INTERVAL_SECONDS:
+                    last_progress = now
+                    emit(segment + b'\n')
+    except (ValueError, OSError):
+        pass
+    if pending.strip(b'\r'):
+        emit(pending.rstrip(b'\r') + b'\n')
+
+
 def stream_subprocess(
     task: Task,
     context: dict,
@@ -437,6 +492,7 @@ def stream_subprocess(
     keep_stderr: bool = False,
     abort_event: Optional[threading.Event] = None,
     abort_message: str = 'Aborted during subprocess run.',
+    log_stderr: bool = True,
 ) -> Union[str, Tuple[str, str]]:
     """
     Stream live results from process to job manager
@@ -448,9 +504,9 @@ def stream_subprocess(
     :param keep_stderr: when True, return ``(stdout, stderr)`` instead of stdout
     :param abort_event: when set, kill the process group and raise RuntimeError
     :param abort_message: message written to the job log and raised on abort
+    :param log_stderr: stream stderr into the job log alongside stdout
     """
     start_time = datetime.now()
-    stdout = ""
     assert 'args' in popen_kwargs, "popen_kwargs must contain key 'args'"
 
     stop_event = threading.Event()
@@ -460,30 +516,28 @@ def stream_subprocess(
     # kill the full process tree (shell + VIAME children).
     launch_kwargs = dict(popen_kwargs)
     launch_kwargs.setdefault('start_new_session', True)
-
-    def _stop_subprocess() -> None:
-        _kill_process_group(process)
-        # Unblock the main thread's readline if any child still holds
-        # the write end open after the kill attempt.
-        if process.stdout is not None:
-            try:
-                process.stdout.close()
-            except (ValueError, OSError):
-                pass
+    env = dict(launch_kwargs.get('env') or os.environ)
+    env.setdefault('PYTHONUNBUFFERED', '1')
+    launch_kwargs['env'] = env
 
     def monitor_cancellation():
         """Thread that periodically checks for cancellation or external abort."""
-        while True:
-            if stop_event.is_set():
-                return
+        while not stop_event.is_set():
             if abort_event is not None and abort_event.is_set():
                 abort_requested.set()
-                _stop_subprocess()
+                _kill_process_group(process)
                 return
-            manager.refreshStatus()
-            if check_canceled(task, context, force=True) or manager.status == JobStatus.CANCELING:
+            try:
+                manager.refreshStatus()
+                canceled = (
+                    check_canceled(task, context, force=True)
+                    or manager.status == JobStatus.CANCELING
+                )
+            except Exception:  # noqa: B902 - a failed poll must not end cancel monitoring
+                canceled = False
+            if canceled:
                 cancel_requested.set()
-                _stop_subprocess()
+                _kill_process_group(process)
                 return
             if abort_event is None:
                 if stop_event.wait(CANCEL_MONITOR_INTERVAL):
@@ -499,33 +553,62 @@ def stream_subprocess(
                     return
                 waited += slice_seconds
 
-    with tempfile.TemporaryFile() as stderr_file:
-        logged_args = sanitize_subprocess_args_for_log(launch_kwargs['args'])
-        manager.write(f"Running command: {logged_args}\n", forceFlush=True)
-        process = Popen(
-            **launch_kwargs,
-            stdout=subprocess.PIPE,
-            stderr=stderr_file,
-        )
+    logged_args = sanitize_subprocess_args_for_log(launch_kwargs['args'])
+    manager.write(f"Running command: {logged_args}\n", forceFlush=True)
+    process = Popen(
+        **launch_kwargs,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    if process.stdout is None or process.stderr is None:
+        raise RuntimeError("Stdout and stderr must not be none")
 
-        if process.stdout is None:
-            raise RuntimeError("Stdout must not be none")
+    stdout_parts: List[str] = []
+    stderr_parts: List[str] = []
+    stderr_tail: Deque[str] = deque(maxlen=ERROR_STDERR_TAIL_LINES)
+    segments: 'queue.Queue[Tuple[str, Optional[bytes]]]' = queue.Queue()
 
-        # Start cancellation monitoring thread
+    def read_stream(stream, name: str) -> None:
+        _pump_lines(stream, lambda segment: segments.put((name, segment)))
+        segments.put((name, None))
+
+    try:
+        for stream, name in ((process.stdout, 'stdout'), (process.stderr, 'stderr')):
+            threading.Thread(target=read_stream, args=(stream, name), daemon=True).start()
         cancel_thread = threading.Thread(target=monitor_cancellation, daemon=True)
         cancel_thread.start()
 
-        try:
-            # call readline until it returns empty bytes
-            for line in iter(process.stdout.readline, b''):
-                # Pipeline tools may emit Latin-1 / CP1252 (e.g. 0xa0 NBSP) in log lines.
-                line_str = line.decode('utf-8', errors='replace')
-                manager.write(line_str)
+        open_streams = 2
+        exited_at: Optional[float] = None
+        while open_streams:
+            try:
+                name, segment = segments.get(timeout=IDLE_LOG_FLUSH_SECONDS)
+            except queue.Empty:
+                if manager._buf:
+                    manager._flush()
+                if process.poll() is None:
+                    continue
+                # Orphaned descendants can hold the pipes open after the
+                # process itself has exited.
+                exited_at = exited_at or time.monotonic()
+                stopping = cancel_requested.is_set() or abort_requested.is_set()
+                if stopping or time.monotonic() - exited_at > POST_EXIT_DRAIN_SECONDS:
+                    break
+                continue
+            if segment is None:
+                open_streams -= 1
+                continue
+            text = segment.decode('utf-8', errors='replace')
+            if name == 'stdout':
                 if keep_stdout:
-                    stdout += line_str
-        except (ValueError, OSError):
-            # stdout may be closed by the cancel monitor to unblock this loop.
-            pass
+                    stdout_parts.append(text)
+                manager.write(text)
+            else:
+                stderr_tail.append(text)
+                if keep_stderr:
+                    stderr_parts.append(text)
+                if log_stderr:
+                    manager.write(text)
 
         stop_event.set()
         cancel_thread.join(timeout=CANCEL_TERM_GRACE_SECONDS + 5)
@@ -535,7 +618,6 @@ def stream_subprocess(
         elif cancel_requested.is_set():
             manager.write('\nCancellation detected. Stopping subprocess...\n', forceFlush=True)
 
-        # flush logs
         manager._flush()
 
         try:
@@ -553,31 +635,35 @@ def stream_subprocess(
                     manager.updateStatus(JobStatus.CANCELED)
                     raise CanceledError('Job was canceled')
                 raise RuntimeError('Subprocess did not exit after kill')
+    except BaseException:
+        _kill_process_group(process)
+        raise
+    finally:
+        stop_event.set()
+        for stream in (process.stdout, process.stderr):
+            with suppress(OSError, ValueError):
+                stream.close()
 
-        if abort_requested.is_set():
-            raise RuntimeError(abort_message)
+    if abort_requested.is_set():
+        raise RuntimeError(abort_message)
 
-        if cancel_requested.is_set() or check_canceled(task, context):
-            manager.write('\nCanceled during subprocess run.\n')
-            manager.updateStatus(JobStatus.CANCELED)
-            raise CanceledError('Job was canceled')
+    if cancel_requested.is_set() or check_canceled(task, context):
+        manager.write('\nCanceled during subprocess run.\n')
+        manager.updateStatus(JobStatus.CANCELED)
+        raise CanceledError('Job was canceled')
 
-        stderr_file.seek(0)
-        stderr = stderr_file.read().decode('utf-8', errors='replace')
+    # Popen reports death by signal as a negative return code, so anything other
+    # than 0 is a failure.  Treating only code > 0 as failure let a SIGKILLed
+    # pipeline (-9, typically the OOM killer) report success, and callers then
+    # ingested whatever partial or empty output file it left behind.
+    if code != 0:
+        raise RuntimeError(f'Pipeline {describe_exit(code)}: {"".join(stderr_tail)}')
+    manager.write(f"\nProcess completed in {str((datetime.now() - start_time))}\n")
 
-        # Popen reports death by signal as a negative return code, so anything other
-        # than 0 is a failure.  Treating only code > 0 as failure let a SIGKILLed
-        # pipeline (-9, typically the OOM killer) report success, and callers then
-        # ingested whatever partial or empty output file it left behind.
-        if code != 0:
-            raise RuntimeError(f'Pipeline {describe_exit(code)}: {stderr}')
-        else:
-            end_time = datetime.now()
-            manager.write(f"\nProcess completed in {str((end_time - start_time))}\n")
-
-        if keep_stderr:
-            return stdout, stderr
-        return stdout
+    stdout = ''.join(stdout_parts)
+    if keep_stderr:
+        return stdout, ''.join(stderr_parts)
+    return stdout
 
 
 def log_ffprobe_http_bytes(manager: JobManager, stderr: str, *, label: str) -> Optional[int]:

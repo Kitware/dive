@@ -11,6 +11,10 @@ const NonRunningStates = [
   JobStatus.ERROR.value,
   JobStatus.SUCCESS.value,
 ];
+const ActiveStates = Object.values(JobStatus)
+  .map((status) => status.value)
+  .filter((value) => !NonRunningStates.includes(value));
+const RunningJobPollMs = 60_000;
 
 /** True once a job reached a terminal state (success, error or canceled). */
 export function isJobFinished(status: number): boolean {
@@ -68,6 +72,24 @@ export function useJobs() {
 
   function setJobState(payload: { jobId: string; value: number }): void {
     Vue.set(jobIds.value, payload.jobId, payload.value);
+  }
+
+  /** Drop a job that no longer exists on the server (e.g. deleted by an admin). */
+  function forgetJob(jobId: string): void {
+    Vue.delete(jobIds.value, jobId);
+    Object.entries(datasetJobs.value).forEach(([datasetId, jobsForDataset]) => {
+      if (!(jobId in jobsForDataset)) {
+        return;
+      }
+      Vue.delete(jobsForDataset, jobId);
+      const remaining = Object.keys(jobsForDataset);
+      if (remaining.length) {
+        Vue.set(datasetStatus.value, datasetId, pickPrimaryJob(jobsForDataset, remaining[0]));
+      } else {
+        Vue.delete(datasetJobs.value, datasetId);
+        Vue.delete(datasetStatus.value, datasetId);
+      }
+    });
   }
 
   function getDatasetStatus(): Record<string, DatasetJobEntry> {
@@ -149,6 +171,7 @@ export function useJobs() {
     runningJobIds,
     getJobIds,
     setJobState,
+    forgetJob,
     getDatasetStatus,
     setDatasetStatus,
     getCompleteJobsInfo,
@@ -188,13 +211,74 @@ export function updateJobFromMessage(job: GirderJob & { type?: string; title?: s
   }
 }
 
-export async function initJobs(): Promise<void> {
-  const { data: runningJobs } = await girderRest.get<GirderJob[]>('/job', {
-    params: { statuses: `[${JobStatus.RUNNING.value}, ${JobStatus.QUEUED.value}, ${JobStatus.INACTIVE.value}]` },
+let syncInFlight: Promise<void> | null = null;
+
+async function fetchActiveJobs(): Promise<GirderJob[]> {
+  const { data } = await girderRest.get<GirderJob[]>('/job', {
+    params: { statuses: JSON.stringify(ActiveStates), limit: 0 },
   });
-  runningJobs.forEach(updateJobFromMessage);
+  return data;
+}
+
+async function resolveMissingJob(jobId: string): Promise<boolean> {
+  try {
+    const { data: job } = await girderRest.get<GirderJob>(`/job/${jobId}`);
+    updateJobFromMessage(job);
+    return true;
+  } catch (err) {
+    const status = (err as { response?: { status?: number } }).response?.status;
+    if (status !== undefined && status >= 400 && status < 500) {
+      useJobs().forgetJob(jobId);
+      return true;
+    }
+    return false;
+  }
+}
+
+/**
+ * Reconcile the store with the server. Job notifications are fire-and-forget,
+ * so a status change sent while the socket was down is otherwise never seen.
+ */
+export function syncJobs(): Promise<void> {
+  if (!syncInFlight) {
+    syncInFlight = (async () => {
+      const before = JSON.stringify(jobIds.value);
+      const active = await fetchActiveJobs();
+      const activeIds = new Set(active.map((job) => job._id));
+      active.forEach(updateJobFromMessage);
+      const missing = Object.entries(jobIds.value)
+        .filter(([jobId, status]) => !isJobFinished(status) && !activeIds.has(jobId))
+        .map(([jobId]) => jobId);
+      await Promise.all(missing.map(resolveMissingJob));
+      if (JSON.stringify(jobIds.value) !== before) {
+        eventBus.$emit('refresh-data-browser');
+      }
+    })().finally(() => {
+      syncInFlight = null;
+    });
+  }
+  return syncInFlight;
+}
+
+function syncJobsInBackground() {
+  syncJobs().catch(() => undefined);
+}
+
+export async function initJobs(): Promise<void> {
   girderRest.$on('message:job_status', ({ data: job }: { data: GirderJob }) => {
     updateJobFromMessage(job);
     eventBus.$emit('refresh-data-browser');
   });
+  girderRest.$on('notifications:connected', syncJobsInBackground);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      syncJobsInBackground();
+    }
+  });
+  window.setInterval(() => {
+    if (runningJobIds.value && document.visibilityState === 'visible') {
+      syncJobsInBackground();
+    }
+  }, RunningJobPollMs);
+  await syncJobs();
 }

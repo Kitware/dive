@@ -25,10 +25,7 @@ export default function registerNotifications(_rc: any) {
   const rc: AugmentedRestClient = _rc; // TODO remove after types fixed
   const retryMsDefault = 8_000;
   let webSocketInstance: WebSocket | null = null;
-
-  function connected() {
-    return !!webSocketInstance && webSocketInstance.readyState === WebSocket.OPEN;
-  }
+  let reconnectTimer: number | null = null;
 
   function emitNotification(notification: GirderNotification) {
     const { type } = notification;
@@ -39,51 +36,54 @@ export default function registerNotifications(_rc: any) {
     rc.$emit('message', notification);
   }
 
-  function onWebSocketMessage(e: MessageEvent) {
-    emitNotification(JSON.parse(e.data));
-  }
-
-  function disconnect() {
-    if (webSocketInstance) {
-      webSocketInstance.close();
+  function scheduleReconnect() {
+    if (reconnectTimer !== null || !rc.user) {
+      return;
     }
-    webSocketInstance = null;
-  }
-
-  function onWebSocketError() {
-    disconnect();
-    window.setTimeout(connect, retryMsDefault);
-  }
-
-  function onWebSocketClose() {
-    webSocketInstance = null;
-    // Attempt to reconnect after a delay
-    if (rc.user) {
-      window.setTimeout(connect, retryMsDefault);
-    }
+    reconnectTimer = window.setTimeout(() => {
+      reconnectTimer = null;
+      // eslint-disable-next-line @typescript-eslint/no-use-before-define
+      connect();
+    }, retryMsDefault);
   }
 
   function connect() {
-    if (connected()) {
+    if (webSocketInstance && webSocketInstance.readyState !== WebSocket.CLOSED
+      && webSocketInstance.readyState !== WebSocket.CLOSING) {
       return;
     }
     if (!rc.user) {
       return;
     }
-    // Get the token from RestClient
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { token } = rc as any;
     if (!token) {
       return;
     }
-    // Construct WebSocket URL from current location
     const { protocol, host } = window.location;
     const wsProtocol = protocol === 'https:' ? 'wss:' : 'ws:';
-    const url = `${wsProtocol}//${host}/notifications/me?token=${token}`;
-    webSocketInstance = new WebSocket(url);
-    webSocketInstance.onmessage = onWebSocketMessage;
-    webSocketInstance.onerror = onWebSocketError;
-    webSocketInstance.onclose = onWebSocketClose;
+    const socket = new WebSocket(`${wsProtocol}//${host}/notifications/me?token=${token}`);
+    socket.onmessage = (e: MessageEvent) => emitNotification(JSON.parse(e.data));
+    // Notifications are not replayed, so listeners re-sync whatever they track.
+    socket.onopen = () => rc.$emit('notifications:connected');
+    // An error is always followed by close, which owns the single reconnect.
+    socket.onclose = () => {
+      if (webSocketInstance === socket) {
+        webSocketInstance = null;
+        scheduleReconnect();
+      }
+    };
+    webSocketInstance = socket;
+  }
+
+  function disconnect() {
+    if (reconnectTimer !== null) {
+      window.clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+    const socket = webSocketInstance;
+    webSocketInstance = null;
+    socket?.close();
   }
 
   rc.$on('login', connect);

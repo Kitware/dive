@@ -63,7 +63,13 @@ def is_frame_misaligned(
     def _run(command):
         if headers:
             stdout, stderr = stream_subprocess(
-                task, context, manager, {'args': command}, keep_stdout=True, keep_stderr=True
+                task,
+                context,
+                manager,
+                {'args': command},
+                keep_stdout=True,
+                keep_stderr=True,
+                log_stderr=False,
             )
             log_ffprobe_http_bytes(manager, stderr, label='ffprobe frame-alignment')
             return stdout
