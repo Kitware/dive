@@ -1,7 +1,7 @@
 <script lang="ts">
 import {
   computed,
-  defineComponent, onMounted, ref, Ref, watch,
+  defineComponent, onBeforeUnmount, onMounted, ref, Ref, watch,
 } from 'vue';
 import {
   cancelJob, deleteJob, getJobTypesStatus, getRecentJobs,
@@ -12,7 +12,8 @@ import { all, getByValue, Status } from '@girder/components/src/components/Job/s
 import moment from 'moment';
 import { isObject } from 'lodash';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
-import { useJobs } from 'platform/web-girder/store/useJobs';
+import girderRest from 'platform/web-girder/plugins/girder';
+import { isJobFinished, useJobs } from 'platform/web-girder/store/useJobs';
 
 const JobStatus = all();
 const JobStatusMap = {
@@ -20,9 +21,28 @@ const JobStatusMap = {
   Error: JobStatus.ERROR,
   Success: JobStatus.SUCCESS,
   Inactive: JobStatus.INACTIVE,
+  Queued: JobStatus.QUEUED,
   Running: JobStatus.RUNNING,
   Cancelling: JobStatus.WORKER_CANCELING,
 } as Record<string, Status>;
+/** Statuses each filter chip selects; Running includes the worker's data-transfer states. */
+export const JobStatusFilter: Record<string, number[]> = {
+  ...Object.fromEntries(Object.entries(JobStatusMap).map(([name, status]) => [name, [status.value]])),
+  Running: [
+    JobStatus.RUNNING,
+    JobStatus.WORKER_FETCHING_INPUT,
+    JobStatus.WORKER_CONVERTING_INPUT,
+    JobStatus.WORKER_CONVERTING_OUTPUT,
+    JobStatus.WORKER_PUSHING_OUTPUT,
+  ].map((status) => status.value),
+};
+// Admins get no notifications for other users' jobs, so the table polls while shown.
+const AdminJobPollMs = 60_000;
+
+/** A job that can still be canceled: not finished and not already canceling. */
+export function isJobCancelable(status: number): boolean {
+  return !isJobFinished(status) && status !== JobStatus.WORKER_CANCELING.value;
+}
 
 export default defineComponent({
   name: 'AdminJobs',
@@ -36,8 +56,8 @@ export default defineComponent({
     const { prompt } = usePrompt();
     const table: Ref<(GirderJob & {type: string})[]> = ref([]);
     const jobTypes: Ref<string[]> = ref(['convert', 'celery', 'large_image_tiff', 'pipelines', 'private', 'training', 'DIVE Batch Postprocess']);
-    const jobStatusList: Ref<string[]> = ref(['Cancelled', 'Error', 'Inactive', 'Running', 'Cancelling', 'Success']);
-    const filterStatus: Ref<string[]> = ref(['Running', 'Error', 'Inactive']);
+    const jobStatusList: Ref<string[]> = ref(['Cancelled', 'Error', 'Inactive', 'Queued', 'Running', 'Cancelling', 'Success']);
+    const filterStatus: Ref<string[]> = ref(['Queued', 'Running', 'Error', 'Inactive']);
     const filterTypes: Ref<string[]> = ref(jobTypes.value);
     const trainingInputList: Ref<[string, number][]> = ref([]);
     const trainingListDialog = ref(false);
@@ -61,16 +81,28 @@ export default defineComponent({
       });
       filterTypes.value = typesAndStatus.data.types;
     };
+    let latestRequest = 0;
     const getData = async () => {
-      const statusNums = filterStatus.value.map(
-        (status) => JobStatusMap[status].value,
-      ).filter((item) => item !== undefined);
-      table.value = (await getRecentJobs(
+      latestRequest += 1;
+      const request = latestRequest;
+      const statusNums = filterStatus.value.flatMap(
+        (status) => JobStatusFilter[status] ?? [],
+      );
+      const { data: jobList } = await getRecentJobs(
         limit.value,
         offset.value,
         statusNums,
         filterTypes.value,
-      )).data;
+      );
+      // A slow background refresh must not overwrite a newer filter change.
+      if (request === latestRequest) {
+        table.value = jobList;
+      }
+    };
+    const refreshInBackground = () => {
+      if (document.visibilityState === 'visible') {
+        getData().catch(() => undefined);
+      }
     };
     const data = computed(() => table.value.map(
       (item) => {
@@ -118,12 +150,21 @@ export default defineComponent({
         };
       },
     ));
+    let pollTimer: number | undefined;
     onMounted(async () => {
+      pollTimer = window.setInterval(refreshInBackground, AdminJobPollMs);
+      document.addEventListener('visibilitychange', refreshInBackground);
+      girderRest.$on('notifications:connected', refreshInBackground);
       await initTypes();
       await getData();
     });
+    onBeforeUnmount(() => {
+      window.clearInterval(pollTimer);
+      document.removeEventListener('visibilitychange', refreshInBackground);
+      girderRest.$off('notifications:connected', refreshInBackground);
+    });
 
-    watch(() => jobs.runningJobIds.value, async (prev: boolean, current: boolean) => {
+    watch(() => jobs.runningJobIds.value, async (current: boolean, prev: boolean) => {
       if (prev !== current) {
         await getData();
       }
@@ -190,6 +231,7 @@ export default defineComponent({
       removeStatusChip,
       getJobStatusColor,
       modifyJob,
+      isJobCancelable,
       // View Training Datasets
       viewTrainingList,
       trainingInputList,
@@ -366,7 +408,7 @@ export default defineComponent({
               <span>View job logs and manage job</span>
             </v-tooltip>
             <v-tooltip
-              v-if="item.status < 3 "
+              v-if="isJobCancelable(item.status)"
               bottom
             >
               <template #activator="{ on, attrs }">
