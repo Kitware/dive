@@ -193,3 +193,7 @@ OnnxListURL = 'https://github.com/VIAME/VIAME/raw/main/cmake/download_viame_onnx
 
 TrainingModelExtensions = (".zip", ".pth", ".pt", ".py", ".weights", ".wt", ".ckpt")
 MISALGINED_MARKER = "VideoMisaligned"
+# Worker liveness fields on a job document, written through PUT job/:id/dive_heartbeat
+JOBCONST_HEARTBEAT = 'dive_heartbeat'
+JOBCONST_ATTEMPTS = 'dive_attempts'
+JOBCONST_REAPED = 'dive_reaped'
