@@ -1,3 +1,4 @@
+import os
 import signal
 import threading
 import time
@@ -209,3 +210,208 @@ def test_gpu_slot_cancel_check_sees_canceling_status(monkeypatch):
     check = utils.gpu_slot_cancel_check(task, {}, manager)
     assert check() is True
     manager.updateStatus.assert_called_with(JobStatus.CANCELED)
+
+
+def _written(manager) -> str:
+    """Logged text after the 'Running command' line."""
+    return ''.join(str(c.args[0]) for c in manager.write.call_args_list[1:])
+
+
+def _quiet_manager():
+    manager = MagicMock()
+    manager.status = None
+    manager._buf = b''
+    return manager
+
+
+def test_stderr_is_streamed_into_the_job_log():
+    manager = _quiet_manager()
+    task = MagicMock()
+    task.canceled = False
+    stream_subprocess(task, {}, manager, {'args': ['bash', '-c', 'echo out; echo err >&2']})
+    written = _written(manager)
+    assert 'out\n' in written
+    assert 'err\n' in written
+
+
+def test_log_stderr_false_keeps_stderr_out_of_the_log():
+    manager = _quiet_manager()
+    task = MagicMock()
+    task.canceled = False
+    stdout, stderr = stream_subprocess(
+        task,
+        {},
+        manager,
+        {'args': ['bash', '-c', 'echo out; echo err >&2']},
+        keep_stdout=True,
+        keep_stderr=True,
+        log_stderr=False,
+    )
+    assert stdout == 'out\n'
+    assert stderr == 'err\n'
+    assert 'err' not in _written(manager)
+
+
+def test_failure_message_carries_only_the_stderr_tail(monkeypatch):
+    monkeypatch.setattr(utils, 'ERROR_STDERR_TAIL_LINES', 2)
+    with pytest.raises(RuntimeError) as info:
+        run_command(['bash', '-c', 'for i in 1 2 3 4 5; do echo line$i >&2; done; exit 1'])
+    assert 'line4' in str(info.value)
+    assert 'line5' in str(info.value)
+    assert 'line1' not in str(info.value)
+
+
+def test_carriage_return_progress_is_throttled(monkeypatch):
+    monkeypatch.setattr(utils, 'PROGRESS_LOG_INTERVAL_SECONDS', 3600)
+    manager = _quiet_manager()
+    task = MagicMock()
+    task.canceled = False
+    stream_subprocess(
+        task,
+        {},
+        manager,
+        {'args': ['bash', '-c', r'printf "a 1%%\rb 50%%\rc 99%%\rd 100%%\n" >&2']},
+    )
+    written = _written(manager)
+    assert 'a 1%\n' in written
+    assert 'b 50%' not in written
+    assert 'c 99%' not in written
+    assert 'd 100%\n' in written
+
+
+def test_crlf_split_across_reads_is_one_line():
+    lines = utils._OutputLines()
+    emitted = [
+        text
+        for chunk in (b'one\r', b'\ntwo\n', b'')
+        for text, held in lines.feed(chunk)
+        if not held
+    ]
+    assert emitted == ['one\n', 'two\n']
+
+
+def test_quiet_subprocess_output_is_flushed_without_more_writes():
+    manager = _quiet_manager()
+    task = MagicMock()
+    task.canceled = False
+
+    def write(message, forceFlush=False):
+        manager._buf += message.encode() if isinstance(message, str) else message
+
+    def flush():
+        manager._buf = b''
+
+    manager.write.side_effect = write
+    manager._flush.side_effect = flush
+    stream_subprocess(task, {}, manager, {'args': ['bash', '-c', 'echo early; sleep 2.5']})
+    assert manager._flush.call_count >= 2
+
+
+def test_subprocess_gets_unbuffered_python():
+    manager = _quiet_manager()
+    task = MagicMock()
+    task.canceled = False
+    stdout = stream_subprocess(
+        task,
+        {},
+        manager,
+        {'args': ['bash', '-c', 'echo "$PYTHONUNBUFFERED"'], 'env': {'PATH': '/usr/bin:/bin'}},
+        keep_stdout=True,
+    )
+    assert stdout == '1\n'
+
+
+def test_log_failure_kills_the_subprocess(tmp_path):
+    marker = tmp_path / 'still-running'
+    manager = _quiet_manager()
+    task = MagicMock()
+    task.canceled = False
+
+    def write(message, forceFlush=False):
+        if 'tick' in message:
+            raise ConnectionError('girder unreachable')
+
+    manager.write.side_effect = write
+    with pytest.raises(ConnectionError):
+        stream_subprocess(
+            task,
+            {},
+            manager,
+            {
+                'args': f'echo tick; sleep 2; touch {marker}',
+                'shell': True,
+                'executable': '/bin/bash',
+            },
+        )
+    time.sleep(3)
+    assert not marker.exists()
+
+
+def test_cancel_monitor_survives_status_poll_errors(monkeypatch):
+    monkeypatch.setattr(utils, 'CANCEL_MONITOR_INTERVAL', 0.05)
+    monkeypatch.setattr(utils, 'CANCEL_TERM_GRACE_SECONDS', 0.5)
+    task = MagicMock()
+    task.canceled = False
+    manager = _quiet_manager()
+    calls = {'n': 0}
+
+    def refresh(*_args, **_kwargs):
+        calls['n'] += 1
+        if calls['n'] < 3:
+            raise ValueError('bad gateway')
+        manager.status = JobStatus.CANCELING
+
+    manager.refreshStatus.side_effect = refresh
+    with pytest.raises(CanceledError):
+        stream_subprocess(
+            task,
+            {},
+            manager,
+            {'args': 'while true; do sleep 0.05; done', 'shell': True, 'executable': '/bin/bash'},
+        )
+
+
+def test_orphan_holding_the_pipes_does_not_hang_and_is_killed(monkeypatch, tmp_path):
+    monkeypatch.setattr(utils, 'POST_EXIT_DRAIN_SECONDS', 0.5)
+    pid_file = tmp_path / 'orphan.pid'
+    start = time.monotonic()
+    run_command(['bash', '-c', f'sleep 30 & echo $! > {pid_file}; exit 0'])
+    assert time.monotonic() - start < 10
+    time.sleep(0.2)
+    with pytest.raises(ProcessLookupError):
+        os.kill(int(pid_file.read_text()), 0)
+
+
+def test_descendant_in_another_session_does_not_hang(monkeypatch, tmp_path):
+    monkeypatch.setattr(utils, 'POST_EXIT_DRAIN_SECONDS', 0.5)
+    pid_file = tmp_path / 'escaped.pid'
+    start = time.monotonic()
+    run_command(['bash', '-c', f'setsid sleep 30 & echo $! > {pid_file}; exit 0'])
+    assert time.monotonic() - start < 10
+    os.kill(int(pid_file.read_text()), signal.SIGKILL)
+
+
+def test_last_progress_redraw_is_logged_when_output_goes_quiet(monkeypatch):
+    monkeypatch.setattr(utils, 'PROGRESS_LOG_INTERVAL_SECONDS', 3600)
+    monkeypatch.setattr(utils, 'IDLE_LOG_FLUSH_SECONDS', 0.2)
+    manager = _quiet_manager()
+    task = MagicMock()
+    task.canceled = False
+    stream_subprocess(
+        task,
+        {},
+        manager,
+        {'args': ['bash', '-c', r'printf "a 1%%\rb 50%%\rc 99%%\r" >&2; sleep 1; echo end']},
+    )
+    written = _written(manager)
+    assert 'b 50%' not in written
+    assert written.index('c 99%\n') < written.index('end\n')
+    assert written.count('c 99%') == 1
+
+
+def test_noisy_orphan_cannot_extend_drain_deadline(monkeypatch):
+    monkeypatch.setattr(utils, 'POST_EXIT_DRAIN_SECONDS', 0.15)
+    monkeypatch.setattr(utils, 'IDLE_LOG_FLUSH_SECONDS', 0.05)
+    start = time.monotonic()
+    run_command(['bash', '-c', '(for i in {1..150}; do echo tick; sleep .02; done) & exit 0'])
+    assert time.monotonic() - start < 2
