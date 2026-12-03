@@ -54,9 +54,9 @@ describe('AdminJobs status filter', () => {
     expect(JobStatusFilter.Cancelling).toEqual([824]);
   });
 
-  it('offers cancel for every unfinished job that is not already canceling', () => {
-    [0, 1, 2, 820, 821, 822, 823].forEach((status) => expect(isJobCancelable(status)).toBe(true));
-    [3, 4, 5, 824].forEach((status) => expect(isJobCancelable(status)).toBe(false));
+  it('offers cancel only where Girder accepts the transition to canceling', () => {
+    [0, 1, 2].forEach((status) => expect(isJobCancelable(status)).toBe(true));
+    [3, 4, 5, 820, 821, 822, 823, 824].forEach((status) => expect(isJobCancelable(status)).toBe(false));
   });
 });
 

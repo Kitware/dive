@@ -13,7 +13,7 @@ import moment from 'moment';
 import { isObject } from 'lodash';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 import girderRest from 'platform/web-girder/plugins/girder';
-import { isJobFinished, useJobs } from 'platform/web-girder/store/useJobs';
+import { useJobs } from 'platform/web-girder/store/useJobs';
 
 const JobStatus = all();
 const JobStatusMap = {
@@ -39,9 +39,16 @@ export const JobStatusFilter: Record<string, number[]> = {
 // Admins get no notifications for other users' jobs, so the table polls while shown.
 const AdminJobPollMs = 60_000;
 
-/** A job that can still be canceled: not finished and not already canceling. */
+/**
+ * Girder's worker plugin only moves INACTIVE, QUEUED or RUNNING jobs to CANCELING;
+ * a cancel during a worker data-transfer state (820-823) is rejected with a 400.
+ */
+const CancelableStates = [JobStatus.INACTIVE, JobStatus.QUEUED, JobStatus.RUNNING]
+  .map((status) => status.value);
+
+/** A job the cancel endpoint accepts. */
 export function isJobCancelable(status: number): boolean {
-  return !isJobFinished(status) && status !== JobStatus.WORKER_CANCELING.value;
+  return CancelableStates.includes(status);
 }
 
 export default defineComponent({
