@@ -300,7 +300,7 @@ This image contains a celery worker to run VIAME pipelines and transcoding jobs.
 |----------|---------|-------------|
 | WORKER_WATCHING_QUEUES | null | one of `celery`, `pipelines`, `training`.  Ignored in standalone mode. |
 | WORKER_CONCURRENCY | `# of CPU cores` | max concurrnet jobs. **Lower this if you run training** |
-| WORKER_GPU_UUID | null | leave empty to use all GPUs.  Specify UUID to use specific device |
+| WORKER_GPU_UUID | null | leave empty to use all visible GPUs.  Specify a UUID (from `nvidia-smi -L`) to use a specific device. In Compose, set `PIPELINE_GPU_UUID` / `TRAINING_GPU_UUID` in `.env` instead: they set both this variable and the device Docker gives the container. |
 | GIRDER_WORKER_BROKER | `amqp://guest:guest@rabbit/default` | RabbitMQ connection string. Ignored in standalone mode. |
 | GIRDER_WORKER_API_URL | unset | Optional per-worker override of the Girder API base URL used for callbacks. Set on remote/external workers that cannot reach the URL stamped by the server (e.g. `http://WEB_HOST:8010/api/v1`). See [Worker API URL settings](#worker-api-url-settings). Ignored in standalone mode when using `DIVE_API_URL`. |
 | GIRDER_SETTING_WORKER_API_URL | `http://girder:8080/api/v1` | Only meaningful on the **web server** (stamped at schedule time). Setting it on a worker process does not override callback URLs at runtime — use `GIRDER_WORKER_API_URL` instead. |
