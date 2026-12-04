@@ -65,12 +65,14 @@ export default defineComponent({
       }
     }
 
-    const trainedModels = computed(() => {
-      if (unsortedPipelines.value.trained) {
-        return unsortedPipelines.value.trained.pipes;
-      }
-      return [];
-    });
+    /**
+     * The user's own pipelines: trained ones, plus stereo and N-camera ones
+     * (listed under those categories), which are told apart from shipped
+     * pipelines by carrying a full path.
+     */
+    const trainedModels = computed(() => Object.entries(unsortedPipelines.value)
+      .flatMap(([type, category]) => category.pipes
+        .filter((pipe) => type === 'trained' || /^(\/|[A-Za-z]:[\\/])/.test(pipe.pipe))));
 
     async function deleteModel(item: Pipe) {
       const confirmDelete = await prompt({
@@ -124,6 +126,12 @@ export default defineComponent({
         text: 'Model',
         value: 'name',
         sortable: true,
+      },
+      {
+        text: 'Edit',
+        value: 'edit',
+        sortable: false,
+        width: 80,
       },
       {
         text: 'Export to ZIP',
@@ -199,6 +207,18 @@ export default defineComponent({
           no-data-text="You don't have any trained model"
           :search="search"
         >
+          <template #[`item.edit`]="{ item }">
+            <v-btn
+              color="info"
+              small
+              title="Edit pipeline settings"
+              aria-label="Edit pipeline settings"
+              :to="{ name: 'pipeline-editor', query: { type: item.type, pipe: item.pipe } }"
+            >
+              <v-icon>mdi-pencil</v-icon>
+            </v-btn>
+          </template>
+
           <template #[`item.zip`]="{ item }">
             <v-btn color="info" small :disabled="busy" title="Export to ZIP" aria-label="Export to ZIP" @click="exportZip(item)">
               <v-icon>mdi-folder-zip</v-icon>
