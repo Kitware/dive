@@ -326,7 +326,7 @@ export default class EditAnnotationLayer extends BaseLayer<GeoJSON.Feature> {
       });
       this.featureLayer.geoOn(geo.event.actiondown, (e: GeoEvent) => {
         this.ownsDrag = !!this.featureLayer.currentAnnotation?._editHandle?.handle?.selected;
-        if (!this.companion) this.setShapeInProgress(e);
+        if (!this.companion && !this.peer?.handleSelected()) this.setShapeInProgress(e);
       });
       this.featureLayer.geoOn(geo.event.actionup, () => this.handleActionUp());
 
@@ -504,6 +504,8 @@ export default class EditAnnotationLayer extends BaseLayer<GeoJSON.Feature> {
   hoverEditHandle(e: GeoEvent) {
     // The map rebroadcasts this to every layer; only our own handles count.
     if (e.annotation && e.annotation.layer() !== this.featureLayer) return;
+    // GeoJS strips the annotation actions right after this event fires.
+    if (this.companion && !e.enable) window.setTimeout(() => this.peer?.restoreCreationActions(), 0);
     const divisor = 2; // Vertex/edge handles alternate for polygons and open lines.
     if (e.enable && e.handle.handle.type === 'vertex') {
       if (e.handle.handle.selected
@@ -563,6 +565,7 @@ export default class EditAnnotationLayer extends BaseLayer<GeoJSON.Feature> {
     this.type = type;
 
     // Add or remove Point mode listeners based on type change
+    if (this.companion) return;
     if (!wasPoint && isPoint) {
       this.addPointModeListeners();
     } else if (wasPoint && !isPoint) {
@@ -730,6 +733,27 @@ export default class EditAnnotationLayer extends BaseLayer<GeoJSON.Feature> {
    * interactor, including the one for a handle still hovered on this layer
    * and the actions that place the next creation vertex.
    */
+  handleSelected(): boolean {
+    return !!this.featureLayer.currentAnnotation?._editHandle?.handle?.selected;
+  }
+
+  /**
+   * Hovering a peer's handle strips this layer's creation actions along with
+   * every other annotation action; put them back so drawing can continue.
+   */
+  restoreCreationActions() {
+    if (this.getMode() !== 'creation') return;
+    const annotation = this.featureLayer.currentAnnotation;
+    if (!annotation) return;
+    const interactor = this.annotator.geoViewerRef.value.interactor();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    annotation.actions('create').forEach((action: any) => {
+      if (!interactor.hasAction(action.action, action.name, action.owner)) {
+        interactor.addAction(action);
+      }
+    });
+  }
+
   restoreHandleActions() {
     const mode = this.getMode();
     if (mode === 'editing') {
@@ -918,7 +942,7 @@ export default class EditAnnotationLayer extends BaseLayer<GeoJSON.Feature> {
           // TODO: this assumes only one polygon
           geoJSONData = this.getGeoJSONData(track);
         }
-        if (!geoJSONData || this.type === 'Point') {
+        if (!geoJSONData || (this.type === 'Point' && !this.companion)) {
           this.setMode(this.type);
         } else {
           const geojsonFeature: GeoJSON.Feature = {
