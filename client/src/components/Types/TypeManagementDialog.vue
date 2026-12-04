@@ -8,14 +8,11 @@ import TypeEditor from './TypeEditor.vue';
 export default defineComponent({
   name: 'TypeManagementDialog',
   components: { TypeEditor },
-  props: {
-    initialQuery: { type: String, default: '' },
-  },
-  setup(props) {
+  setup() {
     const filters = useTrackFilters();
     const styles = useTrackStyleManager();
     const readOnly = useReadOnlyMode();
-    const query = ref(props.initialQuery);
+    const query = ref('');
     const collapsed = ref(new Set<string>());
     const searching = computed(() => !!query.value);
     const parentTypes = computed(() => new Set(Object.values(filters.typeHierarchy.value ?? {})));
@@ -31,25 +28,21 @@ export default defineComponent({
       if (!searching.value) collapsed.value = new Set(parentTypes.value);
     }
     const editing = ref<string | null>(null);
-    const selected = ref<string[]>([]);
-    const deleting = ref<string[] | null>(null);
-    const singleType = computed(() => (deleting.value?.length === 1 ? deleting.value[0] : null));
+    const deleting = ref<string | null>(null);
     const deleteEmptyParents = ref(false);
     const deleteEmptyChildren = ref(false);
     const hasParent = computed(() => (
-      singleType.value !== null && !!filters.typeHierarchy.value?.[singleType.value]
+      deleting.value !== null && !!filters.typeHierarchy.value?.[deleting.value]
     ));
     const hasChildren = computed(() => (
-      singleType.value !== null && parentTypes.value.has(singleType.value)
+      deleting.value !== null && parentTypes.value.has(deleting.value)
     ));
-    const disposition = ref<'unknown' | 'delete' | 'unused' | null>(null);
+    const disposition = ref<'unknown' | 'delete' | null>(null);
     const error = ref('');
     const usage = computed(() => filters.typeTrackIds());
-    const knownTypes = computed(() => new Set([...filters.allTypes.value, ...usage.value.keys()]));
-    const selectedTypes = computed(() => selected.value.filter((type) => knownTypes.value.has(type)));
     const model = computed(() => buildTypeListModel({
       hierarchyIndex: filters.hierarchyIndex.value ?? compileHierarchy({}),
-      allTypes: [...knownTypes.value],
+      allTypes: [...new Set([...filters.allTypes.value, ...usage.value.keys()])],
       usedTypes: [...usage.value.keys()],
       checkedTypes: [],
       counts: new Map(),
@@ -60,74 +53,51 @@ export default defineComponent({
       sort: 'a-z',
       collapsed: collapsed.value,
     }));
-    function directCount(type: string) {
-      return usage.value.get(type)?.size ?? 0;
-    }
     const rows = computed(() => {
       const colorFor = styles.typeStyling.value.color;
       return model.value.rows.map((row) => {
-        const ids = new Set<number>();
+        const ids = new Set();
         (model.value.subtree.get(row.type) ?? [row.type]).forEach((type) => {
           usage.value.get(type)?.forEach((id) => ids.add(id));
         });
         return {
           ...row,
           color: colorFor(row.type),
-          direct: directCount(row.type),
+          direct: usage.value.get(row.type)?.size ?? 0,
           total: ids.size,
         };
       });
     });
-    const matchingRows = computed(() => {
-      const matches = new Set(model.value.actionableTypes);
-      return rows.value.map((row) => row.type).filter((type) => matches.has(type));
-    });
-    function selectMatches() {
-      selected.value = [...new Set([...selectedTypes.value, ...matchingRows.value])];
-    }
-    const deleteCount = computed(() => {
-      const ids = new Set<number>();
-      deleting.value?.forEach((type) => usage.value.get(type)?.forEach((id) => ids.add(id)));
-      return ids.size;
-    });
-    const unused = computed(() => deleting.value?.filter((type) => !usage.value.has(type)) ?? []);
-    const canConfirm = computed(() => {
-      if (readOnly.value || !deleting.value?.length) return false;
-      if (disposition.value === 'unused') return unused.value.length > 0;
-      if (deleteCount.value === 0) return true;
-      return disposition.value === 'delete' || (disposition.value === 'unknown' && !deleting.value.includes('unknown'));
-    });
+    const deleteCount = computed(() => usage.value.get(deleting.value ?? '')?.size ?? 0);
     const childMessage = computed(() => {
-      const type = singleType.value;
+      const type = deleting.value;
       const hierarchy = filters.typeHierarchy.value ?? {};
       if (type === null || !Object.values(hierarchy).includes(type)) return '';
       return hierarchy[type]
         ? `Children will move under "${hierarchy[type]}". Their types and tracks will be kept.`
         : 'Children will become top-level types. Their types and tracks will be kept.';
     });
-    function requestDelete(types: string | string[]) {
+    function requestDelete(type: string) {
       if (readOnly.value) return;
-      const names = typeof types === 'string' ? [types] : [...types];
-      if (!names.length) return;
-      deleting.value = names;
+      deleting.value = type;
       disposition.value = null;
       deleteEmptyParents.value = false;
       deleteEmptyChildren.value = false;
       error.value = '';
     }
     function confirmDelete() {
-      if (!canConfirm.value || !deleting.value) return;
-      const names = disposition.value === 'unused' ? unused.value : deleting.value;
-      const action = disposition.value ?? 'unused';
-      const removed = singleType.value !== null
-        ? filters.deleteTypeWithTracks(singleType.value, action, deleteEmptyParents.value, deleteEmptyChildren.value)
-        : filters.deleteTypesWithTracks(names, action);
-      if (!removed) {
-        error.value = 'Some types could not be removed. Review their remaining tracks and try again.';
+      if (readOnly.value || deleting.value === null) return;
+      if (deleteCount.value && !disposition.value) return;
+      if (!filters.deleteTypeWithTracks(
+        deleting.value,
+        disposition.value ?? 'delete',
+        deleteEmptyParents.value,
+        deleteEmptyChildren.value,
+      )) {
+        error.value = 'The type could not be removed. Review its remaining tracks and try again.';
         return;
       }
-      if (editing.value !== null && names.includes(editing.value)) editing.value = null;
-      selected.value = selectedTypes.value.filter((type) => !names.includes(type));
+      if (editing.value === deleting.value) editing.value = null;
       deleting.value = null;
     }
     return {
@@ -150,14 +120,6 @@ export default defineComponent({
       error,
       rows,
       deleteCount,
-      selected,
-      selectedTypes,
-      singleType,
-      matchingRows,
-      selectMatches,
-      unused,
-      canConfirm,
-      directCount,
       childMessage,
       requestDelete,
       confirmDelete,
@@ -185,18 +147,6 @@ export default defineComponent({
         Direct counts match the stored type; branch counts include descendants, counting each track once.
       </p>
       <v-text-field v-model="query" label="Search types" prepend-inner-icon="mdi-magnify" clearable />
-      <div class="d-flex align-center flex-wrap mb-2">
-        <v-btn small text :disabled="readOnly || !matchingRows.length" @click="selectMatches">
-          {{ searching ? 'Select search results' : 'Select listed types' }}
-        </v-btn>
-        <v-btn small text :disabled="!selectedTypes.length" @click="selected = []">
-          Clear selection
-        </v-btn>
-        <v-spacer />
-        <v-btn small outlined color="error" :disabled="readOnly || !selectedTypes.length" @click="requestDelete(selectedTypes)">
-          Delete selected types ({{ selectedTypes.length }})
-        </v-btn>
-      </div>
       <div v-if="parentTypes.size" class="d-flex align-center mb-2">
         <v-btn small text @click="expandAll">
           Expand All
@@ -211,7 +161,6 @@ export default defineComponent({
       <v-simple-table fixed-header height="450">
         <thead>
           <tr>
-            <th>Select</th>
             <th>Type / hierarchy</th>
             <th class="text-right">
               Direct tracks
@@ -226,15 +175,6 @@ export default defineComponent({
         </thead>
         <tbody>
           <tr v-for="row in rows" :key="row.type">
-            <td>
-              <input
-                v-model="selected"
-                type="checkbox"
-                :value="row.type"
-                :aria-label="`Select ${row.type} for deletion`"
-                :disabled="readOnly"
-              >
-            </td>
             <td :style="{ paddingLeft: `${16 + row.depth * 20}px` }">
               <div class="d-flex align-center type-row-label">
                 <v-btn
@@ -293,7 +233,7 @@ export default defineComponent({
             </td>
           </tr>
           <tr v-if="!rows.length">
-            <td colspan="5" class="text-center">
+            <td colspan="4" class="text-center">
               No types found.
             </td>
           </tr>
@@ -317,18 +257,8 @@ export default defineComponent({
     </v-dialog>
     <v-dialog :value="deleting !== null" max-width="600" @input="!$event && (deleting = null)">
       <v-card>
-        <v-card-title>
-          {{ singleType !== null ? `Delete type “${singleType}”?` : `Delete ${deleting ? deleting.length : 0} selected types?` }}
-        </v-card-title>
+        <v-card-title>Delete type “{{ deleting }}”?</v-card-title>
         <v-card-text>
-          <template v-if="deleting && deleting.length > 1">
-            <ul class="mb-3 deletion-list">
-              <li v-for="type in deleting" :key="type">
-                {{ type }} ({{ directCount(type) }} direct tracks)
-              </li>
-            </ul>
-            <p>Unselected child types move to their nearest surviving parent or to the top level.</p>
-          </template>
           <p v-if="childMessage">
             {{ childMessage }}
           </p>
@@ -350,18 +280,13 @@ export default defineComponent({
           />
           <template v-if="deleteCount">
             <p>
-              {{ deleteCount }} track(s) use {{ singleType !== null ? 'this type' : 'these types' }} across all cameras, including hidden tracks.
-              Choose what to do with them.
+              {{ deleteCount }} track(s) contain this type directly, including hidden tracks.
+              Choose what happens to them before removing the type.
             </p>
             <v-radio-group v-model="disposition">
               <v-radio
-                v-if="unused.length"
-                :label="`Delete only the ${unused.length} unused selected types`"
-                value="unused"
-              />
-              <v-radio
-                v-if="deleting && !deleting.includes('unknown')"
-                label="Transfer selected labels to unknown and keep tracks and their other labels"
+                v-if="deleting !== 'unknown'"
+                label="Transfer this label to unknown; keep tracks and their other labels"
                 value="unknown"
               />
               <v-radio
@@ -370,12 +295,12 @@ export default defineComponent({
                 color="error"
               />
             </v-radio-group>
-            <p v-if="deleting && deleting.includes('unknown')">
-              To transfer labels to unknown, remove unknown from your selection.
+            <p v-if="deleting === 'unknown'">
+              Tracks already labeled unknown cannot be transferred to unknown.
             </p>
           </template>
           <p v-else>
-            No tracks use {{ singleType !== null ? 'this type' : 'these types' }} directly.
+            No tracks use this type directly.
           </p>
           <v-alert v-if="error" type="error" dense>
             {{ error }}
@@ -386,16 +311,8 @@ export default defineComponent({
           <v-btn text @click="deleting = null">
             Cancel
           </v-btn>
-          <v-btn color="error" :disabled="!canConfirm" @click="confirmDelete">
-            <template v-if="disposition === 'unused'">
-              Delete unused types
-            </template>
-            <template v-else-if="disposition === 'delete' && deleteCount">
-              Delete types and tracks
-            </template>
-            <template v-else>
-              {{ singleType !== null ? 'Delete type' : 'Delete types' }}
-            </template>
+          <v-btn color="error" :disabled="readOnly || (deleteCount > 0 && !disposition)" @click="confirmDelete">
+            {{ disposition === 'delete' && deleteCount ? 'Delete type and tracks' : 'Delete type' }}
           </v-btn>
         </v-card-actions>
       </v-card>
@@ -404,11 +321,6 @@ export default defineComponent({
 </template>
 
 <style lang="scss" scoped>
-.deletion-list {
-  max-height: 12rem;
-  overflow-y: auto;
-}
-
 .tree-leaf-spacer {
   display: inline-block;
   width: 36px;
