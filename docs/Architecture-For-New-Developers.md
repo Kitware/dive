@@ -235,9 +235,9 @@ By default, each GPU worker container receives **`WORKER_GPU_UUID`** from the en
 - **`PIPELINE_GPU_UUID`** → `girder_worker_pipelines` (`WORKER_GPU_UUID`)
 - **`TRAINING_GPU_UUID`** → `girder_worker_training` (`WORKER_GPU_UUID`)
 
-If these are **unset**, the worker code does not force `CUDA_VISIBLE_DEVICES` and the process can see whatever GPUs Docker exposes (often the first visible device per container policy).
+The same variables also pick the device Docker gives each container: `device_ids` in `docker-compose.yml` is `${PIPELINE_GPU_UUID:-0}` / `${TRAINING_GPU_UUID:-0}`. So a container only sees the GPU its UUID names, and the two workers can run on separate GPUs. If a UUID is **unset**, the container gets GPU `0`. If a UUID is wrong, Docker refuses to start the container.
 
-If set, the worker maps the UUID to a device index. In `server/dive_tasks/tasks.py`, `get_gpu_environment()` reads **`WORKER_GPU_UUID`**, matches it against installed GPUs (via GPUtil), and when it matches sets **`CUDA_VISIBLE_DEVICES`** so VIAME/Kwiver uses that device.
+Inside the container, `get_gpu_environment()` in `server/dive_tasks/viame_config.py` matches **`WORKER_GPU_UUID`** against the visible GPUs (via GPUtil). On a match it sets **`CUDA_VISIBLE_DEVICES`** so VIAME/Kwiver uses that device. GPU memory scheduling (`server/dive_tasks/gpu_slots.py`) reads that device's VRAM with `nvidia-smi`. If the UUID matches no visible GPU, the scheduler falls back to the smallest visible GPU and writes a warning to the job log.
 
 List GPU UUIDs on the host (for example):
 

@@ -14,7 +14,7 @@ def test_renew_failure_sets_lease_lost_event(monkeypatch):
     # First eval acquires; subsequent renews return 0 (lease gone).
     client.eval.side_effect = [1, 0]
     monkeypatch.setattr(gpu_slots, '_redis_client', lambda: client)
-    monkeypatch.setattr(gpu_slots, '_gpu_capacity_gb', lambda: 16.0)
+    monkeypatch.setattr(gpu_slots, '_gpu_capacity_gb', lambda log=None: 16.0)
     monkeypatch.setattr(gpu_slots, '_HEARTBEAT_SECONDS', 0.05)
     monkeypatch.setattr(gpu_slots, '_LEASE_SECONDS', 1)
 
@@ -28,7 +28,7 @@ def test_renew_redis_errors_near_lease_expiry_set_lease_lost(monkeypatch):
     client = MagicMock()
     client.eval.side_effect = [1] + [ConnectionError('redis down')] * 50
     monkeypatch.setattr(gpu_slots, '_redis_client', lambda: client)
-    monkeypatch.setattr(gpu_slots, '_gpu_capacity_gb', lambda: 16.0)
+    monkeypatch.setattr(gpu_slots, '_gpu_capacity_gb', lambda log=None: 16.0)
     monkeypatch.setattr(gpu_slots, '_HEARTBEAT_SECONDS', 0.05)
     monkeypatch.setattr(gpu_slots, '_LEASE_SECONDS', 0.2)
 
@@ -43,7 +43,7 @@ def test_renew_brief_redis_error_does_not_set_lease_lost(monkeypatch):
     # acquire, one failed renew, then successful renews for the rest of the body.
     client.eval.side_effect = [1, ConnectionError('blip')] + [1] * 50
     monkeypatch.setattr(gpu_slots, '_redis_client', lambda: client)
-    monkeypatch.setattr(gpu_slots, '_gpu_capacity_gb', lambda: 16.0)
+    monkeypatch.setattr(gpu_slots, '_gpu_capacity_gb', lambda log=None: 16.0)
     monkeypatch.setattr(gpu_slots, '_HEARTBEAT_SECONDS', 0.05)
     monkeypatch.setattr(gpu_slots, '_LEASE_SECONDS', 2)
 
@@ -57,7 +57,7 @@ def test_late_renew_failure_after_success_does_not_raise(monkeypatch):
     client = MagicMock()
     client.eval.return_value = 1
     monkeypatch.setattr(gpu_slots, '_redis_client', lambda: client)
-    monkeypatch.setattr(gpu_slots, '_gpu_capacity_gb', lambda: 16.0)
+    monkeypatch.setattr(gpu_slots, '_gpu_capacity_gb', lambda log=None: 16.0)
     monkeypatch.setattr(gpu_slots, '_HEARTBEAT_SECONDS', 0.05)
     monkeypatch.setattr(gpu_slots, '_LEASE_SECONDS', 1)
 
@@ -88,7 +88,7 @@ def test_acquire_canceled_while_waiting(monkeypatch):
     client = MagicMock()
     client.eval.return_value = 0
     monkeypatch.setattr(gpu_slots, '_redis_client', lambda: client)
-    monkeypatch.setattr(gpu_slots, '_gpu_capacity_gb', lambda: 16.0)
+    monkeypatch.setattr(gpu_slots, '_gpu_capacity_gb', lambda log=None: 16.0)
     clock = _FakeClock()
     monkeypatch.setattr(gpu_slots.time, 'time', clock.time)
     monkeypatch.setattr(gpu_slots.time, 'sleep', clock.sleep)
@@ -111,7 +111,7 @@ def test_acquire_logs_while_waiting(monkeypatch):
     client = MagicMock()
     client.eval.side_effect = [0, 1]
     monkeypatch.setattr(gpu_slots, '_redis_client', lambda: client)
-    monkeypatch.setattr(gpu_slots, '_gpu_capacity_gb', lambda: 16.0)
+    monkeypatch.setattr(gpu_slots, '_gpu_capacity_gb', lambda log=None: 16.0)
     clock = _FakeClock()
     monkeypatch.setattr(gpu_slots.time, 'time', clock.time)
     monkeypatch.setattr(gpu_slots.time, 'sleep', clock.sleep)
@@ -131,7 +131,7 @@ def test_acquire_times_out_while_waiting(monkeypatch):
     client = MagicMock()
     client.eval.return_value = 0
     monkeypatch.setattr(gpu_slots, '_redis_client', lambda: client)
-    monkeypatch.setattr(gpu_slots, '_gpu_capacity_gb', lambda: 16.0)
+    monkeypatch.setattr(gpu_slots, '_gpu_capacity_gb', lambda log=None: 16.0)
     clock = _FakeClock()
     monkeypatch.setattr(gpu_slots.time, 'time', clock.time)
     monkeypatch.setattr(gpu_slots.time, 'sleep', clock.sleep)
@@ -162,7 +162,7 @@ def test_default_reservation_capped_at_small_gpu(monkeypatch):
     client = MagicMock()
     client.eval.return_value = 1
     monkeypatch.setattr(gpu_slots, '_redis_client', lambda: client)
-    monkeypatch.setattr(gpu_slots, '_gpu_capacity_gb', lambda: 6.0)
+    monkeypatch.setattr(gpu_slots, '_gpu_capacity_gb', lambda log=None: 6.0)
     with gpu_memory_slot({'metadata': {'gpuMemoryGB': 8.0, 'gpuMemoryDeclared': False}}):
         pass
     # eval(script, numkeys, key, key, now, expires, reservation, capacity, member)
@@ -172,7 +172,7 @@ def test_default_reservation_capped_at_small_gpu(monkeypatch):
 def test_declared_reservation_over_capacity_still_fails(monkeypatch):
     client = MagicMock()
     monkeypatch.setattr(gpu_slots, '_redis_client', lambda: client)
-    monkeypatch.setattr(gpu_slots, '_gpu_capacity_gb', lambda: 6.0)
+    monkeypatch.setattr(gpu_slots, '_gpu_capacity_gb', lambda log=None: 6.0)
     with pytest.raises(RuntimeError, match='requests 8 GB'):
         with gpu_memory_slot({'metadata': {'gpuMemoryGB': 8.0, 'gpuMemoryDeclared': True}}):
             pass
@@ -183,7 +183,7 @@ def test_release_failure_does_not_mask_cancel(monkeypatch):
     # acquire succeeds, release fails
     client.eval.side_effect = [1, ConnectionError('redis down')]
     monkeypatch.setattr(gpu_slots, '_redis_client', lambda: client)
-    monkeypatch.setattr(gpu_slots, '_gpu_capacity_gb', lambda: 16.0)
+    monkeypatch.setattr(gpu_slots, '_gpu_capacity_gb', lambda log=None: 16.0)
     with pytest.raises(CanceledError):
         with gpu_memory_slot({'metadata': {'gpuMemoryGB': 4, 'gpuMemoryDeclared': True}}):
             raise CanceledError('Job was canceled')
@@ -246,7 +246,7 @@ def test_gpu_memory_header_reservation(
 
     client = MagicMock()
     monkeypatch.setattr(gpu_slots, '_redis_client', lambda: client)
-    monkeypatch.setattr(gpu_slots, '_gpu_capacity_gb', lambda: 24)
+    monkeypatch.setattr(gpu_slots, '_gpu_capacity_gb', lambda log=None: 24)
     with gpu_memory_slot({'metadata': metadata}, inputs=inputs):
         pass
     assert client.eval.call_args_list[0].args[6] == budget
@@ -284,3 +284,65 @@ def test_reservation_pipeline_uses_local_declaration_when_discovery_missing(tmp_
     refreshed = reservation_pipeline_from_pipe(queued, pipe)
     assert refreshed['metadata']['gpuMemoryDeclared']
     assert refreshed['metadata']['gpuMemoryGB'] == 12.0
+
+
+def _fake_nvidia_smi(monkeypatch, stdout='', returncode=0, stderr='', missing=False):
+    def run(args, **kwargs):
+        if missing:
+            raise FileNotFoundError(args[0])
+        return MagicMock(stdout=stdout, stderr=stderr, returncode=returncode)
+
+    monkeypatch.setattr(gpu_slots.subprocess, 'run', run)
+
+
+def test_capacity_uses_pinned_gpu(monkeypatch):
+    _fake_nvidia_smi(monkeypatch, 'GPU-a, 8192\nGPU-b, 24576\n')
+    monkeypatch.setenv('WORKER_GPU_UUID', 'GPU-b')
+    assert gpu_slots._gpu_capacity_gb() == 24.0
+
+
+def test_capacity_unmatched_uuid_falls_back_to_smallest_visible(monkeypatch):
+    _fake_nvidia_smi(monkeypatch, 'GPU-a, 8192\nGPU-b, 24576\n')
+    monkeypatch.setenv('WORKER_GPU_UUID', 'GPU-missing')
+    messages = []
+    assert gpu_slots._gpu_capacity_gb(messages.append) == 8.0
+    assert 'GPU-missing' in messages[0]
+
+
+def test_capacity_skips_unreported_memory(monkeypatch):
+    _fake_nvidia_smi(monkeypatch, 'GPU-a, [N/A]\nGPU-b, 16384\n')
+    monkeypatch.delenv('WORKER_GPU_UUID', raising=False)
+    assert gpu_slots._gpu_capacity_gb() == 16.0
+
+
+@pytest.mark.parametrize(
+    'kwargs, match',
+    [
+        ({'missing': True}, 'not found'),
+        ({'returncode': 9, 'stderr': 'Failed to initialize NVML'}, 'Failed to initialize NVML'),
+        ({'stdout': ''}, 'no GPUs'),
+    ],
+)
+def test_capacity_reports_why_detection_failed(monkeypatch, kwargs, match):
+    _fake_nvidia_smi(monkeypatch, **kwargs)
+    with pytest.raises(gpu_slots.GpuDetectionError, match=match):
+        gpu_slots._gpu_capacity_gb()
+
+
+def test_undetected_gpu_runs_unmarked_pipe_without_reservation(monkeypatch):
+    client = MagicMock()
+    monkeypatch.setattr(gpu_slots, '_redis_client', lambda: client)
+    _fake_nvidia_smi(monkeypatch, missing=True)
+    messages = []
+    with gpu_memory_slot({}, reserve_all=True, log=messages.append) as lost:
+        assert not lost.is_set()
+    client.eval.assert_not_called()
+    assert 'without a GPU memory reservation' in messages[0]
+
+
+def test_undetected_gpu_fails_declared_pipe(monkeypatch):
+    monkeypatch.setattr(gpu_slots, '_redis_client', lambda: MagicMock())
+    _fake_nvidia_smi(monkeypatch, returncode=9, stderr='Failed to initialize NVML')
+    with pytest.raises(gpu_slots.GpuDetectionError, match='Failed to initialize NVML'):
+        with gpu_memory_slot({'metadata': {'gpuMemoryGB': 4, 'gpuMemoryDeclared': True}}):
+            pass

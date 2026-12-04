@@ -11,7 +11,6 @@ import time
 from typing import Callable, Iterable, Iterator, Optional
 import uuid
 
-from GPUtil import getGPUs
 from PIL import Image
 from redis import Redis
 
@@ -89,23 +88,67 @@ def _gpu_key() -> str:
     return f'dive:gpu-memory-reservations:{gpu}'
 
 
-def _gpu_capacity_gb() -> float:
+class GpuDetectionError(RuntimeError):
+    """Raised when the worker GPU memory cannot be read from nvidia-smi."""
+
+
+def _query_gpu_memory() -> list[tuple[str, float]]:
+    """Return ``(uuid, total MiB)`` for every GPU nvidia-smi can see.
+
+    Queried directly instead of through GPUtil, which swallows every
+    nvidia-smi failure and returns an empty list, hiding why detection failed.
+    """
+    try:
+        result = subprocess.run(
+            ['nvidia-smi', '--query-gpu=uuid,memory.total', '--format=csv,noheader,nounits'],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+    except FileNotFoundError:
+        raise GpuDetectionError('nvidia-smi was not found on the worker PATH') from None
+    except (OSError, subprocess.SubprocessError) as err:
+        raise GpuDetectionError(f'nvidia-smi could not be run: {err}') from None
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout).strip() or f'exit code {result.returncode}'
+        raise GpuDetectionError(f'nvidia-smi failed: {detail}')
+    gpus = []
+    for line in result.stdout.splitlines():
+        if not line.strip():
+            continue
+        uuid_text, _, memory_text = line.partition(',')
+        try:
+            memory_mib = float(memory_text.strip())
+        except ValueError:
+            # e.g. "[N/A]" on devices that do not report dedicated memory
+            continue
+        gpus.append((uuid_text.strip(), memory_mib))
+    if not gpus:
+        output = result.stdout.strip() or 'no output'
+        raise GpuDetectionError(f'nvidia-smi reported no GPUs with readable memory ({output})')
+    return gpus
+
+
+def _gpu_capacity_gb(log: Optional[Callable[[str], None]] = None) -> float:
+    gpus = _query_gpu_memory()
     worker_gpu_uuid = os.environ.get('WORKER_GPU_UUID')
-    gpus = getGPUs()
     if worker_gpu_uuid:
-        gpu = next((gpu for gpu in gpus if gpu.uuid == worker_gpu_uuid), None)
-        capacity_gb = float(gpu.memoryTotal) / 1024.0 if gpu else None
-    elif gpus:
-        # Without a pinned UUID, tasks may land on any visible GPU. Use the
-        # smallest device as a conservative shared budget for this worker group.
-        capacity_gb = min(float(gpu.memoryTotal) / 1024.0 for gpu in gpus)
-    else:
-        capacity_gb = None
-    if capacity_gb is None:
-        raise RuntimeError('Could not detect the worker GPU memory using nvidia-smi')
-    capacity = capacity_gb
+        match = [memory for uuid_text, memory in gpus if uuid_text == worker_gpu_uuid]
+        if match:
+            gpus = [(worker_gpu_uuid, match[0])]
+        elif log:
+            # get_gpu_environment() also ignores a UUID it cannot find, so the
+            # job will run on whatever GPUs are visible; budget for those.
+            visible = ', '.join(uuid_text for uuid_text, _ in gpus)
+            log(
+                f'WORKER_GPU_UUID {worker_gpu_uuid} does not match any visible GPU '
+                f'({visible}); using the smallest visible GPU for the memory budget.\n'
+            )
+    # Without a matching pinned UUID, tasks may land on any visible GPU. Use the
+    # smallest device as a conservative shared budget for this worker group.
+    capacity = min(memory for _, memory in gpus) / 1024.0
     if capacity <= 0:
-        raise RuntimeError('Detected GPU memory capacity must be greater than zero')
+        raise GpuDetectionError('Detected GPU memory capacity must be greater than zero')
     return capacity
 
 
@@ -230,7 +273,23 @@ def gpu_memory_slot(
         yield lease_lost
         return
 
-    capacity = _gpu_capacity_gb()
+    try:
+        capacity = _gpu_capacity_gb(log)
+    except GpuDetectionError as err:
+        if explicitly_declared:
+            raise GpuDetectionError(
+                "Could not detect the worker GPU memory, which this pipeline's "
+                f'`# GPU Memory` declaration requires: {err}'
+            ) from None
+        # Pipes without the header and internal whole-GPU tasks ran
+        # uncoordinated before GPU scheduling existed; keep them runnable.
+        if log:
+            log(
+                f'Could not detect the worker GPU memory ({err}); '
+                'running without a GPU memory reservation.\n'
+            )
+        yield lease_lost
+        return
     if exclusive:
         reservation = capacity
     elif metadata.get('gpuMemoryTiers'):
