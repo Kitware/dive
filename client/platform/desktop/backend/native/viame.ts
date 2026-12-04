@@ -1,5 +1,4 @@
 import npath from 'path';
-import { spawn } from 'child_process';
 import fs from 'fs-extra';
 import moment from 'moment';
 
@@ -13,7 +12,7 @@ import {
 } from 'platform/desktop/constants';
 import { cleanString } from 'platform/desktop/sharedUtils';
 import { serialize } from 'platform/desktop/backend/serializers/viame';
-import { observeChild } from 'platform/desktop/backend/native/processManager';
+import { spawnJob, whenProcessEnds } from 'platform/desktop/backend/native/processManager';
 import { convertMedia } from 'platform/desktop/backend/native/mediaJobs';
 import sendToRenderer from 'platform/desktop/background';
 
@@ -39,7 +38,7 @@ import { prepareSingleCameraRun, finishSingleCameraRun } from './singleCameraPip
 import { offsetCsvFrames } from './pipelineFrameRange';
 import {
   jobFileEchoMiddleware, createWorkingDirectory, createCustomWorkingDirectory, splitExt,
-  buildTrainingExitManifest,
+  buildTrainingExitManifest, finishJob, appendJobLog,
 } from './utils';
 import { buildRegistrationPipelineArgs, ingestPipelineRegistration } from './cameraRegistration';
 import {
@@ -139,10 +138,8 @@ async function importNewMedia(
   updater: DesktopJobUpdater,
   jobBase: DesktopJob,
   outputDir: string,
-): Promise<void> {
-  if (code !== 0) {
-    return;
-  }
+): Promise<boolean> {
+  if (code !== 0) return false;
   const importPayload = await common.beginMediaImport(sourceName);
   importPayload.jsonConfig.name = datasetName;
   const conversionJobArgs = await common.finalizeMediaImport(settings, importPayload);
@@ -151,8 +148,6 @@ async function importNewMedia(
     updater({
       ...jobBase,
       body: ['Converting pipeline output...'],
-      exitCode: code,
-      endTime: new Date(),
     });
     await convertMedia(
       settings,
@@ -165,9 +160,10 @@ async function importNewMedia(
       jobBase.key,
       outputDir,
     );
-  } else {
-    sendToRenderer('filter-complete', conversionJobArgs.meta);
+    return true; // The conversion now owns the terminal update for this job key.
   }
+  sendToRenderer('filter-complete', conversionJobArgs.meta);
+  return false;
 }
 
 /**
@@ -555,10 +551,10 @@ async function runPipeline(
     });
   }
 
-  const job = observeChild(spawn(command.join(' '), {
+  const job = spawnJob(command.join(' '), [], {
     shell: viameConstants.shell,
     cwd: jobWorkDir,
-  }));
+  });
   if (job.pid === undefined) {
     const err = new Error('Failed to spawn pipeline process');
     failedToStart(err);
@@ -581,7 +577,7 @@ async function runPipeline(
   fs.writeFile(npath.join(jobWorkDir, DiveJobManifestName), JSON.stringify(jobBase, null, 2));
 
   if (cameraLogLine) {
-    await fs.appendFile(joblog, `${cameraLogLine}\n`);
+    appendJobLog(joblog, `${cameraLogLine}\n`);
   }
 
   updater({
@@ -592,7 +588,7 @@ async function runPipeline(
   job.stdout.on('data', jobFileEchoMiddleware(jobBase, updater, joblog));
   job.stderr.on('data', jobFileEchoMiddleware(jobBase, updater, joblog));
 
-  job.on('close', async (code) => {
+  finishJob(job, jobBase, updater, joblog, async (code) => {
     let exitCode = code;
     const bodyText = [''];
     if (code === 0) {
@@ -624,22 +620,18 @@ async function runPipeline(
           if (singleCamera) {
             await finishSingleCameraRun(settings, singleCamera, [finalDetectorOutput, finalTrackOutput], jobWorkDir, async (directory) => {
               updater({ ...jobBase, body: ['Associating stereo detections...'] });
-              const association = observeChild(spawn(`${viameConstants.setupScriptAbs} && "${viameConstants.viameExe}" run associate.pipe`, {
+              const association = spawnJob(`${viameConstants.setupScriptAbs} && "${viameConstants.viameExe}" run associate.pipe`, [], {
                 shell: viameConstants.shell,
                 cwd: directory,
-              }));
+              });
               // Keep cancellation pointed at the process that is currently running.
               jobBase.pid = association.pid ?? -1;
               updater({ ...jobBase, body: ['Associating stereo detections...'] });
               association.stdout.on('data', jobFileEchoMiddleware(jobBase, updater, joblog));
               association.stderr.on('data', jobFileEchoMiddleware(jobBase, updater, joblog));
-              await new Promise<void>((resolve, reject) => {
-                association.on('error', reject);
-                association.on('close', (status) => {
-                  if (status === 0) resolve();
-                  else reject(new Error(`Stereo association failed (exit ${status}).`));
-                });
-              });
+              const result = await whenProcessEnds(association);
+              if (result.error) throw result.error;
+              if (result.code !== 0) throw new Error(`Stereo association failed (exit ${result.code}).`);
             });
           } else {
             const { meta: newMeta } = await common.ingestDataFiles(settings, datasetId, [finalDetectorOutput, finalTrackOutput], multiOutFiles);
@@ -713,37 +705,21 @@ async function runPipeline(
           updater({
             ...jobBase,
             body: ['Creating dataset from output...'],
-            exitCode: code,
-            endTime: new Date(),
           });
           const datasetName = outputDatasetName || outputDir;
           if (isTranscodePipe) {
-            fs.readdir(outputDir, async (err, entries) => {
-              if (err) {
-                console.error(`Failed to traverse ${outputDir}.`);
+            const entries = await fs.readdir(outputDir);
+            entries.forEach((entry: string) => {
+              if (entry.startsWith(`${pipeline.name}_${datasetId}`)) {
+                transcodedFilename = npath.join(outputDir, entry);
               }
-              if (!transcodedFilename) {
-                console.error('Could not determine name of output video file.');
-              }
-              entries.forEach((entry: string) => {
-                if (entry.startsWith(`${pipeline.name}_${datasetId}`)) {
-                  transcodedFilename = npath.join(outputDir, entry);
-                }
-              });
-              await importNewMedia(
-                transcodedFilename,
-                datasetName,
-                code,
-                settings,
-                updater,
-                jobBase,
-                outputDir,
-              );
             });
-            return;
+            if (!transcodedFilename) {
+              throw new Error('Could not determine name of output video file.');
+            }
           }
-          await importNewMedia(
-            outputDir,
+          const converting = await importNewMedia(
+            isTranscodePipe ? transcodedFilename : outputDir,
             datasetName,
             code,
             settings,
@@ -751,6 +727,7 @@ async function runPipeline(
             jobBase,
             outputDir,
           );
+          if (converting) return;
         }
       } catch (err) {
         // Post-run collection (annotation ingest, registration merge, dataset
@@ -831,10 +808,10 @@ async function exportTrainedPipeline(
     `-s "onnx_convert:onnx_model_prefix=${converterOutput}"`,
   ];
 
-  const job = observeChild(spawn(command.join(' '), {
+  const job = spawnJob(command.join(' '), [], {
     shell: viameConstants.shell,
     cwd: jobWorkDir,
-  }));
+  });
   if (job.pid === undefined) {
     throw new Error('Failed to spawn export process');
   }
@@ -862,7 +839,9 @@ async function exportTrainedPipeline(
   job.stdout.on('data', jobFileEchoMiddleware(jobBase, updater, joblog));
   job.stderr.on('data', jobFileEchoMiddleware(jobBase, updater, joblog));
 
-  job.on('close', async (code) => {
+  finishJob(job, jobBase, updater, joblog, async (code) => {
+    let exitCode = code;
+    const body = [''];
     if (code === 0) {
       if (fs.existsSync(converterOutput)) {
         if (fs.existsSync(path)) {
@@ -871,13 +850,14 @@ async function exportTrainedPipeline(
         // We move instead of copying because .onnx files can be huge
         fs.moveSync(converterOutput, path);
       } else {
-        console.error('An error occured while creating the ONNX file.');
+        exitCode = 1;
+        body.unshift('The export finished without writing an ONNX file.');
       }
     }
     updater({
       ...jobBase,
-      body: [''],
-      exitCode: code,
+      body,
+      exitCode,
       endTime: new Date(),
     });
   });
@@ -1027,10 +1007,10 @@ async function train(
     command.push(labelsPath);
   }
 
-  const job = observeChild(spawn(command.join(' '), {
+  const job = spawnJob(command.join(' '), [], {
     shell: viameConstants.shell,
     cwd: jobWorkDir,
-  }));
+  });
   if (job.pid === undefined) {
     throw new Error('Failed to spawn training process');
   }
@@ -1059,7 +1039,7 @@ async function train(
 
   job.stdout.on('data', jobFileEchoMiddleware(jobBase, updater, joblog));
   job.stderr.on('data', jobFileEchoMiddleware(jobBase, updater, joblog));
-  job.on('close', async (code) => {
+  finishJob(job, jobBase, updater, joblog, async (code) => {
     const manifestPath = npath.join(jobWorkDir, DiveJobManifestName);
     // Cancel updates the manifest before killing the child; read that first so
     // we do not clobber cancelledJob with a null/signal exit code.
@@ -1081,9 +1061,7 @@ async function train(
         console.error(err);
         exitCode = 1;
         bodyText.unshift((err as Error).toString());
-        fs.appendFile(joblog, bodyText[0], (error) => {
-          if (error) throw error;
-        });
+        appendJobLog(joblog, bodyText[0]);
       }
     }
     const endTime = new Date();
@@ -1163,10 +1141,10 @@ async function runScoring(
     '--input-ext', '.csv',
   ];
 
-  const job = observeChild(spawn(command.join(' '), {
+  const job = spawnJob(command.join(' '), [], {
     shell: viameConstants.shell,
     cwd: jobWorkDir,
-  }));
+  });
   if (job.pid === undefined) {
     throw new Error('Failed to spawn scoring process');
   }
@@ -1207,7 +1185,7 @@ async function runScoring(
   });
   job.stderr.on('data', echo);
 
-  job.on('close', async (code) => {
+  finishJob(job, jobBase, updater, joblog, async (code) => {
     let existingManifest: DesktopJob | undefined;
     try {
       if (await fs.pathExists(manifestPath)) {

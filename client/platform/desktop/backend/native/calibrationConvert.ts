@@ -13,7 +13,7 @@ import { spawn } from 'child_process';
 import fs from 'fs-extra';
 
 import { Settings } from 'platform/desktop/constants';
-import { observeChild } from 'platform/desktop/backend/native/processManager';
+import { observeChild, processTreeOptions } from 'platform/desktop/backend/native/processManager';
 
 /** The calibration converter: `viame convert` (convert.py), or the older convert_cam.py. */
 const ConvertToolCandidates = [
@@ -54,7 +54,7 @@ async function convertCalibrationToJson(
   }
   const sourceCmd = isWin ? `call ${shellQuote(setupScript)}` : `. ${shellQuote(setupScript)}`;
   const command = `${sourceCmd} && python ${shellQuote(toolPath)} ${shellQuote(sourcePath)} ${shellQuote(destJsonPath)}`;
-  const child = observeChild(spawn(command, { shell: isWin ? true : '/bin/bash' }));
+  const child = observeChild(spawn(command, processTreeOptions({ shell: isWin ? true : '/bin/bash' })));
   const exitCode: number | null = await new Promise((resolve) => {
     child.on('exit', (code) => resolve(code));
   });

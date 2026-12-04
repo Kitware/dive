@@ -2,12 +2,13 @@
 import moment from 'moment';
 import {
   defineComponent,
+  nextTick,
   ref,
   onBeforeUnmount,
 } from 'vue';
 
 import { DesktopJob } from 'platform/desktop/constants';
-import { cancelJob } from 'platform/desktop/frontend/api';
+import { cancelJob, readJobLog } from 'platform/desktop/frontend/api';
 
 import BrowserLink from './BrowserLink.vue';
 import NavigationBar from './NavigationBar.vue';
@@ -41,6 +42,48 @@ export default defineComponent({
       if (job.workingDir) await window.diveDesktop.openPath(job.workingDir);
     }
 
+    const fullLog = ref({
+      open: false,
+      job: null as DesktopJob | null,
+      text: '',
+      truncated: false,
+      path: '',
+      loading: false,
+      error: '',
+    });
+    const fullLogEl = ref<HTMLElement | null>(null);
+
+    async function loadFullLog() {
+      const { job } = fullLog.value;
+      if (!job) {
+        return;
+      }
+      fullLog.value.loading = true;
+      try {
+        const result = await readJobLog(job);
+        Object.assign(fullLog.value, result, { error: '' });
+        await nextTick();
+        if (fullLogEl.value) {
+          fullLogEl.value.scrollTop = fullLogEl.value.scrollHeight;
+        }
+      } catch (err) {
+        fullLog.value.error = err instanceof Error ? err.message : String(err);
+      } finally {
+        fullLog.value.loading = false;
+      }
+    }
+
+    async function showLogFile() {
+      if (fullLog.value.path) await window.diveDesktop.openPath(fullLog.value.path);
+    }
+
+    function openFullLog(job: DesktopJob) {
+      Object.assign(fullLog.value, {
+        open: true, job, text: '', truncated: false, path: '', error: '',
+      });
+      loadFullLog();
+    }
+
     async function cancelInProgressJob(job: DesktopJob): Promise<void> {
       if (job.pid > 0 && job.exitCode === null && !job.cancelledJob) {
         await cancelJob(job);
@@ -55,8 +98,13 @@ export default defineComponent({
       moment,
       visibleOutput,
       truncateOutputAtLines,
+      fullLog,
+      fullLogEl,
       /* methods */
       openPath,
+      openFullLog,
+      loadFullLog,
+      showLogFile,
       toggleVisibleOutput,
       cancelInProgressJob,
     };
@@ -228,6 +276,20 @@ export default defineComponent({
                     mdi-console
                   </v-icon> {{ job.job.key === visibleOutput ? 'Hide' : 'Show' }} Console Log
                 </v-btn>
+                <v-btn
+                  v-if="job.job.workingDir"
+                  text
+                  small
+                  class="mb-2 primary--text text--lighten-3 text-decoration-none"
+                  @click="openFullLog(job.job)"
+                >
+                  <v-icon
+                    color="primary lighten-3"
+                    class="pr-2"
+                  >
+                    mdi-text-box-outline
+                  </v-icon> Full Log
+                </v-btn>
               </v-col>
             </v-row>
             <v-row
@@ -258,9 +320,7 @@ export default defineComponent({
                   ______________________________
                   <br><br>
                   Logging truncated at {{ truncateOutputAtLines }} most recent lines.
-                  See job working directory for full console log.
-                  <br>
-                  {{ job.job.workingDir }}
+                  <a @click="openFullLog(job.job)">Open the full log</a>
                 </p>
               </v-card>
             </v-row>
@@ -268,6 +328,65 @@ export default defineComponent({
         </v-col>
       </v-row>
     </v-col>
+    <v-dialog
+      v-model="fullLog.open"
+      max-width="1200"
+    >
+      <v-card>
+        <v-card-title>
+          {{ fullLog.job ? fullLog.job.title : '' }}
+          <v-spacer />
+          <v-btn
+            small
+            depressed
+            class="mr-2"
+            :loading="fullLog.loading"
+            @click="loadFullLog"
+          >
+            <v-icon
+              small
+              left
+            >
+              mdi-refresh
+            </v-icon>
+            Refresh
+          </v-btn>
+          <v-btn
+            small
+            depressed
+            :disabled="!fullLog.path"
+            @click="showLogFile"
+          >
+            <v-icon
+              small
+              left
+            >
+              mdi-folder-open
+            </v-icon>
+            Show file
+          </v-btn>
+        </v-card-title>
+        <v-card-text>
+          <v-alert
+            v-if="fullLog.error"
+            type="error"
+            dense
+          >
+            {{ fullLog.error }}
+          </v-alert>
+          <div
+            v-if="fullLog.truncated"
+            class="text-caption mb-1"
+          >
+            Showing the end of a large log. Use "Show file" for all of it.
+          </div>
+          <pre
+            ref="fullLogEl"
+            class="full-log terminal"
+          >{{ fullLog.text }}</pre>
+        </v-card-text>
+      </v-card>
+    </v-dialog>
   </v-container>
 </template>
 
@@ -281,6 +400,16 @@ export default defineComponent({
   &.terminal-meta {
     opacity: 0.7;
   }
+}
+
+.full-log {
+  height: 70vh;
+  overflow: auto;
+  margin: 0;
+  padding: 8px 12px;
+  background-color: black;
+  white-space: pre-wrap;
+  word-break: break-all;
 }
 
 .selectable {
