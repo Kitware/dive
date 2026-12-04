@@ -502,15 +502,13 @@ export default defineComponent({
               </v-icon>
               How are these calculated?
             </v-btn>
-            <a
+            <router-link
               v-if="annotationStatsJobId"
               class="ml-4"
-              :href="`/girder/#job/${annotationStatsJobId}`"
-              target="_blank"
-              rel="noopener noreferrer"
+              :to="{ name: 'job', params: { jobId: annotationStatsJobId } }"
             >
               View job
-            </a>
+            </router-link>
             <v-alert
               v-if="annotationStatsError"
               type="error"

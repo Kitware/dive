@@ -480,7 +480,7 @@ describe('web-girder store composables', () => {
     it('getDatasetRunningState returns job link while running', () => {
       const jobs = useJobs();
       jobs.setDatasetStatus({ datasetId: 'd1', status: 2, jobId: 'job99' });
-      expect(jobs.getDatasetRunningState('d1')).toBe('/girder/#job/job99');
+      expect(jobs.getDatasetRunningState('d1')).toBe('/#/jobs/job99');
     });
 
     it('keeps Processing while a sibling parent-scoped job is still running', () => {
@@ -495,7 +495,7 @@ describe('web-girder store composables', () => {
       expect(jobs.datasetStatus.value.parent.jobId).not.toBe('split-left');
 
       jobs.setDatasetStatus({ datasetId: 'parent', status: 3, jobId: 'split-right' });
-      expect(jobs.getDatasetRunningState('parent')).toBe('/girder/#job/finalize');
+      expect(jobs.getDatasetRunningState('parent')).toBe('/#/jobs/finalize');
       expect(jobs.datasetStatus.value.parent).toEqual({ jobId: 'finalize', status: 2 });
 
       jobs.setDatasetStatus({ datasetId: 'parent', status: 3, jobId: 'finalize' });
@@ -518,7 +518,7 @@ describe('web-girder store composables', () => {
         title: 'Splitting left',
       } as never);
       expect(useJobs().getDatasetCompleteJobs('parent')).toBe(false);
-      expect(useJobs().getDatasetRunningState('parent')).toBe('/girder/#job/finalize');
+      expect(useJobs().getDatasetRunningState('parent')).toBe('/#/jobs/finalize');
 
       updateJobFromMessage({
         _id: 'finalize',

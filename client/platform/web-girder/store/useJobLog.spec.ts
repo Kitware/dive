@@ -1,0 +1,163 @@
+import { mount, Wrapper } from '@vue/test-utils';
+import Vue, { defineComponent, ref } from 'vue';
+
+import girderRest from 'platform/web-girder/plugins/girder';
+import {
+  LogTailLines, OtherUserStaleLogMs, StaleLogMs, tailStart, useJobLog,
+} from './useJobLog';
+
+type LogState = ReturnType<typeof useJobLog>;
+
+function mountLog(): { wrapper: Wrapper<Vue>; state: LogState } {
+  let state!: LogState;
+  const wrapper = mount(defineComponent({
+    setup() {
+      state = useJobLog(ref('job1'));
+      return {};
+    },
+    render: (h) => h('div'),
+  }));
+  return { wrapper, state };
+}
+
+function serverJob(status: number, log: string[]) {
+  return {
+    data: {
+      _id: 'job1', status, title: 'Train', updated: '2026-12-01T00:00:00Z', log,
+    },
+  };
+}
+
+const flush = () => new Promise((resolve) => { setTimeout(resolve, 0); });
+
+describe('tailStart', () => {
+  it('returns the start of the last N lines', () => {
+    const text = 'a\nb\nc\nd\n';
+    expect(text.slice(tailStart(text, 2))).toBe('c\nd\n');
+  });
+
+  it('returns 0 when the text is shorter than N lines', () => {
+    expect(tailStart('a\nb', 5)).toBe(0);
+  });
+
+  it('counts a final line without a newline', () => {
+    expect('a\nb\nc'.slice(tailStart('a\nb\nc', 1))).toBe('c');
+  });
+});
+
+describe('useJobLog', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  it('loads the job and appends live log events', async () => {
+    vi.spyOn(girderRest, 'get').mockResolvedValue(serverJob(2, ['one\n', 'two\n']) as never);
+    const { wrapper, state } = mountLog();
+    await flush();
+    expect(state.log.value).toBe('one\ntwo\n');
+    expect(state.job.value).not.toHaveProperty('log');
+    expect(state.running.value).toBe(true);
+
+    girderRest.$emit('message:job_log', { data: { _id: 'job1', text: 'three\n', overwrite: false } });
+    girderRest.$emit('message:job_log', { data: { _id: 'other', text: 'nope\n', overwrite: false } });
+    expect(state.log.value).toBe('one\ntwo\nthree\n');
+    wrapper.destroy();
+  });
+
+  it('re-fetches the full log when the job finishes', async () => {
+    const get = vi.spyOn(girderRest, 'get')
+      .mockResolvedValueOnce(serverJob(2, ['start\n']) as never)
+      .mockResolvedValueOnce(serverJob(3, ['start\n', 'missed\n', 'done\n']) as never);
+    const { wrapper, state } = mountLog();
+    await flush();
+    girderRest.$emit('message:job_status', { data: { _id: 'job1', status: 3 } });
+    await flush();
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(state.log.value).toBe('start\nmissed\ndone\n');
+    expect(state.running.value).toBe(false);
+    wrapper.destroy();
+  });
+
+  it('polls a running job whose log has gone quiet', async () => {
+    vi.useFakeTimers();
+    const get = vi.spyOn(girderRest, 'get').mockResolvedValue(serverJob(2, ['x\n']) as never);
+    const { wrapper } = mountLog();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(get).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(StaleLogMs + 10_000);
+    expect(get.mock.calls.length).toBeGreaterThan(1);
+    wrapper.destroy();
+  });
+
+  it('does not poll a finished job', async () => {
+    vi.useFakeTimers();
+    const get = vi.spyOn(girderRest, 'get').mockResolvedValue(serverJob(3, ['x\n']) as never);
+    const { wrapper } = mountLog();
+    await vi.advanceTimersByTimeAsync(StaleLogMs * 3);
+    expect(get).toHaveBeenCalledTimes(1);
+    wrapper.destroy();
+  });
+
+  it('keeps log events that arrive during a fetch without duplicating them', async () => {
+    let finishFetch!: (value: unknown) => void;
+    vi.spyOn(girderRest, 'get')
+      .mockResolvedValueOnce(serverJob(2, ['one\n']) as never)
+      .mockReturnValueOnce(new Promise((resolve) => { finishFetch = resolve; }) as never);
+    const { wrapper, state } = mountLog();
+    await flush();
+    const pending = state.refresh();
+    girderRest.$emit('message:job_log', { data: { _id: 'job1', text: 'two\n', overwrite: false } });
+    girderRest.$emit('message:job_log', { data: { _id: 'job1', text: 'three\n', overwrite: false } });
+    finishFetch(serverJob(2, ['one\n', 'two\n']));
+    await pending;
+    expect(state.log.value).toBe('one\ntwo\nthree\n');
+    wrapper.destroy();
+  });
+
+  it.each([false, true])('preserves a repeated append or overwrite during refresh (%s)', async (overwrite) => {
+    const get = vi.spyOn(girderRest, 'get').mockResolvedValue(serverJob(2, ['repeat', 'old']) as never);
+    const { wrapper, state } = mountLog();
+    await flush();
+    const pending = state.refresh();
+    girderRest.$emit('message:job_log', { data: { _id: 'job1', text: 'repeat', overwrite } });
+    await pending;
+    expect(state.log.value).toBe(overwrite ? 'repeat' : 'repeatoldrepeat');
+    girderRest.$emit('notifications:connected');
+    expect(get).toHaveBeenCalledTimes(3);
+    wrapper.destroy();
+  });
+
+  it("polls another user's running job sooner, since its log events are not delivered", async () => {
+    vi.useFakeTimers();
+    const job = serverJob(2, ['x\n']);
+    (job.data as Record<string, unknown>).userId = 'someone-else';
+    const get = vi.spyOn(girderRest, 'get').mockResolvedValue(job as never);
+    const { wrapper } = mountLog();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(OtherUserStaleLogMs + 6_000);
+    expect(get.mock.calls.length).toBeGreaterThan(1);
+    wrapper.destroy();
+  });
+
+  it('shows only the tail of a long log until asked for all of it', async () => {
+    const lines = Array.from({ length: LogTailLines + 10 }, (_, i) => `line${i}\n`);
+    vi.spyOn(girderRest, 'get').mockResolvedValue(serverJob(3, lines) as never);
+    const { wrapper, state } = mountLog();
+    await flush();
+    expect(state.visibleLog.value.startsWith('line10\n')).toBe(true);
+    expect(state.hiddenChars.value).toBeGreaterThan(0);
+    state.showFullLog.value = true;
+    expect(state.visibleLog.value.startsWith('line0\n')).toBe(true);
+    wrapper.destroy();
+  });
+
+  it('stops listening once unmounted', async () => {
+    vi.spyOn(girderRest, 'get').mockResolvedValue(serverJob(2, []) as never);
+    const { wrapper, state } = mountLog();
+    await flush();
+    wrapper.destroy();
+    girderRest.$emit('message:job_log', { data: { _id: 'job1', text: 'late\n', overwrite: false } });
+    expect(state.log.value).toBe('');
+  });
+});
