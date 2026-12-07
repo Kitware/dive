@@ -167,6 +167,25 @@ export function diffImages(baseFile: string, curFile: string, diffFile: string) 
 
 const VUE_WARNING = /\[Vue warn\]|\[Vuetify\]/;
 
+/**
+ * Strip what differs between checkouts and runs but not between code versions, so a warning
+ * recorded in one worktree matches the same warning in another: absolute paths up to `client/`,
+ * the dev-server origin (its port is per worktree), and Vite's dependency hashes.
+ */
+export function normalizeConsoleText(text: string): string {
+  return text
+    .replace(/https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):\d+/g, '<origin>')
+    .replace(/(?:[A-Za-z]:)?[\\/][^\s"'()<>]*?[\\/]client(?=[\\/])/g, '<client>')
+    .replace(/\?v=[0-9a-f]{6,}/g, '')
+    .replace(/(chunk-)[A-Za-z0-9_-]{6,}(\.js)/g, '$1<hash>$2');
+}
+
+function vueWarnings(entries: { text: string }[]): string[] {
+  return entries
+    .filter((m) => VUE_WARNING.test(m.text))
+    .map((m) => normalizeConsoleText(m.text).slice(0, 300));
+}
+
 export function compareState(args: {
   baseline: CaptureSnapshot | null;
   current: CaptureSnapshot;
@@ -174,9 +193,7 @@ export function compareState(args: {
 }): StateResult {
   const { baseline, current, images } = args;
   const viewport = `${current.viewport.width}x${current.viewport.height}`;
-  const warnings = current.console
-    .filter((m) => VUE_WARNING.test(m.text))
-    .map((m) => m.text.slice(0, 300));
+  const warnings = vueWarnings(current.console);
 
   if (!baseline || !existsSync(images.baseline)) {
     return {
@@ -222,7 +239,7 @@ export function compareState(args: {
   else if (counts.warn) reasons.push(`${counts.warn} element(s) within warn tolerance`);
   status = worse(status, elementStatus);
 
-  const baselineWarnings = new Set(baseline.console.filter((m) => VUE_WARNING.test(m.text)).map((m) => m.text.slice(0, 300)));
+  const baselineWarnings = new Set(vueWarnings(baseline.console));
   const newWarnings = warnings.filter((w) => !baselineWarnings.has(w));
   if (newWarnings.length) {
     reasons.push(`${newWarnings.length} new Vue/Vuetify console warning(s)`);

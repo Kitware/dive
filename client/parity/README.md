@@ -57,6 +57,17 @@ npm run parity:baseline
 PARITY_BASELINE_DIR=/path/to/main-worktree/client/parity/baselines npm run parity:check
 ```
 
+### Running in several worktrees at once
+
+Each checkout gets its own dev-server port, derived from its path, so parallel runs don't share a
+server. Before capturing, the harness checks that the server on its port serves this checkout
+(Vite answers 403 for `/@fs/` paths outside its own project). If it doesn't, the run stops with an
+error instead of capturing another worktree's code. Set `PARITY_PORT` to pick a port by hand.
+
+Console warnings are compared after stripping absolute paths up to `client/`, the dev-server origin
+and Vite's dependency hashes. A warning recorded in one worktree therefore matches the same warning
+in another.
+
 ## Status rules
 
 | Status | Rule (defaults; override with env) |
@@ -75,7 +86,8 @@ A `main` vs `main` run gives 0.00% / 0px on every state (measured).
 | `PARITY_CHANNEL` | `chrome` to use system Chrome instead of Playwright's Chromium (`npx playwright install chromium`). Use the same browser for baseline and check |
 | `PARITY_BASELINE_DIR` | Where baselines live (default `parity/baselines`) |
 | `PARITY_INJECT_CSS` | Extra CSS appended to every page: try a fix without editing source, or prove the harness catches a change |
-| `PARITY_BASE_URL` | Use an already-running app instead of starting Vite on `PARITY_PORT` (8091) |
+| `PARITY_PORT` | Port for the harness's Vite server. Default: derived from the checkout path (8100–8899), so each worktree gets its own |
+| `PARITY_BASE_URL` | Use an already-running app instead of starting Vite on `PARITY_PORT` |
 | `PARITY_WORKERS` | Parallel workers (default 2) |
 | `PARITY_HAR` / `PARITY_HAR_RECORD=1` | Replay / record API traffic from a real backend (via the Vite proxy, `VITE_API_PROXY_TARGET`) instead of hand-written fixtures |
 | `PARITY_PASS_PX`, `PARITY_WARN_PX`, `PARITY_PASS_PIXEL_PCT`, `PARITY_WARN_PIXEL_PCT`, `PARITY_PIXEL_THRESHOLD` | Thresholds |

@@ -1,6 +1,9 @@
 import { defineConfig } from '@playwright/test';
 
-const port = Number(process.env.PARITY_PORT || 8091);
+import { parityPort } from './lib/server';
+
+// Derived from this checkout's path unless PARITY_PORT is set, so parallel worktrees don't share a server.
+const port = parityPort();
 const baseURL = process.env.PARITY_BASE_URL || `http://127.0.0.1:${port}`;
 
 /**
