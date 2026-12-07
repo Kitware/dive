@@ -987,6 +987,7 @@ export default defineComponent({
         Cancel
       </v-btn>
     </div>
+    <!-- vue3: $scopedSlots → $slots (actions is a scoped slot, so 2.7 $slots lacks it) -->
     <div
       v-if="!editing && (entryActions || !$scopedSlots.actions)"
       class="cell-actions"

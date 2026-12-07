@@ -12,13 +12,14 @@ vi.mock('../store/settings', () => ({
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const button = Vue.extend({
   props: { disabled: Boolean },
+  // vue3: $listeners → $attrs (2.7 $attrs has no listeners, so this stub keeps $listeners until the swap)
   render() { return h('button', { attrs: { disabled: this.disabled }, on: this.$listeners }, this.$slots.default); },
 });
 const table = Vue.extend({
   props: { items: { type: Array as PropType<{ name: string }[]>, default: () => [] } },
-  render() {
-    return h('div', this.items.map((item: { name: string }) => h('section', { attrs: { 'data-addon': item.name } }, [
-      item.name, this.$scopedSlots['item.status']?.({ item }), this.$scopedSlots['item.actions']?.({ item }),
+  setup(props, { slots }) {
+    return () => h('div', props.items.map((item: { name: string }) => h('section', { attrs: { 'data-addon': item.name } }, [
+      item.name, slots['item.status']?.({ item }), slots['item.actions']?.({ item }),
     ])));
   },
 });
