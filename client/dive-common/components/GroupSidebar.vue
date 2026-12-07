@@ -43,6 +43,7 @@ export default defineComponent({
 
 <template>
   <StackedVirtualSidebarContainer
+    data-testid="sidebar-group"
     :width="width"
     :enable-slot="false"
   >

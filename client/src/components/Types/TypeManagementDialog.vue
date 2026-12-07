@@ -129,7 +129,7 @@ export default defineComponent({
 </script>
 
 <template>
-  <v-card>
+  <v-card data-testid="typelist-manage-dialog">
     <v-card-title>
       Manage Types
       <v-spacer />

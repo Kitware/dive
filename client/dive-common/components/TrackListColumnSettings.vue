@@ -64,6 +64,7 @@ export default defineComponent({
 
 <template>
   <v-card
+    data-testid="tracklist-column-settings"
     outlined
     class="pa-2"
     width="280"

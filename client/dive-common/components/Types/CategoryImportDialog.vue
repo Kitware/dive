@@ -263,7 +263,7 @@ export default defineComponent({
 </script>
 
 <template>
-  <v-card>
+  <v-card data-testid="typelist-import-dialog">
     <v-card-title>
       Import Types
       <v-spacer />
