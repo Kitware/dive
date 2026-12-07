@@ -357,7 +357,7 @@ export default defineComponent({
           </v-row>
           <v-row
             dense
-            align="center"
+            class="align-center"
           >
             <v-col class="mx-2">
               <v-color-picker

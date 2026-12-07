@@ -425,7 +425,7 @@ export default defineComponent({
                     vertical
                     @change="setVolume"
                   />
-                  <v-row dense align="center">
+                  <v-row dense class="align-center">
                     <b class="ma-auto">{{ volume * 100 }}%</b>
                   </v-row>
                 </v-card>
@@ -471,7 +471,7 @@ export default defineComponent({
                     hide-details
                     @input="setSpeed(ticks[$event])"
                   />
-                  <v-row dense align="center">
+                  <v-row dense class="align-center">
                     <b class="ma-auto">{{ speed }}x</b>
                   </v-row>
                 </v-card>

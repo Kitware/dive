@@ -124,7 +124,7 @@ export default defineComponent({
 <template>
   <v-row
     :style="cssVars"
-    align="center"
+    class="align-center"
     :class="['hover-show-parent', { 'tree-row': tree }]"
     :role="tree ? 'listitem' : undefined"
     :aria-level="tree ? depth + 1 : undefined"

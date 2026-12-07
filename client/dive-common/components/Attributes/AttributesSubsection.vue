@@ -316,9 +316,8 @@ export default defineComponent({
                 || (selectedAttributes.attributes
                   && selectedAttributes.attributes[attribute.name] !== undefined)
             "
-            class="ma-0"
+            class="ma-0 align-center"
             dense
-            align="center"
           >
             <v-col class="attribute-name"> <div
               class="type-color-box"

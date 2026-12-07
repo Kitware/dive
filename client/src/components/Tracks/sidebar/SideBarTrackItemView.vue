@@ -133,9 +133,8 @@ export default defineComponent({
     :style="itemStyle"
   >
     <v-row
-      class="pt-2 justify-center item-row"
+      class="pt-2 justify-center item-row align-center"
       no-gutters
-      align="center"
     >
       <div
         v-if="solo"

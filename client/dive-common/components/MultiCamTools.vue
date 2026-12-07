@@ -141,7 +141,7 @@ export default defineComponent({
             </h2>
           </v-row>
           <v-divider />
-          <v-row align="center" justify="space-between" class="mt-4 mb-2">
+          <v-row class="mt-4 mb-2 align-center justify-space-between">
             <h3 class="mb-0">
               Detection:
             </h3>
@@ -169,7 +169,7 @@ export default defineComponent({
 
           <v-divider class="my-2" />
 
-          <v-row align="center" justify="space-between" class="mt-2 mb-4">
+          <v-row class="mt-2 mb-4 align-center justify-space-between">
             <h3 class="mb-0">
               Track:
             </h3>

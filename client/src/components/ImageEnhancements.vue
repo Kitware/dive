@@ -222,8 +222,7 @@ export default defineComponent({
     />
     <template v-if="percentileStretchSupported">
       <v-row
-        align="center"
-        class="ma-0"
+        class="ma-0 align-center"
       >
         <v-col cols="8">
           <span class="text-body-small">Percentile Stretch</span>
