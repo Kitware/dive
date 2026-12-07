@@ -251,10 +251,10 @@ export default defineComponent({
 
 <template>
   <v-container>
-    <v-card>
+    <v-card data-testid="girder-admin-jobs-card">
       <v-card-title> Recent Jobs </v-card-title>
       <v-card-text>
-        <v-row>
+        <v-row data-testid="girder-admin-jobs-type-filter">
           <v-combobox
             v-model="filterTypes"
             :items="jobTypes"
@@ -315,6 +315,7 @@ export default defineComponent({
           item-key="Title"
           :items-per-page="-1"
           hide-default-footer
+          data-testid="girder-admin-jobs-table"
           class="elevation-1"
         >
           <template #item.userDir="{ item }">

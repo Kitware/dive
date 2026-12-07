@@ -70,14 +70,18 @@ export default defineComponent({
       <v-row>
         <span style="display: none;">{{ clockDriver }}</span>
         <v-col>
-          <h1 class="text-headline-large mb-4 font-weight-light">
+          <h1
+            class="text-headline-large mb-4 font-weight-light"
+            data-testid="desktop-jobs-history-title"
+          >
             Job History ({{ recentHistory.length }})
           </h1>
           <v-card
-            v-for="job in recentHistory.slice().reverse()"
+            v-for="(job, index) in recentHistory.slice().reverse()"
             :key="`${job.job.key}_${job.job.exitCode}_${job.job.cancelledJob}`"
             class=" mb-4"
             min-width="100%"
+            :data-testid="'desktop-jobs-history-row-' + index"
           >
             <v-progress-linear
               :color="job.job.exitCode === 0 ? 'success' : 'primary'"

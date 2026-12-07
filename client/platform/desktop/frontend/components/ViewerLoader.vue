@@ -2676,13 +2676,18 @@ export default defineComponent({
           hide-slider
           class="desktop-nav-tabs"
           style="flex-basis:0; flex-grow:0;"
+          data-testid="topbar-nav-tabs"
         >
-          <v-tab :to="{ name: 'recent' }">
+          <v-tab
+            :to="{ name: 'recent' }"
+            data-testid="topbar-recent-tab"
+          >
             Library<v-icon>mdi-folder-open</v-icon>
           </v-tab>
           <job-tab />
           <v-tab
             :to="{ name: 'review', query: { fromDataset: id } }"
+            data-testid="topbar-review-tab"
           >
             Review<v-icon>mdi-view-grid-outline</v-icon>
           </v-tab>
@@ -2740,7 +2745,7 @@ export default defineComponent({
       persistent
       max-width="420"
     >
-      <v-card>
+      <v-card data-testid="dialog-desktop-text-query">
         <v-card-title class="text-title-large">
           Text Query
         </v-card-title>
@@ -2760,7 +2765,7 @@ export default defineComponent({
       persistent
       max-width="560"
     >
-      <v-card>
+      <v-card data-testid="dialog-desktop-stereo-loading">
         <v-card-title>{{ stereoLoadingError ? stereoErrorTitle : 'Stereo Service' }}</v-card-title>
         <v-card-text>
           <div

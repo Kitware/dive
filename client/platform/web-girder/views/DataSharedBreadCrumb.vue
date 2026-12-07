@@ -101,11 +101,15 @@ export default {
 </script>
 
 <template>
-  <div class="girder-breadcrumb-component">
+  <div
+    class="girder-breadcrumb-component"
+    data-testid="girder-breadcrumb"
+  >
     <v-icon
       v-if="girderRest.user && !readonly"
       :disabled="location._id === girderRest.user._id"
       class="home-button mr-3"
+      data-testid="girder-breadcrumb-home"
       color="accent"
       @click="$emit('crumbclick', girderRest.user)"
     >
@@ -114,6 +118,7 @@ export default {
     <v-breadcrumbs
       :items="breadcrumb"
       class="font-weight-bold pa-0"
+      data-testid="girder-breadcrumb-items"
     >
       <span
         slot="divider"

@@ -337,6 +337,7 @@ export default defineComponent({
       <div
         v-if="!showLayout"
         class="query-toolbar d-flex align-center flex-wrap px-2 pt-2"
+        data-testid="desktop-query-toolbar"
       >
         <v-btn-toggle
           :value="view"
@@ -380,14 +381,19 @@ export default defineComponent({
         dismissible
         type="error"
         class="mx-2 my-1"
+        data-testid="desktop-query-error"
         @input="page.clearError()"
       >
         {{ page.error.value }}
       </v-alert>
 
-      <div class="query-body px-2 pb-2 pt-2">
+      <div
+        class="query-body px-2 pb-2 pt-2"
+        data-testid="desktop-query-body"
+      >
         <QueryDatasetsPanel
           v-if="view === 'datasets'"
+          data-testid="desktop-query-datasets-panel"
           :page="page"
           @open-dataset="openViewer"
         />
@@ -401,6 +407,7 @@ export default defineComponent({
           <div
             v-else-if="page.indexedIds.value.length === 0 && page.mode.value !== 'text'"
             class="d-flex flex-column align-center justify-center fill-height text-grey"
+            data-testid="desktop-query-empty"
           >
             <div class="mb-3">
               No searchable indices are available. Select one or more on the Index panel.
@@ -418,7 +425,10 @@ export default defineComponent({
             class="query-layout"
           >
             <!-- Query controls -->
-            <div class="query-controls">
+            <div
+              class="query-controls"
+              data-testid="desktop-query-controls"
+            >
               <div class="d-flex align-center mb-2">
                 <v-btn-toggle
                   :value="view"
@@ -454,7 +464,10 @@ export default defineComponent({
                   </v-btn>
                 </v-btn-toggle>
               </div>
-              <div class="d-flex align-center flex-wrap mb-3 mode-row">
+              <div
+                class="d-flex align-center flex-wrap mb-3 mode-row"
+                data-testid="desktop-query-mode-row"
+              >
                 <v-btn-toggle
                   :value="page.mode.value"
                   mandatory
@@ -757,7 +770,10 @@ export default defineComponent({
             </div>
 
             <!-- Results -->
-            <div class="query-results">
+            <div
+              class="query-results"
+              data-testid="desktop-query-results"
+            >
               <VideoSearchResultsGrid
                 v-if="page.mode.value !== 'text'"
                 inline

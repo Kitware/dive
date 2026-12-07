@@ -95,7 +95,10 @@ export default defineComponent({
 
 <template>
   <v-container>
-    <v-card class="mb-4">
+    <v-card
+      class="mb-4"
+      data-testid="girder-admin-update-card"
+    >
       <v-card-title> Disable Jobs </v-card-title>
       <v-card-text>
         <p>

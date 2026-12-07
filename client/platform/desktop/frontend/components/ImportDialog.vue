@@ -126,6 +126,7 @@ export default defineComponent({
     outlined
     class="import-card"
     style="overflow-x: hidden;"
+    data-testid="dialog-desktop-import"
   >
     <v-card-title class="text-headline-small">
       Import new {{ MediaTypes[argCopy.jsonConfig.type] }}
@@ -195,7 +196,10 @@ export default defineComponent({
         Dataset will not be available until transcoding is complete.
       </v-alert>
       <v-row class="d-flex my-2 mt-7">
-        <v-col cols="9">
+        <v-col
+          cols="9"
+          data-testid="desktop-import-name"
+        >
           <v-text-field
             v-model="argCopy.jsonConfig.name"
             label="Name"
@@ -206,7 +210,10 @@ export default defineComponent({
             dense
           />
         </v-col>
-        <v-col cols="3">
+        <v-col
+          cols="3"
+          data-testid="desktop-import-fps"
+        >
           <v-select
             v-model="argCopy.jsonConfig.fps"
             :items="sortedFpsOptions"
@@ -226,7 +233,7 @@ export default defineComponent({
         v-if="!argCopy.jsonConfig.multiCam"
         class="d-flex my-2 mt-2"
       >
-        <v-col>
+        <v-col data-testid="desktop-import-annotation-file">
           <v-text-field
             :value="argCopy.trackFileAbsPath"
             outlined
@@ -384,7 +391,10 @@ export default defineComponent({
           </tr>
         </table>
       </div>
-      <div class="d-flex flex-row mt-4">
+      <div
+        class="d-flex flex-row mt-4"
+        data-testid="desktop-import-actions"
+      >
         <v-spacer />
         <v-btn
           text

@@ -28,6 +28,7 @@ export default defineComponent({
         icon
         dark
         color="warning"
+        data-testid="topbar-alert-btn"
         v-bind="attrs"
         v-on="on"
       >
@@ -41,6 +42,7 @@ export default defineComponent({
     <v-card
       color="warning"
       class="d-flex justify-space-between align-center pa-4"
+      data-testid="dialog-girder-alert"
     >
       {{ brandData.alertMessage }}
       <v-btn

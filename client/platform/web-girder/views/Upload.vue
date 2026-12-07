@@ -990,6 +990,7 @@ export default defineComponent({
       <v-card
         v-if="multicamImporting"
         outlined
+        data-testid="dialog-girder-multicam-importing"
       >
         <v-card-title class="text-headline-small">
           {{ multicamImportProgress?.message ?? 'Importing multicam dataset' }}
@@ -1037,15 +1038,18 @@ export default defineComponent({
     <v-card
       outlined
       color="default"
+      data-testid="dialog-upload"
     >
       <v-toolbar
         flat
         dark
+        data-testid="girder-upload-toolbar"
       >
         <v-toolbar-title>Upload datasets</v-toolbar-title>
         <v-spacer />
         <v-btn
           icon
+          data-testid="girder-upload-close-btn"
           @click="close"
         >
           <v-icon>mdi-close</v-icon>
@@ -1074,6 +1078,7 @@ export default defineComponent({
             :key="i"
             outlined
             class="pa-4 my-4"
+            :data-testid="'girder-upload-row-' + i"
           >
             <v-row class="align-center">
               <v-col class="py-0">
@@ -1279,7 +1284,7 @@ export default defineComponent({
             </div>
           </v-card>
           <div>
-            <v-list>
+            <v-list data-testid="girder-upload-import-list">
               <v-list-item>
                 <import-button
                   :name="`Add ${pendingUploads.length ? 'Another ' : ''}Image Sequence`"
@@ -1351,6 +1356,7 @@ export default defineComponent({
             large
             color="primary"
             class="my-6"
+            data-testid="girder-upload-start-btn"
             @click="prepAndUpload(upload)"
           >
             <v-icon class="pr-3">

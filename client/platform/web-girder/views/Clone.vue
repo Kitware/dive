@@ -114,6 +114,7 @@ export default defineComponent({
           <v-btn
             v-bind="{ ...tattrs, ...buttonOptions }"
             :disabled="datasetId === null"
+            data-testid="girder-clone-btn"
             v-on="{ ...ton, click }"
           >
             <v-icon>
@@ -135,7 +136,10 @@ export default defineComponent({
       </v-tooltip>
     </template>
 
-    <v-card v-if="source">
+    <v-card
+      v-if="source"
+      data-testid="dialog-clone"
+    >
       <template v-if="source.foreign_media_id">
         <v-card-title>
           This dataset is a clone

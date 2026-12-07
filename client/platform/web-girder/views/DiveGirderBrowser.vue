@@ -193,7 +193,10 @@ export default defineComponent({
 </script>
 
 <template>
-  <v-card class="girder-data-browser-snippet">
+  <v-card
+    class="girder-data-browser-snippet"
+    data-testid="girder-data-browser"
+  >
     <girder-data-browser
       ref="girderBrowser"
       :location.sync="internalLocation"
@@ -276,6 +279,7 @@ export default defineComponent({
           </template>
           <girder-upsert-folder
             :key="internalLocation._id"
+            data-testid="dialog-new-folder"
             :location="internalLocation"
             :pre-upsert="preUpsert"
             :post-upsert="postUpsertInternal"
@@ -298,7 +302,10 @@ export default defineComponent({
       offset-y="offset-y"
       dark="dark"
     >
-      <v-list dense="dense">
+      <v-list
+        dense="dense"
+        data-testid="girder-row-context-menu"
+      >
         <v-list-item
           :disabled="!hasAccessPermission"
           @click="showAccessControlDialog = true"
@@ -316,6 +323,7 @@ export default defineComponent({
     >
       <girder-access-control
         v-if="actOnItem"
+        data-testid="dialog-access-control"
         :model="actOnItem"
         :has-permission.sync="hasAccessPermission"
         @close="showAccessControlDialog = false"

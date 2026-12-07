@@ -30,7 +30,7 @@ export default defineComponent({
 
 <template>
   <v-container>
-    <v-card>
+    <v-card data-testid="girder-admin-branding-card">
       <v-card-title> Branding </v-card-title>
       <v-card-text>
         <p>
@@ -71,6 +71,7 @@ export default defineComponent({
         <v-btn
           color="success"
           class="ml-2"
+          data-testid="girder-admin-branding-save-btn"
           @click="uploadBranding"
         >
           Set Branding

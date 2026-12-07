@@ -102,19 +102,19 @@ onBeforeUnmount(() => {
   <v-main>
     <navigation-bar />
     <v-container fluid>
-      <div class="d-flex align-center mb-3">
+      <div class="d-flex align-center mb-3" data-testid="desktop-addons-header">
         <h1 class="text-headline-small">
           VIAME Add-Ons
         </h1>
         <v-spacer />
-        <v-btn v-if="viamePathValid" :loading="loading" @click="refresh()">
+        <v-btn v-if="viamePathValid" :loading="loading" data-testid="desktop-addons-refresh-btn" @click="refresh()">
           <v-icon left>
             mdi-refresh
           </v-icon>Refresh
         </v-btn>
       </div>
       <p>Install additional model packs for either added functionality or problem-specific use cases.</p>
-      <v-alert v-if="!viamePathValid" type="warning">
+      <v-alert v-if="!viamePathValid" type="warning" data-testid="desktop-addons-invalid-path-alert">
         Configure a valid VIAME installation in
         <router-link :to="{ name: 'settings' }">
           Settings
@@ -155,14 +155,15 @@ onBeforeUnmount(() => {
           item-key="name"
           :items-per-page="-1"
           no-data-text="No add-ons available in this VIAME installation's catalog."
+          data-testid="desktop-addons-table"
         >
           <template #[`item.status`]="{ item }">
             <v-chip small :color="item.status === 'installed' ? 'success' : undefined">
               {{ item.status }}
             </v-chip>
           </template>
-          <template #[`item.actions`]="{ item }">
-            <div class="addon-actions">
+          <template #[`item.actions`]="{ item, index }">
+            <div class="addon-actions" :data-testid="'desktop-addons-row-' + index">
               <div>
                 <v-btn small block :disabled="!canInstall" @click="install(item)">
                   Download and Install
@@ -177,7 +178,7 @@ onBeforeUnmount(() => {
           </template>
         </v-data-table>
         <v-dialog v-model="showProgress" :persistent="busy" max-width="640" scrollable>
-          <v-card>
+          <v-card data-testid="dialog-desktop-addon-progress">
             <v-card-title class="text-break">
               {{ catalog && catalog.job ? catalog.job.name : selectedName }} — {{ starting ? 'Starting installation' : (catalog && catalog.job && catalog.job.running ? 'Installing' : 'Installation result') }}
             </v-card-title>
