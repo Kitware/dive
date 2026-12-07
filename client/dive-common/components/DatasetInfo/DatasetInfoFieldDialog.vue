@@ -7,7 +7,7 @@ export default defineComponent({
   name: 'DatasetInfoFieldDialog',
 
   props: {
-    value: {
+    modelValue: {
       type: Boolean,
       default: false,
     },
@@ -29,15 +29,15 @@ export default defineComponent({
     // The dialog owns a draft so edits can be cancelled without touching the
     // parent. Reset it from the source value each time the dialog opens.
     const draft = ref(props.fieldValue);
-    watch(() => props.value, (isOpen) => {
+    watch(() => props.modelValue, (isOpen) => {
       if (isOpen) {
         draft.value = props.fieldValue;
       }
     });
 
     const isOpen = computed({
-      get: () => props.value,
-      set: (open: boolean) => emit('input', open),
+      get: () => props.modelValue,
+      set: (open: boolean) => emit('update:modelValue', open),
     });
 
     const save = () => {

@@ -180,7 +180,6 @@
       "@typescript-eslint/semi": [
         "error"
       ],
-      "vue/no-deprecated-v-bind-sync": "off",
       "vuetify/no-deprecated-slots": "off",
       "vuetify/no-deprecated-props": "warn",
       "vuetify/no-deprecated-components": "warn",

@@ -12,7 +12,7 @@ export default defineComponent({
   components: { TooltipBtn },
 
   props: {
-    value: {
+    modelValue: {
       type: Object as PropType<AttributeNumberFilter>,
       required: true,
     },
@@ -24,12 +24,12 @@ export default defineComponent({
 
   setup(props, { emit }) {
     const updateField = (key: string, val: number | string) => {
-      emit('input', { ...props.value, [key]: val });
+      emit('update:modelValue', { ...props.modelValue, [key]: val });
     };
     const typeChange = () => {
-      if (props.value) {
-        if (props.value.type === 'top') {
-          emit('input', { ...props.value, value: 10, range: [1, 50] });
+      if (props.modelValue) {
+        if (props.modelValue.type === 'top') {
+          emit('update:modelValue', { ...props.modelValue, value: 10, range: [1, 50] });
         }
       }
     };
@@ -56,7 +56,7 @@ export default defineComponent({
         </ul>
 
         <v-select
-          v-model="value.type"
+          v-model="modelValue.type"
           :items="['range', 'top']"
           label="Type"
           variant="outlined"
@@ -65,7 +65,7 @@ export default defineComponent({
       </v-row>
       <v-row>
         <v-combobox
-          v-model="value.appliedTo"
+          v-model="modelValue.appliedTo"
           :items="filterNames"
           chips
           labels="Apply To"
@@ -77,46 +77,46 @@ export default defineComponent({
           class="mb-2"
         />
       </v-row>
-      <div v-if="value.type === 'range'">
+      <div v-if="modelValue.type === 'range'">
         <v-row class="pb-3">
           <v-select
-            v-model="value.comp"
+            v-model="modelValue.comp"
             :items="['>', '<', '>=', '<=']"
             label="Comparison"
-            :hint="`Show values that are ${value.comp} the filter value`"
+            :hint="`Show values that are ${modelValue.comp} the filter value`"
             persistent-hint
             variant="outlined"
           />
         </v-row>
         <v-row class="pt-2">
           <v-text-field
-            v-model.number="value.range[0]"
+            v-model.number="modelValue.range[0]"
             hide-details
             density="compact"
             variant="outlined"
-            :step="value.range[0] > 1 ? 1 : 0.01"
+            :step="modelValue.range[0] > 1 ? 1 : 0.01"
             type="number"
             label="Lower"
-            :max="value.range[1]"
+            :max="modelValue.range[1]"
             hint="Lower limit for slider"
             persistent-hint
           />
           <v-text-field
-            v-model.number="value.range[1]"
+            v-model.number="modelValue.range[1]"
             density="compact"
             variant="outlined"
-            :step="value.range[1] > 1 ? 1 : 0.01"
+            :step="modelValue.range[1] > 1 ? 1 : 0.01"
             type="number"
             label="Upper"
-            :min="value.range[0]"
+            :min="modelValue.range[0]"
             hint="Upper limit for slider"
             persistent-hint
           />
         </v-row>
       </div>
-      <div v-else-if="value.type === 'top'">
+      <div v-else-if="modelValue.type === 'top'">
         <v-text-field
-          v-model.number="value.value"
+          v-model.number="modelValue.value"
           variant="outlined"
           density="compact"
           :step="1"

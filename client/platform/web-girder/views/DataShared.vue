@@ -107,12 +107,12 @@ export default defineComponent({
 <template>
   <v-data-table
     v-model="selected"
+    v-model:page="page"
+    v-model:items-per-page="clientSettings.rowsPerPage"
+    v-model:sort-by="sortBy"
+    v-model:sort-desc="sortDesc"
     :selectable="!locationIsViameFolder"
     :headers="headers"
-    :page.sync="page"
-    :items-per-page.sync="clientSettings.rowsPerPage"
-    :sort-by.sync="sortBy"
-    :sort-desc.sync="sortDesc"
     :server-items-length="total"
     :items="dataList"
     :footer-props="{ itemsPerPageOptions }"

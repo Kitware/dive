@@ -822,12 +822,12 @@ export default defineComponent({
               Open images or video to get started
             </h2>
             <v-data-table
-              density="compact"
               v-bind="{ headers: headers, items: filteredRecents }"
+              v-model:items-per-page="clientSettings.rowsPerPage"
+              density="compact"
               sort-by="accessedAt"
               item-key="id"
               :footer-props="{ itemsPerPageOptions }"
-              :items-per-page.sync="clientSettings.rowsPerPage"
               no-data-text="No data loaded"
               data-testid="desktop-recent-table"
               @current-items="visibleRecents = $event"

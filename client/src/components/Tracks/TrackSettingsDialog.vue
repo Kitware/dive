@@ -4,7 +4,7 @@ import { defineComponent } from 'vue';
 export default defineComponent({
   name: 'TrackSettingsDialog',
   props: {
-    value: { type: Boolean, required: true },
+    modelValue: { type: Boolean, required: true },
   },
   emits: ['input'],
 });
@@ -23,11 +23,11 @@ export default defineComponent({
           size="small"
           class="mr-2"
           v-on="on"
-          @click="$emit('input', true)"
+          @click="$emit('update:modelValue', true)"
         >
           <v-icon
             size="small"
-            :color="value ? 'accent' : 'default'"
+            :color="modelValue ? 'accent' : 'default'"
           >
             mdi-cog
           </v-icon>
@@ -36,10 +36,10 @@ export default defineComponent({
       <span>Track settings</span>
     </v-tooltip>
     <v-dialog
-      :model-value="value"
+      :model-value="modelValue"
       max-width="680"
       scrollable
-      @update:model-value="$emit('input', $event)"
+      @update:model-value="$emit('update:modelValue', $event)"
     >
       <v-card data-testid="tracklist-settings-dialog">
         <v-card-title data-testid="tracklist-settings-title" class="text-title-large">
@@ -47,7 +47,7 @@ export default defineComponent({
           <v-spacer />
           <v-btn
             icon
-            @click="$emit('input', false)"
+            @click="$emit('update:modelValue', false)"
           >
             <v-icon>mdi-close</v-icon>
           </v-btn>
@@ -58,14 +58,14 @@ export default defineComponent({
           class="pt-4"
           style="max-height: 75vh;"
         >
-          <slot v-if="value" />
+          <slot v-if="modelValue" />
         </v-card-text>
         <v-divider />
         <v-card-actions data-testid="tracklist-settings-actions">
           <v-spacer />
           <v-btn
             variant="text"
-            @click="$emit('input', false)"
+            @click="$emit('update:modelValue', false)"
           >
             Close
           </v-btn>

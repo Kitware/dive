@@ -9,7 +9,7 @@ import type { ScoringSource, ScoringSourceOptions } from 'dive-common/scoring/ty
 export default defineComponent({
   name: 'ScoringSourceDialog',
   props: {
-    value: {
+    modelValue: {
       type: Boolean,
       default: false,
     },
@@ -52,7 +52,7 @@ export default defineComponent({
       loadingOptions.value = false;
     }
 
-    watch(() => props.value, (open) => {
+    watch(() => props.modelValue, (open) => {
       if (open) {
         syncFromSource();
         scoring.refreshDatasets();
@@ -118,7 +118,7 @@ export default defineComponent({
       if (kind.value === 'revision' && revision.value !== null) next.revision = revision.value;
       if (kind.value === 'file') next.file = file.value;
       emit('update:source', next);
-      emit('input', false);
+      emit('update:modelValue', false);
     }
 
     return {
@@ -145,9 +145,9 @@ export default defineComponent({
 
 <template>
   <v-dialog
-    :model-value="value"
+    :model-value="modelValue"
     max-width="560"
-    @update:model-value="$emit('input', $event)"
+    @update:model-value="$emit('update:modelValue', $event)"
   >
     <v-card data-testid="dialog-scoring-source" border>
       <v-card-title class="text-title-large">
@@ -238,7 +238,7 @@ export default defineComponent({
         <v-spacer />
         <v-btn
           variant="text"
-          @click="$emit('input', false)"
+          @click="$emit('update:modelValue', false)"
         >
           Cancel
         </v-btn>

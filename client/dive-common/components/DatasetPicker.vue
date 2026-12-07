@@ -216,10 +216,10 @@ export default defineComponent({
       </v-btn>
     </div>
     <v-data-table
+      v-model:items-per-page="clientSettings.rowsPerPage"
       density="compact"
       :headers="tableHeaders"
       :items="listed"
-      :items-per-page.sync="clientSettings.rowsPerPage"
       :footer-props="{ itemsPerPageOptions }"
       :hide-default-footer="compact && listed.length <= clientSettings.rowsPerPage"
       :no-data-text="items.length ? 'Nothing matches the filters.' : noDataText"

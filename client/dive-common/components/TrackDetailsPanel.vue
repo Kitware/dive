@@ -383,17 +383,17 @@ export default defineComponent({
           <v-spacer />
           <TypePicker
             data-testid="trackdetails-group-type"
-            :value="editingGroup.getType()[0]"
+            :model-value="editingGroup.getType()[0]"
             :all-types="allGroupTypesRef"
             :read-only-mode="readOnlyMode"
             data-list-source="allGroupTypesOptions"
-            @input="editingGroup.setType($event)"
+            @update:model-value="editingGroup.setType($event)"
           />
         </div>
         <RangeEditor
+          v-model:begin="editingGroup.begin"
+          v-model:end="editingGroup.end"
           :frame="frameRef"
-          :begin.sync="editingGroup.begin"
-          :end.sync="editingGroup.end"
           disabled
           class="my-2 input-box px-0"
         />
@@ -622,13 +622,13 @@ export default defineComponent({
             Type:
           </v-label>
           <TypePicker
-            :value="multiTrackType"
+            :model-value="multiTrackType"
             :all-types="allTypesRef"
             :read-only-mode="readOnlyMode"
             :lock-types="clientSettings.typeSettings.lockTypes"
             selected
             update-on-input
-            @input="updateMultiTrackType"
+            @update:model-value="updateMultiTrackType"
           />
         </div>
         <v-btn
