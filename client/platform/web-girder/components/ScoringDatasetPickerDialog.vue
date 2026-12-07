@@ -175,14 +175,14 @@ export default defineComponent({
         </v-card>
         <div
           v-if="selected"
-          class="text-body-2 mt-3"
+          class="text-body-medium mt-3"
         >
           Selected:
           <strong>{{ selected.name || selected._id }}</strong>
         </div>
         <div
           v-if="invalidSelection"
-          class="text-caption warning--text mt-1"
+          class="text-body-small text-warning mt-1"
         >
           {{ invalidSelection }}
         </div>

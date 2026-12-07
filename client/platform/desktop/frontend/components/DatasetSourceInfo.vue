@@ -103,7 +103,7 @@ export default defineComponent({
           Dataset Locations
           <span
             v-if="info"
-            class="text-subtitle-2 grey--text pl-2"
+            class="text-title-small text-grey pl-2"
           >
             {{ info.datasetName }}
           </span>

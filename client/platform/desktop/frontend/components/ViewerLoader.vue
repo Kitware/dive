@@ -2741,7 +2741,7 @@ export default defineComponent({
       max-width="420"
     >
       <v-card>
-        <v-card-title class="text-h6">
+        <v-card-title class="text-title-large">
           Text Query
         </v-card-title>
         <v-card-text>

@@ -149,7 +149,7 @@ export default defineComponent({
           Shared Job Runner
         </v-card-title>
         <v-card-text>
-          <p class="white--text">
+          <p class="text-white">
             The job runner is shared between all users of this system and has
             limited GPU capacity. Jobs in queue will be processed in the order in
             which they are received.
@@ -164,7 +164,7 @@ export default defineComponent({
           Private Job runner
         </v-card-title>
         <v-card-text>
-          <p class="white--text">
+          <p class="text-white">
             You can run your own personal, dedicated job runner anywhere you have
             compute resources. This could be a lab workstation or a cloud environment like
             Google Cloud. You'll need a local installation of VIAME.
@@ -210,7 +210,7 @@ export default defineComponent({
           Docker Quickstart
         </v-card-title>
         <v-card-text>
-          <p class="white--text">
+          <p class="text-white">
             Run the worker container under nvidia-docker.
           </p>
           <pre class="code-container">docker run --rm --name dive_worker \

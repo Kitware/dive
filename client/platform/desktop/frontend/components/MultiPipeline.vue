@@ -233,7 +233,7 @@ onBeforeMount(async () => {
 <template>
   <div>
     <div class="mb-4">
-      <v-card-title class="text-h4 px-0">
+      <v-card-title class="text-headline-large px-0">
         Run a pipeline on multiple datasets
       </v-card-title>
       <v-card-text class="px-0">
@@ -241,7 +241,7 @@ onBeforeMount(async () => {
       </v-card-text>
     </div>
     <div class="mb-4">
-      <v-card-title class="text-h4 px-0">
+      <v-card-title class="text-headline-large px-0">
         Choose a VIAME pipeline
       </v-card-title>
       <v-card-text class="px-0">
@@ -307,7 +307,7 @@ onBeforeMount(async () => {
       </v-card-text>
     </div>
     <div class="mb-4">
-      <v-card-title class="text-h4 px-0">
+      <v-card-title class="text-headline-large px-0">
         Available datasets
       </v-card-title>
       <v-card-text class="px-0">
@@ -325,7 +325,7 @@ onBeforeMount(async () => {
       />
     </div>
     <div class="mb-4 selected-datasets">
-      <v-card-title class="text-h4 px-0">
+      <v-card-title class="text-headline-large px-0">
         Selected datasets
       </v-card-title>
       <v-data-table

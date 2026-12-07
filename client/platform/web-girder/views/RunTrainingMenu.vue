@@ -336,7 +336,7 @@ export default defineComponent({
             />
             <div
               v-if="splitSummary.labeled"
-              class="text-caption grey--text mt-2"
+              class="text-body-small text-grey mt-2"
             >
               Split: {{ splitSummary.text }}. Unlabeled datasets train; validation datasets
               are held out to monitor training; test datasets are scored once training finishes.

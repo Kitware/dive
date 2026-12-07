@@ -113,7 +113,7 @@ export default defineComponent({
 
 <template>
   <v-card outlined class="import-card" style="overflow-x: hidden;">
-    <v-card-title class="text-h5">
+    <v-card-title class="text-headline-small">
       Bulk Import (Selecting {{ selectedImports.length }} of {{ imports.length }})
     </v-card-title>
 

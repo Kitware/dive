@@ -127,20 +127,20 @@ export default {
           @click="$emit('crumbclick', item)"
         >
           <template v-if="['folder', 'user', 'collection'].indexOf(item.type) !== -1">
-            <span class="accent--text">{{ item.name }}</span>
+            <span class="text-accent">{{ item.name }}</span>
           </template>
           <template v-else-if="item.type === 'users'">
-            <v-icon class="mdi-18px accent--text">
+            <v-icon class="mdi-18px text-accent">
               $vuetify.icons.user
             </v-icon>
           </template>
           <template v-else-if="item.type === 'collections'">
-            <v-icon class="mdi-18px accent--text">
+            <v-icon class="mdi-18px text-accent">
               $vuetify.icons.collection
             </v-icon>
           </template>
           <template v-else-if="item.type === 'root'">
-            <v-icon class="mdi-18px accent--text">
+            <v-icon class="mdi-18px text-accent">
               $vuetify.icons.globe
             </v-icon>
           </template>
