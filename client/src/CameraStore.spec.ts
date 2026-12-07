@@ -616,3 +616,43 @@ describe('addLinkedTrack', () => {
     expect(store.addLinkedTrack(9, 'missing', 0)).toBeUndefined();
   });
 });
+
+describe('enableSorting', () => {
+  function storeWithImportedData() {
+    const store = new CameraStore({ markChangesPending: vi.fn() });
+    store.removeCamera('singleCam');
+    store.addCamera('left');
+    store.addCamera('right');
+    store.camMap.value.forEach(({ trackStore, groupStore }) => {
+      trackStore.insert(new Track(TRACK_ID, {
+        begin: 0,
+        end: 0,
+        confidencePairs: confidencePairs([['fish', 0.9]]),
+        features: features(),
+      }), { imported: true });
+      groupStore.insert(new Group(3, {
+        confidencePairs: confidencePairs([['school', 1]]),
+        members: { [TRACK_ID]: { ranges: [[0, 0]] } },
+      }), { imported: true });
+    });
+    return store;
+  }
+
+  it('lists nothing while loading, before sorting is enabled', () => {
+    const store = storeWithImportedData();
+    expect(store.sortedTracks.value).toEqual([]);
+    expect(store.sortedGroups.value).toEqual([]);
+  });
+
+  it('lists imported tracks and groups on every camera once enabled', () => {
+    const store = storeWithImportedData();
+    store.enableSorting();
+    store.camMap.value.forEach(({ trackStore, groupStore }) => {
+      expect(trackStore.sorted.value.map((t) => t.id)).toEqual([TRACK_ID]);
+      expect(groupStore.sorted.value.map((g) => g.id)).toEqual([3]);
+    });
+    // What the Group Manager lists: every camera's groups.
+    expect(store.sortedGroups.value.map((g) => g.id)).toEqual([3, 3]);
+    expect(store.sortedGroups.value[0].getType()).toBe('school');
+  });
+});

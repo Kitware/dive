@@ -280,6 +280,18 @@ export default class CameraStore {
     }
   }
 
+  /**
+   * Turn on sorting for every camera's track and group store. Stores start with
+   * sorting off so a bulk load doesn't re-sort on every insert; until it's on, a
+   * store's `sorted` list (and so the track list or Group Manager) is empty.
+   */
+  enableSorting() {
+    this.camMap.value.forEach(({ trackStore, groupStore }) => {
+      trackStore.setEnableSorting();
+      groupStore.setEnableSorting();
+    });
+  }
+
   setCameraOrder(cameraNames: readonly string[]) {
     cameraNames.forEach((cameraName) => this.addCamera(cameraName));
     const reordered = new Map<string, { trackStore: TrackStore; groupStore: GroupStore }>();
