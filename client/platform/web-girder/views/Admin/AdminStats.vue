@@ -455,15 +455,15 @@ export default defineComponent({
             Annotation inventory
             <v-spacer />
             <v-tooltip location="bottom">
-              <template #activator="{ on, attrs }">
+              <template #activator="{ props }">
                 <v-btn
                   icon
                   size="small"
                   color="primary"
                   aria-label="How annotation stats are calculated"
-                  v-bind="attrs"
+
+                  v-bind="props"
                   @click="showAnnotationStatsInfo = true"
-                  v-on="on"
                 >
                   <v-icon>mdi-information-outline</v-icon>
                 </v-btn>

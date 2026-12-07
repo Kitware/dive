@@ -1003,13 +1003,13 @@ export default defineComponent({
           location="bottom"
           open-delay="600"
         >
-          <template #activator="{ on }">
+          <template #activator="{ props }">
             <v-btn
               icon
               size="small"
               class="cell-action"
               :disabled="!editable || !type"
-              v-on="on"
+              v-bind="props"
               @click.stop="$emit('accept')"
             >
               <v-icon
@@ -1026,13 +1026,13 @@ export default defineComponent({
           location="bottom"
           open-delay="600"
         >
-          <template #activator="{ on }">
+          <template #activator="{ props }">
             <v-btn
               icon
               size="small"
               class="cell-action"
               :disabled="!editable"
-              v-on="on"
+              v-bind="props"
               @click.stop="$emit('delete')"
             >
               <v-icon color="red-lighten-1">
@@ -1047,13 +1047,13 @@ export default defineComponent({
           location="bottom"
           open-delay="600"
         >
-          <template #activator="{ on }">
+          <template #activator="{ props }">
             <v-btn
               icon
               size="small"
               class="cell-action"
               :disabled="!editable"
-              v-on="on"
+              v-bind="props"
               @click.stop="addBox"
             >
               <v-icon color="grey-lighten-1">
@@ -1068,13 +1068,13 @@ export default defineComponent({
           location="bottom"
           open-delay="600"
         >
-          <template #activator="{ on }">
+          <template #activator="{ props }">
             <v-btn
               icon
               size="small"
               class="cell-action"
               :disabled="!editable"
-              v-on="on"
+              v-bind="props"
               @click.stop="beginEdit($event)"
             >
               <v-icon color="grey-lighten-1">
@@ -1089,12 +1089,12 @@ export default defineComponent({
           location="bottom"
           open-delay="600"
         >
-          <template #activator="{ on }">
+          <template #activator="{ props }">
             <v-btn
               icon
               size="small"
               class="cell-action"
-              v-on="on"
+              v-bind="props"
               @click.stop="$emit('open', currentFrame ? currentFrame.frame : undefined)"
             >
               <v-icon color="grey-lighten-1">

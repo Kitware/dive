@@ -225,13 +225,13 @@ export default defineComponent({
         class="threshold-field ml-2"
       />
       <v-tooltip location="bottom">
-        <template #activator="{ on }">
+        <template #activator="{ props }">
           <v-btn
             size="x-small"
             variant="outlined"
             class="ml-2"
             :color="applied ? 'success' : 'primary'"
-            v-on="on"
+            v-bind="props"
             @click="applyThreshold"
           >
             {{ applied ? 'Applied' : 'Use as confidence filter' }}

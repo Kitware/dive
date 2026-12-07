@@ -180,7 +180,6 @@
       "@typescript-eslint/semi": [
         "error"
       ],
-      "vuetify/no-deprecated-slots": "off",
       "vuetify/no-deprecated-props": "warn",
       "vuetify/no-deprecated-components": "warn",
       "vuetify/no-deprecated-events": "warn"

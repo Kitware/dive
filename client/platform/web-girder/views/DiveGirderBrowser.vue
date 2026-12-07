@@ -229,12 +229,12 @@ export default defineComponent({
           v-model="uploaderDialog"
           max-width="800px"
         >
-          <template #activator="{ on }">
+          <template #activator="{ props }">
             <v-btn
               class="ma-0"
               text="text"
               small="small"
-              v-on="on"
+              v-bind="props"
             >
               <v-icon
                 class="mdi-24px mr-1"
@@ -260,12 +260,12 @@ export default defineComponent({
           v-model="newFolderDialog"
           max-width="800px"
         >
-          <template #activator="{ on }">
+          <template #activator="{ props }">
             <v-btn
               class="ma-0"
               text="text"
               small="small"
-              v-on="on"
+              v-bind="props"
             >
               <v-icon
                 class="mdi-24px mr-1"

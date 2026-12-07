@@ -68,14 +68,14 @@ export default defineComponent({
       v-if="isPolygonMode"
       location="bottom"
     >
-      <template #activator="{ on, attrs }">
+      <template #activator="{ props }">
         <v-btn
-          v-bind="attrs"
+
           color="primary"
           variant="flat"
           size="small"
           class="mr-1"
-          v-on="on"
+          v-bind="props"
           @click="addPolygon"
         >
           <v-icon size="small">
@@ -97,14 +97,14 @@ export default defineComponent({
       v-if="isPolygonMode"
       location="bottom"
     >
-      <template #activator="{ on, attrs }">
+      <template #activator="{ props }">
         <v-btn
-          v-bind="attrs"
+
           color="primary"
           variant="flat"
           size="small"
           class="mr-1"
-          v-on="on"
+          v-bind="props"
           @click="addHole"
         >
           <v-icon size="small">
@@ -126,13 +126,13 @@ export default defineComponent({
       v-if="!disabled"
       location="bottom"
     >
-      <template #activator="{ on, attrs }">
+      <template #activator="{ props }">
         <v-btn
-          v-bind="attrs"
+
           color="error"
           variant="flat"
           size="small"
-          v-on="on"
+          v-bind="props"
           @click="deleteSelected"
         >
           <span class="mr-1 text-body-medium font-weight-bold">DEL</span>

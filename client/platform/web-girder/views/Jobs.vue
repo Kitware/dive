@@ -83,15 +83,15 @@ export default defineComponent({
           v-if="item.dataset_id"
           location="bottom"
         >
-          <template #activator="{ on, attrs }">
+          <template #activator="{ props }">
             <v-btn
-              v-bind="attrs"
+
               size="x-small"
               variant="flat"
               :to="{ name: 'viewer', params: { id: item.dataset_id } }"
               color="info"
               class="mr-2"
-              v-on="on"
+              v-bind="props"
             >
               <v-icon size="small">
                 mdi-eye
@@ -105,15 +105,15 @@ export default defineComponent({
           v-if="item.type == 'export' && item.statusText == 'Success'"
           location="bottom"
         >
-          <template #activator="{ on, attrs }">
+          <template #activator="{ props }">
             <v-btn
-              v-bind="attrs"
+
               size="x-small"
               variant="flat"
               :href="`/#/folder/${JSON.parse(item.kwargs).params.input_folder}`"
               color="info"
               class="mr-2"
-              v-on="on"
+              v-bind="props"
             >
               <v-icon size="small">
                 mdi-folder
@@ -124,15 +124,15 @@ export default defineComponent({
         </v-tooltip>
 
         <v-tooltip location="bottom">
-          <template #activator="{ on, attrs }">
+          <template #activator="{ props }">
             <v-btn
-              v-bind="attrs"
+
               size="x-small"
               variant="flat"
               :href="`/girder/#job/${item._id}`"
               color="info"
               class="mr-2"
-              v-on="on"
+              v-bind="props"
             >
               <v-icon size="small">
                 mdi-text-box-outline

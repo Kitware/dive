@@ -2696,12 +2696,12 @@ export default defineComponent({
           v-if="currentSet || sets.length > 0 || comparisonSets.length"
           location="bottom"
         >
-          <template #activator="{ on }">
+          <template #activator="{ props }">
             <v-chip
               variant="outlined"
               :color="annotationSetColor(currentSet || 'default')"
               size="small"
-              v-on="on"
+              v-bind="props"
               @click="context.toggle('AnnotationSets')"
             > {{ currentSet || 'default' }}</v-chip>
 
@@ -2718,13 +2718,13 @@ export default defineComponent({
           v-if="displayComparisons && displayComparisons.length"
           location="bottom"
         >
-          <template #activator="{ on: onIcon }">
+          <template #activator="{ props }">
             <v-chip
               class="pl-2"
               size="small"
               variant="outlined"
               :color="annotationSetColor(displayComparisons[0] || 'default')"
-              v-on="onIcon"
+              v-bind="props"
             > {{ displayComparisons[0] }}</v-chip>
           </template>
           Click on the {{ currentSet || 'default' }} chip to open the Comparison Menu
@@ -2733,13 +2733,13 @@ export default defineComponent({
           v-if="annotationSourceLabel"
           location="bottom"
         >
-          <template #activator="{ on }">
+          <template #activator="{ props }">
             <v-chip
               class="ml-2 annotation-source-chip"
               size="small"
               variant="outlined"
               color="info"
-              v-on="on"
+              v-bind="props"
             >
               <v-icon
                 size="small"
@@ -2771,13 +2771,13 @@ export default defineComponent({
           location="bottom"
           max-width="360"
         >
-          <template #activator="{ on }">
+          <template #activator="{ props }">
             <v-chip
               class="ml-2 native-playback-chip"
               size="small"
               variant="outlined"
               color="success"
-              v-on="on"
+              v-bind="props"
             >
               <v-icon
                 size="small"
@@ -2806,12 +2806,12 @@ export default defineComponent({
           <v-tooltip
             location="bottom"
           >
-            <template #activator="{ on }">
+            <template #activator="{ props }">
               <v-chip
                 class="bg-warning pr-1"
                 style="white-space:nowrap;display:inline"
                 size="small"
-                v-on="on"
+                v-bind="props"
               >
                 Read Only Mode
                 <v-icon
@@ -2836,10 +2836,10 @@ export default defineComponent({
           v-if="!registrationActive"
           location="bottom"
         >
-          <template #activator="{ on }">
+          <template #activator="{ props }">
             <v-icon
               data-testid="annotator-sidebar-mode-btn"
-              v-on="on"
+              v-bind="props"
               @click="cycleSidebarMode"
             >
               {{ sidebarModeIcon }}
@@ -2925,10 +2925,10 @@ export default defineComponent({
           location="bottom"
           :z-index="20"
         >
-          <template #activator="{ on }">
+          <template #activator="{ props }">
             <v-icon
               data-testid="annotator-context-toggle-btn"
-              v-on="on"
+              v-bind="props"
               @click="context.toggle(undefined)"
             >
               {{ context.state.active ? 'mdi-chevron-right-box' : 'mdi-chevron-left-box' }}
@@ -2941,8 +2941,8 @@ export default defineComponent({
       <slot name="title-right" />
       <user-guide-button annotating />
       <v-tooltip location="bottom">
-        <template #activator="{ on }">
-          <span v-on="on">
+        <template #activator="{ props }">
+          <span v-bind="props">
             <v-btn
               icon
               aria-label="Undo last annotation change"
@@ -2956,8 +2956,8 @@ export default defineComponent({
         <span>Undo last annotation change (Ctrl+Z / ⌘Z)</span>
       </v-tooltip>
       <v-tooltip location="bottom">
-        <template #activator="{ on }">
-          <div v-on="on">
+        <template #activator="{ props }">
+          <div v-bind="props">
             <v-btn
               icon
               @click="showUserSettingsDialog = true"
@@ -2972,7 +2972,7 @@ export default defineComponent({
       <v-tooltip
         location="bottom"
       >
-        <template #activator="{ on }">
+        <template #activator="{ props }">
           <v-badge
             overlap
             location="bottom"
@@ -2986,7 +2986,7 @@ export default defineComponent({
             <v-btn
               icon
               :disabled="readonlyState || pendingSaveCount === 0 || saveInProgress"
-              v-on="on"
+              v-bind="props"
               @click="save(currentSet)"
             >
               <v-icon :class="{ 'mdi-spin': saveInProgress }">

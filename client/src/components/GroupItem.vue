@@ -92,10 +92,10 @@ export default defineComponent({
         max-width="200"
         :disabled="group.id.toString().length < 8"
       >
-        <template #activator="{ on }">
+        <template #activator="{ props }">
           <div
             class="trackNumber pl-0 pr-2"
-            v-on="on"
+            v-bind="props"
             @click.self="handler.groupEdit(group.id)"
           >
             {{ group.id }}

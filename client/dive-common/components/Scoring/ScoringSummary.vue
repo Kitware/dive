@@ -64,10 +64,10 @@ export default defineComponent({
         location="bottom"
         open-delay="300"
       >
-        <template #activator="{ on }">
+        <template #activator="{ props }">
           <div
             class="headline-card"
-            v-on="on"
+            v-bind="props"
           >
             <div class="headline-value">
               {{ item.value }}
@@ -114,8 +114,8 @@ export default defineComponent({
                   location="bottom"
                   open-delay="400"
                 >
-                  <template #activator="{ on }">
-                    <span v-on="on">{{ row.label }}</span>
+                  <template #activator="{ props }">
+                    <span v-bind="props">{{ row.label }}</span>
                   </template>
                   <span>{{ row.description }}</span>
                 </v-tooltip>

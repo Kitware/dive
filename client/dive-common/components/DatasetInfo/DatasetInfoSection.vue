@@ -49,14 +49,14 @@ export default defineComponent({
         location="bottom"
         max-width="320"
       >
-        <template #activator="{ on, attrs }">
+        <template #activator="{ props }">
           <v-icon
             size="small"
             color="grey-lighten-1"
             class="info-source-icon mr-2"
             :aria-label="sourceLabel"
-            v-bind="attrs"
-            v-on="on"
+
+            v-bind="props"
           >
             mdi-information-outline
           </v-icon>

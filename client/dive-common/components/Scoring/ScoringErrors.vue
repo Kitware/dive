@@ -239,11 +239,11 @@ export default defineComponent({
         </template>
         <template #[`item.open`]="{ item }">
           <v-tooltip location="bottom">
-            <template #activator="{ on }">
+            <template #activator="{ props }">
               <v-btn
                 icon
                 size="x-small"
-                v-on="on"
+                v-bind="props"
                 @click="openSource(item)"
               >
                 <v-icon size="small">

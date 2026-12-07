@@ -142,11 +142,11 @@ export default defineComponent({
         location="right"
         max-width="200"
       >
-        <template #activator="{ on }">
+        <template #activator="{ props }">
           <v-btn
             size="small"
             icon
-            v-on="on"
+            v-bind="props"
           >
             <v-icon size="small">
               mdi-information

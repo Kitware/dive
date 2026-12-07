@@ -105,10 +105,10 @@ export default defineComponent({
             location="bottom"
             open-delay="500"
           >
-            <template #activator="{ on, attrs }">
+            <template #activator="{ props }">
               <span
-                v-bind="attrs"
-                v-on="on"
+
+                v-bind="props"
                 v-text="`${revision.revision}: ${revision.description}`"
               />
             </template>

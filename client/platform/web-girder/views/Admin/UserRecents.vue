@@ -67,15 +67,15 @@ export default defineComponent({
             <v-tooltip
               location="bottom"
             >
-              <template #activator="{ on, attrs }">
+              <template #activator="{ props }">
                 <v-btn
-                  v-bind="attrs"
+
                   size="small"
                   variant="flat"
                   :to="`/user/${item.dir }`"
                   color="info"
                   class="ma-1"
-                  v-on="on"
+                  v-bind="props"
                 >
                   <v-icon size="small">
                     mdi-account

@@ -17,13 +17,13 @@ export default defineComponent({
     location="bottom"
     :open-delay="200"
   >
-    <template #activator="{ on: tooltipOn, attrs: tooltipAttrs }">
+    <template #activator="{ props }">
       <v-btn
         icon
         size="x-small"
         class="expand-toggle ml-1"
-        v-bind="tooltipAttrs"
-        v-on="tooltipOn"
+
+        v-bind="props"
         @click.stop="$emit('click', $event)"
       >
         <v-icon size="small">

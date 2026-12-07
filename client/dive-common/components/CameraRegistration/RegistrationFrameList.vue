@@ -109,10 +109,10 @@ export default defineComponent({
         location="bottom"
         open-delay="200"
       >
-        <template #activator="{ on }">
+        <template #activator="{ props }">
           <span
             class="frame-label text-warning"
-            v-on="on"
+            v-bind="props"
           >
             <v-icon
               size="x-small"
@@ -133,10 +133,10 @@ export default defineComponent({
           location="bottom"
           open-delay="200"
         >
-          <template #activator="{ on }">
+          <template #activator="{ props }">
             <span
               class="text-grey mx-1"
-              v-on="on"
+              v-bind="props"
             >
               skipped: {{ row.skipped }}
             </span>

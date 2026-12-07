@@ -80,11 +80,11 @@ export default defineComponent({
     close-delay="300"
     max-width="280"
   >
-    <template #activator="{ on, attrs }">
+    <template #activator="{ props }">
       <!-- span wrapper: a disabled v-btn swallows the menu's hover events -->
       <span
-        v-bind="attrs"
-        v-on="on"
+
+        v-bind="props"
       >
         <v-btn
           icon

@@ -21,8 +21,8 @@ export default {
       open-delay="200"
       location="bottom"
     >
-      <template #activator="{ on }">
-        <span v-on="on">
+      <template #activator="{ props }">
+        <span v-bind="props">
           <slot>{{ name }}</slot>
         </span>
       </template>

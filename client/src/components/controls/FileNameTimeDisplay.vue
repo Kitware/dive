@@ -65,11 +65,11 @@ export default defineComponent({
         open-delay="300"
         :z-index="999"
       >
-        <template #activator="{ on, attrs }">
+        <template #activator="{ props }">
           <span
             class="filename-text"
-            v-bind="attrs"
-            v-on="on"
+
+            v-bind="props"
           >{{ display }}</span>
         </template>
         <span>{{ display }}</span>

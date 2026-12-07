@@ -157,10 +157,10 @@ export default defineComponent({
         max-width="200"
         :disabled="track.trackId.toString().length < 8"
       >
-        <template #activator="{ on }">
+        <template #activator="{ props }">
           <div
             class="trackNumber pl-0 pr-2"
-            v-on="on"
+            v-bind="props"
             @click.self="handleClicked"
           >
             {{ track.trackId }}
@@ -183,14 +183,14 @@ export default defineComponent({
         max-width="360"
         content-class="sidebar-notes-tooltip"
       >
-        <template #activator="{ on, attrs }">
+        <template #activator="{ props }">
           <v-btn
-            v-bind="attrs"
+
             size="small"
             icon
             class="ma-0"
             :color="hasNotes ? 'white' : 'grey darken-1'"
-            v-on="on"
+            v-bind="props"
             @click="openNotesDialog"
           >
             <v-icon>

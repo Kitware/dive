@@ -16,13 +16,13 @@ export default defineComponent({
       open-delay="100"
       location="bottom"
     >
-      <template #activator="{ on }">
+      <template #activator="{ props }">
         <v-btn
           data-testid="tracklist-settings-btn"
           icon
           size="small"
           class="mr-2"
-          v-on="on"
+          v-bind="props"
           @click="$emit('update:modelValue', true)"
         >
           <v-icon
