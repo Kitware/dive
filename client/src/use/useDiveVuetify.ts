@@ -1,53 +1,35 @@
 /**
- * The only place DIVE reads `$vuetify` breakpoint, theme and application state.
+ * The only place DIVE reads Vuetify's display, theme and layout state.
  *
- * Today these are backed by Vuetify 2's `$vuetify.breakpoint`, `$vuetify.theme`
- * and `$vuetify.application`. For Vuetify 3, rewrite this file to use
- * `useDisplay()`, `useTheme()` and `useLayout()` and keep the returned shapes.
- *
- * `$vuetify` is read lazily inside each computed, so calling these composables
- * behaves like reading `$vuetify` in a template: nothing is touched until a
- * value is used.
+ * Backed by Vuetify 4's `useDisplay()`, `useTheme()` and `useLayout()`. The
+ * returned shapes are the ones the Vuetify 2 version had (P0-10), so callers
+ * didn't change.
  */
-import { computed, getCurrentInstance } from 'vue';
-import type { Framework } from 'vuetify';
+import { computed } from 'vue';
+import { useDisplay, useLayout, useTheme } from 'vuetify';
 
-function useFramework(): () => Framework {
-  const vm = getCurrentInstance();
-  if (vm === null) {
-    throw new Error('useDiveVuetify composables must be called from setup()');
-  }
-  return () => {
-    const { $vuetify } = vm.proxy;
-    if ($vuetify === undefined) {
-      throw new Error('Vuetify is undefined');
-    }
-    return $vuetify;
-  };
-}
-
-/** Breakpoint state (Vuetify 3: `useDisplay()`). */
+/** Breakpoint state. Thresholds are v2's (see createDiveVuetify). */
 export function useDiveDisplay() {
-  const vuetify = useFramework();
-  return {
-    mdAndDown: computed(() => vuetify().breakpoint.mdAndDown),
-  };
+  const { mdAndDown } = useDisplay();
+  return { mdAndDown };
 }
 
-/** Theme state (Vuetify 3: `useTheme()`). */
+/** Theme state. */
 export function useDiveTheme() {
-  const vuetify = useFramework();
+  const theme = useTheme();
   return {
     /** Configured colors of each theme, e.g. `themes.value.dark.accent`. */
-    themes: computed(() => vuetify().theme.themes),
+    themes: computed(() => Object.fromEntries(
+      Object.entries(theme.themes.value).map(([name, value]) => [name, value.colors]),
+    ) as Record<string, Record<string, string>>),
   };
 }
 
-/** Space taken by app-level layout components (Vuetify 3: `useLayout()`). */
+/** Space taken by app-level layout components. */
 export function useDiveApplication() {
-  const vuetify = useFramework();
+  const { mainRect } = useLayout();
   return {
     /** Height above the main content: system bar plus app bar. */
-    appTopOffset: computed(() => vuetify().application.top + vuetify().application.bar),
+    appTopOffset: computed(() => mainRect.value.top),
   };
 }

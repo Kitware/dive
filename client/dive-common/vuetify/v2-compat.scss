@@ -1,0 +1,142 @@
+// Vuetify 2 look on Vuetify 4. Each block is a row in the migration's CSS
+// change ledger; delete a block once nothing needs it.
+//
+// Every rule sits in one of Vuetify's cascade layers (order: public/layers.css),
+// so Vuetify's utility classes (`pa-0`, `d-flex`, ...) still win over it, as
+// they did on v2, and DIVE's own component styles (unlayered) win over all of it.
+// No `!important` is needed.
+
+// G-12: v2's global reset. v4 dropped `* { padding: 0; margin: 0 }` and lets
+// buttons and inputs keep native borders and backgrounds.
+@layer vuetify-core.reset {
+  *,
+  ::before,
+  ::after {
+    padding: 0;
+    margin: 0;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    background-color: transparent;
+    border-style: none;
+  }
+}
+
+// G-14: v2 grid spacing. v4 rows use `gap`; v2 used negative row margins and
+// padded columns (12px, 4px for dense rows). Gap is zeroed so v4's column
+// widths come out as plain fractions, as in v2.
+@layer vuetify-overrides {
+  .v-row {
+    --v-col-gap-x: 0px;
+    --v-col-gap-y: 0px;
+    margin: -12px;
+
+    & + .v-row {
+      margin-top: 12px;
+    }
+
+    & + .v-row.v-row--density-compact {
+      margin-top: 4px;
+    }
+
+    > .v-col,
+    > [class*='v-col-'] {
+      padding: 12px;
+    }
+  }
+
+  .v-row.v-row--density-compact {
+    margin: -4px;
+
+    > .v-col,
+    > [class*='v-col-'] {
+      padding: 4px;
+    }
+  }
+
+  .v-row.v-row--no-gutters {
+    margin: 0;
+
+    > .v-col,
+    > [class*='v-col-'] {
+      padding: 0;
+    }
+  }
+
+  // G-2: v2 icon buttons were transparent squares sized by the button height;
+  // v4 draws an elevated circle.
+  .v-btn.v-btn--icon {
+    width: var(--v-btn-height);
+    height: var(--v-btn-height);
+    min-width: 0;
+
+    &.v-btn--variant-elevated,
+    &.v-btn--variant-flat {
+      background: transparent;
+      box-shadow: none;
+      color: inherit;
+    }
+  }
+
+  // G-3: v2 icon sizes for the size names (`size="small"` after P1-4's autofix).
+  .v-icon--size-x-small { font-size: 16px; }
+  .v-icon--size-small { font-size: 20px; }
+  .v-icon--size-large { font-size: 28px; }
+  .v-icon--size-x-large { font-size: 36px; }
+
+  // G-5: v2 floating badges were smaller.
+  .v-badge.v-badge--floating .v-badge__badge {
+    height: 16px;
+    min-width: 16px;
+    padding: 2px 4px;
+    font-size: 10px;
+    line-height: 1;
+
+    .v-icon {
+      font-size: 12px;
+      margin: 0;
+    }
+  }
+
+  // G-6: v4's v-toolbar-title grows and pushes the nav tabs right.
+  .dive-nav-brand {
+    display: flex;
+    align-items: center;
+    flex: 0 0 auto;
+
+    .v-toolbar-title {
+      flex: 0 0 auto;
+      margin-inline: 0 8px;
+      min-width: auto;
+    }
+
+    .viewer-nav-tabs {
+      margin-inline: 0;
+    }
+  }
+
+  .viewer-nav-tabs {
+    flex: 0 0 auto;
+    min-width: fit-content;
+  }
+
+  .v-toolbar__content > .dive-nav-brand:first-child {
+    margin-inline-start: 12px;
+  }
+}
+
+// v2 flex helpers that v3 removed (`grow`, `shrink`), still used in templates.
+@layer vuetify-utilities.helpers {
+  .grow {
+    flex-grow: 1 !important;
+    flex-shrink: 0 !important;
+  }
+
+  .shrink {
+    flex-grow: 0 !important;
+    flex-shrink: 1 !important;
+  }
+}
