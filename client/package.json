@@ -23,6 +23,7 @@
     "lint:templates": "eslint --ext vue src/ dive-common/ platform/",
     "test": "vitest run src/ dive-common/ platform/",
     "typecheck": "vue-tsc --noEmit -p tsconfig.typecheck.json",
+    "inventory:vue3": "node scripts/vue3-inventory.mjs",
     "parity:baseline": "cross-env PARITY_MODE=baseline playwright test -c parity/playwright.config.ts",
     "parity:check": "cross-env PARITY_MODE=check playwright test -c parity/playwright.config.ts"
   },

@@ -9,9 +9,8 @@ import { annotatorRichRoutes, openAnnotator } from '../fixtures/annotator';
 test.describe('annotator context panels', () => {
   const panels: [string, string, string][] = [
     // [scenario, panel option, text to wait for]
-    // Loaded groups never reach the list (groupStore sorting is never enabled), so the
-    // panel shows "Groups (0)" on main. Capture it as-is; parity is about looking the same.
-    ['annotator-context-group-manager', 'Group Manager', 'Groups ('],
+    // The fixture's one group (type "school") is listed since #2081 enabled group sorting.
+    ['annotator-context-group-manager', 'Group Manager', 'Groups (1)'],
     ['annotator-context-attribute-track-filters', 'Attribute Track Filters', 'Add Track Attribute filters'],
     ['annotator-context-revision-history', 'Revision History', 'Initial import'],
     ['annotator-context-annotation-sets', 'Annotation Sets', 'reviewer-a'],
