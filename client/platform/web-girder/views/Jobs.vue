@@ -2,6 +2,7 @@
 import {
   defineComponent, onBeforeUnmount, ref, watch,
 } from 'vue';
+import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
 import { GirderJobList } from '@girder/components/src';
 import { setUsePrivateQueue } from 'platform/web-girder/api';
 import eventBus from 'platform/web-girder/eventBus';
@@ -13,6 +14,7 @@ export default defineComponent({
   name: 'Jobs',
   components: { GirderJobList },
   setup() {
+    const { mdAndDown } = useDiveDisplay();
     const privateQueueEnabled = ref(false);
     const loading = ref(true);
     const restClient = useGirderRest();
@@ -49,6 +51,7 @@ export default defineComponent({
     });
 
     return {
+      mdAndDown,
       privateQueueEnabled,
       distributedWorkerEnabled,
       loading,
@@ -62,7 +65,7 @@ export default defineComponent({
 </script>
 
 <template>
-  <v-container :fluid="$vuetify.breakpoint.mdAndDown">
+  <v-container :fluid="mdAndDown">
     <v-alert
       v-if="outstandingJobs"
       type="warning"

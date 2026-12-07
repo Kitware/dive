@@ -2,6 +2,7 @@
 import {
   defineComponent, reactive, computed, toRef, watch, ref,
 } from 'vue';
+import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
 
 import {
   usePendingSaveCount, useHandler, useTrackFilters, useSelectedCamera,
@@ -39,6 +40,7 @@ export default defineComponent({
   },
 
   setup(props) {
+    const { mdAndDown } = useDiveDisplay();
     const data = reactive({
       menuOpen: false,
       excludeBelowThreshold: true,
@@ -186,6 +188,7 @@ export default defineComponent({
     }
 
     return {
+      mdAndDown,
       data,
       doExport,
       exportCameraFile,
@@ -225,7 +228,7 @@ export default defineComponent({
                 mdi-export
               </v-icon>
               <span
-                v-show="!$vuetify.breakpoint.mdAndDown || buttonOptions.block"
+                v-show="!mdAndDown || buttonOptions.block"
                 class="pl-1"
               >
                 Export

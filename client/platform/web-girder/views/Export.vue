@@ -3,6 +3,7 @@
 import {
   computed, defineComponent, ref, shallowRef, toRef, watch, PropType, Ref,
 } from 'vue';
+import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
 import {
   usePendingSaveCount, useHandler, useTrackFilters, useRevisionId,
 } from 'vue-media-annotator/provides';
@@ -46,6 +47,7 @@ export default defineComponent({
   },
 
   setup(props) {
+    const { mdAndDown } = useDiveDisplay();
     const savePrompt = ref(false);
     let currentSaveUrl = '';
 
@@ -288,6 +290,7 @@ export default defineComponent({
     }
 
     return {
+      mdAndDown,
       error,
       dataset,
       mediaType,
@@ -338,7 +341,7 @@ export default defineComponent({
               mdi-download
             </v-icon>
             <span
-              v-show="!$vuetify.breakpoint.mdAndDown || buttonOptions.block"
+              v-show="!mdAndDown || buttonOptions.block"
               class="pl-1"
             >
               Download

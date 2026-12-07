@@ -7,7 +7,7 @@ import SideBarTrackItemView from './sidebar/SideBarTrackItemView.vue';
 import BottomBarTrackItemView from './bottombar/BottomBarTrackItemView.vue';
 import { useCameraStore, useSelectedCamera, useTime } from '../../provides';
 import type { TrackProjection } from '../../TrackProjection';
-import useVuetify from '../../use/useVuetify';
+import { useDiveTheme } from '../../use/useDiveVuetify';
 
 export default defineComponent({
   name: 'TrackItem',
@@ -78,7 +78,7 @@ export default defineComponent({
   },
 
   setup(props, { emit }) {
-    const vuetify = useVuetify();
+    const { themes } = useDiveTheme();
     const { frame: frameRef } = useTime();
     const cameraStore = useCameraStore();
     const selectedCamera = useSelectedCamera();
@@ -108,7 +108,7 @@ export default defineComponent({
     const style = computed(() => {
       if (props.selected) {
         return {
-          'background-color': `${vuetify.theme.themes.dark.accentBackground}`,
+          'background-color': `${themes.value.dark.accentBackground}`,
         };
       }
       if (props.secondarySelected) {

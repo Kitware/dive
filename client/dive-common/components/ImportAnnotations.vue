@@ -2,6 +2,7 @@
 import {
   computed, defineComponent, ref, PropType, onMounted,
 } from 'vue';
+import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
 import { useApi } from 'dive-common/apispec';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 import { clientSettings, isStereoInteractiveModeEnabled } from 'dive-common/store/settings';
@@ -50,6 +51,7 @@ export default defineComponent({
   },
   emits: ['calibration-imported', 'stereo-warp-imported'],
   setup(props, { emit }) {
+    const { mdAndDown } = useDiveDisplay();
     const api = useApi();
     const { openFromDisk, importAnnotationFile } = api;
     const lastCalibrationPath = ref('');
@@ -414,6 +416,7 @@ export default defineComponent({
       }
     };
     return {
+      mdAndDown,
       openUpload,
       openCalibrationUpload,
       openRegistrationUpload,
@@ -463,7 +466,7 @@ export default defineComponent({
                 {{ processing ? 'mdi-spin mdi-autorenew' : 'mdi-application-import' }}
               </v-icon>
               <span
-                v-show="!$vuetify.breakpoint.mdAndDown || buttonOptions.block"
+                v-show="!mdAndDown || buttonOptions.block"
                 class="pl-1"
               >
                 Import

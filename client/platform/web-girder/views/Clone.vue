@@ -2,6 +2,7 @@
 import {
   computed, defineComponent, Ref, ref, PropType,
 } from 'vue';
+import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
 import { GirderFileManager, GirderModelType } from '@girder/components/src';
 import useRequest from 'dive-common/use/useRequest';
 import { RootlessLocationType } from 'platform/web-girder/store/types';
@@ -34,6 +35,7 @@ export default defineComponent({
   },
 
   setup(props) {
+    const { mdAndDown } = useDiveDisplay();
     const girderRest = useGirderRest();
     const router = useRouter();
     const source = ref(null as GirderConfigStatic | null);
@@ -78,6 +80,7 @@ export default defineComponent({
     });
 
     return {
+      mdAndDown,
       cloneError,
       cloneLoading,
       location,
@@ -117,7 +120,7 @@ export default defineComponent({
               mdi-content-copy
             </v-icon>
             <span
-              v-show="!$vuetify.breakpoint.mdAndDown || buttonOptions.block"
+              v-show="!mdAndDown || buttonOptions.block"
               class="pl-1"
             >
               Clone

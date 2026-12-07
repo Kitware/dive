@@ -1,6 +1,7 @@
 <script lang="ts">
 import { computed, defineComponent } from 'vue';
 import context from 'dive-common/store/context';
+import { useDiveApplication } from 'vue-media-annotator/use/useDiveVuetify';
 
 export default defineComponent({
   props: {
@@ -14,6 +15,7 @@ export default defineComponent({
     },
   },
   setup(props) {
+    const { appTopOffset } = useDiveApplication();
     const options = computed(() => Object.entries(context.componentMap).map(([value, entry]) => ({
       text: entry.description,
       value,
@@ -37,7 +39,9 @@ export default defineComponent({
         zIndex: 1,
       };
     }
-    return { context, options, sidebarStyle };
+    return {
+      context, options, sidebarStyle, appTopOffset,
+    };
   },
 });
 </script>
@@ -50,7 +54,7 @@ export default defineComponent({
       tile
       outlined
       class="d-flex flex-column context-sidebar-panel"
-      :style="sidebarStyle($vuetify.application.top + $vuetify.application.bar)"
+      :style="sidebarStyle(appTopOffset)"
     >
       <div class="d-flex align-center mx-1">
         <v-select

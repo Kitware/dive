@@ -10,6 +10,7 @@ import {
   onBeforeUnmount,
   watch,
 } from 'vue';
+import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
 import {
   Pipelines,
   Pipe,
@@ -129,6 +130,7 @@ export default defineComponent({
   },
 
   setup(props) {
+    const { mdAndDown } = useDiveDisplay();
     const { prompt } = usePrompt();
     const {
       runPipeline, getPipelineList, hasCalibrationFile, loadConfig, saveConfig, loadDetections,
@@ -502,6 +504,7 @@ export default defineComponent({
     }
 
     return {
+      mdAndDown,
       associationCamera,
       associationUnavailable,
       answerAssociation,
@@ -573,7 +576,7 @@ export default defineComponent({
               >
                 <v-icon> mdi-pipe </v-icon>
                 <span
-                  v-show="!$vuetify.breakpoint.mdAndDown || buttonOptions.block"
+                  v-show="!mdAndDown || buttonOptions.block"
                   class="pl-1"
                 >
                   Run pipeline
