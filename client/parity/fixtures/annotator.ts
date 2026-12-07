@@ -144,13 +144,53 @@ export const annotatorRoutes: MockRoutes = {
  */
 export const HIDE_GEOJS_CSS = '.geojs-map .geojs-layer, .geojs-map canvas { visibility: hidden !important; }';
 
+export const groups = [
+  {
+    id: 0,
+    begin: 0,
+    end: 2,
+    confidencePairs: [['school', 1]],
+    attributes: {},
+    meta: {},
+    members: { 0: { ranges: [[0, 2]] }, 1: { ranges: [[0, 1]] } },
+  },
+];
+
+export const revisions = [3, 2, 1].map((n) => ({
+  revision: n,
+  additions: n * 2,
+  deletions: n - 1,
+  author_id: '650000000000000000000002',
+  author_name: 'Admin User',
+  created: `2026-01-1${n}T10:00:00.000000+00:00`,
+  dataset: dataset._id,
+  description: n === 1 ? 'Initial import' : `Save ${n}`,
+}));
+
+/**
+ * The default annotator data plus a track group, a second annotation set and a revision
+ * history, for the group manager, revision history and annotation set panels. Kept
+ * separate so adding data here never shifts the older annotator captures.
+ */
+export const annotatorRichRoutes: MockRoutes = {
+  // Spread first: overriding an existing key keeps its place in the first-match table.
+  ...annotatorRoutes,
+  'GET dive_annotation/group': groups,
+  'GET dive_annotation/sets': ['reviewer-a'],
+  'GET dive_annotation/revision': revisions,
+};
+
 /** Open the viewer on the fixture dataset and wait for the track list. */
 export async function openAnnotator(
   page: import('@playwright/test').Page,
   parity: { mock: (r: MockRoutes) => Promise<unknown> },
+  routes: MockRoutes = annotatorRoutes,
 ) {
-  await parity.mock(annotatorRoutes);
+  await parity.mock(routes);
   await page.goto(`/#/viewer/${dataset._id}`);
   await page.getByText('Tracks (4)').waitFor({ state: 'visible', timeout: 30_000 });
+  // Tracks show before loading finishes (groups load ~500ms later, and context panels are
+  // registered at the end). Wait for the loading placeholder to go.
+  await page.getByTestId('annotator-loading').first().waitFor({ state: 'detached', timeout: 30_000 });
   await page.addStyleTag({ content: HIDE_GEOJS_CSS });
 }

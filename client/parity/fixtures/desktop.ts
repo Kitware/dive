@@ -163,3 +163,75 @@ export async function openDesktop(
   });
   await page.goto(`/desktop.html#/${route.replace(/^[#/]+/, '')}`);
 }
+
+/**
+ * A two-camera (left/right) image-sequence dataset for the multicam viewer. Each camera
+ * reuses the single-camera frames; the per-camera metadata lives at `<id>/<camera>`.
+ */
+export const multicamDatasetId = 'reef_stereo_ghi789';
+const cameraNames = ['left', 'right'];
+const cameraMeta = (camera: string) => ({
+  ...viewerMeta,
+  id: `${multicamDatasetId}/${camera}`,
+  name: camera,
+});
+
+export const multicamMeta = {
+  ...viewerMeta,
+  id: multicamDatasetId,
+  name: 'reef_stereo',
+  multiCam: {
+    cameras: Object.fromEntries(cameraNames.map((camera) => [camera, {
+      type: 'image-sequence',
+      originalBasePath: `/home/parity/data/reef_stereo/${camera}`,
+      originalImageFiles: frameFiles,
+      transcodedImageFiles: [],
+    }])),
+    cameraOrder: cameraNames,
+    defaultDisplay: 'left',
+  },
+  multiCamMedia: {
+    cameras: Object.fromEntries(cameraNames.map((camera) => [camera, {
+      type: 'image-sequence',
+      imageData: viewerMeta.imageData,
+      videoUrl: '',
+    }])),
+    defaultDisplay: 'left',
+    cameraOrder: cameraNames,
+  },
+};
+
+export const multicamHttpRoutes: MockRoutes = {
+  ...Object.fromEntries(cameraNames.map((camera) => [
+    `GET dataset/${multicamDatasetId}/${camera}/meta`, cameraMeta(camera),
+  ])),
+  [`GET dataset/${multicamDatasetId}/meta`]: multicamMeta,
+};
+
+/** What `import-media` answers for a picked image-sequence folder (desktop import dialog). */
+export function importResponse(name: string, files = frameFiles) {
+  return {
+    jsonConfig: {
+      version: 1,
+      name,
+      type: 'image-sequence',
+      fps: 1,
+      originalFps: 1,
+      originalBasePath: `/home/parity/data/${name}`,
+      originalImageFiles: files,
+      transcodedImageFiles: [],
+      originalVideoFile: '',
+      transcodedVideoFile: '',
+      multiCam: null,
+      subType: null,
+      confidenceFilters: { default: 0.1 },
+    },
+    globPattern: '',
+    mediaConvertList: [],
+    trackFileAbsPath: '',
+    multiCamTrackFiles: null,
+    forceMediaTranscode: false,
+    useNativePlayback: false,
+    importWarnings: [],
+  };
+}

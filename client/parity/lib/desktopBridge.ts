@@ -14,6 +14,12 @@ import type { Page } from '@playwright/test';
  */
 export const DESKTOP_SERVER = { address: '127.0.0.1', port: 8099 };
 
+/**
+ * Pseudo IPC channel for `window.diveDesktop.showOpenDialog`. Route it to
+ * `{ canceled: false, filePaths: [...] }` to "pick" files in a scenario.
+ */
+export const OPEN_DIALOG = 'parity:show-open-dialog';
+
 /** A fixed value, or a function of the invoke args. Keyed by IPC channel name. */
 export type IpcHandler = unknown | ((...args: unknown[]) => unknown | Promise<unknown>);
 export type IpcRoutes = Record<string, IpcHandler>;
@@ -43,7 +49,8 @@ export async function installDesktopBridge(
   initial: IpcRoutes,
   opts: DesktopBridgeOptions = {},
 ): Promise<DesktopBridgeHandle> {
-  let table: IpcRoutes = { ...initial };
+  // Native file dialogs answer "canceled" unless a scenario routes OPEN_DIALOG.
+  let table: IpcRoutes = { [OPEN_DIALOG]: { canceled: true, filePaths: [] }, ...initial };
   const unhandled: string[] = [];
   const sent: string[] = [];
 
@@ -80,7 +87,7 @@ export async function installDesktopBridge(
       invoke: (channel: string, ...args: unknown[]) => call('invoke', channel, args),
       send: (channel: string, ...args: unknown[]) => { call('send', channel, args); },
       on: () => () => undefined,
-      showOpenDialog: () => Promise.resolve({ canceled: true, filePaths: [] }),
+      showOpenDialog: (o: unknown) => call('invoke', 'parity:show-open-dialog', [o]),
       showSaveDialog: () => Promise.resolve({ canceled: true, filePath: undefined }),
       getAppVersionSync: () => cfg.appVersion,
       getAppVersion: () => Promise.resolve(cfg.appVersion),
