@@ -1,3 +1,5 @@
+import { availableParallelism } from 'node:os';
+
 import { defineConfig } from '@playwright/test';
 
 import { parityPort } from './lib/server';
@@ -18,7 +20,10 @@ export default defineConfig({
   globalSetup: './lib/globalSetup.ts',
   globalTeardown: './lib/summarize.ts',
   fullyParallel: true,
-  workers: process.env.PARITY_WORKERS ? Number(process.env.PARITY_WORKERS) : 2,
+  // Up to 8: past that the single Vite dev server is the bottleneck and each test just gets slower.
+  workers: process.env.PARITY_WORKERS
+    ? Number(process.env.PARITY_WORKERS)
+    : Math.max(2, Math.min(8, Math.floor(availableParallelism() / 2))),
   retries: 0,
   timeout: 60_000,
   reporter: [['list']],
