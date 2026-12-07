@@ -1,7 +1,7 @@
 import {
   defineComponent, h, nextTick, ref, Ref,
 } from 'vue';
-import { shallowMount } from '@vue/test-utils';
+import { shallowMount } from 'vue-media-annotator/testing/testUtils';
 import Track from '../../track';
 import TrackList from './TrackList.vue';
 
@@ -110,7 +110,7 @@ function mountList(
       },
     }),
   });
-  const wrapper = shallowMount(Host, { stubs: { TrackList: false } });
+  const wrapper = shallowMount(Host, { global: { stubs: { TrackList: false } } });
   if (!child) {
     throw new Error('TrackList did not mount');
   }

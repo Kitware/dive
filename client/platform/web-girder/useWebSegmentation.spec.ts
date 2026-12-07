@@ -1,7 +1,7 @@
 import {
   defineComponent, ref, nextTick, VueConstructor,
 } from 'vue';
-import { mount } from '@vue/test-utils';
+import { mount } from 'vue-media-annotator/testing/testUtils';
 import Track from 'vue-media-annotator/track';
 import { headTailFeatures } from 'vue-media-annotator/headTail';
 import { clientSettings } from 'dive-common/store/settings';
@@ -40,7 +40,7 @@ beforeEach(() => {
   clientSettings.trackSettings.newTrackSettings.autoPopulatePoints = true;
   clientSettings.stereoSettings.autoComputeOtherCamera = true;
 });
-afterEach(() => wrappers.splice(0).forEach((w) => w.destroy()));
+afterEach(() => wrappers.splice(0).forEach((w) => w.unmount()));
 
 function harness() {
   const tracks = new Map<string, Track>();

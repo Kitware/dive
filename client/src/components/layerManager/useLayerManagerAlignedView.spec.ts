@@ -2,7 +2,7 @@
 import {
   defineComponent, ref, shallowRef, nextTick,
 } from 'vue';
-import { mount } from '@vue/test-utils';
+import { mount } from 'vue-media-annotator/testing/testUtils';
 import { clientSettings } from 'dive-common/store/settings';
 import type { MediaController, AggregateMediaController } from '../annotators/mediaControllerType';
 import AlignedViewStore from '../../alignedView/AlignedViewStore';

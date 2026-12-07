@@ -1,5 +1,5 @@
 import { defineComponent, h, nextTick } from 'vue';
-import { shallowMount } from '@vue/test-utils';
+import { shallowMount } from 'vue-media-annotator/testing/testUtils';
 import { WormsRecord } from '../../worms';
 import WormsImport from './WormsImport.vue';
 
@@ -31,7 +31,7 @@ function mountImport() {
       ref: (instance) => { vm = instance as InstanceType<typeof WormsImport>; },
     }),
   });
-  const wrapper = shallowMount(Host, { stubs: { WormsImport: false } });
+  const wrapper = shallowMount(Host, { global: { stubs: { WormsImport: false } } });
   if (!vm) throw new Error('WoRMS import did not mount.');
   return { vm, wrapper, prepared };
 }
@@ -60,7 +60,7 @@ describe('WoRMS import selection and request lifecycle', () => {
     await vm.back();
     expect(vm.currentParent).toBeUndefined();
     expect(api.search).toHaveBeenLastCalledWith('taxon', 1, expect.any(AbortSignal));
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   it('prepares the selected taxa and invalidates the preview when selection changes', async () => {
@@ -73,7 +73,7 @@ describe('WoRMS import selection and request lifecycle', () => {
     expect(prepared).toHaveBeenLastCalledWith(null);
     vm.clearSelection();
     expect(vm.selected).toEqual([]);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   it('ignores out-of-order searches and aborts on unmount', async () => {
@@ -90,7 +90,7 @@ describe('WoRMS import selection and request lifecycle', () => {
     await first;
     expect(vm.results.map((row) => row.AphiaID)).toEqual([1, 2]);
     const latestSignal = api.search.mock.calls[1][2] as AbortSignal;
-    wrapper.destroy();
+    wrapper.unmount();
     expect(latestSignal.aborted).toBe(true);
   });
 
@@ -105,7 +105,7 @@ describe('WoRMS import selection and request lifecycle', () => {
     await pending;
     expect(prepared).toHaveBeenLastCalledWith(null);
     expect(vm.busy).toBe(false);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   it('shows recoverable network errors and keeps Add disabled until preparation succeeds', async () => {
@@ -124,6 +124,6 @@ describe('WoRMS import selection and request lifecycle', () => {
     await vm.prepare();
     expect(prepared).toHaveBeenLastCalledWith({ types: ['taxon 1'], warnings: [] });
     await nextTick();
-    wrapper.destroy();
+    wrapper.unmount();
   });
 });

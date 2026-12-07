@@ -1,4 +1,4 @@
-import { shallowMount } from '@vue/test-utils';
+import { shallowMount } from 'vue-media-annotator/testing/testUtils';
 import Vue, { ComponentOptions, CreateElement, nextTick } from 'vue';
 import Picker from './ScoringDatasetPickerDialog.vue';
 import {
@@ -31,7 +31,7 @@ it('allows selecting a complete stereo sequence for review', async () => {
   expect(vm.invalidSelection).toBeNull();
   vm.confirm();
   await expect(result).resolves.toEqual({ id: 'rig', name: 'Stereo', type: 'multi' });
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 it('preserves scoring restrictions when switching back from review', async () => {
@@ -53,7 +53,7 @@ it('preserves scoring restrictions when switching back from review', async () =>
   expect(vm.canAdd).toBe(true);
   vm.confirm();
   await expect(scoring).resolves.toEqual({ id: 'left', name: 'left', type: 'video' });
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 it('prevents duplicate parent selections and cancels when dismissed', async () => {
@@ -65,5 +65,5 @@ it('prevents duplicate parent selections and cancels when dismissed', async () =
   expect(vm.invalidSelection).toContain('already');
   vm.onDialogInput(false);
   await expect(result).resolves.toBeNull();
-  wrapper.destroy();
+  wrapper.unmount();
 });

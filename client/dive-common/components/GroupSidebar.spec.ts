@@ -2,7 +2,7 @@
 import {
   defineComponent, h, reactive, ref,
 } from 'vue';
-import { shallowMount } from '@vue/test-utils';
+import { shallowMount } from 'vue-media-annotator/testing/testUtils';
 import { clientSettings } from 'dive-common/store/settings';
 import FilterList from 'vue-media-annotator/components/Types/FilterList.vue';
 import GroupSidebar from './GroupSidebar.vue';
@@ -64,11 +64,13 @@ describe('GroupSidebar type filter', () => {
       setup: () => () => h(GroupSidebar, { props }),
     });
     const wrapper = shallowMount(Host, {
-      stubs: {
-        GroupSidebar: false,
-        FilterList: false,
-        StackedVirtualSidebarContainer: ContainerStub,
-        'v-divider': true,
+      global: {
+        stubs: {
+          GroupSidebar: false,
+          FilterList: false,
+          StackedVirtualSidebarContainer: ContainerStub,
+          'v-divider': true,
+        },
       },
     });
     const filterList = wrapper.findComponent(FilterList);

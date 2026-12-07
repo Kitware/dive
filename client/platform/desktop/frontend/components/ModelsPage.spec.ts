@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { shallowMount, Wrapper } from '@vue/test-utils';
+import { shallowMount, MountedWrapper } from 'vue-media-annotator/testing/testUtils';
 import Vue from 'vue';
 import ModelsPage from './ModelsPage.vue';
 
@@ -34,8 +34,8 @@ interface ModelsVm extends Vue {
   onnxTooltip(item: typeof model): string;
 }
 
-function mountModels(): Wrapper<ModelsVm> {
-  return shallowMount(ModelsPage, { mocks: { $vuetify: { breakpoint: { mdAndDown: false } } } }) as Wrapper<ModelsVm>;
+function mountModels(): MountedWrapper<ModelsVm> {
+  return shallowMount(ModelsPage, { global: { mocks: { $vuetify: { breakpoint: { mdAndDown: false } } } } }) as MountedWrapper<ModelsVm>;
 }
 
 it('imports a selected ZIP and refreshes the models', async () => {
@@ -44,7 +44,7 @@ it('imports a selected ZIP and refreshes the models', async () => {
   await wrapper.vm.importModel();
   expect(mocks.invoke).toHaveBeenCalledWith('import-model-pack', '/fish.zip');
   expect(mocks.getPipelineList).toHaveBeenCalledTimes(2);
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 it('does nothing when the import dialog is canceled', async () => {
@@ -52,7 +52,7 @@ it('does nothing when the import dialog is canceled', async () => {
   const wrapper = mountModels();
   await wrapper.vm.importModel();
   expect(mocks.invoke).not.toHaveBeenCalled();
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 it('exports the selected pack through ZIP IPC without starting ONNX conversion', async () => {
@@ -61,7 +61,7 @@ it('exports the selected pack through ZIP IPC without starting ONNX conversion',
   await wrapper.vm.exportZip(model);
   expect(mocks.invoke).toHaveBeenCalledWith('export-model-pack', model, '/fish.zip');
   expect(mocks.exportTrainedPipeline).not.toHaveBeenCalled();
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 it('asks before deleting a pack and refreshes after deletion', async () => {
@@ -71,14 +71,14 @@ it('asks before deleting a pack and refreshes after deletion', async () => {
   expect(mocks.prompt).toHaveBeenCalledWith(expect.objectContaining({ confirm: true }));
   expect(mocks.deleteTrainedPipeline).toHaveBeenCalledWith(model);
   expect(mocks.getPipelineList).toHaveBeenCalledTimes(2);
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 it('explains why ONNX conversion is unavailable without convertible weights', () => {
   const wrapper = mountModels();
   expect(wrapper.vm.onnxTooltip({ ...model, onnxConvertible: false })).toContain('.weights');
   expect(wrapper.vm.onnxTooltip(model)).toBe('Convert to ONNX');
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 it('does not start ONNX conversion when the pack is not convertible', async () => {
@@ -86,5 +86,5 @@ it('does not start ONNX conversion when the pack is not convertible', async () =
   await wrapper.vm.exportModel({ ...model, onnxConvertible: false });
   expect(mocks.showSaveDialog).not.toHaveBeenCalled();
   expect(mocks.exportTrainedPipeline).not.toHaveBeenCalled();
-  wrapper.destroy();
+  wrapper.unmount();
 });

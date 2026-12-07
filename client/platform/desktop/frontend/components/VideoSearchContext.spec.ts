@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { shallowMount } from '@vue/test-utils';
+import { shallowMount, toArray } from 'vue-media-annotator/testing/testUtils';
 import { reactive, ref } from 'vue';
 import { videoSearchListIndexes } from '../api';
 import VideoSearchContext from './VideoSearchContext.vue';
@@ -38,9 +38,9 @@ it.each([0, 2])('offers index creation on the Query Datasets page with %s indexe
       name: 'Beta', datasetId: 'b', streamName: 'b-stream', method: 'detections',
     },
   ]);
-  const wrapper = shallowMount(VideoSearchContext, { stubs: ['v-btn', 'v-select', 'v-divider', 'v-dialog', 'v-card', 'v-card-title', 'v-card-text', 'v-card-actions', 'v-text-field', 'v-spacer'] });
+  const wrapper = shallowMount(VideoSearchContext, { global: { stubs: ['v-btn', 'v-select', 'v-divider', 'v-dialog', 'v-card', 'v-card-title', 'v-card-text', 'v-card-actions', 'v-text-field', 'v-spacer'] } });
   await new Promise((resolve) => setTimeout(resolve, 0));
-  const link = wrapper.findAll('v-btn-stub').wrappers.find((button) => button.text().includes(count ? 'Build a new index' : 'Create index'));
+  const link = toArray(wrapper.findAll('v-btn-stub')).find((button) => button.text().includes(count ? 'Build a new index' : 'Create index'));
   expect(link).toBeDefined();
   expect((wrapper.vm as unknown as { buildLocation: unknown }).buildLocation).toEqual({
     name: 'query', query: { datasetIds: 'current-sequence', view: 'datasets' },
@@ -55,7 +55,7 @@ it.each([0, 2])('offers index creation on the Query Datasets page with %s indexe
       { text: 'Beta', value: 'b-stream' },
     ]);
   } else expect(wrapper.text()).toContain('No search index is available yet');
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 it('launches an image query on the Query page without querying or rendering results in the sidebar', async () => {
@@ -70,7 +70,7 @@ it('launches an image query on the Query page without querying or rendering resu
     queryFromImage,
   };
   window.diveDesktop = { showOpenDialog: vi.fn(async () => ({ canceled: false, filePaths: ['/image.jpg'] })) } as never;
-  const wrapper = shallowMount(VideoSearchContext, { stubs: ['v-btn', 'v-select', 'v-divider', 'v-alert', 'v-progress-linear'] });
+  const wrapper = shallowMount(VideoSearchContext, { global: { stubs: ['v-btn', 'v-select', 'v-divider', 'v-alert', 'v-progress-linear'] } });
   await new Promise((resolve) => setTimeout(resolve, 0));
   await (wrapper.vm as unknown as { queryFromImageFile(): Promise<void> }).queryFromImageFile();
   const location = mocks.push.mock.calls.at(-1)?.[0] as unknown as { name: string; query: { launch: string } };
@@ -80,5 +80,5 @@ it('launches an image query on the Query page without querying or rendering resu
   expect(queryFromImage).not.toHaveBeenCalled();
   expect(wrapper.find('.results-list').exists()).toBe(false);
   expect(wrapper.findAll('.query-launch-button')).toHaveLength(3);
-  wrapper.destroy();
+  wrapper.unmount();
 });

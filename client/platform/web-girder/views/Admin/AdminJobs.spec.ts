@@ -1,4 +1,4 @@
-import { enableAutoDestroy, shallowMount } from '@vue/test-utils';
+import { enableAutoUnmount, shallowMount } from 'vue-media-annotator/testing/testUtils';
 import Vue from 'vue';
 import AdminJobs, { isJobCancelable, JobStatusFilter } from './AdminJobs.vue';
 
@@ -21,7 +21,7 @@ vi.mock('platform/web-girder/plugins/girder', () => ({
   },
 }));
 Vue.config.ignoredElements = [/^v-/];
-enableAutoDestroy(afterEach);
+enableAutoUnmount(afterEach);
 
 /** Let mounted() and its awaited requests settle; works under fake timers. */
 async function flushPromises() {
@@ -73,7 +73,7 @@ describe('AdminJobs refresh', () => {
     mocks.listeners['notifications:connected']();
     expect(mocks.getRecentJobs).toHaveBeenCalledTimes(3);
 
-    wrapper.destroy();
+    wrapper.unmount();
     expect(mocks.listeners['notifications:connected']).toBeUndefined();
     vi.advanceTimersByTime(60_000);
     document.dispatchEvent(new Event('visibilitychange'));

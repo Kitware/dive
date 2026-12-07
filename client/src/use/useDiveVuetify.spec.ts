@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /* eslint-disable vue/one-component-per-file */
-import { mount } from '@vue/test-utils';
+import { mount } from 'vue-media-annotator/testing/testUtils';
 import Vue, { defineComponent } from 'vue';
 import { useDiveApplication, useDiveDisplay, useDiveTheme } from './useDiveVuetify';
 
@@ -14,7 +14,7 @@ function mountWith($vuetify: unknown) {
       return h('div', `${this.mdAndDown}|${this.themes.dark.accent}|${this.appTopOffset}`);
     },
   });
-  return mount(Probe, { mocks: { $vuetify } });
+  return mount(Probe, { global: { mocks: { $vuetify } } });
 }
 
 describe('useDiveVuetify', () => {
