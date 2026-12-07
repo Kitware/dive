@@ -103,14 +103,15 @@ export default defineConfig(({ mode }) => {
         'vuetify/components/VMenu',
         'vuetify/components/VSelect',
         'vuetify/components/VTooltip',
-        '@girder/components/src',
       ],
       // onnxruntime locates its .wasm relative to its own module URL. Pre-bundled
       // into node_modules/.vite/deps that resolves to a path the dev server
       // answers with the SPA HTML fallback, so the runtime fails to instantiate.
       // Served unbundled, the .wasm sits next to the module and loads. The
       // production build already emits it as a hashed asset either way.
-      exclude: ['onnxruntime-web', 'onnxruntime-web/webgpu'],
+      // girder_web_components is still its Vue 2 build until Phase 3; pre-bundling it
+      // fails (it imports Vue 2 APIs) and takes every other dep down with it.
+      exclude: ['onnxruntime-web', 'onnxruntime-web/webgpu', '@girder/components'],
     },
     build: {
       sourcemap: true,
