@@ -36,7 +36,12 @@ test.describe('annotator controls', () => {
 
   test('annotator-time-filter', async ({ page, parity }) => {
     await openAnnotator(page, parity);
-    await clickAndPark(iconButton(page, 'mdi-filter-outline').first());
+    await iconButton(page, 'mdi-filter-outline').first().click();
+    // The menu is open-on-hover and closes 500ms after the mouse leaves, so parking the mouse
+    // in a corner races the capture. Rest it on the menu's title instead, which keeps it open.
+    const title = page.getByText('Time Filter Settings');
+    await title.waitFor({ state: 'visible' });
+    await title.hover();
     await parity.capture('open');
   });
 

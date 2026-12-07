@@ -88,7 +88,7 @@ A `main` vs `main` run gives 0.00% / 0px on every state (measured).
 | `PARITY_INJECT_CSS` | Extra CSS appended to every page: try a fix without editing source, or prove the harness catches a change |
 | `PARITY_PORT` | Port for the harness's Vite server. Default: derived from the checkout path (8100–8899), so each worktree gets its own |
 | `PARITY_BASE_URL` | Use an already-running app instead of starting Vite on `PARITY_PORT` |
-| `PARITY_WORKERS` | Parallel workers (default 2) |
+| `PARITY_WORKERS` | Parallel workers (default: half the CPU cores, between 2 and 8). More than 8 barely helps, because the single Vite dev server becomes the bottleneck, and it makes hover-timed states flaky |
 | `PARITY_HAR` / `PARITY_HAR_RECORD=1` | Replay / record API traffic from a real backend (via the Vite proxy, `VITE_API_PROXY_TARGET`) instead of hand-written fixtures |
 | `PARITY_PASS_PX`, `PARITY_WARN_PX`, `PARITY_PASS_PIXEL_PCT`, `PARITY_WARN_PIXEL_PCT`, `PARITY_PIXEL_THRESHOLD` | Thresholds |
 
@@ -133,6 +133,8 @@ Helpers (`lib/helpers.ts`):
 - **Prefer hiding over masking.** A `mask` is painted on top of everything, including menus
   and dialogs that open over the masked region. To drop noisy content, hide it with CSS
   (`page.addStyleTag`), as `openAnnotator` does for GeoJS.
+- `open-on-hover` menus close shortly after the mouse leaves, so `clickAndPark` races the
+  capture. Wait for the menu, then `hover()` something inside it (see `annotator-time-filter`).
 - One test per menu/dialog: tests run in parallel and a broken one doesn't hide the others.
 - Check new scenarios by eye once: open the baseline PNGs and confirm each state shows what
   its name says (a click that misses still produces a valid-looking capture).
