@@ -61,7 +61,7 @@ export default defineComponent({
       class="filename-text-wrap"
     >
       <v-tooltip
-        bottom
+        location="bottom"
         open-delay="300"
         :z-index="999"
       >

@@ -401,13 +401,13 @@ export default defineComponent({
           data-testid="trackdetails-group-delete-btn"
           color="error"
           :disabled="readOnlyMode"
-          depressed
+          variant="flat"
           block
-          x-small
+          size="x-small"
           @click="removeGroup([editingGroup.id])"
         >
           <v-icon
-            small
+            size="small"
             class="pr-1"
           >
             mdi-delete
@@ -420,13 +420,13 @@ export default defineComponent({
           color="secondary"
           class="mt-2"
           :disabled="readOnlyMode"
-          depressed
+          variant="flat"
           block
-          x-small
+          size="x-small"
           @click="toggleMerge"
         >
           <v-icon
-            small
+            size="small"
             class="pr-1"
           >
             mdi-close
@@ -459,7 +459,7 @@ export default defineComponent({
           :key="track.trackId"
           :data-testid="'trackdetails-track-' + index"
           class="mx-2 mb-2"
-          outlined
+          border
           flat
         >
           <div class="d-flex align-center">
@@ -519,15 +519,15 @@ export default defineComponent({
         <v-btn
           v-if="!multiSelectInProgress && !multiCam"
           data-testid="trackdetails-merge-btn"
-          color="primary lighten-1"
+          color="primary-lighten-1"
           class="mx-2 mb-2 grow"
           :disabled="readOnlyMode || disabled"
-          depressed
-          x-small
+          variant="flat"
+          size="x-small"
           @click="$emit('toggle-merge')"
         >
           <v-icon
-            small
+            size="small"
             class="pr-1"
           >
             mdi-call-merge
@@ -538,15 +538,15 @@ export default defineComponent({
         <v-btn
           v-if="!multiSelectInProgress && !multiCam"
           data-testid="trackdetails-create-group-btn"
-          color="primary darken-1"
+          color="primary-darken-1"
           class="mx-2 mb-2 grow"
           :disabled="readOnlyMode || disabled"
-          depressed
-          x-small
+          variant="flat"
+          size="x-small"
           @click="$emit('create-group')"
         >
           <v-icon
-            small
+            size="small"
             class="pr-1"
           >
             mdi-group
@@ -557,22 +557,22 @@ export default defineComponent({
         <v-btn
           v-if="multiSelectInProgress && (editingGroupIdRef === null)"
           data-testid="trackdetails-commit-merge-btn"
-          color="primary lighten-1"
-          x-small
-          depressed
+          color="primary-lighten-1"
+          size="x-small"
+          variant="flat"
           :disabled="multiSelectList.length < 2 || readOnlyMode || disabled"
           class="mx-2 mb-2 grow"
           @click="$emit('commit-merge')"
         >
           <v-icon
             class="pr-1"
-            small
+            size="small"
           >
             mdi-call-merge
           </v-icon>
           <v-icon
             class="pr-1"
-            small
+            size="small"
           >
             mdi-check
           </v-icon>
@@ -585,8 +585,8 @@ export default defineComponent({
           color="error"
           class="mx-2 mb-2 grow"
           :disabled="readOnlyMode || disabled"
-          depressed
-          x-small
+          variant="flat"
+          size="x-small"
           @click="$emit('toggle-merge')"
         >
           <v-spacer />
@@ -598,13 +598,13 @@ export default defineComponent({
           color="error"
           class="mx-2 mb-2 grow"
           :disabled="readOnlyMode || disabled"
-          depressed
-          x-small
+          variant="flat"
+          size="x-small"
           @click="$emit('delete-selected-tracks')"
         >
           <v-icon
             class="pr-1"
-            small
+            size="small"
           >
             mdi-delete
           </v-icon>
@@ -637,8 +637,8 @@ export default defineComponent({
           class="mx-2 mb-2"
           :disabled="readOnlyMode || disabled"
           color="primary"
-          depressed
-          x-small
+          variant="flat"
+          size="x-small"
           @click="updateSelectedTracksType"
         >
           <v-spacer />
@@ -674,7 +674,7 @@ export default defineComponent({
     </template>
     <v-spacer />
     <v-dialog
-      :value="editingAttribute != null"
+      :model-value="editingAttribute != null"
       max-width="550"
       @click:outside="closeEditor"
       @keydown.esc.stop="closeEditor"

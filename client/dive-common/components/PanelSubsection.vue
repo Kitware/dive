@@ -15,7 +15,7 @@ export default defineComponent({
       <slot name="header" />
     </div>
     <v-row
-      dense
+      density="compact"
       class="scroll-section shrink"
       no-gutters
     >

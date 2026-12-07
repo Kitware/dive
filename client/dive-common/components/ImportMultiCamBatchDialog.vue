@@ -244,7 +244,7 @@ export default defineComponent({
 <template>
   <v-card
     data-testid="dialog-import-multicam-batch"
-    outlined
+    border
     class="import-card"
   >
     <v-card-title class="text-headline-small">
@@ -284,8 +284,8 @@ export default defineComponent({
       <v-alert
         v-if="errorMessage"
         type="error"
-        outlined
-        dense
+        variant="outlined"
+        density="compact"
       >
         {{ errorMessage }}
       </v-alert>
@@ -294,8 +294,8 @@ export default defineComponent({
           v-for="problem in scan.problems"
           :key="problem"
           type="error"
-          outlined
-          dense
+          variant="outlined"
+          density="compact"
         >
           {{ problem }}
         </v-alert>
@@ -307,7 +307,7 @@ export default defineComponent({
           <v-chip
             v-for="camera in scan.cameraNames"
             :key="camera"
-            small
+            size="small"
             class="mr-1"
           >
             {{ camera }}
@@ -320,10 +320,10 @@ export default defineComponent({
           disable-sort
           disable-pagination
           hide-default-footer
-          dense
+          density="compact"
         >
           <template #header.selected>
-            <v-simple-checkbox
+            <v-checkbox-btn
               :value="allImportableSelected"
               :indeterminate="someImportableSelected"
               :disabled="!importableCollects.length || importing || finished"
@@ -331,7 +331,7 @@ export default defineComponent({
             />
           </template>
           <template #item.selected="{ item }">
-            <v-simple-checkbox
+            <v-checkbox-btn
               v-if="item.importArgs"
               :value="selectedState[item.name]"
               :disabled="importing || finished"
@@ -342,7 +342,7 @@ export default defineComponent({
             <template v-if="item.importArgs">
               <v-text-field
                 v-model="datasetNames[item.name]"
-                dense
+                density="compact"
                 hide-details
                 placeholder="Dataset name"
                 :disabled="importing || finished || !selectedState[item.name]"
@@ -361,7 +361,7 @@ export default defineComponent({
               <v-chip
                 v-for="camera in item.cameras"
                 :key="camera.name"
-                x-small
+                size="x-small"
                 class="mr-1"
               >
                 {{ camera.name }} ({{ camera.imageCount }})
@@ -403,8 +403,8 @@ export default defineComponent({
           </template>
           <template #item.status="{ item }">
             <v-chip
-              small
-              outlined
+              size="small"
+              variant="outlined"
               :color="statusChip(item).color"
             >
               {{ statusChip(item).text }}
@@ -414,8 +414,8 @@ export default defineComponent({
         <v-alert
           v-if="finished"
           :type="failedCount ? 'warning' : 'success'"
-          outlined
-          dense
+          variant="outlined"
+          density="compact"
           class="mt-3"
         >
           Imported {{ doneCount }} of {{ selectedImportableCollects.length }} selected collects
@@ -436,8 +436,7 @@ export default defineComponent({
       >
         <v-spacer />
         <v-btn
-          text
-          outlined
+          variant="outlined"
           class="mr-3"
           :disabled="importing"
           @click="$emit('abort', doneCount)"

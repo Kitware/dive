@@ -15,17 +15,17 @@ export default defineComponent({
   <v-dialog
     max-width="500"
     persistent
-    :value="value"
+    :model-value="value"
     :overlay-opacity="0.95"
   >
-    <v-card data-testid="dialog-autosave-prompt" outlined>
+    <v-card data-testid="dialog-autosave-prompt" border>
       <v-card-text class="py-4">
         <p class="text-headline-small">
           Do you want to save changes first?
         </p>
         <v-alert
-          dense
-          outlined
+          density="compact"
+          variant="outlined"
           type="warning"
         >
           There are unsaved changes to this dataset.
@@ -34,8 +34,7 @@ export default defineComponent({
       <v-card-actions>
         <v-spacer />
         <v-btn
-          depressed
-          text
+          variant="text"
           @click="$emit('input', false)"
         >
           Cancel

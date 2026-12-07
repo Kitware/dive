@@ -100,7 +100,7 @@ export default defineComponent({
       <div class="text-title-medium font-weight-medium mb-3">
         New Tracks &amp; Deletion
       </div>
-      <v-row dense>
+      <v-row density="compact">
         <v-col
           cols="12"
           sm="6"
@@ -112,8 +112,8 @@ export default defineComponent({
             label="Mode"
             :hint="help.mode[clientSettings.trackSettings.newTrackSettings.mode]"
             persistent-hint
-            outlined
-            dense
+            variant="outlined"
+            density="compact"
           />
         </v-col>
         <v-col
@@ -127,8 +127,8 @@ export default defineComponent({
             label="Default type"
             :hint="help.type"
             persistent-hint
-            outlined
-            dense
+            variant="outlined"
+            density="compact"
           />
         </v-col>
       </v-row>
@@ -138,7 +138,7 @@ export default defineComponent({
           label="Advance frame"
           :hint="help.autoAdvanceFrame"
           persistent-hint
-          dense
+          density="compact"
           class="mt-3"
         />
         <v-switch
@@ -146,7 +146,7 @@ export default defineComponent({
           label="Interpolate"
           :hint="help.interpolate"
           persistent-hint
-          dense
+          density="compact"
           class="mt-3"
         />
       </template>
@@ -156,7 +156,7 @@ export default defineComponent({
         label="Continuous"
         :hint="help.continuous"
         persistent-hint
-        dense
+        density="compact"
         class="mt-3"
       />
       <v-switch
@@ -164,7 +164,7 @@ export default defineComponent({
         label="Prompt before deleting"
         :hint="help.prompt"
         persistent-hint
-        dense
+        density="compact"
         class="mt-3"
       />
     </section>
@@ -181,7 +181,7 @@ export default defineComponent({
         <v-alert
           v-if="samGpuChecked && !samGpuAvailable"
           type="warning"
-          dense
+          density="compact"
           text
           class="mb-4"
         >
@@ -195,8 +195,8 @@ export default defineComponent({
           label="Segmentation model"
           :hint="help.segmentationModel"
           persistent-hint
-          outlined
-          dense
+          variant="outlined"
+          density="compact"
         />
         <v-select
           v-model="clientSettings.trackSettings.newTrackSettings.segmentationDevice"
@@ -204,8 +204,8 @@ export default defineComponent({
           label="Segmentation device"
           :hint="help.segmentationDevice"
           persistent-hint
-          outlined
-          dense
+          variant="outlined"
+          density="compact"
           class="mt-4"
         />
       </template>
@@ -214,7 +214,7 @@ export default defineComponent({
         label="Auto-populate mask"
         :hint="help.autoPopulateMask"
         persistent-hint
-        dense
+        density="compact"
         class="mt-3"
       />
       <v-switch
@@ -222,7 +222,7 @@ export default defineComponent({
         label="Auto-populate points"
         :hint="help.autoPopulatePoints"
         persistent-hint
-        dense
+        density="compact"
         class="mt-3"
       />
     </section>
@@ -240,7 +240,7 @@ export default defineComponent({
         label="Filter detections by frame"
         :hint="help.filterTracksByFrame"
         persistent-hint
-        dense
+        density="compact"
         class="mt-0"
       />
     </section>
@@ -258,7 +258,7 @@ export default defineComponent({
         label="Show toolbar"
         :hint="help.showMultiCamToolbar"
         persistent-hint
-        dense
+        density="compact"
         class="mt-0"
       />
     </section>
@@ -274,7 +274,7 @@ export default defineComponent({
           label="Update lengths when modified"
           :hint="help.stereoUpdateLengths"
           persistent-hint
-          dense
+          density="compact"
           class="mt-0"
         />
         <v-switch
@@ -282,7 +282,7 @@ export default defineComponent({
           label="Auto-compute location on other camera"
           :hint="help.stereoAutoCompute"
           persistent-hint
-          dense
+          density="compact"
           class="mt-3"
         />
         <v-select
@@ -291,8 +291,8 @@ export default defineComponent({
           label="Stereo point matching"
           :hint="help.stereoMatchMethod"
           persistent-hint
-          outlined
-          dense
+          variant="outlined"
+          density="compact"
           class="mt-6"
         />
       </section>

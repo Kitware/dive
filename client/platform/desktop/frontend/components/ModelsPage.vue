@@ -172,7 +172,7 @@ export default defineComponent({
           Trained Models
           <v-spacer />
           <v-btn color="primary" :disabled="busy" @click="importModel">
-            <v-icon left>
+            <v-icon start>
               mdi-import
             </v-icon>
             Import
@@ -180,7 +180,7 @@ export default defineComponent({
         </v-card-title>
         <v-card-text>
           <p>Below is a list of your trained and imported models. It doesn't include pretrained models provided by VIAME.</p>
-          <v-alert v-if="error" type="error" dismissible>
+          <v-alert v-if="error" type="error" closable>
             {{ error }}
           </v-alert>
           <v-progress-linear v-if="busy" indeterminate />
@@ -203,13 +203,13 @@ export default defineComponent({
           :search="search"
         >
           <template #[`item.zip`]="{ item }">
-            <v-btn color="info" small :disabled="busy" title="Export to ZIP" aria-label="Export to ZIP" @click="exportZip(item)">
+            <v-btn color="info" size="small" :disabled="busy" title="Export to ZIP" aria-label="Export to ZIP" @click="exportZip(item)">
               <v-icon>mdi-folder-zip</v-icon>
             </v-btn>
           </template>
 
           <template #[`item.export`]="{ item }">
-            <v-tooltip bottom max-width="280">
+            <v-tooltip location="bottom" max-width="280">
               <template #activator="{ on, attrs }">
                 <span
                   class="d-inline-block"
@@ -220,7 +220,7 @@ export default defineComponent({
                     :key="item.name"
                     :disabled="busy || !item.onnxConvertible"
                     color="info"
-                    small
+                    size="small"
                     aria-label="Convert to ONNX"
                     @click="exportModel(item)"
                   >
@@ -237,7 +237,7 @@ export default defineComponent({
               :key="item.name"
               :disabled="busy"
               color="error"
-              small
+              size="small"
               @click="deleteModel(item)"
             >
               <v-icon>mdi-trash-can</v-icon>

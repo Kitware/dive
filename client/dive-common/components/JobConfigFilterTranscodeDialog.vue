@@ -269,7 +269,7 @@ export default defineComponent({
       v-model="value"
       width="67%"
     >
-      <v-card data-testid="dialog-job-config" outlined>
+      <v-card data-testid="dialog-job-config" border>
         <v-card-title>
           Job Configuration
         </v-card-title>
@@ -314,13 +314,13 @@ export default defineComponent({
               </span>
             </div>
             <v-btn
-              outlined
+              variant="outlined"
               block
               class="destination-path-btn text-none justify-start"
               :loading="pathLoading"
               @click="openFolderPicker"
             >
-              <v-icon left>
+              <v-icon start>
                 mdi-folder-outline
               </v-icon>
               <span class="destination-path-label text-truncate">
@@ -364,7 +364,7 @@ export default defineComponent({
         <v-card-text>
           Select the folder that should contain the new dataset.
           <v-card
-            outlined
+            border
             flat
             class="mt-3"
           >
@@ -380,8 +380,8 @@ export default defineComponent({
                 <v-chip
                   v-if="(item.meta && item.meta.annotate)"
                   color="white"
-                  x-small
-                  outlined
+                  size="x-small"
+                  variant="outlined"
                   class="mx-3"
                 >
                   dataset
@@ -393,7 +393,7 @@ export default defineComponent({
         <v-card-actions>
           <v-spacer />
           <v-btn
-            text
+            variant="text"
             @click="cancelFolderPicker"
           >
             Cancel

@@ -228,7 +228,7 @@ export default defineComponent({
           data-testid="visibility-buttons-activator"
           v-bind="attrs"
           class="mx-1 mode-button toolbar-group-activator"
-          small
+          size="small"
           v-on="on"
         >
           <v-icon>mdi-eye</v-icon>
@@ -238,7 +238,7 @@ export default defineComponent({
           />
         </v-btn>
       </template>
-      <v-list data-testid="visibility-buttons-menu" dense>
+      <v-list data-testid="visibility-buttons-menu" density="compact">
         <v-list-item
           v-for="button in viewButtons"
           :key="`${button.id}-menu`"
@@ -248,188 +248,188 @@ export default defineComponent({
             <v-btn
               :color="button.active ? 'grey darken-2' : ''"
               class="mx-1 mode-button"
-              small
+              size="small"
               @click.stop
               @click="button.click"
             >
               <v-icon>{{ button.icon }}</v-icon>
             </v-btn>
           </v-list-item-icon>
-          <v-list-item-content>
-            <v-list-item-title>{{ button.description }}</v-list-item-title>
-            <v-checkbox
-              v-if="button.id === 'text'"
-              :input-value="showUserCreatedIcon"
-              dense
-              hide-details
-              class="mt-0"
-              @click.stop
-              @change="toggleShowUserCreatedIcon"
-            >
-              <template #label>
-                <span class="d-inline-flex align-center">
-                  Show user created/modified
-                  <v-icon
-                    small
-                    class="ml-1"
-                  >
-                    mdi-pencil
-                  </v-icon>
-                </span>
-              </template>
-            </v-checkbox>
-            <v-checkbox
-              v-if="button.id === 'text'"
-              :input-value="showSuppressedTags"
-              dense
-              hide-details
-              class="mt-0"
-              @click.stop
-              @change="toggleShowSuppressedTags"
-            >
-              <template #label>
-                <span class="d-inline-flex align-center">
-                  Show suppressed tags
-                  <v-icon
-                    small
-                    class="ml-1"
-                  >
-                    mdi-eye-off
-                  </v-icon>
-                  <span class="ml-1 text-medium-emphasis">(labels & tooltips)</span>
-                </span>
-              </template>
-            </v-checkbox>
-          </v-list-item-content>
+
+          <v-list-item-title>{{ button.description }}</v-list-item-title>
+          <v-checkbox
+            v-if="button.id === 'text'"
+            :model-value="showUserCreatedIcon"
+            dense
+            hide-details
+            class="mt-0"
+            @click.stop
+            @update:model-value="toggleShowUserCreatedIcon"
+          >
+            <template #label>
+              <span class="d-inline-flex align-center">
+                Show user created/modified
+                <v-icon
+                  size="small"
+                  class="ml-1"
+                >
+                  mdi-pencil
+                </v-icon>
+              </span>
+            </template>
+          </v-checkbox>
+          <v-checkbox
+            v-if="button.id === 'text'"
+            :model-value="showSuppressedTags"
+            dense
+            hide-details
+            class="mt-0"
+            @click.stop
+            @update:model-value="toggleShowSuppressedTags"
+          >
+            <template #label>
+              <span class="d-inline-flex align-center">
+                Show suppressed tags
+                <v-icon
+                  size="small"
+                  class="ml-1"
+                >
+                  mdi-eye-off
+                </v-icon>
+                <span class="ml-1 text-medium-emphasis">(labels & tooltips)</span>
+              </span>
+            </template>
+          </v-checkbox>
+
         </v-list-item>
         <v-list-item>
           <v-list-item-icon>
             <v-btn
               :color="isVisible('TrackTail') ? 'grey darken-2' : ''"
               class="mx-1 mode-button"
-              small
+              size="small"
               @click="toggleVisible('TrackTail')"
             >
               <v-icon>mdi-navigation</v-icon>
             </v-btn>
           </v-list-item-icon>
-          <v-list-item-content>
-            <v-list-item-title>Track Trails</v-list-item-title>
-          </v-list-item-content>
+
+          <v-list-item-title>Track Trails</v-list-item-title>
+
         </v-list-item>
         <v-list-item>
           <v-list-item-icon>
             <v-btn
               :color="suppressionDisplay.enabled ? 'grey darken-2' : ''"
               class="mx-1 mode-button"
-              small
+              size="small"
               @click="toggleSuppressionDisplay"
             >
               <v-icon>mdi-eye-off</v-icon>
             </v-btn>
           </v-list-item-icon>
-          <v-list-item-content>
-            <v-list-item-title>Suppression</v-list-item-title>
-          </v-list-item-content>
+
+          <v-list-item-title>Suppression</v-list-item-title>
+
         </v-list-item>
         <v-divider />
         <v-list-item v-if="isVisible('TrackTail')">
-          <v-list-item-content>
-            <v-card
-              data-testid="visibility-menu-tail-settings"
-              class="pa-4 flex-column d-flex"
-              outlined
-              flat
+
+          <v-card
+            data-testid="visibility-menu-tail-settings"
+            class="pa-4 flex-column d-flex"
+            border
+            flat
+          >
+            <label for="frames-before">Frames before: {{ tailSettings.before }}</label>
+            <input
+              id="frames-before"
+              type="range"
+              name="frames-before"
+              class="tail-slider-width"
+              label
+              min="0"
+              max="100"
+              :value="tailSettings.before"
+              @input="updateTailSettings('before', $event)"
             >
-              <label for="frames-before">Frames before: {{ tailSettings.before }}</label>
-              <input
-                id="frames-before"
-                type="range"
-                name="frames-before"
-                class="tail-slider-width"
-                label
-                min="0"
-                max="100"
-                :value="tailSettings.before"
-                @input="updateTailSettings('before', $event)"
-              >
-              <div class="py-2" />
-              <label for="frames-after">Frames after: {{ tailSettings.after }}</label>
-              <input
-                id="frames-after"
-                type="range"
-                name="frames-after"
-                class="tail-slider-width"
-                min="0"
-                max="100"
-                :value="tailSettings.after"
-                @input="updateTailSettings('after', $event)"
-              >
-            </v-card>
-          </v-list-item-content>
+            <div class="py-2" />
+            <label for="frames-after">Frames after: {{ tailSettings.after }}</label>
+            <input
+              id="frames-after"
+              type="range"
+              name="frames-after"
+              class="tail-slider-width"
+              min="0"
+              max="100"
+              :value="tailSettings.after"
+              @input="updateTailSettings('after', $event)"
+            >
+          </v-card>
+
         </v-list-item>
         <v-list-item v-if="suppressionDisplay.enabled">
-          <v-list-item-content>
-            <v-card
-              data-testid="visibility-menu-suppression-settings"
-              class="pa-4 flex-column d-flex"
-              outlined
-              flat
+
+          <v-card
+            data-testid="visibility-menu-suppression-settings"
+            class="pa-4 flex-column d-flex"
+            border
+            flat
+          >
+            <v-checkbox
+              :model-value="suppressionDisplay.dashed"
+              label="Dashed outline"
+              dense
+              hide-details
+              class="mt-0"
+              @click.stop
+              @update:model-value="patchSuppressionDisplay({ dashed: !suppressionDisplay.dashed })"
+            />
+            <label
+              for="suppression-outline-opacity"
+              class="mt-3"
             >
-              <v-checkbox
-                :input-value="suppressionDisplay.dashed"
-                label="Dashed outline"
-                dense
-                hide-details
-                class="mt-0"
-                @click.stop
-                @change="patchSuppressionDisplay({ dashed: !suppressionDisplay.dashed })"
-              />
-              <label
-                for="suppression-outline-opacity"
-                class="mt-3"
-              >
-                Outline opacity: {{ Math.round(suppressionDisplay.outlineOpacity * 100) }}%
-              </label>
+              Outline opacity: {{ Math.round(suppressionDisplay.outlineOpacity * 100) }}%
+            </label>
+            <input
+              id="suppression-outline-opacity"
+              type="range"
+              class="tail-slider-width"
+              min="0"
+              max="1"
+              step="0.05"
+              :value="suppressionDisplay.outlineOpacity"
+              @input="updateSuppressionSlider('outlineOpacity', $event)"
+            >
+            <div class="d-flex align-center mt-3">
+              <label for="suppression-fill-color">Fill color</label>
               <input
-                id="suppression-outline-opacity"
-                type="range"
-                class="tail-slider-width"
-                min="0"
-                max="1"
-                step="0.05"
-                :value="suppressionDisplay.outlineOpacity"
-                @input="updateSuppressionSlider('outlineOpacity', $event)"
+                id="suppression-fill-color"
+                type="color"
+                class="ml-2 suppression-color-input"
+                :value="suppressionDisplay.fillColor || '#888888'"
+                :title="suppressionDisplay.fillColor || '#888888'"
+                @input="updateSuppressionFillColor"
               >
-              <div class="d-flex align-center mt-3">
-                <label for="suppression-fill-color">Fill color</label>
-                <input
-                  id="suppression-fill-color"
-                  type="color"
-                  class="ml-2 suppression-color-input"
-                  :value="suppressionDisplay.fillColor || '#888888'"
-                  :title="suppressionDisplay.fillColor || '#888888'"
-                  @input="updateSuppressionFillColor"
-                >
-              </div>
-              <label
-                for="suppression-fill-opacity"
-                class="mt-3"
-              >
-                Fill opacity: {{ Math.round(suppressionDisplay.fillOpacity * 100) }}%
-              </label>
-              <input
-                id="suppression-fill-opacity"
-                type="range"
-                class="tail-slider-width"
-                min="0"
-                max="1"
-                step="0.05"
-                :value="suppressionDisplay.fillOpacity"
-                @input="updateSuppressionSlider('fillOpacity', $event)"
-              >
-            </v-card>
-          </v-list-item-content>
+            </div>
+            <label
+              for="suppression-fill-opacity"
+              class="mt-3"
+            >
+              Fill opacity: {{ Math.round(suppressionDisplay.fillOpacity * 100) }}%
+            </label>
+            <input
+              id="suppression-fill-opacity"
+              type="range"
+              class="tail-slider-width"
+              min="0"
+              max="1"
+              step="0.05"
+              :value="suppressionDisplay.fillOpacity"
+              @input="updateSuppressionSlider('fillOpacity', $event)"
+            >
+          </v-card>
+
         </v-list-item>
       </v-list>
     </v-menu>
@@ -443,7 +443,7 @@ export default defineComponent({
       <template #legend>
         <span class="d-inline-flex align-center">
           <v-icon
-            small
+            size="small"
             class="pr-1"
           >
             mdi-eye
@@ -462,7 +462,7 @@ export default defineComponent({
           v-if="button.id === 'text'"
           :key="`${button.id}-view`"
           open-on-hover
-          bottom
+          location="bottom"
           offset-y
           :close-on-content-click="false"
         >
@@ -472,7 +472,7 @@ export default defineComponent({
               v-bind="attrs"
               :color="button.active ? 'grey darken-2' : ''"
               class="mx-1 mode-button"
-              small
+              size="small"
               v-on="on"
               @click="button.click"
             >
@@ -482,19 +482,19 @@ export default defineComponent({
           <v-card
             data-testid="visibility-text-menu"
             class="pa-4 flex-column d-flex"
-            outlined
+            border
           >
             <v-checkbox
-              :input-value="showUserCreatedIcon"
+              :model-value="showUserCreatedIcon"
               dense
               hide-details
-              @change="toggleShowUserCreatedIcon"
+              @update:model-value="toggleShowUserCreatedIcon"
             >
               <template #label>
                 <span class="d-inline-flex align-center">
                   Show user created/modified
                   <v-icon
-                    small
+                    size="small"
                     class="ml-1"
                   >
                     mdi-pencil
@@ -503,17 +503,17 @@ export default defineComponent({
               </template>
             </v-checkbox>
             <v-checkbox
-              :input-value="showSuppressedTags"
+              :model-value="showSuppressedTags"
               dense
               hide-details
               class="mt-2"
-              @change="toggleShowSuppressedTags"
+              @update:model-value="toggleShowSuppressedTags"
             >
               <template #label>
                 <span class="d-inline-flex align-center">
                   Show suppressed tags
                   <v-icon
-                    small
+                    size="small"
                     class="ml-1"
                   >
                     mdi-eye-off
@@ -530,7 +530,7 @@ export default defineComponent({
           :data-testid="'visibility-btn-' + index"
           :color="button.active ? 'grey darken-2' : ''"
           class="mx-1 mode-button"
-          small
+          size="small"
           @click="button.click"
         >
           <v-icon>{{ button.icon }}</v-icon>
@@ -543,14 +543,14 @@ export default defineComponent({
         min-width="280"
       >
         <template #activator="{ on: menuOn, attrs: menuAttrs }">
-          <v-tooltip bottom>
+          <v-tooltip location="bottom">
             <template #activator="{ on: tooltipOn, attrs: tooltipAttrs }">
               <v-btn
                 data-testid="visibility-advanced-btn"
                 v-bind="{ ...menuAttrs, ...tooltipAttrs }"
                 :color="advancedVisibilityActive ? 'grey darken-2' : ''"
                 class="mx-1 mode-button"
-                small
+                size="small"
                 v-on="{ ...menuOn, ...tooltipOn }"
               >
                 <v-icon>mdi-tune</v-icon>
@@ -562,13 +562,13 @@ export default defineComponent({
         <v-card
           data-testid="visibility-advanced-menu"
           class="pa-3 flex-column d-flex"
-          outlined
+          border
         >
           <div class="d-flex align-center advanced-menu-row">
             <v-btn
               :color="isVisible('tooltip') ? 'grey darken-2' : ''"
               class="mode-button"
-              small
+              size="small"
               @click="toggleVisible('tooltip')"
             >
               <v-icon>mdi-tooltip-text-outline</v-icon>
@@ -579,7 +579,7 @@ export default defineComponent({
             <v-btn
               :color="isVisible('TrackTail') ? 'grey darken-2' : ''"
               class="mode-button"
-              small
+              size="small"
               @click="toggleVisible('TrackTail')"
             >
               <v-icon>mdi-navigation</v-icon>
@@ -616,7 +616,7 @@ export default defineComponent({
             <v-btn
               :color="suppressionDisplay.enabled ? 'grey darken-2' : ''"
               class="mode-button"
-              small
+              size="small"
               @click="toggleSuppressionDisplay"
             >
               <v-icon>mdi-eye-off</v-icon>
@@ -624,12 +624,12 @@ export default defineComponent({
             <span class="ml-2">Suppression</span>
             <v-tooltip
               open-delay="200"
-              bottom
+              location="bottom"
               max-width="280"
             >
               <template #activator="{ on }">
                 <v-icon
-                  small
+                  size="small"
                   class="ml-1"
                   v-on="on"
                 >
@@ -647,12 +647,12 @@ export default defineComponent({
           <template v-if="suppressionDisplay.enabled">
             <v-divider class="my-2" />
             <v-checkbox
-              :input-value="suppressionDisplay.dashed"
+              :model-value="suppressionDisplay.dashed"
               label="Dashed outline"
               dense
               hide-details
               class="mt-0"
-              @change="patchSuppressionDisplay({ dashed: !suppressionDisplay.dashed })"
+              @update:model-value="patchSuppressionDisplay({ dashed: !suppressionDisplay.dashed })"
             />
             <label
               for="suppression-outline-opacity-full"

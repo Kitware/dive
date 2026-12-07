@@ -340,31 +340,31 @@ export default defineComponent({
         data-testid="desktop-query-toolbar"
       >
         <v-btn-toggle
-          :value="view"
+          :model-value="view"
           mandatory
-          dense
+          density="compact"
           class="mr-3"
-          @change="view = $event"
+          @update:model-value="view = $event"
         >
           <v-btn
-            small
+            size="small"
             value="query"
           >
             <v-icon
-              small
-              left
+              size="small"
+              start
             >
               mdi-image-search-outline
             </v-icon>
             Query
           </v-btn>
           <v-btn
-            small
+            size="small"
             value="datasets"
           >
             <v-icon
-              small
-              left
+              size="small"
+              start
             >
               mdi-database
             </v-icon>
@@ -377,12 +377,12 @@ export default defineComponent({
 
       <v-alert
         v-if="page.error.value"
-        dense
-        dismissible
+        density="compact"
+        closable
         type="error"
         class="mx-2 my-1"
         data-testid="desktop-query-error"
-        @input="page.clearError()"
+        @update:model-value="page.clearError()"
       >
         {{ page.error.value }}
       </v-alert>
@@ -413,8 +413,8 @@ export default defineComponent({
               No searchable indices are available. Select one or more on the Index panel.
             </div>
             <v-btn
-              small
-              outlined
+              size="small"
+              variant="outlined"
               @click="view = 'datasets'"
             >
               Index
@@ -431,31 +431,31 @@ export default defineComponent({
             >
               <div class="d-flex align-center mb-2">
                 <v-btn-toggle
-                  :value="view"
+                  :model-value="view"
                   mandatory
-                  dense
+                  density="compact"
                   class="mr-3"
-                  @change="view = $event"
+                  @update:model-value="view = $event"
                 >
                   <v-btn
-                    small
+                    size="small"
                     value="query"
                   >
                     <v-icon
-                      small
-                      left
+                      size="small"
+                      start
                     >
                       mdi-image-search-outline
                     </v-icon>
                     Query
                   </v-btn>
                   <v-btn
-                    small
+                    size="small"
                     value="datasets"
                   >
                     <v-icon
-                      small
-                      left
+                      size="small"
+                      start
                     >
                       mdi-database
                     </v-icon>
@@ -469,26 +469,26 @@ export default defineComponent({
                 data-testid="desktop-query-mode-row"
               >
                 <v-btn-toggle
-                  :value="page.mode.value"
+                  :model-value="page.mode.value"
                   mandatory
-                  dense
+                  density="compact"
                   class="mr-3"
-                  @change="page.mode.value = $event"
+                  @update:model-value="page.mode.value = $event"
                 >
                   <v-btn
-                    small
+                    size="small"
                     value="image"
                   >
                     Image
                   </v-btn>
                   <v-btn
-                    small
+                    size="small"
                     value="video"
                   >
                     Video
                   </v-btn>
                   <v-btn
-                    small
+                    size="small"
                     value="text"
                   >
                     Text
@@ -506,14 +506,14 @@ export default defineComponent({
                   Pick an exemplar image; drag a box on it to search for one object, or leave it to search for the whole image.
                 </div>
                 <v-btn
-                  small
-                  outlined
+                  size="small"
+                  variant="outlined"
                   class="mb-2"
                   @click="pickImage"
                 >
                   <v-icon
-                    small
-                    left
+                    size="small"
+                    start
                   >
                     mdi-image
                   </v-icon>
@@ -529,8 +529,8 @@ export default defineComponent({
                   {{ page.imagePath.value }}
                 </div>
                 <v-btn
-                  small
-                  depressed
+                  size="small"
+                  variant="flat"
                   color="primary"
                   class="mt-2"
                   :disabled="!page.imagePath.value || !page.canSearch.value"
@@ -538,8 +538,8 @@ export default defineComponent({
                   @click="page.runImageQuery()"
                 >
                   <v-icon
-                    small
-                    left
+                    size="small"
+                    start
                   >
                     mdi-magnify
                   </v-icon>
@@ -552,20 +552,20 @@ export default defineComponent({
                   Search from a video frame
                 </div>
                 <v-btn-toggle
-                  :value="page.video.kind"
+                  :model-value="page.video.kind"
                   mandatory
-                  dense
+                  density="compact"
                   class="mb-2"
-                  @change="page.video.kind = $event; page.videoFramePath.value = ''; page.videoFrameBox.value = null"
+                  @update:model-value="page.video.kind = $event; page.videoFramePath.value = ''; page.videoFrameBox.value = null"
                 >
                   <v-btn
-                    small
+                    size="small"
                     value="dataset"
                   >
                     A dataset
                   </v-btn>
                   <v-btn
-                    small
+                    size="small"
                     value="file"
                   >
                     A video file
@@ -573,27 +573,27 @@ export default defineComponent({
                 </v-btn-toggle>
                 <v-select
                   v-if="page.video.kind === 'dataset'"
-                  :value="page.video.datasetId"
+                  :model-value="page.video.datasetId"
                   :items="datasetChoices"
                   label="Dataset"
-                  dense
-                  outlined
+                  density="compact"
+                  variant="outlined"
                   hide-details
                   class="mb-2"
-                  @change="page.video.datasetId = $event; page.videoFramePath.value = ''; page.videoFrameBox.value = null"
+                  @update:model-value="page.video.datasetId = $event; page.videoFramePath.value = ''; page.videoFrameBox.value = null"
                 />
                 <div
                   v-else
                   class="mb-2"
                 >
                   <v-btn
-                    small
-                    outlined
+                    size="small"
+                    variant="outlined"
                     @click="pickVideoFile"
                   >
                     <v-icon
-                      small
-                      left
+                      size="small"
+                      start
                     >
                       mdi-video
                     </v-icon>
@@ -605,20 +605,20 @@ export default defineComponent({
                 </div>
                 <div class="d-flex align-center mb-2">
                   <v-text-field
-                    :value="page.video.frame"
+                    :model-value="page.video.frame"
                     type="number"
                     min="0"
                     step="1"
                     label="Frame"
-                    dense
-                    outlined
+                    density="compact"
+                    variant="outlined"
                     hide-details
                     class="frame-field mr-2"
                     @change="page.video.frame = Math.max(0, Number($event) || 0); page.videoFramePath.value = ''; page.videoFrameBox.value = null"
                   />
                   <v-btn
-                    small
-                    outlined
+                    size="small"
+                    variant="outlined"
                     @click="page.previewVideoFrame()"
                   >
                     Show frame
@@ -637,8 +637,8 @@ export default defineComponent({
                   Show the frame, then drag a box on it to search for one object (or search the whole frame).
                 </div>
                 <v-btn
-                  small
-                  depressed
+                  size="small"
+                  variant="flat"
                   color="primary"
                   class="mt-2"
                   :disabled="!page.canSearch.value || (page.video.kind === 'dataset' ? !page.video.datasetId : !page.video.filePath)"
@@ -646,8 +646,8 @@ export default defineComponent({
                   @click="page.runVideoQuery()"
                 >
                   <v-icon
-                    small
-                    left
+                    size="small"
+                    start
                   >
                     mdi-magnify
                   </v-icon>
@@ -665,7 +665,7 @@ export default defineComponent({
                 </div>
                 <v-alert
                   v-if="page.sam3Installed.value === false"
-                  dense
+                  density="compact"
                   text
                   type="warning"
                   class="mb-2"
@@ -675,8 +675,8 @@ export default defineComponent({
                 <v-text-field
                   v-model="page.text.prompt"
                   label="What to find (e.g. fish, diver, net)"
-                  dense
-                  outlined
+                  density="compact"
+                  variant="outlined"
                   hide-details
                   class="mb-2"
                   @keydown.enter="page.runTextQuery()"
@@ -689,8 +689,8 @@ export default defineComponent({
                     max="1"
                     step="0.05"
                     label="Min score"
-                    dense
-                    outlined
+                    density="compact"
+                    variant="outlined"
                     hide-details
                   />
                   <v-text-field
@@ -699,8 +699,8 @@ export default defineComponent({
                     min="1"
                     step="1"
                     label="Hits per frame"
-                    dense
-                    outlined
+                    density="compact"
+                    variant="outlined"
                     hide-details
                   />
                   <v-text-field
@@ -709,8 +709,8 @@ export default defineComponent({
                     min="1"
                     step="1"
                     label="Every N frames"
-                    dense
-                    outlined
+                    density="compact"
+                    variant="outlined"
                     hide-details
                   />
                   <v-text-field
@@ -719,22 +719,22 @@ export default defineComponent({
                     min="1"
                     step="1"
                     label="Frames per dataset"
-                    dense
-                    outlined
+                    density="compact"
+                    variant="outlined"
                     hide-details
                   />
                 </div>
                 <v-btn
-                  small
-                  depressed
+                  size="small"
+                  variant="flat"
                   color="primary"
                   :disabled="!page.text.prompt.trim() || page.textProgress.running || page.sam3Installed.value === false"
                   :loading="page.textProgress.running"
                   @click="page.runTextQuery()"
                 >
                   <v-icon
-                    small
-                    left
+                    size="small"
+                    start
                   >
                     mdi-text-search
                   </v-icon>
@@ -746,7 +746,7 @@ export default defineComponent({
                 <v-switch
                   v-if="page.mode.value !== 'text'"
                   v-model="page.onlySelected.value"
-                  dense
+                  density="compact"
                   hide-details
                   label="Only results from the listed datasets"
                   class="mt-0"
@@ -789,9 +789,9 @@ export default defineComponent({
                 class="text-results d-flex flex-column"
               >
                 <v-toolbar
-                  dense
+                  density="compact"
                   flat
-                  color="grey darken-4"
+                  color="grey-darken-4"
                   class="flex-grow-0"
                 >
                   <v-toolbar-title class="text-title-medium">
@@ -805,8 +805,8 @@ export default defineComponent({
                     {{ page.textProgress.done }} / {{ page.textProgress.total }} frames
                   </span>
                   <v-btn
-                    small
-                    outlined
+                    size="small"
+                    variant="outlined"
                     :disabled="!page.textProgress.running"
                     @click="page.cancelTextQuery()"
                   >
@@ -828,7 +828,7 @@ export default defineComponent({
                 />
                 <v-progress-linear
                   v-if="page.textProgress.running"
-                  :value="page.textProgress.total ? (100 * page.textProgress.done) / page.textProgress.total : 0"
+                  :model-value="page.textProgress.total ? (100 * page.textProgress.done) / page.textProgress.total : 0"
                   class="flex-grow-0"
                 />
                 <div
@@ -865,24 +865,24 @@ export default defineComponent({
                       <template #actions>
                         <v-btn
                           icon
-                          small
+                          size="small"
                           class="cell-action"
                           title="Search the index for objects like this one"
                           :disabled="!page.canSearch.value"
                           @click.stop="searchSimilar(cell.item)"
                         >
-                          <v-icon color="grey lighten-1">
+                          <v-icon color="grey-lighten-1">
                             mdi-magnify-scan
                           </v-icon>
                         </v-btn>
                         <v-btn
                           icon
-                          small
+                          size="small"
                           class="cell-action"
                           title="Open in the annotation viewer at this frame"
                           @click.stop="openViewer(cell.item.datasetId, cell.item.primary.frame)"
                         >
-                          <v-icon color="grey lighten-1">
+                          <v-icon color="grey-lighten-1">
                             mdi-open-in-new
                           </v-icon>
                         </v-btn>
@@ -897,7 +897,7 @@ export default defineComponent({
       </div>
     </div>
     <v-dialog
-      :value="overlapDialog !== null"
+      :model-value="overlapDialog !== null"
       max-width="640"
       persistent
     >
@@ -917,7 +917,7 @@ export default defineComponent({
             class="overlap-option text-center"
           >
             <v-btn
-              depressed
+              variant="flat"
               block
               :color="option.choice === 'discard' ? 'error' : 'primary'"
               @click="chooseOverlap(option.choice)"
@@ -932,7 +932,7 @@ export default defineComponent({
       </v-card>
     </v-dialog>
     <v-dialog
-      :value="saveModelDialog"
+      :model-value="saveModelDialog"
       max-width="480"
       persistent
       @keydown.esc="cancelSaveModel"
@@ -955,7 +955,7 @@ export default defineComponent({
         <v-card-actions>
           <v-spacer />
           <v-btn
-            text
+            variant="text"
             :disabled="saveModelSaving"
             @click="cancelSaveModel"
           >
@@ -963,7 +963,7 @@ export default defineComponent({
           </v-btn>
           <v-btn
             color="primary"
-            text
+            variant="text"
             :disabled="!saveModelName.trim()"
             :loading="saveModelSaving"
             @click="confirmSaveModel"

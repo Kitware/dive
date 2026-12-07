@@ -145,11 +145,11 @@ export default defineComponent({
 
 <template>
   <v-dialog
-    :value="value"
+    :model-value="value"
     max-width="560"
-    @input="$emit('input', $event)"
+    @update:model-value="$emit('input', $event)"
   >
-    <v-card data-testid="dialog-scoring-source" outlined>
+    <v-card data-testid="dialog-scoring-source" border>
       <v-card-title class="text-title-large">
         {{ title }}
       </v-card-title>
@@ -158,8 +158,8 @@ export default defineComponent({
           v-model="datasetId"
           :items="datasetItems"
           label="Dataset"
-          dense
-          outlined
+          density="compact"
+          variant="outlined"
           hide-details
           class="mb-3"
         />
@@ -171,8 +171,8 @@ export default defineComponent({
           v-model="kind"
           :items="kinds"
           label="Annotations"
-          dense
-          outlined
+          density="compact"
+          variant="outlined"
           hide-details
           :loading="loadingOptions"
           class="mb-3"
@@ -182,8 +182,8 @@ export default defineComponent({
           v-model="set"
           :items="options.sets"
           label="Annotation set"
-          dense
-          outlined
+          density="compact"
+          variant="outlined"
           hide-details
           class="mb-3"
         />
@@ -192,8 +192,8 @@ export default defineComponent({
           v-model="revision"
           :items="revisionItems"
           label="Revision"
-          dense
-          outlined
+          density="compact"
+          variant="outlined"
           hide-details
           class="mb-3"
         />
@@ -203,8 +203,8 @@ export default defineComponent({
             v-model="file"
             :items="fileItems"
             label="Earlier annotations of this dataset"
-            dense
-            outlined
+            density="compact"
+            variant="outlined"
             hide-details
             class="mb-2"
           />
@@ -212,14 +212,14 @@ export default defineComponent({
             <v-text-field
               v-model="file"
               label="File path"
-              dense
-              outlined
+              density="compact"
+              variant="outlined"
               hide-details
             />
             <v-btn
               v-if="canBrowse"
-              small
-              outlined
+              size="small"
+              variant="outlined"
               class="ml-2"
               @click="browse"
             >
@@ -237,7 +237,7 @@ export default defineComponent({
       <v-card-actions>
         <v-spacer />
         <v-btn
-          text
+          variant="text"
           @click="$emit('input', false)"
         >
           Cancel

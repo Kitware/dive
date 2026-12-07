@@ -77,13 +77,13 @@ export default defineComponent({
         <v-btn
           data-testid="typelist-settings-btn"
           icon
-          small
+          size="small"
           class="mx-0"
           v-bind="attrs"
           v-on="on"
         >
           <v-icon
-            small
+            size="small"
             :color="active ? 'accent' : 'default'"
           >
             mdi-cog
@@ -93,9 +93,9 @@ export default defineComponent({
 
       <v-card
         data-testid="typelist-settings-menu"
-        outlined
+        border
         class="pa-2 pr-4"
-        color="blue-grey darken-3"
+        color="blue-grey-darken-3"
       >
         <v-card-title>
           Type Settings
@@ -104,24 +104,24 @@ export default defineComponent({
           <v-row>
             <v-col class="d-flex align-center">
               <v-btn
-                small
-                outlined
+                size="small"
+                variant="outlined"
                 class="mr-2"
                 :title="help.import"
                 :disabled="readOnlyMode"
                 @click="active = false; importDialog = true"
               >
-                <v-icon small class="mr-1">
+                <v-icon size="small" class="mr-1">
                   mdi-plus
                 </v-icon>
                 Add Types
               </v-btn>
               <v-btn
-                small
-                outlined
+                size="small"
+                variant="outlined"
                 @click="active = false; manageDialog = true"
               >
-                <v-icon small class="mr-1">
+                <v-icon size="small" class="mr-1">
                   mdi-file-tree
                 </v-icon>
                 Manage Types
@@ -133,7 +133,7 @@ export default defineComponent({
               <v-switch
                 v-model="clientSettings.typeSettings.showEmptyTypes"
                 class="my-0 ml-1 pt-0"
-                dense
+                density="compact"
                 label="Show Empty"
                 hide-details
               />
@@ -145,12 +145,12 @@ export default defineComponent({
             >
               <v-tooltip
                 open-delay="200"
-                bottom
+                location="bottom"
                 max-width="200"
               >
                 <template #activator="{ on }">
                   <v-icon
-                    small
+                    size="small"
                     v-on="on"
                   >
                     mdi-help
@@ -166,7 +166,7 @@ export default defineComponent({
                 v-model="clientSettings.typeSettings.lockTypes"
                 label="Lock Types"
                 class="my-0 ml-1 pt-0"
-                dense
+                density="compact"
                 hide-details
               />
             </v-col>
@@ -177,11 +177,11 @@ export default defineComponent({
             >
               <v-tooltip
                 open-delay="200"
-                bottom
+                location="bottom"
               >
                 <template #activator="{ on }">
                   <v-icon
-                    small
+                    size="small"
                     v-on="on"
                   >
                     mdi-help
@@ -197,7 +197,7 @@ export default defineComponent({
                 v-model="clientSettings.typeSettings.preventCascadeTypes"
                 label="Prevent Cascade Types"
                 class="my-0 ml-1 pt-0"
-                dense
+                density="compact"
                 hide-details
                 :disabled="hierarchyActive"
               />
@@ -215,11 +215,11 @@ export default defineComponent({
             >
               <v-tooltip
                 open-delay="200"
-                bottom
+                location="bottom"
               >
                 <template #activator="{ on }">
                   <v-icon
-                    small
+                    size="small"
                     v-on="on"
                   >
                     mdi-help
@@ -235,7 +235,7 @@ export default defineComponent({
                 v-model="clientSettings.typeSettings.filterTypesByFrame"
                 label="Filter Types by Frame"
                 class="my-0 ml-1 pt-0"
-                dense
+                density="compact"
                 hide-details
               />
             </v-col>
@@ -246,12 +246,12 @@ export default defineComponent({
             >
               <v-tooltip
                 open-delay="200"
-                bottom
+                location="bottom"
                 max-width="280"
               >
                 <template #activator="{ on }">
                   <v-icon
-                    small
+                    size="small"
                     v-on="on"
                   >
                     mdi-help
@@ -267,7 +267,7 @@ export default defineComponent({
                 v-model="clientSettings.typeSettings.showTotalCount"
                 label="Show Total Count"
                 class="my-0 ml-1 pt-0"
-                dense
+                density="compact"
                 hide-details
               />
             </v-col>
@@ -278,12 +278,12 @@ export default defineComponent({
             >
               <v-tooltip
                 open-delay="200"
-                bottom
+                location="bottom"
                 max-width="200"
               >
                 <template #activator="{ on }">
                   <v-icon
-                    small
+                    size="small"
                     v-on="on"
                   >
                     mdi-help
@@ -299,7 +299,7 @@ export default defineComponent({
                 v-model="clientSettings.typeSettings.showFrameCount"
                 label="Show Frame Count"
                 class="my-0 ml-1 pt-0"
-                dense
+                density="compact"
                 hide-details
               />
             </v-col>
@@ -310,12 +310,12 @@ export default defineComponent({
             >
               <v-tooltip
                 open-delay="200"
-                bottom
+                location="bottom"
                 max-width="200"
               >
                 <template #activator="{ on }">
                   <v-icon
-                    small
+                    size="small"
                     v-on="on"
                   >
                     mdi-help
@@ -331,7 +331,7 @@ export default defineComponent({
                 v-model="clientSettings.typeSettings.maxCountButton"
                 label="Show Max Count Button"
                 class="my-0 ml-1 pt-0"
-                dense
+                density="compact"
                 hide-details
               />
             </v-col>
@@ -342,11 +342,11 @@ export default defineComponent({
             >
               <v-tooltip
                 open-delay="200"
-                bottom
+                location="bottom"
               >
                 <template #activator="{ on }">
                   <v-icon
-                    small
+                    size="small"
                     v-on="on"
                   >
                     mdi-help
@@ -363,7 +363,7 @@ export default defineComponent({
                 :items="suppressionTypeItems"
                 label="Suppression Region Type"
                 class="my-0 ml-1 pt-0"
-                dense
+                density="compact"
                 clearable
                 hide-details
               />
@@ -375,11 +375,11 @@ export default defineComponent({
             >
               <v-tooltip
                 open-delay="200"
-                bottom
+                location="bottom"
               >
                 <template #activator="{ on }">
                   <v-icon
-                    small
+                    size="small"
                     v-on="on"
                   >
                     mdi-help
@@ -402,7 +402,7 @@ export default defineComponent({
                 max="100"
                 step="1"
                 class="my-0 ml-1 pt-0"
-                dense
+                density="compact"
                 hide-details
               />
             </v-col>
@@ -413,11 +413,11 @@ export default defineComponent({
             >
               <v-tooltip
                 open-delay="200"
-                bottom
+                location="bottom"
               >
                 <template #activator="{ on }">
                   <v-icon
-                    small
+                    size="small"
                     v-on="on"
                   >
                     mdi-help

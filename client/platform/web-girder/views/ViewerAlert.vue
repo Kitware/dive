@@ -33,7 +33,7 @@ export default defineComponent({
         v-on="on"
       >
         <v-icon
-          large
+          size="large"
         >
           mdi-alert-circle
         </v-icon>

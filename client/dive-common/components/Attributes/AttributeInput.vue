@@ -181,13 +181,13 @@ export default defineComponent({
         {{ value }}
       </div>
       <v-slider
-        :value="value"
+        :model-value="value"
         :step="sliderConfig.steps"
         :min="sliderConfig.range[0]"
         :max="sliderConfig.range[1]"
-        dense
+        density="compact"
         class="attribute-slider"
-        @input="sliderChange"
+        @update:model-value="sliderChange"
       />
     </div>
     <select

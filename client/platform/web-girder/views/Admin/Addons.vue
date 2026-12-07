@@ -77,7 +77,7 @@ export default defineComponent({
         >
           <template #item.Installed="{ item }">
             <v-icon
-              large
+              size="large"
               :color="item.Installed ? 'success' : 'error'"
             >
               {{ item.Installed ? 'mdi-check' : 'mdi-cancel' }}

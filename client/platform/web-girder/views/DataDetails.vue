@@ -6,7 +6,7 @@
     <v-toolbar
       flat="flat"
       dark="dark"
-      dense="dense"
+      density="compact"
       color="primary"
       data-testid="girder-data-details-toolbar"
     >

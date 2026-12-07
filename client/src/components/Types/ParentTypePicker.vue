@@ -81,8 +81,8 @@ export default defineComponent({
 
 <template>
   <v-autocomplete
-    :value="value"
-    :search-input.sync="search"
+    :model-value="value"
+    :search.sync="search"
     :items="options"
     no-filter
     :disabled="disabled"
@@ -96,6 +96,6 @@ export default defineComponent({
     clearable
     auto-select-first
     persistent-hint
-    @input="$emit('input', $event)"
+    @update:model-value="$emit('input', $event)"
   />
 </template>

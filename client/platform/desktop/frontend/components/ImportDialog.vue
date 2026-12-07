@@ -123,7 +123,7 @@ export default defineComponent({
 
 <template>
   <v-card
-    outlined
+    border
     class="import-card"
     style="overflow-x: hidden;"
     data-testid="dialog-desktop-import"
@@ -135,8 +135,8 @@ export default defineComponent({
       <v-alert
         v-if="duplicates.length"
         type="warning"
-        outlined
-        dense
+        variant="outlined"
+        density="compact"
       >
         <b>Found {{ duplicates.length }} possible duplicates</b>
         <p
@@ -155,8 +155,8 @@ export default defineComponent({
       <v-alert
         v-if="importData.importWarnings && importData.importWarnings.length"
         type="warning"
-        outlined
-        dense
+        variant="outlined"
+        density="compact"
       >
         <p
           v-for="(warning, i) in importData.importWarnings"
@@ -169,8 +169,8 @@ export default defineComponent({
       <v-alert
         v-if="usesNativePlayback"
         type="info"
-        outlined
-        dense
+        variant="outlined"
+        density="compact"
       >
         This video can't be played directly, so it will use native playback
         (frames decoded on demand) instead of being transcoded.
@@ -179,8 +179,8 @@ export default defineComponent({
       <v-alert
         v-else-if="importData.mediaConvertList.length"
         type="info"
-        outlined
-        dense
+        variant="outlined"
+        density="compact"
       >
         Found {{ argCopy.mediaConvertList.length }}
         item(s) in this dataset that will be automatically transcoded on import.
@@ -189,8 +189,8 @@ export default defineComponent({
       <v-alert
         v-if="argCopy.forceMediaTranscode"
         type="info"
-        outlined
-        dense
+        variant="outlined"
+        density="compact"
       >
         Forcing Transcoding on video.
         Dataset will not be available until transcoding is complete.
@@ -206,8 +206,8 @@ export default defineComponent({
             placeholder="Name for this dataset"
             hint="Changing the name does not modify the data source directory."
             persistent-hint
-            outlined
-            dense
+            variant="outlined"
+            density="compact"
           />
         </v-col>
         <v-col
@@ -219,13 +219,13 @@ export default defineComponent({
             :items="sortedFpsOptions"
             type="number"
             required
-            outlined
-            dense
+            variant="outlined"
+            density="compact"
             label="Annotation FPS"
             hint="downsampling rate"
             persistent-hint
             class="shrink"
-            @change="updateClientSettingFPS"
+            @update:model-value="updateClientSettingFPS"
           />
         </v-col>
       </v-row>
@@ -235,15 +235,15 @@ export default defineComponent({
       >
         <v-col data-testid="desktop-import-annotation-file">
           <v-text-field
-            :value="argCopy.trackFileAbsPath"
-            outlined
+            :model-value="argCopy.trackFileAbsPath"
+            variant="outlined"
             clearable
-            dense
+            density="compact"
             prepend-inner-icon="mdi-file-table"
             label="Annotation File (Optional)"
             hint="Optional. Load existing annotations. Supports DIVE JSON and VIAME CSV."
             persistent-hint
-            @input="argCopy.trackFileAbsPath = $event"
+            @update:model-value="argCopy.trackFileAbsPath = $event"
             @click="openUpload('annotation')"
             @click:prepend-inner="openUpload('annotation')"
             @click:clear="argCopy.trackFileAbsPath = ''"
@@ -258,7 +258,7 @@ export default defineComponent({
         >
           <v-icon
             class="pr-1"
-            color="primary lighten-3"
+            color="primary-lighten-3"
           >
             {{ showAdvanced ? 'mdi-chevron-up' : 'mdi-chevron-down' }}
           </v-icon>
@@ -276,46 +276,46 @@ export default defineComponent({
       </p>
       <div v-if="showAdvanced">
         <v-text-field
-          :value="argCopy.configFileAbsPath"
-          outlined
+          :model-value="argCopy.configFileAbsPath"
+          variant="outlined"
           clearable
-          dense
+          density="compact"
           prepend-inner-icon="mdi-file-table"
           label="Configuration File (Optional)"
           hint="Optional. Supports DIVE JSON configuration file."
           persistent-hint
-          @input="argCopy.configFileAbsPath = $event"
+          @update:model-value="argCopy.configFileAbsPath = $event"
           @click="openUpload('config')"
           @click:prepend-inner="openUpload('config')"
           @click:clear="argCopy.configFileAbsPath = ''"
         />
         <v-text-field
-          :value="argCopy.speciesFileAbsPath"
-          outlined
+          :model-value="argCopy.speciesFileAbsPath"
+          variant="outlined"
           clearable
-          dense
+          density="compact"
           class="mt-3"
           prepend-inner-icon="mdi-format-list-bulleted-type"
           label="Species List (Optional)"
           hint="Optional. KWCOCO categories declaring the types you can choose from."
           persistent-hint
-          @input="argCopy.speciesFileAbsPath = $event"
+          @update:model-value="argCopy.speciesFileAbsPath = $event"
           @click="openUpload('species')"
           @click:prepend-inner="openUpload('species')"
           @click:clear="argCopy.speciesFileAbsPath = ''"
         />
         <v-text-field
-          :value="argCopy.metadataFileAbsPath"
-          outlined
+          :model-value="argCopy.metadataFileAbsPath"
+          variant="outlined"
           clearable
-          dense
+          density="compact"
           class="mt-3"
           prepend-inner-icon="mdi-file-cog"
           label="Metadata File (Optional)"
           hint="Passed to pipelines that request it. CSV and TXT frame rows also appear as
             Frame Metadata (e.g. a sea-lion flight log)."
           persistent-hint
-          @input="argCopy.metadataFileAbsPath = $event"
+          @update:model-value="argCopy.metadataFileAbsPath = $event"
           @click="openUpload('metadata')"
           @click:prepend-inner="openUpload('metadata')"
           @click:clear="argCopy.metadataFileAbsPath = ''"
@@ -329,14 +329,14 @@ export default defineComponent({
             Used to filter input images. Multiple patterns should be separated with semicolon.
           "
           persistent-hint
-          outlined
-          dense
+          variant="outlined"
+          density="compact"
           class="mb-0"
         />
         <v-chip
           v-if="argCopy.globPattern"
           :color="filteredImages.length ? 'success' : 'error'"
-          outlined
+          variant="outlined"
           class="ml-3"
         >
           "{{ argCopy.globPattern }}" matches {{ filteredImages.length }}
@@ -397,8 +397,7 @@ export default defineComponent({
       >
         <v-spacer />
         <v-btn
-          text
-          outlined
+          variant="outlined"
           class="mr-5"
           @click="$emit('abort')"
         >

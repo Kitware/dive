@@ -219,7 +219,7 @@ export default defineComponent({
         </v-col>
       </v-row>
       <v-row
-        dense
+        density="compact"
         class="align-center"
       >
         <v-btn
@@ -249,7 +249,7 @@ export default defineComponent({
         </v-card-title>
         <v-card-text>
           <v-form v-model="validForm">
-            <v-row dense>
+            <v-row density="compact">
               <v-text-field
                 v-model="currentEditKey"
                 :rules="keyRules"
@@ -268,8 +268,7 @@ export default defineComponent({
         <v-card-actions>
           <v-spacer />
           <v-btn
-            depressed
-            text
+            variant="text"
             @click="editingColor = false"
           >
             Cancel

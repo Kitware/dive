@@ -106,7 +106,7 @@ export default defineComponent({
     <template #activator="{ attrs, on }">
       <v-tooltip
         v-bind="attrs"
-        bottom
+        location="bottom"
         open-delay="400"
         v-on="on"
       >
@@ -167,7 +167,7 @@ export default defineComponent({
         <v-alert
           v-if="cloneError"
           type="error"
-          dismissible
+          closable
         >
           {{ cloneError }}
         </v-alert>
@@ -178,12 +178,12 @@ export default defineComponent({
           v-model="newName"
           label="New clone name"
           class="mt-4"
-          outlined
-          dense
+          variant="outlined"
+          density="compact"
           block
         />
         <v-card
-          outlined
+          border
           flat
         >
           <GirderFileManager
@@ -198,8 +198,8 @@ export default defineComponent({
               <v-chip
                 v-if="(item.meta && item.meta.annotate)"
                 color="white"
-                x-small
-                outlined
+                size="x-small"
+                variant="outlined"
                 class="mx-3"
               >
                 dataset
@@ -208,7 +208,7 @@ export default defineComponent({
           </GirderFileManager>
         </v-card>
         <v-btn
-          depressed
+          variant="flat"
           block
           color="primary"
           class="mt-4"

@@ -28,12 +28,12 @@ export default defineComponent({
 
 <template>
   <v-dialog
-    :value="value"
+    :model-value="value"
     max-width="720"
     scrollable
-    @input="$emit('input', $event)"
+    @update:model-value="$emit('input', $event)"
   >
-    <v-card data-testid="dialog-scoring-params" outlined>
+    <v-card data-testid="dialog-scoring-params" border>
       <v-card-title class="text-title-large">
         Scoring parameters
       </v-card-title>
@@ -41,7 +41,7 @@ export default defineComponent({
         <div class="section-title">
           Matching
         </div>
-        <v-row dense>
+        <v-row density="compact">
           <v-col cols="6">
             <v-text-field
               v-model.number="params.iouThreshold"
@@ -52,8 +52,8 @@ export default defineComponent({
               label="IoU threshold"
               hint="Overlap needed for a computed object to match a truth object"
               persistent-hint
-              dense
-              outlined
+              density="compact"
+              variant="outlined"
             />
           </v-col>
           <v-col cols="6">
@@ -66,8 +66,8 @@ export default defineComponent({
               label="Confidence threshold"
               hint="Computed objects below this are ignored; 0 keeps everything for the curves"
               persistent-hint
-              dense
-              outlined
+              density="compact"
+              variant="outlined"
             />
           </v-col>
           <v-col cols="6">
@@ -77,8 +77,8 @@ export default defineComponent({
               label="Match on"
               hint="Polygon matching scores segmentations; boxes are used for any pair without polygons"
               persistent-hint
-              dense
-              outlined
+              density="compact"
+              variant="outlined"
             />
           </v-col>
           <v-col cols="6">
@@ -91,22 +91,22 @@ export default defineComponent({
               label="Keypoint tolerance"
               hint="Head/tail points within this fraction of the truth length count as correct"
               persistent-hint
-              dense
-              outlined
+              density="compact"
+              variant="outlined"
             />
           </v-col>
         </v-row>
         <div class="section-title">
           Classes
         </div>
-        <v-row dense>
+        <v-row density="compact">
           <v-col cols="4">
             <v-switch
               v-model="params.perClass"
               label="Per class"
               hint="Report every class separately (needed for per-class curves and filters)"
               persistent-hint
-              dense
+              density="compact"
             />
           </v-col>
           <v-col cols="4">
@@ -115,7 +115,7 @@ export default defineComponent({
               label="Top class only"
               hint="Offer each detection only to its highest scoring class"
               persistent-hint
-              dense
+              density="compact"
             />
           </v-col>
           <v-col cols="4">
@@ -124,7 +124,7 @@ export default defineComponent({
               label="Detection confidence"
               hint="Rank on the detection confidence rather than the class score"
               persistent-hint
-              dense
+              density="compact"
             />
           </v-col>
           <v-col cols="6">
@@ -133,8 +133,8 @@ export default defineComponent({
               label="Default class"
               hint="Class reported for objects that carry none"
               persistent-hint
-              dense
-              outlined
+              density="compact"
+              variant="outlined"
             />
           </v-col>
           <v-col cols="12">
@@ -144,22 +144,22 @@ export default defineComponent({
               hint="One class per line as 'canonical: alias, alias', so differing vocabularies score together"
               persistent-hint
               rows="2"
-              dense
-              outlined
+              density="compact"
+              variant="outlined"
             />
           </v-col>
         </v-row>
         <div class="section-title">
           Tracking and sweep
         </div>
-        <v-row dense>
+        <v-row density="compact">
           <v-col cols="4">
             <v-switch
               v-model="params.tracking"
               label="Track metrics"
               hint="MOTA, HOTA, IDF1 and the KWANT metrics"
               persistent-hint
-              dense
+              density="compact"
             />
           </v-col>
           <v-col cols="4">
@@ -168,7 +168,7 @@ export default defineComponent({
               label="Sweep thresholds"
               hint="Score at many confidence thresholds to find the best operating point"
               persistent-hint
-              dense
+              density="compact"
             />
           </v-col>
           <v-col cols="4">
@@ -181,8 +181,8 @@ export default defineComponent({
               label="Sweep steps"
               hint="Thresholds between 0 and 1; more steps take longer"
               persistent-hint
-              dense
-              outlined
+              density="compact"
+              variant="outlined"
               :disabled="!params.sweep"
             />
           </v-col>
@@ -191,8 +191,8 @@ export default defineComponent({
               v-model="params.filterEstimator"
               :items="FILTER_ESTIMATORS"
               label="Recommended filter from the sweep"
-              dense
-              outlined
+              density="compact"
+              variant="outlined"
               hide-details
               :disabled="!params.sweep"
             />
@@ -201,7 +201,7 @@ export default defineComponent({
       </v-card-text>
       <v-card-actions>
         <v-btn
-          text
+          variant="text"
           @click="resetParams"
         >
           Reset to defaults

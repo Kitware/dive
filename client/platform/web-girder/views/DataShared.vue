@@ -129,11 +129,11 @@ export default defineComponent({
       >
         <v-tooltip
           v-if="multiCamSubType(item)"
-          bottom
+          location="bottom"
         >
           <template #activator="{ on, attrs }">
             <v-icon
-              small
+              size="small"
               class="mr-1"
               v-bind="attrs"
               v-on="on"
@@ -160,9 +160,9 @@ export default defineComponent({
       <v-btn
         v-if="isAnnotationFolder(item)"
         class="ml-2"
-        x-small
+        size="x-small"
         color="primary"
-        depressed
+        variant="flat"
         :to="{ name: 'viewer', params: { id: item._id } }"
       >
         Launch Annotator

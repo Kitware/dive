@@ -453,7 +453,7 @@ export default defineComponent({
     max-width="280"
   >
     <template #activator="{ on: menuOn }">
-      <v-tooltip bottom>
+      <v-tooltip location="bottom">
         <template #activator="{ on: tooltipOn }">
           <v-btn
             data-testid="topbar-import-btn"
@@ -488,7 +488,7 @@ export default defineComponent({
       <v-card
         v-else
         data-testid="topbar-import-menu"
-        outlined
+        border
       >
         <v-card-title>
           Import Annotations
@@ -499,7 +499,7 @@ export default defineComponent({
         >
           <v-alert
             type="info"
-            outlined
+            variant="outlined"
             class="mb-0 active-camera-alert"
           >
             <div class="active-camera-label">
@@ -531,7 +531,7 @@ export default defineComponent({
             <v-row>
               <v-btn
                 data-testid="topbar-import-menu-upload-btn"
-                depressed
+                variant="flat"
                 block
                 :disabled="!datasetId || processing"
                 @click="openUpload"
@@ -541,23 +541,23 @@ export default defineComponent({
             </v-row>
             <v-row
               class="mt-8"
-              dense
+              density="compact"
             >
               <v-combobox
                 v-model="currentSet"
                 :items="sets"
                 chips
                 label="Annotation Set Name"
-                outlined
+                variant="outlined"
                 small
                 hide-details
               >
                 <template #selection="{ attrs, item, selected }">
                   <v-chip
                     v-bind="attrs"
-                    small
-                    :input-value="selected"
-                    outlined
+                    size="small"
+                    :model-value="selected"
+                    variant="outlined"
                   >
                     <strong>{{ item }}</strong>&nbsp;
                   </v-chip>
@@ -568,16 +568,16 @@ export default defineComponent({
               class="flex-nowrap align-center"
             >
               <v-checkbox
-                :input-value="!additive"
+                :model-value="!additive"
                 label="Overwrite"
                 class="mt-2"
                 dense
                 hide-details
-                @change="additive = !$event"
+                @update:model-value="additive = !$event"
               />
               <v-tooltip
                 v-if="isMulticamDataset"
-                bottom
+                location="bottom"
                 :disabled="!warpToAllCamerasHint"
                 open-delay="200"
               >
@@ -629,7 +629,7 @@ export default defineComponent({
                 :key="target.camera"
               >
                 <v-btn
-                  depressed
+                  variant="flat"
                   block
                   class="mb-2"
                   :color="target.registered ? 'success' : 'warning'"
@@ -651,8 +651,8 @@ export default defineComponent({
             <v-alert
               v-if="showLastCalibrationSuggestion"
               type="info"
-              outlined
-              dense
+              variant="outlined"
+              density="compact"
               class="mb-3"
             >
               No camera file loaded. Use your last calibration file
@@ -677,7 +677,7 @@ export default defineComponent({
               <v-row>
                 <v-btn
                   v-if="showLastCalibrationSuggestion"
-                  depressed
+                  variant="flat"
                   block
                   color="primary"
                   class="mb-2"
@@ -687,7 +687,7 @@ export default defineComponent({
                   Use last calibration
                 </v-btn>
                 <v-btn
-                  depressed
+                  variant="flat"
                   block
                   :disabled="!datasetId || processing"
                   @click="openCalibrationUpload"

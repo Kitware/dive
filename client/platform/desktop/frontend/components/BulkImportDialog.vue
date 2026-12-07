@@ -112,12 +112,12 @@ export default defineComponent({
 </script>
 
 <template>
-  <v-card outlined class="import-card" style="overflow-x: hidden;" data-testid="dialog-desktop-bulk-import">
+  <v-card border class="import-card" style="overflow-x: hidden;" data-testid="dialog-desktop-bulk-import">
     <v-card-title class="text-headline-small">
       Bulk Import (Selecting {{ selectedImports.length }} of {{ imports.length }})
     </v-card-title>
 
-    <v-dialog :value="currentImport !== undefined" width="800">
+    <v-dialog :model-value="currentImport !== undefined" width="800">
       <ImportDialog
         v-if="currentImport !== undefined"
         :import-data="currentImport"
@@ -166,8 +166,7 @@ export default defineComponent({
       <div class="d-flex flex-row mt-4" data-testid="desktop-bulk-import-actions">
         <v-spacer />
         <v-btn
-          text
-          outlined
+          variant="outlined"
           class="mr-5"
           @click="$emit('abort')"
         >

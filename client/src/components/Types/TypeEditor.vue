@@ -246,12 +246,12 @@ export default defineComponent({
         <v-spacer />
         <v-btn
           icon
-          small
+          size="small"
           color="white"
           @click="$emit('close')"
         >
           <v-icon
-            small
+            size="small"
           >
             mdi-close
           </v-icon>
@@ -268,7 +268,7 @@ export default defineComponent({
         <v-alert
           v-if="data.definitionError"
           type="error"
-          dense
+          density="compact"
         >
           {{ data.definitionError }}
         </v-alert>
@@ -358,7 +358,7 @@ export default defineComponent({
             </v-col>
           </v-row>
           <v-row
-            dense
+            density="compact"
             class="align-center"
           >
             <v-col class="mx-2">
@@ -375,7 +375,7 @@ export default defineComponent({
         <v-tooltip
           v-if="!group || isStyleOnly"
           open-delay="100"
-          bottom
+          location="bottom"
           :color="(!isStyleOnly && deleteBlocked) ? 'error' : ''"
         >
           <template #activator="{ on }">
@@ -383,7 +383,7 @@ export default defineComponent({
               <v-btn
                 class="hover-show-child"
                 :disabled="!isStyleOnly && deleteBlocked"
-                small
+                size="small"
                 color="error"
                 @click="clickDeleteType(data.selectedType)"
               >
@@ -401,15 +401,14 @@ export default defineComponent({
         </v-tooltip>
         <v-spacer />
         <v-btn
-          depressed=""
-          text
+          variant="text"
           @click="$emit('close')"
         >
           Cancel
         </v-btn>
         <v-btn
           color="primary"
-          depressed
+          variant="flat"
           :disabled="saveDisabled"
           @click="acceptChanges"
         >

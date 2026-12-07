@@ -191,7 +191,7 @@ export default defineComponent({
     >
       <template #activator="{ on: menuOn }">
         <v-tooltip
-          bottom
+          location="bottom"
           :open-delay="250"
           :disabled="menuOptions.offsetX && !jobsDisabled"
         >
@@ -228,7 +228,7 @@ export default defineComponent({
       <template>
         <v-card
           v-if="trainingConfigurations"
-          outlined
+          border
           class="training-menu"
         >
           <v-card-title class="pb-1">
@@ -247,16 +247,16 @@ export default defineComponent({
             </p>
             <v-alert
               v-if="brandData.trainingMessage"
-              dense
+              density="compact"
               color="warning"
-              outlined
+              variant="outlined"
             >
               {{ brandData.trainingMessage }}
             </v-alert>
 
             <v-text-field
               v-model="trainingOutputName"
-              outlined
+              variant="outlined"
               class="my-4"
               label="New Model Name"
               hint="Choose a name for the newly trained model"
@@ -265,18 +265,18 @@ export default defineComponent({
             <v-select
               v-if="(trainingConfigurations.training.configs || []).length > 0"
               v-model="selectedTrainingConfig"
-              outlined
+              variant="outlined"
               class="my-4"
               label="Configuration File"
               :items="trainingConfigurations.training.configs || []"
-              item-text="name"
+              item-title="name"
               item-value="name"
               :hint="selectedTrainingConfig"
               persistent-hint
             >
               <template #item="{ item, on, attrs }">
                 <v-tooltip
-                  left
+                  location="left"
                   :open-delay="250"
                   :disabled="!item.description"
                   max-width="300"
@@ -287,9 +287,7 @@ export default defineComponent({
                       v-bind="{ ...attrs, ...tooltipAttrs }"
                       v-on="{ ...on, ...tooltipOn }"
                     >
-                      <v-list-item-content>
-                        <v-list-item-title>{{ simplifyTrainingName(item.name || item) }}</v-list-item-title>
-                      </v-list-item-content>
+                      <v-list-item-title>{{ simplifyTrainingName(item.name || item) }}</v-list-item-title>
                     </v-list-item>
                   </template>
                   <span>{{ item.description }}</span>
@@ -325,12 +323,12 @@ export default defineComponent({
             <v-select
               v-if="fineTuning"
               v-model="selectedFineTune"
-              outlined
+              variant="outlined"
               class="my-4"
               label="Fine Tune Model"
               :items="fineTuneModelList"
               item-value="name"
-              item-text="text"
+              item-title="text"
               hint="Model to Fine Tune"
               persistent-hint
             />
@@ -343,8 +341,8 @@ export default defineComponent({
             </div>
             <v-alert
               v-if="selectedDatasetIds.length > 0 && !splitSummary.trainable"
-              dense
-              outlined
+              density="compact"
+              variant="outlined"
               type="warning"
               class="mt-2"
             >
@@ -352,7 +350,7 @@ export default defineComponent({
               as Train or clear its split.
             </v-alert>
             <v-btn
-              depressed
+              variant="flat"
               block
               color="primary"
               class="mt-4"

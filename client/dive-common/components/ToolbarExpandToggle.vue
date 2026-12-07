@@ -14,19 +14,19 @@ export default defineComponent({
 
 <template>
   <v-tooltip
-    bottom
+    location="bottom"
     :open-delay="200"
   >
     <template #activator="{ on: tooltipOn, attrs: tooltipAttrs }">
       <v-btn
         icon
-        x-small
+        size="x-small"
         class="expand-toggle ml-1"
         v-bind="tooltipAttrs"
         v-on="tooltipOn"
         @click.stop="$emit('click', $event)"
       >
-        <v-icon small>
+        <v-icon size="small">
           {{ expanded ? 'mdi-chevron-left' : 'mdi-chevron-right' }}
         </v-icon>
       </v-btn>

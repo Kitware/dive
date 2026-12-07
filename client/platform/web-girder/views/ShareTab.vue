@@ -28,10 +28,10 @@ export default defineComponent({
 <template>
   <v-tabs
     dense
-    right
+    align-tabs="end"
     class="px-4"
     data-testid="girder-share-tabs"
-    @change="clearSelected"
+    @update:model-value="clearSelected"
   >
     <v-tab
       :to="locationRoute"
@@ -47,7 +47,7 @@ export default defineComponent({
       data-testid="girder-shared-tab"
     >
       <v-tooltip
-        bottom
+        location="bottom"
         open-delay="200"
         max-width="320"
       >

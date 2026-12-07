@@ -105,10 +105,10 @@ export default defineComponent({
         class="align-center"
       >
         <v-checkbox
-          :input-value="attributeFilter.active"
+          :model-value="attributeFilter.active"
           label="enabled"
           :disabled="timeline"
-          @change="setActive"
+          @update:model-value="setActive"
         />
         <span class="pl-1"> {{ attributeFilter.appliedTo.join(',') }} </span>
       </v-row>
@@ -142,8 +142,7 @@ export default defineComponent({
           <v-card-actions>
             <v-spacer />
             <v-btn
-              depressed
-              text
+              variant="text"
               @click="settingsDialog = false"
             >
               Cancel

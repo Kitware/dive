@@ -35,7 +35,7 @@ export default defineComponent({
     <v-radio-group
       v-model="importType"
       label="How do you want to choose each camera?"
-      @change="clearCameraSet"
+      @update:model-value="clearCameraSet"
     >
       <v-radio
         value="multi"

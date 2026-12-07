@@ -558,7 +558,7 @@ export default defineComponent({
     >
       <template #activator="{ on: menuOn }">
         <v-tooltip
-          bottom
+          location="bottom"
           :disabled="menuOptions.offsetX && !jobsDisabled"
         >
           <template #activator="{ on: tooltipOn }">
@@ -605,8 +605,8 @@ export default defineComponent({
             <!-- Viewer Loaded with single Job Running -->
             <v-btn
               v-if="singlePipelineValue && singlePipelineValue !== true"
-              large
-              depressed
+              size="large"
+              variant="flat"
               :href="singlePipelineValue"
               target="_blank"
               color="info"
@@ -617,8 +617,8 @@ export default defineComponent({
             <!-- Desktop Job Running or Home/DataBrowser View -->
             <v-btn
               v-else
-              large
-              depressed
+              size="large"
+              variant="flat"
               to="/jobs"
               color="info"
               class="ma-auto"
@@ -642,7 +642,7 @@ export default defineComponent({
         <v-card
           v-else-if="pipelines"
           data-testid="topbar-run-pipeline-menu"
-          outlined
+          border
         >
           <v-card-title class="pb-2">
             VIAME Pipelines
@@ -665,20 +665,20 @@ export default defineComponent({
                 <v-menu
                   :key="pipeType"
                   offset-x
-                  right
+                  location="right"
                   max-height="none"
                   content-class="pipeline-menu-content"
                 >
                   <template #activator="{ on }">
                     <v-btn
                       :data-testid="'topbar-run-pipeline-category-' + categoryIndex"
-                      depressed
+                      variant="flat"
                       block
                       v-on="on"
                     >
                       {{ pipeTypeDisplay(pipeType) }}
                       <v-icon
-                        right
+                        end
                         color="accent"
                         class="ml-2"
                       >
@@ -689,14 +689,14 @@ export default defineComponent({
 
                   <v-list
                     :data-testid="'topbar-run-pipeline-submenu-' + categoryIndex"
-                    dense
-                    outlined
+                    density="compact"
+                    border
                     class="pipeline-submenu-list"
                   >
                     <v-tooltip
                       v-for="pipeline in pipelines[pipeType].pipes"
                       :key="`${pipeline.name}-${pipeline.pipe}`"
-                      left
+                      location="left"
                       :open-delay="250"
                       :disabled="pipelineTooltipDisabled(pipeline)"
                       max-width="400"
@@ -730,7 +730,7 @@ export default defineComponent({
                                 <v-btn
                                   v-if="pipelineHasParams(pipeline)"
                                   icon
-                                  small
+                                  size="small"
                                   class="pipeline-params-button"
                                   :aria-label="`Configure ${pipeline.name}`"
                                   @click.stop="openDiveParamsDialog(pipeline)"

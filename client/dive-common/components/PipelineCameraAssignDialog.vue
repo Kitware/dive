@@ -169,7 +169,7 @@ export default defineComponent({
 
 <template>
   <v-dialog
-    :value="value && request !== null"
+    :model-value="value && request !== null"
     max-width="560"
     persistent
   >
@@ -194,8 +194,8 @@ export default defineComponent({
           :hint="rowRegistrationHint(index) || undefined"
           :persistent-hint="!!rowRegistrationHint(index)"
           :error="rowMissing(index)"
-          outlined
-          dense
+          variant="outlined"
+          density="compact"
           class="mb-3"
         />
         <v-checkbox
@@ -239,7 +239,7 @@ export default defineComponent({
         <v-alert
           v-if="problems.length"
           type="warning"
-          dense
+          density="compact"
           text
           class="mt-3 mb-0"
         >
@@ -253,7 +253,7 @@ export default defineComponent({
         <v-alert
           v-if="missingMessages.length"
           type="error"
-          dense
+          density="compact"
           text
           class="mt-3 mb-0"
         >
@@ -268,7 +268,7 @@ export default defineComponent({
       <v-card-actions>
         <v-spacer />
         <v-btn
-          text
+          variant="text"
           @click="$emit('cancel')"
         >
           Cancel

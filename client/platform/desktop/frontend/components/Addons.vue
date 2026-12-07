@@ -108,7 +108,7 @@ onBeforeUnmount(() => {
         </h1>
         <v-spacer />
         <v-btn v-if="viamePathValid" :loading="loading" data-testid="desktop-addons-refresh-btn" @click="refresh()">
-          <v-icon left>
+          <v-icon start>
             mdi-refresh
           </v-icon>Refresh
         </v-btn>
@@ -158,19 +158,19 @@ onBeforeUnmount(() => {
           data-testid="desktop-addons-table"
         >
           <template #[`item.status`]="{ item }">
-            <v-chip small :color="item.status === 'installed' ? 'success' : undefined">
+            <v-chip size="small" :color="item.status === 'installed' ? 'success' : undefined">
               {{ item.status }}
             </v-chip>
           </template>
           <template #[`item.actions`]="{ item, index }">
             <div class="addon-actions" :data-testid="'desktop-addons-row-' + index">
               <div>
-                <v-btn small block :disabled="!canInstall" @click="install(item)">
+                <v-btn size="small" block :disabled="!canInstall" @click="install(item)">
                   Download and Install
                 </v-btn>
               </div>
               <div>
-                <v-btn small block :disabled="!canInstall" @click="install(item, true)">
+                <v-btn size="small" block :disabled="!canInstall" @click="install(item, true)">
                   Import Local ZIP
                 </v-btn>
               </div>
@@ -208,7 +208,7 @@ onBeforeUnmount(() => {
                   </div>
                   <v-progress-linear
                     aria-label="Download progress"
-                    :value="catalog.job.downloadProgress || 0"
+                    :model-value="catalog.job.downloadProgress || 0"
                     :indeterminate="catalog.job.running && catalog.job.phase === 'download' && catalog.job.downloadProgress === undefined"
                     :color="catalog.job.error ? 'error' : 'primary'"
                   />
@@ -217,7 +217,7 @@ onBeforeUnmount(() => {
                   <div>{{ catalog.job.phase === 'verify' ? 'Verifying archive' : 'Install' }} <span v-if="catalog.job.installProgress !== undefined">{{ Math.floor(catalog.job.installProgress) }}%</span></div>
                   <v-progress-linear
                     aria-label="Install progress"
-                    :value="catalog.job.installProgress || 0"
+                    :model-value="catalog.job.installProgress || 0"
                     :indeterminate="catalog.job.running && (catalog.job.phase === 'verify' || (catalog.job.phase === 'install' && catalog.job.installProgress === undefined))"
                     :color="catalog.job.error ? 'error' : 'primary'"
                   />

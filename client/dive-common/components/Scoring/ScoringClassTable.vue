@@ -69,7 +69,7 @@ export default defineComponent({
       <v-data-table
         :headers="headers"
         :items="rows"
-        dense
+        density="compact"
         disable-pagination
         hide-default-footer
         sort-by="f1_score"
@@ -85,12 +85,10 @@ export default defineComponent({
         </template>
         <template
           v-for="col in COLUMNS"
+          :key="col.key"
           #[`item.${col.key}`]="{ item }"
         >
-          <span
-            :key="col.key"
-            class="tabular"
-          >{{ display(item[col.key], col.key) }}</span>
+          <span class="tabular">{{ display(item[col.key], col.key) }}</span>
         </template>
       </v-data-table>
     </div>

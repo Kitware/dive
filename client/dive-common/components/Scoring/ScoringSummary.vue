@@ -61,7 +61,7 @@ export default defineComponent({
       <v-tooltip
         v-for="item in headline"
         :key="item.key"
-        bottom
+        location="bottom"
         open-delay="300"
       >
         <template #activator="{ on }">
@@ -111,7 +111,7 @@ export default defineComponent({
             >
               <td class="metric-label">
                 <v-tooltip
-                  bottom
+                  location="bottom"
                   open-delay="400"
                 >
                   <template #activator="{ on }">

@@ -206,7 +206,7 @@ export default defineComponent({
       :value="value"
       :items-per-page="itemsPerPage"
       :items-per-page-options="itemsPerPageOptions"
-      @update:itemsPerPage="$emit('update:itemsPerPage', $event)"
+      @update:items-per-page="$emit('update:itemsPerPage', $event)"
       @input="$emit('input', $event)"
       @selection-changed="$emit('selection-changed', $event)"
       @rowclick="$emit('rowclick', $event)"
@@ -238,12 +238,12 @@ export default defineComponent({
             >
               <v-icon
                 class="mdi-24px mr-1"
-                left="left"
+                start="left"
                 color="accent"
               >
                 $vuetify.icons.fileNew
               </v-icon>
-              <span class="hidden-xs-only">Upload</span>
+              <span class="hidden-xs">Upload</span>
             </v-btn>
           </template>
           <girder-upload
@@ -269,12 +269,12 @@ export default defineComponent({
             >
               <v-icon
                 class="mdi-24px mr-1"
-                left="left"
+                start="left"
                 color="accent"
               >
                 $vuetify.icons.folderNew
               </v-icon>
-              <span class="hidden-xs-only">New Folder</span>
+              <span class="hidden-xs">New Folder</span>
             </v-btn>
           </template>
           <girder-upsert-folder
@@ -303,7 +303,7 @@ export default defineComponent({
       dark="dark"
     >
       <v-list
-        dense="dense"
+        density="compact"
         data-testid="girder-row-context-menu"
       >
         <v-list-item

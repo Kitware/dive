@@ -188,7 +188,7 @@ export default defineComponent({
       @mousedown.prevent
       @click="toggle"
     >
-      <v-icon small>
+      <v-icon size="small">
         {{ open ? 'mdi-menu-up' : 'mdi-menu-down' }}
       </v-icon>
     </button>

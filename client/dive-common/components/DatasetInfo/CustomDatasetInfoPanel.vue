@@ -98,12 +98,12 @@ export default defineComponent({
 
 <template>
   <v-expansion-panel class="custom-dataset-info-section mt-3">
-    <v-expansion-panel-header class="dataset-info-panel-header px-1 py-1 text-title-medium font-weight-medium">
+    <v-expansion-panel-title class="dataset-info-panel-header px-1 py-1 text-title-medium font-weight-medium">
       Custom Dataset Info
-    </v-expansion-panel-header>
+    </v-expansion-panel-title>
     <v-divider />
 
-    <v-expansion-panel-content>
+    <v-expansion-panel-text>
       <div
         v-if="!datasetInfoKeys.length && readOnly"
         class="pa-2 text-grey"
@@ -112,7 +112,7 @@ export default defineComponent({
       </div>
 
       <v-list
-        dense
+        density="compact"
         class="py-0"
       >
         <v-list-item
@@ -127,8 +127,8 @@ export default defineComponent({
             <div class="d-flex align-center">
               <v-text-field
                 v-if="!readOnly"
-                :value="datasetInfo[key]"
-                dense
+                :model-value="datasetInfo[key]"
+                density="compact"
                 hide-details
                 single-line
                 class="pt-0 mt-0"
@@ -142,26 +142,26 @@ export default defineComponent({
               </span>
               <v-btn
                 icon
-                small
+                size="small"
                 class="ml-1 flex-shrink-0"
                 :aria-label="`Expand ${key}`"
                 :title="`Expand ${key}`"
                 @click="openEditor(key)"
               >
-                <v-icon small>
+                <v-icon size="small">
                   mdi-arrow-expand
                 </v-icon>
               </v-btn>
               <v-btn
                 v-if="!readOnly"
                 icon
-                small
+                size="small"
                 class="flex-shrink-0"
                 :aria-label="`Delete ${key}`"
                 :title="`Delete ${key}`"
                 @click="removeEntry(key)"
               >
-                <v-icon small color="error">
+                <v-icon size="small" color="error">
                   mdi-delete
                 </v-icon>
               </v-btn>
@@ -178,7 +178,7 @@ export default defineComponent({
           ref="fieldInput"
           v-model="newKey"
           label="Field"
-          dense
+          density="compact"
           hide-details
           single-line
           class="pt-0 mt-0 mr-1"
@@ -187,7 +187,7 @@ export default defineComponent({
         <v-text-field
           v-model="newValue"
           label="Value"
-          dense
+          density="compact"
           hide-details
           single-line
           class="pt-0 mt-0 mr-1"
@@ -195,7 +195,7 @@ export default defineComponent({
         />
         <v-btn
           icon
-          small
+          size="small"
           :disabled="!newKey.trim()"
           aria-label="Add dataset info field"
           title="Add dataset info field"
@@ -204,7 +204,7 @@ export default defineComponent({
           <v-icon>mdi-plus</v-icon>
         </v-btn>
       </div>
-    </v-expansion-panel-content>
+    </v-expansion-panel-text>
 
     <DatasetInfoFieldDialog
       v-model="editorOpen"

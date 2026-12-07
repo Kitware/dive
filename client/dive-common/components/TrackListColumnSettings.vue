@@ -65,10 +65,10 @@ export default defineComponent({
 <template>
   <v-card
     data-testid="tracklist-column-settings"
-    outlined
+    border
     class="pa-2"
     width="280"
-    color="blue-grey darken-3"
+    color="blue-grey-darken-3"
   >
     <div class="subheading mb-2">
       Column Visibility
@@ -149,12 +149,12 @@ export default defineComponent({
       <v-checkbox
         v-for="attr in trackAttributes"
         :key="attr.key"
-        :input-value="isAttributeEnabled(attr.key)"
+        :model-value="isAttributeEnabled(attr.key)"
         dense
         hide-details
         :label="attr.name"
         class="my-0 py-0"
-        @change="toggleAttribute(attr.key)"
+        @update:model-value="toggleAttribute(attr.key)"
       />
     </template>
 
@@ -166,12 +166,12 @@ export default defineComponent({
       <v-checkbox
         v-for="attr in detectionAttributes"
         :key="attr.key"
-        :input-value="isAttributeEnabled(attr.key)"
+        :model-value="isAttributeEnabled(attr.key)"
         dense
         hide-details
         :label="attr.name"
         class="my-0 py-0"
-        @change="toggleAttribute(attr.key)"
+        @update:model-value="toggleAttribute(attr.key)"
       />
     </template>
 
@@ -194,12 +194,12 @@ export default defineComponent({
       <v-checkbox
         v-for="key in orphanedColumns"
         :key="key"
-        :input-value="true"
+        :model-value="true"
         dense
         hide-details
         :label="key.split('_').pop()"
         class="my-0 py-0"
-        @change="toggleAttribute(key)"
+        @update:model-value="toggleAttribute(key)"
       />
     </template>
 

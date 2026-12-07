@@ -239,17 +239,17 @@ export default defineComponent({
       :bottom-layout="bottomLayout"
       :wrap-bottom-controls="wrapBottomControls"
     >
-      <template slot="timelineControls">
+      <template #timelineControls>
         <div data-testid="timeline-view-buttons" :style="{ 'min-width': bottomLayout && wrapBottomControls ? 'auto' : '270px', 'white-space': 'nowrap', width: bottomLayout && wrapBottomControls ? 'auto' : '100%' }">
           <v-tooltip
             v-if="!bottomLayout || !wrapBottomControls"
             open-delay="200"
-            bottom
+            location="bottom"
           >
             <template #activator="{ on }">
               <v-icon
                 data-testid="timeline-collapse-toggle"
-                small
+                size="small"
                 v-on="on"
                 @click="$emit('update:collapsed', !collapsed)"
               >
@@ -262,7 +262,7 @@ export default defineComponent({
           <v-menu
             v-model="activeCountSettings"
             :nudge-top="28"
-            top
+            location="top"
             :close-on-content-click="false"
             open-on-hover
             open-delay="750"
@@ -272,9 +272,8 @@ export default defineComponent({
               <v-btn
                 class="ml-1"
                 :class="{ 'timeline-button': currentView !== 'Detections' || collapsed }"
-                depressed
-                :outlined="currentView === 'Detections' && !collapsed"
-                x-small
+                :variant="currentView === 'Detections' && !collapsed ? 'outlined' : 'flat'"
+                size="x-small"
                 tab-index="-1"
                 v-bind="attrs"
                 v-on="on"
@@ -285,9 +284,9 @@ export default defineComponent({
             </template>
             <v-card
               data-testid="timeline-count-settings-menu"
-              outlined
+              border
               class="pa-2 pr-4"
-              color="blue-grey darken-3"
+              color="blue-grey-darken-3"
               style="overflow-y: none"
             >
               <v-card-title>
@@ -296,7 +295,7 @@ export default defineComponent({
               <v-card-text>
                 <v-row>
                   <v-col class="py-1">
-                    <v-btn small @click="toggleCountView()">
+                    <v-btn size="small" @click="toggleCountView()">
                       Swap to {{ countView === 'detections' ? 'Tracks' : 'Detections' }}
                     </v-btn>
                   </v-col>
@@ -307,11 +306,11 @@ export default defineComponent({
                   >
                     <v-tooltip
                       open-delay="200"
-                      bottom
+                      location="bottom"
                     >
                       <template #activator="{ on }">
                         <v-icon
-                          small
+                          size="small"
                           v-on="on"
                         >
                           mdi-help
@@ -327,7 +326,7 @@ export default defineComponent({
                       v-model="clientSettings.timelineCountSettings.totalCount"
                       label="Show Total Count"
                       class="my-0 ml-1 pt-0"
-                      dense
+                      density="compact"
                       hide-details
                     />
                   </v-col>
@@ -338,11 +337,11 @@ export default defineComponent({
                   >
                     <v-tooltip
                       open-delay="200"
-                      bottom
+                      location="bottom"
                     >
                       <template #activator="{ on }">
                         <v-icon
-                          small
+                          size="small"
                           v-on="on"
                         >
                           mdi-help
@@ -358,9 +357,8 @@ export default defineComponent({
           <v-btn
             class="ml-1"
             :class="{ 'timeline-button': currentView !== 'Events' || collapsed }"
-            depressed
-            :outlined="currentView === 'Events' && !collapsed"
-            x-small
+            :variant="currentView === 'Events' && !collapsed ? 'outlined' : 'flat'"
+            size="x-small"
             tab-index="-1"
             @click="toggleView('Events')"
           >
@@ -370,9 +368,8 @@ export default defineComponent({
             v-if="!multiCam && hasGroups"
             class="ml-1"
             :class="{ 'timeline-button': currentView !== 'Groups' || collapsed }"
-            depressed
-            :outlined="currentView === 'Groups' && !collapsed"
-            x-small
+            :variant="currentView === 'Groups' && !collapsed ? 'outlined' : 'flat'"
+            size="x-small"
             tab-index="-1"
             @click="toggleView('Groups')"
           >
@@ -382,9 +379,8 @@ export default defineComponent({
             v-if="!multiCam && timelineEnabled"
             class="ml-1"
             :class="{ 'timeline-button': currentView !== 'Attributes' || collapsed }"
-            depressed
-            :outlined="currentView === 'Attributes' && !collapsed"
-            x-small
+            :variant="currentView === 'Attributes' && !collapsed ? 'outlined' : 'flat'"
+            size="x-small"
             tab-index="-1"
             @click="toggleView('Attributes')"
           >
@@ -404,7 +400,7 @@ export default defineComponent({
             <span class="mr-2">
               <v-menu
                 :close-on-content-click="false"
-                top
+                location="top"
                 offset-y
                 nudge-left="3"
                 open-on-hover
@@ -421,14 +417,14 @@ export default defineComponent({
                 </template>
                 <v-card data-testid="controls-volume-menu" style="overflow:hidden; width:60px;">
                   <v-slider
-                    :value="volume"
+                    :model-value="volume"
                     min="0"
                     max="1.0"
                     step="0.05"
-                    vertical
+                    direction="vertical"
                     @change="setVolume"
                   />
-                  <v-row dense class="align-center">
+                  <v-row density="compact" class="align-center">
                     <b class="ma-auto">{{ volume * 100 }}%</b>
                   </v-row>
                 </v-card>
@@ -437,7 +433,7 @@ export default defineComponent({
             <span class="mr-2">
               <v-menu
                 :close-on-content-click="false"
-                top
+                location="top"
                 offset-y
                 nudge-left="3"
                 open-on-hover
@@ -447,7 +443,7 @@ export default defineComponent({
               >
                 <template #activator="{ on }">
                   <v-badge
-                    :value="speed != 1.0"
+                    :model-value="speed != 1.0"
                     color="#0277bd88"
                     :content="`${speed}X`"
                     offset-y="5px"
@@ -463,18 +459,18 @@ export default defineComponent({
                 </template>
                 <v-card data-testid="controls-speed-menu" style="overflow:hidden; width:60px;">
                   <v-slider
-                    :value="ticks.indexOf(speed)"
+                    :model-value="ticks.indexOf(speed)"
                     min="0"
                     :max="ticks.length - 1"
                     step="1"
                     ticks="always"
                     :tick-size="4"
                     style="font-size:0.75em;"
-                    vertical
+                    direction="vertical"
                     hide-details
-                    @input="setSpeed(ticks[$event])"
+                    @update:model-value="setSpeed(ticks[$event])"
                   />
-                  <v-row dense class="align-center">
+                  <v-row density="compact" class="align-center">
                     <b class="ma-auto">{{ speed }}x</b>
                   </v-row>
                 </v-card>
@@ -488,11 +484,11 @@ export default defineComponent({
           <v-tooltip
             v-if="!bottomLayout || !wrapBottomControls"
             open-delay="200"
-            bottom
+            location="bottom"
           >
             <template #activator="{ on }">
               <v-icon
-                small
+                size="small"
                 class="mx-2"
                 v-on="on"
               >

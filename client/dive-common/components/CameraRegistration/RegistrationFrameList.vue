@@ -90,7 +90,7 @@ export default defineComponent({
       class="d-flex align-center text-body-small frame-row"
       :class="{ 'frame-row--current': row.current }"
     >
-      <v-simple-checkbox
+      <v-checkbox-btn
         :value="row.enabled"
         :disabled="row.count === 0"
         :ripple="false"
@@ -106,7 +106,7 @@ export default defineComponent({
       </span>
       <v-tooltip
         v-else
-        bottom
+        location="bottom"
         open-delay="200"
       >
         <template #activator="{ on }">
@@ -115,7 +115,7 @@ export default defineComponent({
             v-on="on"
           >
             <v-icon
-              x-small
+              size="x-small"
               color="warning"
             >
               mdi-alert
@@ -130,7 +130,7 @@ export default defineComponent({
       <span class="mx-1">{{ row.count }} pts</span>
       <template v-if="row.skipped">
         <v-tooltip
-          bottom
+          location="bottom"
           open-delay="200"
         >
           <template #activator="{ on }">
@@ -152,7 +152,7 @@ export default defineComponent({
           {{ row.rmsPx !== null ? `rms ${row.rmsPx.toFixed(1)} px` : '—' }}
         </span>
         <v-icon
-          x-small
+          size="x-small"
           :color="rmsColor(row)"
         >
           mdi-circle

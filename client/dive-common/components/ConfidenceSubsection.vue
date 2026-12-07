@@ -40,7 +40,7 @@ export default defineComponent({
 
 <template>
   <panel-subsection>
-    <template slot="header">
+    <template #header>
       <v-row
         class="align-center"
         no-gutters
@@ -49,18 +49,18 @@ export default defineComponent({
         <v-spacer />
         <v-tooltip
           open-delay="200"
-          bottom
+          location="bottom"
           max-width="200"
         >
           <template #activator="{ on }">
             <v-btn
               disabled
-              outlined
-              x-small
+              variant="outlined"
+              size="x-small"
               class="my-1"
               v-on="on"
             >
-              <v-icon small>
+              <v-icon size="small">
                 mdi-plus
               </v-icon>
               Pair
@@ -70,7 +70,7 @@ export default defineComponent({
         </v-tooltip>
       </v-row>
     </template>
-    <template slot="scroll-section">
+    <template #scroll-section>
       <v-col class="pa-0">
         <span
           v-for="(pair, index) in confidencePairs"
@@ -79,7 +79,7 @@ export default defineComponent({
         >
           <v-row
             class="ma-0 align-center"
-            dense
+            density="compact"
           >
             <v-col cols="1">
               <div
@@ -102,11 +102,11 @@ export default defineComponent({
             <v-col v-if="userModified && index === 0" cols="1">
               <v-tooltip
                 open-delay="200"
-                bottom
+                location="bottom"
               >
                 <template #activator="{ on }">
                   <v-icon
-                    small
+                    size="small"
                     color="orange"
                     class="ml-1"
                     v-on="on"
@@ -124,11 +124,11 @@ export default defineComponent({
             >
               <v-tooltip
                 open-delay="200"
-                bottom
+                location="bottom"
               >
                 <template #activator="{ bind, on }">
                   <v-btn
-                    x-small
+                    size="x-small"
                     icon
                     v-bind="bind"
                     v-on="on"

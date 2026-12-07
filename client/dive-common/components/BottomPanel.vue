@@ -136,13 +136,13 @@ export default defineComponent({
         :disabled="disableAnnotationFilters"
         @track-seek="aggregateSeek($event)"
       >
-        <template slot="settings">
+        <template #settings>
           <TrackSettingsPanel
             :all-types="trackFilters.allTypes.value"
             :is-stereo-dataset="isStereoDataset"
           />
         </template>
-        <template slot="column-settings">
+        <template #column-settings>
           <TrackListColumnSettings
             :attributes="attributes.filter((attr) => attr.belongs === 'track')"
             :fps="frameRate"
@@ -162,16 +162,16 @@ export default defineComponent({
           {{ bottomRightPanelView === 'filters' ? 'Type Filters' : 'Track Details' }}
         </span>
         <v-spacer />
-        <v-tooltip bottom>
+        <v-tooltip location="bottom">
           <template #activator="{ on }">
             <v-btn
               data-testid="bottompanel-right-swap-btn"
               icon
-              x-small
+              size="x-small"
               v-on="on"
               @click="toggleBottomRightPanel()"
             >
-              <v-icon small>
+              <v-icon size="small">
                 mdi-swap-horizontal
               </v-icon>
             </v-btn>

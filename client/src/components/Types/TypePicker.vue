@@ -157,7 +157,7 @@ export default defineComponent({
     >
     <v-icon
       v-if="lockTypes"
-      small
+      size="small"
     >
       mdi-lock
     </v-icon>

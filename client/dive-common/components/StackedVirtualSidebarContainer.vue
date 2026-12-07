@@ -52,7 +52,7 @@ export default defineComponent({
     v-resize="onResize"
     :width="width"
     tile
-    outlined
+    border
     class="sidebar d-flex flex-column overflow-hidden"
     style="z-index:1;"
   >

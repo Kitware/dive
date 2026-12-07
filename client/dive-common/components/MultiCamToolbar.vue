@@ -337,7 +337,7 @@ export default defineComponent({
           data-testid="multicam-toolbar-activator"
           v-bind="attrs"
           class="mx-1 mode-button toolbar-group-activator"
-          small
+          size="small"
           v-on="on"
         >
           <v-icon>mdi-image-multiple</v-icon>
@@ -347,7 +347,7 @@ export default defineComponent({
           />
         </v-btn>
       </template>
-      <v-list data-testid="multicam-toolbar-menu" dense>
+      <v-list data-testid="multicam-toolbar-menu" density="compact">
         <v-list-item
           v-for="button in toolbarButtons"
           :key="`${button.id}-menu`"
@@ -358,7 +358,7 @@ export default defineComponent({
               :color="button.color"
               :disabled="button.disabled"
               class="mx-1 mode-button"
-              small
+              size="small"
               @click="button.action"
             >
               <v-icon>{{ button.icon }}</v-icon>
@@ -371,28 +371,28 @@ export default defineComponent({
                 <v-btn
                   v-bind="menuAttrs"
                   class="mx-1 mode-button"
-                  small
+                  size="small"
                   v-on="menuOn"
                 >
                   <v-icon>{{ button.icon }}</v-icon>
                 </v-btn>
               </template>
-              <v-list dense>
+              <v-list density="compact">
                 <v-list-item
                   v-for="item in button.menu.items"
                   :key="item.label"
                   @click="item.action"
                 >
-                  <v-list-item-content>
-                    <v-list-item-title>{{ item.label }}</v-list-item-title>
-                  </v-list-item-content>
+
+                  <v-list-item-title>{{ item.label }}</v-list-item-title>
+
                 </v-list-item>
               </v-list>
             </v-menu>
           </v-list-item-icon>
-          <v-list-item-content>
-            <v-list-item-title>{{ button.tooltip }}</v-list-item-title>
-          </v-list-item-content>
+
+          <v-list-item-title>{{ button.tooltip }}</v-list-item-title>
+
         </v-list-item>
       </v-list>
     </v-menu>
@@ -402,7 +402,7 @@ export default defineComponent({
       <template #legend>
         <span class="d-inline-flex align-center">
           <v-icon
-            small
+            size="small"
             class="pr-1"
           >
             mdi-image-multiple
@@ -415,10 +415,10 @@ export default defineComponent({
         </span>
       </template>
       <!-- Edit/Add detection on opposite camera -->
-      <v-tooltip bottom>
+      <v-tooltip location="bottom">
         <template #activator="{ on }">
           <v-btn
-            small
+            size="small"
             class="mx-1 mode-button"
             v-on="on"
             @click="editOnOppositeCamera"
@@ -436,11 +436,11 @@ export default defineComponent({
         offset-y
       >
         <template #activator="{ on, attrs }">
-          <v-tooltip bottom>
+          <v-tooltip location="bottom">
             <template #activator="{ on: tooltipOn }">
               <v-btn
                 v-bind="attrs"
-                small
+                size="small"
                 class="mx-1 mode-button"
                 v-on="{ ...on, ...tooltipOn }"
               >
@@ -450,25 +450,25 @@ export default defineComponent({
             <span>Link track to camera</span>
           </v-tooltip>
         </template>
-        <v-list data-testid="multicam-link-camera-menu" dense>
+        <v-list data-testid="multicam-link-camera-menu" density="compact">
           <v-list-item
             v-for="camera in linkableCameras"
             :key="camera"
             @click="startLinkingToCamera(camera)"
           >
-            <v-list-item-content>
-              <v-list-item-title>Link to {{ camera }}</v-list-item-title>
-            </v-list-item-content>
+
+            <v-list-item-title>Link to {{ camera }}</v-list-item-title>
+
           </v-list-item>
         </v-list>
       </v-menu>
       <v-tooltip
         v-else-if="canLink"
-        bottom
+        location="bottom"
       >
         <template #activator="{ on }">
           <v-btn
-            small
+            size="small"
             class="mx-1 mode-button"
             v-on="on"
             @click="linkToAvailableCamera"
@@ -481,11 +481,11 @@ export default defineComponent({
       <!-- Unlink mode: when current camera has track and multiple cameras have it -->
       <v-tooltip
         v-else
-        bottom
+        location="bottom"
       >
         <template #activator="{ on }">
           <v-btn
-            small
+            size="small"
             class="mx-1 mode-button"
             :color="canUnlink ? 'warning' : undefined"
             :disabled="!canUnlink"
@@ -501,11 +501,11 @@ export default defineComponent({
       <!-- Delete detection from current camera -->
       <v-tooltip
         v-if="!currentCameraIsDetection"
-        bottom
+        location="bottom"
       >
         <template #activator="{ on }">
           <v-btn
-            small
+            size="small"
             class="mx-1 mode-button"
             :disabled="!currentCameraHasDetection"
             v-on="on"
@@ -518,10 +518,10 @@ export default defineComponent({
       </v-tooltip>
 
       <!-- Delete track from current camera -->
-      <v-tooltip bottom>
+      <v-tooltip location="bottom">
         <template #activator="{ on }">
           <v-btn
-            small
+            size="small"
             class="mx-1 mode-button"
             :color="currentCameraHasTrack ? 'error' : undefined"
             :disabled="!currentCameraHasTrack"

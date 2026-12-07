@@ -156,8 +156,8 @@ export default defineComponent({
         v-model="search"
         append-icon="mdi-magnify"
         label="Search datasets"
-        dense
-        outlined
+        density="compact"
+        variant="outlined"
         single-line
         hide-details
         clearable
@@ -166,49 +166,49 @@ export default defineComponent({
       <v-spacer />
       <v-btn
         v-if="pickerLabel"
-        small
-        outlined
+        size="small"
+        variant="outlined"
         :loading="picking"
         class="ml-2"
         @click="$emit('pick')"
       >
         <v-icon
-          small
-          left
+          size="small"
+          start
         >
           mdi-folder-search
         </v-icon>
         {{ pickerLabel }}
       </v-btn>
       <v-btn
-        small
-        color="grey lighten-1"
-        outlined
+        size="small"
+        color="grey-lighten-1"
+        variant="outlined"
         :disabled="addable.length === 0"
         class="ml-2"
         :title="`Add the ${addable.length} listed dataset${addable.length === 1 ? '' : 's'} not yet selected`"
         @click="addAll"
       >
         <v-icon
-          small
-          left
+          size="small"
+          start
         >
           mdi-select-all
         </v-icon>
         Select all{{ addable.length ? ` (${addable.length})` : '' }}
       </v-btn>
       <v-btn
-        small
+        size="small"
         color="error"
-        outlined
+        variant="outlined"
         :disabled="removable.length === 0"
         class="ml-2"
         :title="`Remove the ${removable.length} listed dataset${removable.length === 1 ? '' : 's'} from the selection`"
         @click="removeAll"
       >
         <v-icon
-          small
-          left
+          size="small"
+          start
         >
           mdi-close-box-multiple-outline
         </v-icon>
@@ -216,7 +216,7 @@ export default defineComponent({
       </v-btn>
     </div>
     <v-data-table
-      dense
+      density="compact"
       :headers="tableHeaders"
       :items="listed"
       :items-per-page.sync="clientSettings.rowsPerPage"
@@ -230,7 +230,7 @@ export default defineComponent({
         <v-menu
           v-if="showTypeFilter"
           open-on-hover
-          bottom
+          location="bottom"
           offset-y
           open-delay="200"
           close-delay="250"
@@ -244,7 +244,7 @@ export default defineComponent({
             >
               {{ header.text }}
               <v-icon
-                x-small
+                size="x-small"
                 class="ml-1"
                 :color="typeFilter ? 'primary' : undefined"
                 :class="{ 'type-filter-idle': !typeFilter }"
@@ -253,7 +253,7 @@ export default defineComponent({
               </v-icon>
             </span>
           </template>
-          <v-list dense>
+          <v-list density="compact">
             <v-list-item
               :input-value="!typeFilter"
               @click="setTypeFilter(null)"
@@ -282,12 +282,12 @@ export default defineComponent({
             v-if="selected.has(item.id)"
             :key="`${item.id}-remove`"
             icon
-            x-small
+            size="x-small"
             color="grey"
             title="Selected; click to remove"
             @click="$emit('remove', item.id)"
           >
-            <v-icon small>
+            <v-icon size="small">
               mdi-check
             </v-icon>
           </v-btn>
@@ -295,12 +295,12 @@ export default defineComponent({
             v-else
             :key="`${item.id}-add`"
             icon
-            x-small
+            size="x-small"
             color="success"
             title="Add"
             @click="$emit('add', item.id)"
           >
-            <v-icon small>
+            <v-icon size="small">
               mdi-plus
             </v-icon>
           </v-btn>

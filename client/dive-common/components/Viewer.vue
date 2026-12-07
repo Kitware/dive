@@ -2694,13 +2694,13 @@ export default defineComponent({
         {{ datasetName }}
         <v-tooltip
           v-if="currentSet || sets.length > 0 || comparisonSets.length"
-          bottom
+          location="bottom"
         >
           <template #activator="{ on }">
             <v-chip
-              outlined
+              variant="outlined"
               :color="annotationSetColor(currentSet || 'default')"
-              small
+              size="small"
               v-on="on"
               @click="context.toggle('AnnotationSets')"
             > {{ currentSet || 'default' }}</v-chip>
@@ -2716,13 +2716,13 @@ export default defineComponent({
 
         <v-tooltip
           v-if="displayComparisons && displayComparisons.length"
-          bottom
+          location="bottom"
         >
           <template #activator="{ on: onIcon }">
             <v-chip
               class="pl-2"
-              small
-              outlined
+              size="small"
+              variant="outlined"
               :color="annotationSetColor(displayComparisons[0] || 'default')"
               v-on="onIcon"
             > {{ displayComparisons[0] }}</v-chip>
@@ -2731,27 +2731,27 @@ export default defineComponent({
         </v-tooltip>
         <v-tooltip
           v-if="annotationSourceLabel"
-          bottom
+          location="bottom"
         >
           <template #activator="{ on }">
             <v-chip
               class="ml-2 annotation-source-chip"
-              small
-              outlined
+              size="small"
+              variant="outlined"
               color="info"
               v-on="on"
             >
               <v-icon
-                small
-                left
+                size="small"
+                start
               >
                 mdi-chart-box-outline
               </v-icon>
               {{ annotationSourceLabel }}
               <v-icon
                 v-if="annotationSourceReturnable"
-                small
-                right
+                size="small"
+                end
                 class="ml-1"
                 @click.stop="$emit('return-to-current-annotations')"
               >
@@ -2768,20 +2768,20 @@ export default defineComponent({
         </v-tooltip>
         <v-tooltip
           v-if="usesNativePlayback"
-          bottom
+          location="bottom"
           max-width="360"
         >
           <template #activator="{ on }">
             <v-chip
               class="ml-2 native-playback-chip"
-              small
-              outlined
+              size="small"
+              variant="outlined"
               color="success"
               v-on="on"
             >
               <v-icon
-                small
-                left
+                size="small"
+                start
               >
                 mdi-filmstrip
               </v-icon>
@@ -2804,19 +2804,19 @@ export default defineComponent({
           style="line-height:0.2em;"
         >
           <v-tooltip
-            bottom
+            location="bottom"
           >
             <template #activator="{ on }">
               <v-chip
                 class="bg-warning pr-1"
                 style="white-space:nowrap;display:inline"
-                small
+                size="small"
                 v-on="on"
               >
                 Read Only Mode
                 <v-icon
                   class="pl-1"
-                  small
+                  size="small"
                 >mdi-information-outline</v-icon>
               </v-chip>
             </template>
@@ -2834,7 +2834,7 @@ export default defineComponent({
         -->
         <v-tooltip
           v-if="!registrationActive"
-          bottom
+          location="bottom"
         >
           <template #activator="{ on }">
             <v-icon
@@ -2880,7 +2880,7 @@ export default defineComponent({
           @text-query-all-frames="$emit('text-query-all-frames', $event)"
           @open-external-link="$emit('open-external-link', $event)"
         >
-          <template slot="delete-controls">
+          <template #delete-controls>
             <delete-controls
               v-bind="{ editingMode, selectedFeatureHandle }"
               class="mr-2"
@@ -2892,23 +2892,22 @@ export default defineComponent({
           </template>
           <template
             v-if="showMultiCamToolbar && multiCamList.length > 1 && clientSettings.multiCamSettings.showToolbar"
-            slot="multicam-controls"
+            #multicam-controls
           >
             <multi-cam-toolbar />
           </template>
         </EditorMenu>
         <v-select
           v-if="showMultiCamToolbar && multiCamList.length > 1"
-          :value="selectedCamera"
+          :model-value="selectedCamera"
           :items="multiCamList"
           label="Camera"
           class="mx-1 shrink camera-select"
           :menu-props="{ minWidth: 140 }"
-          outlined
+          variant="outlined"
           hide-details
-          dense
-          variant="default"
-          @change="changeCamera"
+          density="compact"
+          @update:model-value="changeCamera"
         >
           <template #item="{ item }">
             {{ item }} {{ item === defaultCamera ? '(Default)' : '' }}
@@ -2923,7 +2922,7 @@ export default defineComponent({
           class="mx-2"
         />
         <v-tooltip
-          bottom
+          location="bottom"
           :z-index="20"
         >
           <template #activator="{ on }">
@@ -2941,7 +2940,7 @@ export default defineComponent({
 
       <slot name="title-right" />
       <user-guide-button annotating />
-      <v-tooltip bottom>
+      <v-tooltip location="bottom">
         <template #activator="{ on }">
           <span v-on="on">
             <v-btn
@@ -2956,7 +2955,7 @@ export default defineComponent({
         </template>
         <span>Undo last annotation change (Ctrl+Z / ⌘Z)</span>
       </v-tooltip>
-      <v-tooltip bottom>
+      <v-tooltip location="bottom">
         <template #activator="{ on }">
           <div v-on="on">
             <v-btn
@@ -2971,16 +2970,16 @@ export default defineComponent({
       </v-tooltip>
 
       <v-tooltip
-        bottom
+        location="bottom"
       >
         <template #activator="{ on }">
           <v-badge
             overlap
-            bottom
+            location="bottom"
             :color="readonlyState ? 'warning' : undefined"
             :icon="readonlyState ? 'mdi-exclamation-thick' : undefined"
             :content="!readonlyState ? pendingSaveCount : undefined"
-            :value="readonlyState || pendingSaveCount > 0"
+            :model-value="readonlyState || pendingSaveCount > 0"
             offset-x="14"
             offset-y="18"
           >
@@ -3133,7 +3132,7 @@ export default defineComponent({
           <v-progress-circular
             v-else
             :indeterminate="progressValue === 0"
-            :value="progressValue"
+            :model-value="progressValue"
             size="100"
             width="15"
             color="light-blue"
@@ -3264,7 +3263,7 @@ export default defineComponent({
           <v-progress-circular
             v-else
             :indeterminate="progressValue === 0"
-            :value="progressValue"
+            :model-value="progressValue"
             size="100"
             width="15"
             color="light-blue"
@@ -3283,7 +3282,7 @@ export default defineComponent({
     </div>
     <!-- Attribute editor dialog for bottom panel -->
     <v-dialog
-      :value="editingAttribute != null"
+      :model-value="editingAttribute != null"
       max-width="550"
       @click:outside="closeAttributeEditor"
       @keydown.esc.stop="closeAttributeEditor"

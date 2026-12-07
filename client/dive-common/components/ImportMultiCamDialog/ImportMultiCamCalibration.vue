@@ -38,8 +38,8 @@ export default defineComponent({
     <v-alert
       v-if="showLastCalibrationSuggestion"
       type="info"
-      outlined
-      dense
+      variant="outlined"
+      density="compact"
       class="mb-3"
     >
       <template v-if="calibrationAutoDiscoveryFailed">
@@ -53,7 +53,7 @@ export default defineComponent({
       or choose a different one.
       <div class="mt-2">
         <v-btn
-          small
+          size="small"
           color="primary"
           class="mr-2"
           @click="applyLastCalibration"
@@ -61,8 +61,8 @@ export default defineComponent({
           Use last calibration
         </v-btn>
         <v-btn
-          small
-          outlined
+          size="small"
+          variant="outlined"
           @click="open('calibration', 'calibration')"
         >
           Choose calibration
@@ -77,10 +77,10 @@ export default defineComponent({
         label="Calibration File"
         placeholder="Not selected"
         readonly
-        outlined
-        dense
+        variant="outlined"
+        density="compact"
         hide-details
-        :value="calibrationFile"
+        :model-value="calibrationFile"
         class="mr-3"
       />
       <v-btn

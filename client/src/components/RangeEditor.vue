@@ -74,10 +74,10 @@ export default defineComponent({
       }"
     >
       <v-text-field
-        :value="begin"
+        :model-value="begin"
         :disabled="disabled"
         single-line
-        dense
+        density="compact"
         class="px-2 mt-0"
         style="width: 100%"
         type="number"
@@ -86,7 +86,7 @@ export default defineComponent({
         :min="min"
         :max="Math.min(end, max)"
         :rules="beginRules"
-        @input="updateBegin"
+        @update:model-value="updateBegin"
       >
         <template
           v-if="!disabled"
@@ -103,11 +103,11 @@ export default defineComponent({
         </template>
       </v-text-field>
       <v-text-field
-        :value="end"
+        :model-value="end"
         :disabled="disabled"
         hide-details
         single-line
-        dense
+        density="compact"
         class="px-2 mt-0"
         style="width: 100%"
         type="number"
@@ -115,7 +115,7 @@ export default defineComponent({
         :min="Math.max(begin, min)"
         :max="max"
         :rules="endRules"
-        @input="updateEnd"
+        @update:model-value="updateEnd"
       >
         <template
           v-if="!disabled"

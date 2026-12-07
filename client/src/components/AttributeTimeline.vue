@@ -66,9 +66,9 @@ export default defineComponent({
     <v-card-text>
       <v-row>
         <v-switch
-          :input-value="timelineEnabled"
+          :model-value="timelineEnabled"
           label="Draw Timeline"
-          @change="setTimelineEnabled"
+          @update:model-value="setTimelineEnabled"
         />
       </v-row>
       <v-row>

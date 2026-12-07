@@ -14,19 +14,19 @@ export default defineComponent({
   <div data-testid="tracklist-settings" class="d-inline-block">
     <v-tooltip
       open-delay="100"
-      bottom
+      location="bottom"
     >
       <template #activator="{ on }">
         <v-btn
           data-testid="tracklist-settings-btn"
           icon
-          small
+          size="small"
           class="mr-2"
           v-on="on"
           @click="$emit('input', true)"
         >
           <v-icon
-            small
+            size="small"
             :color="value ? 'accent' : 'default'"
           >
             mdi-cog
@@ -36,10 +36,10 @@ export default defineComponent({
       <span>Track settings</span>
     </v-tooltip>
     <v-dialog
-      :value="value"
+      :model-value="value"
       max-width="680"
       scrollable
-      @input="$emit('input', $event)"
+      @update:model-value="$emit('input', $event)"
     >
       <v-card data-testid="tracklist-settings-dialog">
         <v-card-title data-testid="tracklist-settings-title" class="text-title-large">
@@ -64,7 +64,7 @@ export default defineComponent({
         <v-card-actions data-testid="tracklist-settings-actions">
           <v-spacer />
           <v-btn
-            text
+            variant="text"
             @click="$emit('input', false)"
           >
             Close

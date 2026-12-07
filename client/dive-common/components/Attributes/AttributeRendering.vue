@@ -214,12 +214,12 @@ export default defineComponent({
   <div>
     <v-expansion-panels>
       <v-expansion-panel>
-        <v-expansion-panel-header>
+        <v-expansion-panel-title>
           <h3>
             Main Settings
             <v-tooltip
               open-delay="100"
-              bottom
+              location="bottom"
             >
               <template #activator="{ on }">
                 <v-icon v-on="on">
@@ -236,8 +236,8 @@ export default defineComponent({
               </span>
             </v-tooltip>
           </h3>
-        </v-expansion-panel-header>
-        <v-expansion-panel-content>
+        </v-expansion-panel-title>
+        <v-expansion-panel-text>
           <v-row class="my-2 border">
             <v-switch
               v-model="mainSettings.selected"
@@ -258,7 +258,7 @@ export default defineComponent({
               :items="types"
               multiple
               clearable
-              deletable-chips
+              closable-chips
               chips
               label="Filter Types"
               class="mx-2"
@@ -266,7 +266,7 @@ export default defineComponent({
             >
               <template #selection="{ item }">
                 <v-chip
-                  close
+                  closable
                   :color="typeStylingRef.color(item)"
                   text-color="gray"
                   @click:close="deleteChip(item)"
@@ -285,15 +285,15 @@ export default defineComponent({
               class="mx-2"
             />
           </v-row>
-        </v-expansion-panel-content>
+        </v-expansion-panel-text>
       </v-expansion-panel>
       <v-expansion-panel>
-        <v-expansion-panel-header>
+        <v-expansion-panel-title>
           <h3>
             Layout
             <v-tooltip
               open-delay="100"
-              bottom
+              location="bottom"
             >
               <template #activator="{ on }">
                 <v-icon v-on="on">
@@ -309,8 +309,8 @@ export default defineComponent({
               </span>
             </v-tooltip>
           </h3>
-        </v-expansion-panel-header>
-        <v-expansion-panel-content>
+        </v-expansion-panel-title>
+        <v-expansion-panel-text>
           <v-row class="my-2 border">
             <v-select
               v-model="layoutSettings.location"
@@ -334,16 +334,16 @@ export default defineComponent({
               style="max-width:100px"
             />
           </v-row>
-        </v-expansion-panel-content>
+        </v-expansion-panel-text>
       </v-expansion-panel>
 
       <v-expansion-panel>
-        <v-expansion-panel-header>
+        <v-expansion-panel-title>
           <h3>
             Display Name
             <v-tooltip
               open-delay="100"
-              bottom
+              location="bottom"
             >
               <template #activator="{ on }">
                 <v-icon v-on="on">
@@ -359,8 +359,8 @@ export default defineComponent({
               </span>
             </v-tooltip>
           </h3>
-        </v-expansion-panel-header>
-        <v-expansion-panel-content>
+        </v-expansion-panel-title>
+        <v-expansion-panel-text>
           <v-row class="mb-2 border">
             <v-text-field
               v-model="displayNameSettings.displayName"
@@ -388,15 +388,15 @@ export default defineComponent({
               @click="setEditingColor('display', !displayNameSettings.displayColorAuto)"
             />
           </v-row>
-        </v-expansion-panel-content>
+        </v-expansion-panel-text>
       </v-expansion-panel>
       <v-expansion-panel>
-        <v-expansion-panel-header>
+        <v-expansion-panel-title>
           <h3>
             Value
             <v-tooltip
               open-delay="100"
-              bottom
+              location="bottom"
             >
               <template #activator="{ on }">
                 <v-icon v-on="on">
@@ -411,8 +411,8 @@ export default defineComponent({
               </span>
             </v-tooltip>
           </h3>
-        </v-expansion-panel-header>
-        <v-expansion-panel-content>
+        </v-expansion-panel-title>
+        <v-expansion-panel-text>
           <v-row class="mb-2 border">
             <v-text-field
               v-model.number="valueSettings.valueTextSize"
@@ -435,15 +435,15 @@ export default defineComponent({
               @click="setEditingColor('value', !valueSettings.valueColorAuto)"
             />
           </v-row>
-        </v-expansion-panel-content>
+        </v-expansion-panel-text>
       </v-expansion-panel>
       <v-expansion-panel v-if="layoutSettings.layout === 'vertical'">
-        <v-expansion-panel-header>
+        <v-expansion-panel-title>
           <h3>
             Dimensions
             <v-tooltip
               open-delay="100"
-              bottom
+              location="bottom"
             >
               <template #activator="{ on }">
                 <v-icon v-on="on">
@@ -460,10 +460,10 @@ export default defineComponent({
               </span>
             </v-tooltip>
           </h3>
-        </v-expansion-panel-header>
-        <v-expansion-panel-content>
+        </v-expansion-panel-title>
+        <v-expansion-panel-text>
           <v-row class="border mb-2">
-            <v-row dense>
+            <v-row density="compact">
               <v-select
                 v-model="verticalDimensions.displayWidthType"
                 :items="['%', 'px']"
@@ -478,7 +478,7 @@ export default defineComponent({
                 class="mx-2"
               />
             </v-row>
-            <v-row dense>
+            <v-row density="compact">
               <v-select
                 v-model="verticalDimensions.displayHeightType"
                 :items="dropdownOptions.displayDimOptions"
@@ -494,15 +494,15 @@ export default defineComponent({
               />
             </v-row>
           </v-row>
-        </v-expansion-panel-content>
+        </v-expansion-panel-text>
       </v-expansion-panel>
       <v-expansion-panel v-if="layoutSettings.layout === 'vertical'">
-        <v-expansion-panel-header>
+        <v-expansion-panel-title>
           <h3>
             Box
             <v-tooltip
               open-delay="100"
-              bottom
+              location="bottom"
             >
               <template #activator="{ on }">
                 <v-icon v-on="on">
@@ -514,10 +514,10 @@ export default defineComponent({
               </span>
             </v-tooltip>
           </h3>
-        </v-expansion-panel-header>
-        <v-expansion-panel-content>
+        </v-expansion-panel-title>
+        <v-expansion-panel-text>
           <v-row class="my-2 border">
-            <v-row dense>
+            <v-row density="compact">
               <v-switch
                 v-model="boxSettings.box"
                 label="Draw Box"
@@ -550,7 +550,7 @@ export default defineComponent({
             </v-row>
             <v-row
               v-if="boxSettings.box"
-              dense
+              density="compact"
             >
               <v-switch
                 v-model="boxSettings.boxBackgroundSwitch"
@@ -576,7 +576,7 @@ export default defineComponent({
               />
             </v-row>
           </v-row>
-        </v-expansion-panel-content>
+        </v-expansion-panel-text>
       </v-expansion-panel>
     </v-expansion-panels>
     <v-dialog
@@ -596,8 +596,7 @@ export default defineComponent({
         <v-card-actions>
           <v-spacer />
           <v-btn
-            depressed
-            text
+            variant="text"
             @click="editingColor = false"
           >
             Cancel

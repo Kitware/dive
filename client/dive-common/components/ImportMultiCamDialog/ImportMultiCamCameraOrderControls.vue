@@ -29,7 +29,7 @@ export default defineComponent({
   >
     <v-btn
       icon
-      small
+      size="small"
       :disabled="!canMoveCamera(cameraKey, -1)"
       @click="moveCamera(cameraKey, -1)"
     >
@@ -37,7 +37,7 @@ export default defineComponent({
     </v-btn>
     <v-btn
       icon
-      small
+      size="small"
       class="mr-2"
       :disabled="!canMoveCamera(cameraKey, 1)"
       @click="moveCamera(cameraKey, 1)"

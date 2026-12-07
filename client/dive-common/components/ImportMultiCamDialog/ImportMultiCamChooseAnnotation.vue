@@ -18,11 +18,11 @@ export default defineComponent({
     <v-text-field
       label="Annotation File"
       :placeholder="`Annotation File (${cameraName})`"
-      outlined
-      dense
+      variant="outlined"
+      density="compact"
       hide-details
       clearable
-      :value="trackFile"
+      :model-value="trackFile"
       class="mr-3"
       @click:clear="$emit('clear')"
     />

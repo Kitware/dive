@@ -326,14 +326,14 @@ export default defineComponent({
       </v-card-text>
       <v-row
         class="mt-4 pt-0"
-        dense
+        density="compact"
       >
         <v-col sm="5">
           <v-text-field
             v-model="data.trainingOutputName"
             :rules="nameRules"
-            outlined
-            dense
+            variant="outlined"
+            density="compact"
             aria-required
             label="Output Name (Required)"
           />
@@ -341,18 +341,18 @@ export default defineComponent({
         <v-col sm="7">
           <v-select
             v-model="data.selectedTrainingConfig"
-            outlined
-            dense
+            variant="outlined"
+            density="compact"
             label="Configuration File (Required)"
             :items="data.trainingConfigurations.training.configs"
-            item-text="name"
+            item-title="name"
             item-value="name"
             :hint="data.selectedTrainingConfig"
             persistent-hint
           >
             <template #item="{ item, on, attrs }">
               <v-tooltip
-                left
+                location="left"
                 :open-delay="250"
                 :disabled="!item.description"
                 max-width="300"
@@ -363,9 +363,7 @@ export default defineComponent({
                     v-bind="{ ...attrs, ...tooltipAttrs }"
                     v-on="{ ...on, ...tooltipOn }"
                   >
-                    <v-list-item-content>
-                      <v-list-item-title>{{ simplifyTrainingName(item.name) }}</v-list-item-title>
-                    </v-list-item-content>
+                    <v-list-item-title>{{ simplifyTrainingName(item.name) }}</v-list-item-title>
                   </v-list-item>
                 </template>
                 <span>{{ item.description }}</span>
@@ -379,7 +377,7 @@ export default defineComponent({
       </v-row>
       <v-row
         class="my-4 pt-0"
-        dense
+        density="compact"
       >
         <v-col sm="5">
           <v-file-input
@@ -388,8 +386,8 @@ export default defineComponent({
             label="Labels.txt mapping file (optional)"
             hint="Combine or rename output classes using a labels.txt file"
             persistant-hint
-            dense
-            outlined
+            density="compact"
+            variant="outlined"
             hide-details
             clearable
             @click:clear="clearLabelText"
@@ -442,12 +440,12 @@ export default defineComponent({
         <template #row-actions="{ item }">
           <v-btn
             icon
-            x-small
+            size="x-small"
             color="info"
             title="Open in the viewer"
             @click="$router.push({ name: 'viewer', params: { id: item.id } })"
           >
-            <v-icon small>
+            <v-icon size="small">
               mdi-eye
             </v-icon>
           </v-btn>
@@ -462,7 +460,7 @@ export default defineComponent({
       <v-data-table
         v-bind="{ headers: staged.headers, items: staged.items.value }"
         hide-default-footer
-        dense
+        density="compact"
         :hide-default-header="staged.items.value.length === 0"
         no-data-text="Add datasets from the list above."
       >
@@ -485,7 +483,7 @@ export default defineComponent({
           <v-btn
             :key="item.name"
             color="error"
-            x-small
+            size="x-small"
             @click="toggleStaged(item)"
           >
             <v-icon>mdi-minus</v-icon>
@@ -501,8 +499,8 @@ export default defineComponent({
       </div>
       <v-alert
         v-if="staged.items.value.length > 0 && !splitSummary.trainable"
-        dense
-        outlined
+        density="compact"
+        variant="outlined"
         type="warning"
         class="mt-2"
       >
@@ -530,7 +528,7 @@ export default defineComponent({
         Resuming continues from the last saved training state.
       </v-card-text>
       <v-data-table
-        dense
+        density="compact"
         v-bind="{ headers: resumable.headers, items: resumable.items.value }"
         hide-default-footer
       >
@@ -540,10 +538,10 @@ export default defineComponent({
         <template #[`item.resume`]="{ item }">
           <v-btn
             color="primary"
-            x-small
+            size="x-small"
             @click="resumeJob(item.job)"
           >
-            <v-icon small>
+            <v-icon size="small">
               mdi-play
             </v-icon>
           </v-btn>
@@ -551,10 +549,10 @@ export default defineComponent({
         <template #[`item.discard`]="{ item }">
           <v-btn
             color="error"
-            x-small
+            size="x-small"
             @click="discardJob(item.job)"
           >
-            <v-icon small>
+            <v-icon size="small">
               mdi-trash-can
             </v-icon>
           </v-btn>

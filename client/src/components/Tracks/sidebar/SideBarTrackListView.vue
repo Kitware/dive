@@ -59,18 +59,18 @@ export default defineComponent({
           <TrackSettingsDialog v-model="data.settingsActive">
             <slot name="settings" />
           </TrackSettingsDialog>
-          <v-tooltip open-delay="100" bottom>
+          <v-tooltip open-delay="100" location="bottom">
             <template #activator="{ on }">
               <v-btn
                 data-testid="tracklist-delete-btn"
                 :disabled="filteredTracks.length === 0 || readOnlyMode"
                 icon
-                small
+                size="small"
                 class="mr-2"
                 v-on="on"
                 @click="multiDelete()"
               >
-                <v-icon small color="error">
+                <v-icon size="small" color="error">
                   mdi-delete
                 </v-icon>
               </v-btn>
@@ -79,21 +79,21 @@ export default defineComponent({
           </v-tooltip>
           <v-tooltip
             open-delay="200"
-            bottom
+            location="bottom"
             max-width="200"
           >
             <template #activator="{ on }">
               <v-btn
                 data-testid="tracklist-add-btn"
                 :disabled="readOnlyMode"
-                outlined
-                x-small
+                variant="outlined"
+                size="x-small"
                 class="mr-2"
                 :color="newTrackColor"
                 v-on="on"
                 @click="trackAdd()"
               >
-                <v-icon small>
+                <v-icon size="small">
                   mdi-plus
                 </v-icon>
                 {{ newTrackMode }}

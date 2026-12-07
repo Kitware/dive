@@ -72,7 +72,7 @@ export default defineComponent({
   <v-menu
     v-model="menuOpen"
     open-on-hover
-    bottom
+    location="bottom"
     offset-y
     :nudge-bottom="4"
     :close-on-content-click="false"
@@ -88,7 +88,7 @@ export default defineComponent({
       >
         <v-btn
           icon
-          small
+          size="small"
           class="mx-1"
           :color="enabled ? 'primary' : 'default'"
           :disabled="!available || pickingEnabled"
@@ -102,21 +102,21 @@ export default defineComponent({
     </template>
     <v-card
       class="pa-3"
-      outlined
+      border
     >
       <div class="text-body-medium mb-3 align-tip">
         {{ tip }}
       </div>
       <v-btn
-        small
+        size="small"
         block
         color="primary"
-        outlined
+        variant="outlined"
         @click="openCameraRegistration"
       >
         <v-icon
-          left
-          small
+          start
+          size="small"
         >
           mdi-camera
         </v-icon>

@@ -109,13 +109,13 @@ export default defineComponent({
 <template>
   <div>
     <v-select
-      :value="selected"
+      :model-value="selected"
       :items="items"
-      dense
-      outlined
+      density="compact"
+      variant="outlined"
       hide-details
       class="source-select"
-      @change="onChange"
+      @update:model-value="onChange"
     />
     <ScoringSourceDialog
       v-model="dialog"

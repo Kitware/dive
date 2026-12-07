@@ -152,13 +152,13 @@ export default defineComponent({
               </v-col>
               <v-col cols="3">
                 <v-btn
-                  text
-                  small
+                  variant="text"
+                  size="small"
                   class="mb-2 text-error-lighten-3 tet-decoration-none"
                   @click="removeJobFromQueue(jobSpec)"
                 >
                   <v-icon
-                    color="error lighten-3"
+                    color="error-lighten-3"
                     class="pr-2"
                   >
                     mdi-cancel

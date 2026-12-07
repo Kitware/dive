@@ -45,7 +45,7 @@ export default defineComponent({
   async created() {
     this.girderRest.$on('logout', this.onLogout);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.girderRest.$off('logout', this.onLogout);
   },
   methods: {
@@ -67,7 +67,7 @@ export default defineComponent({
     >
       <NavigationTitle :name="brandData.name" />
       <v-tabs
-        icons-and-text
+        stacked
         color="accent"
         class="mx-2"
         data-testid="topbar-nav-tabs"
@@ -121,7 +121,7 @@ export default defineComponent({
       />
       <user-guide-button />
       <v-btn
-        text
+        variant="text"
         data-testid="topbar-logout-btn"
         @click="logout"
       >
@@ -136,7 +136,7 @@ export default defineComponent({
     >
       <v-icon
         class="pr-2"
-        large
+        size="large"
       >
         mdi-alert-circle
       </v-icon>

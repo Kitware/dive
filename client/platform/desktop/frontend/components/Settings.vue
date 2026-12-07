@@ -116,8 +116,8 @@ export default defineComponent({
                 v-model="localSettings.viamePath"
                 label="VIAME Install Base Path"
                 hint="download from https://viametoolkit.com"
-                dense
-                outlined
+                density="compact"
+                variant="outlined"
                 :disabled="!!viameOverride"
                 persistent-hint
               />
@@ -147,8 +147,8 @@ export default defineComponent({
                 v-model="localSettings.dataPath"
                 label="Project Data Storage Path"
                 hint="project annotation and metadata goes here."
-                dense
-                outlined
+                density="compact"
+                variant="outlined"
                 persistent-hint
               />
             </v-col>
@@ -222,7 +222,7 @@ export default defineComponent({
 
         <v-alert
           v-if="!!viameOverride"
-          dense
+          density="compact"
           text
           class="mx-4"
           :type="'info'"
@@ -231,7 +231,7 @@ export default defineComponent({
         </v-alert>
 
         <v-alert
-          dense
+          density="compact"
           text
           :type="smi === null ? 'info' : smi.exitCode === 0 ? 'success' : 'warning'"
           class="mx-4"
@@ -241,7 +241,7 @@ export default defineComponent({
             Checking GPU compatibility:
             <v-progress-linear
               indeterminate
-              color="yellow darken-2"
+              color="yellow-darken-2"
             />
           </span>
           <span v-else-if="smi.exitCode === 0">
@@ -253,7 +253,7 @@ export default defineComponent({
         </v-alert>
 
         <v-alert
-          dense
+          density="compact"
           text
           class="mx-4"
           data-testid="desktop-settings-viame-alert"
@@ -264,7 +264,7 @@ export default defineComponent({
             Checking for VIAME
             <v-progress-linear
               indeterminate
-              color="yellow darken-2"
+              color="yellow-darken-2"
             />
           </span>
           <span v-else-if="settingsAreValid === true">
@@ -277,7 +277,7 @@ export default defineComponent({
 
         <v-alert
           v-if="readonlyMode"
-          dense
+          density="compact"
           text
           class="mx-4"
           :type="'warning'"
@@ -300,8 +300,7 @@ export default defineComponent({
           </browser-link>
         </v-card-subtitle>
         <v-btn
-          text
-          outlined
+          variant="outlined"
           class="mx-4"
           data-testid="desktop-settings-sync-btn"
           :disabled="autoDiscoverState.loading.value"

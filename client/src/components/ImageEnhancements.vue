@@ -152,7 +152,7 @@ export default defineComponent({
           :step="0.1"
           hide-details
           class="pa-0 ma-0"
-          @input="modifyValue()"
+          @update:model-value="modifyValue()"
         />
       </v-col>
       <v-col cols="2">
@@ -171,7 +171,7 @@ export default defineComponent({
           :step="0.1"
           hide-details
           class="pa-0 ma-0"
-          @input="modifyValue()"
+          @update:model-value="modifyValue()"
         />
       </v-col>
       <v-col cols="2">
@@ -190,7 +190,7 @@ export default defineComponent({
           :step="0.1"
           hide-details
           class="pa-0 ma-0"
-          @input="modifyValue()"
+          @update:model-value="modifyValue()"
         />
       </v-col>
       <v-col cols="2">
@@ -209,7 +209,7 @@ export default defineComponent({
           :step="0.1"
           hide-details
           class="pa-0 ma-0"
-          @input="modifyValue()"
+          @update:model-value="modifyValue()"
         />
       </v-col>
       <v-col cols="2">
@@ -232,7 +232,7 @@ export default defineComponent({
             v-model="stretchEnabled"
             hide-details
             class="ma-0 pa-0 mt-1"
-            @change="modifyValue()"
+            @update:model-value="modifyValue()"
           />
         </v-col>
       </v-row>
@@ -278,7 +278,7 @@ export default defineComponent({
               :step="0.01"
               hide-details
               class="pa-0 ma-0"
-              @input="modifyValue()"
+              @update:model-value="modifyValue()"
             />
           </v-col>
           <v-col cols="3" class="percentile-value-col">
@@ -297,7 +297,7 @@ export default defineComponent({
               :step="0.01"
               hide-details
               class="pa-0 ma-0"
-              @input="modifyValue()"
+              @update:model-value="modifyValue()"
             />
           </v-col>
           <v-col cols="3" class="percentile-value-col">
@@ -308,7 +308,7 @@ export default defineComponent({
     </template>
     <v-btn
       block
-      depressed
+      variant="flat"
       color="warning"
       class="my-2"
       @click="reset()"
