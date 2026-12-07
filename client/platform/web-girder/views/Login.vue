@@ -5,7 +5,7 @@ import {
 import { GirderAuthentication } from '@girder/components/src';
 
 import { useGirderRest } from 'platform/web-girder/plugins/girder';
-import { useRouter } from 'vue-router/composables';
+import { useRouter } from 'vue-router';
 import { useBrand } from 'platform/web-girder/store/useBrand';
 
 export default defineComponent({

@@ -1,6 +1,6 @@
 <script lang="ts">
 import {
-  defineComponent, onBeforeMount, ref, computed, set, watch,
+  defineComponent, onBeforeMount, ref, computed, watch,
 } from 'vue';
 
 import { useRequest } from 'dive-common/use';
@@ -59,7 +59,7 @@ export default defineComponent({
         throw new Error('Local settings not yet initialized.');
       }
       if (!result.canceled && defaultPath !== undefined) {
-        set(localSettings.value, name, result.filePaths[0]);
+        [localSettings.value[name]] = result.filePaths;
       }
     }
     async function save() {

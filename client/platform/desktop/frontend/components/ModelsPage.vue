@@ -6,7 +6,7 @@ import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 import { Pipelines, useApi, Pipe } from 'dive-common/apispec';
 import { DataTableHeader } from 'vuetify';
-import { useRouter } from 'vue-router/composables';
+import { useRouter } from 'vue-router';
 import NavigationBar from './NavigationBar.vue';
 
 export default defineComponent({

@@ -2,7 +2,7 @@
 import {
   computed, nextTick, defineComponent, onBeforeUnmount, onMounted, PropType, ref, watch,
 } from 'vue';
-import { onBeforeRouteLeave } from 'vue-router/composables';
+import { onBeforeRouteLeave } from 'vue-router';
 import { debounce } from 'lodash';
 import { clientSettings } from 'dive-common/store/settings';
 import { useApi } from 'dive-common/apispec';

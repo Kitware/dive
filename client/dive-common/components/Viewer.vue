@@ -1,7 +1,7 @@
 <script lang="ts">
 import {
   defineComponent, defineAsyncComponent, ref, toRef, computed, Ref,
-  reactive, watch, inject, provide, nextTick, onBeforeUnmount, PropType, set as VueSet,
+  reactive, watch, inject, provide, nextTick, onBeforeUnmount, PropType,
 } from 'vue';
 import type { Vue } from 'vue/types/vue';
 import type Vuetify from 'vuetify/lib';
@@ -1325,7 +1325,7 @@ export default defineComponent({
         frames = raw;
       }
       if (imageData.value[camera] !== frames) {
-        VueSet(imageData.value, camera, frames);
+        imageData.value[camera] = frames;
       }
       previousStretchByCam[camera] = stretchKey(camera);
     }
@@ -1392,7 +1392,7 @@ export default defineComponent({
 
     watch(imageEnhancements, () => {
       const camera = selectedCamera.value;
-      VueSet(imageEnhancementsByCamera.value, camera, imageEnhancements.value);
+      imageEnhancementsByCamera.value[camera] = imageEnhancements.value;
       getDebouncedSave(camera)();
 
       const current = stretchKey(camera);
@@ -1941,33 +1941,29 @@ export default defineComponent({
           }
           // eslint-disable-next-line no-await-in-loop
           const subCameraMeta = await loadConfig(cameraId);
-          VueSet(cameraTypesByCamera.value, camera, subCameraMeta.type as DatasetType);
+          cameraTypesByCamera.value[camera] = subCameraMeta.type as DatasetType;
           if (multiCamList.value.length <= 1) {
             datasetType.value = subCameraMeta.type as DatasetType;
           }
 
-          VueSet(imageEnhancementsByCamera.value, camera, subCameraMeta.imageEnhancements
+          imageEnhancementsByCamera.value[camera] = subCameraMeta.imageEnhancements
             ? { ...subCameraMeta.imageEnhancements as ImageEnhancements }
-            : { ...defaultImageEnhancements });
-          VueSet(
-            percentileStretchSupportedByCamera.value,
-            camera,
-            resolvePercentileStretchSupported(
-              subCameraMeta,
-              isDesktopApp,
-              supportsLargeImageTileStretch,
-            ),
+            : { ...defaultImageEnhancements };
+          percentileStretchSupportedByCamera.value[camera] = resolvePercentileStretchSupported(
+            subCameraMeta,
+            isDesktopApp,
+            supportsLargeImageTileStretch,
           );
-          VueSet(rawImageData.value, camera, cloneDeep(subCameraMeta.imageData) as FrameImage[]);
+          rawImageData.value[camera] = cloneDeep(subCameraMeta.imageData) as FrameImage[];
           applyDisplayUrls(camera);
           if (subCameraMeta.videoUrl) {
-            VueSet(videoUrl.value, camera, subCameraMeta.videoUrl);
+            videoUrl.value[camera] = subCameraMeta.videoUrl;
           }
           if (subCameraMeta.nativeVideoPath) {
-            VueSet(nativeVideoPath.value, camera, subCameraMeta.nativeVideoPath);
+            nativeVideoPath.value[camera] = subCameraMeta.nativeVideoPath;
           }
           if (subCameraMeta.stitchedSide) {
-            VueSet(stitchedSideByCamera.value, camera, subCameraMeta.stitchedSide);
+            stitchedSideByCamera.value[camera] = subCameraMeta.stitchedSide;
           }
           cameraStore.addCamera(camera);
           addSaveCamera(camera);

@@ -2,14 +2,7 @@
 import type { DataTableHeader } from 'vuetify';
 
 import {
-  computed,
-  defineComponent,
-  onBeforeMount,
-  set,
-  del,
-  reactive,
-  ref,
-  watch,
+  computed, defineComponent, onBeforeMount, reactive, ref, watch,
 } from 'vue';
 import {
   Pipelines, TrainingConfigs, useApi,
@@ -21,7 +14,7 @@ import DatasetPicker from 'dive-common/components/DatasetPicker.vue';
 import TrainingSplitChip from 'dive-common/components/TrainingSplitChip.vue';
 import { summarizeTrainingSplits } from 'dive-common/trainingSplit';
 
-import { useRoute, useRouter } from 'vue-router/composables';
+import { useRoute, useRouter } from 'vue-router';
 import { DesktopJob, RunTraining } from 'platform/desktop/constants';
 import {
   listResumableTrainingJobs, resumeTraining, discardResumableTraining,
@@ -69,7 +62,7 @@ export default defineComponent({
         .forEach((id) => {
           const meta = datasets.value[id];
           if (meta && meta.subType === null) {
-            set(data.stagedItems, id, meta);
+            data.stagedItems[id] = meta;
           }
         });
     });
@@ -172,9 +165,9 @@ export default defineComponent({
 
     function toggleStaged(meta: JsonConfigCache) {
       if (data.stagedItems[meta.id]) {
-        del(data.stagedItems, meta.id);
+        delete data.stagedItems[meta.id];
       } else {
-        set(data.stagedItems, meta.id, meta);
+        data.stagedItems[meta.id] = meta;
       }
     }
     const availableItems = computed(() => Object.values(datasets.value)

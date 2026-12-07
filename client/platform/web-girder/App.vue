@@ -9,7 +9,7 @@
 import { computed, defineComponent, watch } from 'vue';
 import { clearReviewSession } from 'dive-common/review/reviewSession';
 import { provideApi } from 'dive-common/apispec';
-import { useRoute } from 'vue-router/composables';
+import { useRoute } from 'vue-router';
 import { useDataset } from 'platform/web-girder/store/useDataset';
 import { useLocation } from 'platform/web-girder/store/useLocation';
 import { clearMultiCamMetaCache } from './api/multicamResolve';

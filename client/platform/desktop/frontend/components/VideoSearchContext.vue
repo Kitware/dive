@@ -9,8 +9,7 @@ import {
   useTime,
 } from 'vue-media-annotator/provides';
 import type { VideoSearchIndexInfo } from 'dive-common/apispec';
-import { isNavigationFailure } from 'vue-router';
-import { useRouter } from 'vue-router/composables';
+import { isNavigationFailure, useRouter } from 'vue-router';
 import { videoSearchListIndexes } from 'platform/desktop/frontend/api';
 import { runningJobs } from 'platform/desktop/frontend/store/jobs';
 import { useVideoSearch } from 'platform/desktop/frontend/useVideoSearch';

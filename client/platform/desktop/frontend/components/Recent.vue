@@ -22,7 +22,7 @@ import { useRequest } from 'dive-common/use';
 import { getResponseError } from 'vue-media-annotator/utils';
 import { DataTableHeader } from 'vuetify';
 
-import { useRouter } from 'vue-router/composables';
+import { useRouter } from 'vue-router';
 import * as api from '../api';
 import {
   JsonConfigCache, autoDiscover, recents, removeRecents, setRecents,

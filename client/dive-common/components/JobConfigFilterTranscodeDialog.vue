@@ -7,7 +7,8 @@ import {
   Ref,
   PropType,
 } from 'vue';
-import { GirderFileManager, GirderModelType } from '@girder/components/src';
+import { GirderFileManager } from '@girder/components/src';
+import type { GirderModelType } from '@girder/components/src';
 import { parentDatasetId } from 'dive-common/compositeDatasetId';
 import isDesktopRuntime from 'dive-common/isDesktopRuntime';
 import type { NewDatasetJobConfig } from 'dive-common/apispec';

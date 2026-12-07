@@ -2,7 +2,7 @@
 import {
   computed, defineComponent, onBeforeUnmount, onMounted, ref,
 } from 'vue';
-import { useRouter } from 'vue-router/composables';
+import { useRouter } from 'vue-router';
 import JobTab from './JobTab.vue';
 import AnnotationOtherMenu from './AnnotationOtherMenu.vue';
 import { desktopDestinations, navigationOverflow, DesktopDestination } from './desktopNavigation';

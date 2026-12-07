@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, PropType } from 'vue';
-import { useRouter } from 'vue-router/composables';
+import { useRouter } from 'vue-router';
 import { desktopDestinations, annotationPrimaryDestinations, DesktopDestination } from './desktopNavigation';
 import { viamePathValid } from '../store/settings';
 

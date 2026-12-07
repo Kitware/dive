@@ -9,7 +9,7 @@ import { RootlessLocationType } from 'platform/web-girder/store/types';
 import { GirderConfigStatic } from 'platform/web-girder/constants';
 import { useGirderRest } from 'platform/web-girder/plugins/girder';
 import { clone, getDataset } from 'platform/web-girder/api';
-import { useRouter } from 'vue-router/composables';
+import { useRouter } from 'vue-router';
 
 export default defineComponent({
   components: { GirderFileManager },
