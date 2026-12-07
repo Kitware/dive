@@ -144,7 +144,7 @@ export default defineComponent({
   max-width: 66px;
   font-size: 0.75rem;
 
-  ::v-deep input {
+  :deep(input) {
     font-size: 0.75rem;
     font-weight: 500;
   }

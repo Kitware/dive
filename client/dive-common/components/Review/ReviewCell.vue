@@ -383,7 +383,7 @@ export default defineComponent({
   background: #101010;
 
   // The entry-wide actions sit on one chip; reveal them from any camera.
-  &:hover ::v-deep .cell-actions {
+  &:hover :deep(.cell-actions) {
     opacity: 1;
   }
 }

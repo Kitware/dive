@@ -264,15 +264,15 @@ export default defineComponent({
  * One owner of the layout every section in this panel shares, including the editable custom
  * section: the sections themselves declare no presentation of their own.
  */
-.dataset-info-panels ::v-deep .v-expansion-panel-content__wrap {
+.dataset-info-panels :deep(.v-expansion-panel-content__wrap) {
   padding: 0;
 }
 
-.dataset-info-panels ::v-deep .dataset-info-panel-header {
+.dataset-info-panels :deep(.dataset-info-panel-header) {
   min-height: 32px;
 }
 
-.dataset-info-panels ::v-deep .wrap-text {
+.dataset-info-panels :deep(.wrap-text) {
   white-space: normal !important;
   overflow-wrap: anywhere;
 }

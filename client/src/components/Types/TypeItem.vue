@@ -286,7 +286,7 @@ $tree-prefix-width: 20px;
   text-overflow: ellipsis;
 }
 
-.tree-row ::v-deep .v-input--selection-controls__input {
+.tree-row :deep(.v-input--selection-controls__input) {
   margin-right: 4px;
 }
 

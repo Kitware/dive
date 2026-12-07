@@ -1358,7 +1358,7 @@ export default defineComponent({
   flex: 0 0 auto;
 }
 
-.time-filter-input ::v-deep input {
+.time-filter-input :deep(input) {
   text-align: center;
   font-size: 12px;
   padding: 0 4px;

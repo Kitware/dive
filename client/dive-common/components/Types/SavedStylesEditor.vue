@@ -762,20 +762,20 @@ export default defineComponent({
 .style-list-item {
   align-items: center;
 
-  ::v-deep .v-list-item__action,
-  ::v-deep .v-list-item__icon {
+  :deep(.v-list-item__action),
+  :deep(.v-list-item__icon) {
     align-self: center;
     margin-top: 0;
     margin-bottom: 0;
     height: auto;
   }
 
-  ::v-deep .v-list-item__action {
+  :deep(.v-list-item__action) {
     display: flex;
     align-items: center;
   }
 
-  ::v-deep .style-list-buttons {
+  :deep(.style-list-buttons) {
     flex-direction: row;
   }
 }

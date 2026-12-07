@@ -179,7 +179,7 @@ export default defineComponent({
   white-space: nowrap;
 }
 
-.pairs-table ::v-deep td {
+.pairs-table :deep(td) {
   padding: 4px 6px !important;
 }
 </style>

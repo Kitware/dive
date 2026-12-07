@@ -116,8 +116,8 @@ export default defineComponent({
   font-variant-numeric: tabular-nums;
 }
 
-.class-table ::v-deep td,
-.class-table ::v-deep th {
+.class-table :deep(td),
+.class-table :deep(th) {
   font-size: 12px !important;
   height: 26px !important;
 }

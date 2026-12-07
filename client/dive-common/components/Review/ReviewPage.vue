@@ -935,11 +935,11 @@ $toolbar-font: 0.75rem;
 .sort-field {
   font-size: $toolbar-font;
 
-  ::v-deep input,
-  ::v-deep .v-select__selection,
-  ::v-deep .v-select__selection--comma,
-  ::v-deep .v-label,
-  ::v-deep .v-list-item__title {
+  :deep(input),
+  :deep(.v-select__selection),
+  :deep(.v-select__selection--comma),
+  :deep(.v-label),
+  :deep(.v-list-item__title) {
     font-size: $toolbar-font;
     font-weight: 500;
     letter-spacing: 0.0892857143em;

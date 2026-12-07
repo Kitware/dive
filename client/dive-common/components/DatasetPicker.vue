@@ -329,11 +329,11 @@ export default defineComponent({
   opacity: 0.45;
 }
 
-.picker-table ::v-deep td {
+.picker-table :deep(td) {
   padding: 2px 8px !important;
 }
 
-.picker-table ::v-deep .picker-row-selected td {
+.picker-table :deep(.picker-row-selected td) {
   color: #888;
 }
 </style>
