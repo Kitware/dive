@@ -243,6 +243,7 @@ export default defineComponent({
 
 <template>
   <v-card
+    data-testid="dialog-import-multicam-batch"
     outlined
     class="import-card"
   >

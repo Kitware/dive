@@ -543,11 +543,13 @@ export default defineComponent({
 <template>
   <v-row
     v-mousetrap="mousetrap"
+    data-testid="editbar"
     class="pa-0 ma-0 grow"
     no-gutters
   >
     <div class="d-flex align-center grow">
       <div
+        data-testid="editbar-mode-header"
         class="pa-1 d-flex"
         style="width: 280px;"
       >
@@ -591,6 +593,7 @@ export default defineComponent({
       </div>
       <!-- Collapsed mode for edit buttons -->
       <span
+        data-testid="editbar-edit-buttons"
         class="toolbar-group-host"
       >
         <v-menu
@@ -601,6 +604,7 @@ export default defineComponent({
         >
           <template #activator="{ on, attrs }">
             <v-btn
+              data-testid="editbar-edit-buttons-activator"
               v-bind="attrs"
               :disabled="toolsDisabled || !!activeEditButton?.loading"
               :loading="!!activeEditButton?.loading"
@@ -627,7 +631,7 @@ export default defineComponent({
               />
             </v-btn>
           </template>
-          <v-list dense>
+          <v-list data-testid="editbar-edit-buttons-menu" dense>
             <v-list-item
               v-for="button in editButtons"
               :key="`${button.id}-menu`"
@@ -676,7 +680,7 @@ export default defineComponent({
         </v-menu>
 
         <!-- Expanded mode for edit buttons -->
-        <outlined-labeled-group v-else>
+        <outlined-labeled-group v-else data-testid="editbar-edit-buttons-group">
           <template #legend>
             <span class="d-inline-flex align-center">
               <v-icon
@@ -693,7 +697,7 @@ export default defineComponent({
             </span>
           </template>
           <v-tooltip
-            v-for="button in editButtons"
+            v-for="(button, index) in editButtons"
             :key="button.id + 'view'"
             bottom
             :disabled="!button.unavailable"
@@ -705,6 +709,7 @@ export default defineComponent({
                 v-on="button.unavailable ? tooltipOn : {}"
               >
                 <v-btn
+                  :data-testid="'editbar-btn-' + index"
                   :disabled="toolsDisabled || !!button.loading"
                   :title="toolTitle(button)"
                   :loading="!!button.loading"
@@ -806,7 +811,7 @@ export default defineComponent({
       max-width="500"
       :persistent="textQueryInitializing || textQueryLoading"
     >
-      <v-card>
+      <v-card data-testid="dialog-text-query">
         <v-card-title class="text-title-large">
           <v-icon left>
             mdi-text-search
@@ -914,7 +919,7 @@ export default defineComponent({
       v-model="sam3InfoDialogOpen"
       max-width="500"
     >
-      <v-card>
+      <v-card data-testid="dialog-sam3-info">
         <v-card-title class="text-title-large">
           <v-icon left>
             mdi-package-down

@@ -97,7 +97,7 @@ export default defineComponent({
     scrollable
     @input="$emit('input', $event)"
   >
-    <v-card v-if="pipeline" class="rounded-lg">
+    <v-card v-if="pipeline" data-testid="dialog-pipeline-params" class="rounded-lg">
       <v-toolbar flat color="primary" dark dense>
         <v-icon left>
           mdi-cog

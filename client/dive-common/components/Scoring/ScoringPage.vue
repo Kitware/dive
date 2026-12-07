@@ -247,7 +247,7 @@ export default defineComponent({
 </script>
 
 <template>
-  <div class="scoring-page">
+  <div data-testid="scoring-page" class="scoring-page">
     <v-alert
       v-if="!scoring.available.value"
       type="info"
@@ -260,7 +260,7 @@ export default defineComponent({
       v-else-if="reportMode"
       class="report-mode"
     >
-      <div class="d-flex align-center scoring-report-toolbar mb-2">
+      <div data-testid="scoring-report-toolbar" class="d-flex align-center scoring-report-toolbar mb-2">
         <v-btn
           text
           color="grey darken-3"
@@ -303,7 +303,7 @@ export default defineComponent({
       v-else
       class="scoring-layout"
     >
-      <aside class="runs-rail">
+      <aside data-testid="scoring-runs-rail" class="runs-rail">
         <v-card outlined>
           <v-card-title class="text-title-small py-2 px-3">
             Previous runs
@@ -320,6 +320,7 @@ export default defineComponent({
             </v-btn>
           </v-card-title>
           <v-list
+            data-testid="scoring-runs-list"
             dense
             class="result-list"
           >
@@ -330,13 +331,14 @@ export default defineComponent({
               No scoring runs stored yet.
             </div>
             <v-tooltip
-              v-for="item in resultItems"
+              v-for="(item, index) in resultItems"
               :key="item.id"
               bottom
               open-delay="400"
             >
               <template #activator="{ on }">
                 <v-list-item
+                  :data-testid="'scoring-run-row-' + index"
                   :input-value="scoring.selectedResultId.value === item.id"
                   color="primary"
                   class="result-item"
@@ -369,9 +371,10 @@ export default defineComponent({
         </v-card>
       </aside>
 
-      <div class="scoring-main">
+      <div data-testid="scoring-main" class="scoring-main">
         <v-tabs
           v-model="pageTab"
+          data-testid="scoring-page-tabs"
           height="36"
           class="page-tabs mb-2"
         >
@@ -385,11 +388,12 @@ export default defineComponent({
 
         <v-card
           v-if="pageTab === 'results'"
+          data-testid="scoring-results-card"
           outlined
           class="results-card"
         >
           <template v-if="scoring.result.value">
-            <div class="d-flex align-center px-3 pt-2 results-header">
+            <div data-testid="scoring-results-header" class="d-flex align-center px-3 pt-2 results-header">
               <div class="results-title-block">
                 <div class="text-title-medium">
                   {{ scoring.result.value.title }}
@@ -431,7 +435,7 @@ export default defineComponent({
                     Export
                   </v-btn>
                 </template>
-                <v-list dense>
+                <v-list data-testid="scoring-export-menu" dense>
                   <v-list-item @click="exportAs('json')">
                     <v-list-item-title>JSON (metrics, matches, setup)</v-list-item-title>
                   </v-list-item>
@@ -465,6 +469,7 @@ export default defineComponent({
             </div>
             <v-tabs
               v-model="tab"
+              data-testid="scoring-result-tabs"
               height="32"
               class="result-tabs"
             >
@@ -476,7 +481,7 @@ export default defineComponent({
                 {{ t.text }}
               </v-tab>
             </v-tabs>
-            <div class="results-body">
+            <div data-testid="scoring-results-body" class="results-body">
               <ScoringSummary v-if="tab === 'summary'" />
               <ScoringClassTable v-else-if="tab === 'classes'" />
               <ScoringConfusion
@@ -513,6 +518,7 @@ export default defineComponent({
 
         <v-card
           v-else
+          data-testid="scoring-new-run-card"
           outlined
           class="new-run-card"
         >
@@ -526,7 +532,7 @@ export default defineComponent({
             <div class="pairs-scroll">
               <ScoringPairsTable @open-viewer="openViewer" />
             </div>
-            <div class="d-flex align-center mt-3 flex-wrap run-row">
+            <div data-testid="scoring-run-actions" class="d-flex align-center mt-3 flex-wrap run-row">
               <v-btn
                 small
                 outlined

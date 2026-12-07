@@ -85,6 +85,7 @@ export default defineComponent({
         >
           <template #activator="{ on: tooltipOn, attrs }">
             <v-btn
+              :data-testid="'import-btn-' + openType"
               v-bind="{ ...buttonAttrs, ...attrs }"
               :large="!small"
               :small="small"
@@ -111,6 +112,7 @@ export default defineComponent({
         </v-tooltip>
         <v-btn
           v-else
+          :data-testid="'import-btn-' + openType"
           v-bind="buttonAttrs"
           :large="!small"
           :small="small"
@@ -132,7 +134,7 @@ export default defineComponent({
           </v-icon>
         </v-btn>
       </template>
-      <v-card outlined>
+      <v-card :data-testid="'import-menu-' + openType" outlined>
         <v-list
           v-if="bulkImport"
           dense

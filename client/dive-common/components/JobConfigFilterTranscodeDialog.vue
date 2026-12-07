@@ -268,7 +268,7 @@ export default defineComponent({
       v-model="value"
       width="67%"
     >
-      <v-card outlined>
+      <v-card data-testid="dialog-job-config" outlined>
         <v-card-title>
           Job Configuration
         </v-card-title>
@@ -356,7 +356,7 @@ export default defineComponent({
       width="800"
       :overlay-opacity="0.95"
     >
-      <v-card v-if="draftLocation">
+      <v-card v-if="draftLocation" data-testid="dialog-job-config-folder-picker">
         <v-card-title>
           Choose destination folder
         </v-card-title>

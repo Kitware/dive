@@ -125,7 +125,7 @@ export default defineComponent({
 </script>
 
 <template>
-  <div class="mx-4">
+  <div data-testid="context-panel-multicam-tools" class="mx-4">
     <span class="text-body-medium">
       Multi Camera Tools for creating tracks, linking and unlinking tracks
     </span>

@@ -60,7 +60,7 @@ export default defineComponent({
 
 <template>
   <v-dialog :value="show" :persistent="busy" max-width="560" :z-index="999" @input="dismiss">
-    <v-card>
+    <v-card data-testid="dialog-unsaved-changes">
       <v-card-title style="word-break: normal;">
         Unsaved changes
       </v-card-title>

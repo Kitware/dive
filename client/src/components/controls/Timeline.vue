@@ -615,6 +615,7 @@ export default defineComponent({
 <template>
   <div
     ref="timelineEl"
+    data-testid="timeline"
     class="timeline"
     :class="{ 'timeline-compact': bottomLayout }"
     @wheel="onwheel"
@@ -623,6 +624,7 @@ export default defineComponent({
   >
     <div
       ref="workarea"
+      data-testid="timeline-work-area"
       class="work-area"
       @mouseup="workareaMouseup"
       @mousedown="workareaMousedown"
@@ -691,6 +693,7 @@ export default defineComponent({
     </div>
     <div
       ref="minimap"
+      data-testid="timeline-minimap"
       class="minimap"
     >
       <div

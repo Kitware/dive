@@ -149,6 +149,7 @@ export default defineComponent({
       <attribute-number-filter-settings
         v-if="settingsDialog && copiedFilter !== null"
         v-model="copiedFilter"
+        data-testid="dialog-attribute-number-filter"
         :filter-names="filterNames"
       >
         <template>

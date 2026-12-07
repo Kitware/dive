@@ -76,7 +76,7 @@ export default defineComponent({
 </script>
 
 <template>
-  <div class="review-datasets">
+  <div data-testid="review-datasets-panel" class="review-datasets">
     <DatasetPicker
       :items="review.available.value"
       :selected-ids="selectedIds"

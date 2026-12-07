@@ -278,6 +278,7 @@ export default defineComponent({
       <ReviewChip
         v-for="(view, index) in viewList"
         :key="view.key"
+        :data-testid="'review-chip-' + index"
         :src="view.src"
         :srcs="view.srcs"
         :transform="view.transform"

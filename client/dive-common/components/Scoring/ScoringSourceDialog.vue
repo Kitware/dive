@@ -149,7 +149,7 @@ export default defineComponent({
     max-width="560"
     @input="$emit('input', $event)"
   >
-    <v-card outlined>
+    <v-card data-testid="dialog-scoring-source" outlined>
       <v-card-title class="text-title-large">
         {{ title }}
       </v-card-title>

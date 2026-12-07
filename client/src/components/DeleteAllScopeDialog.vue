@@ -20,7 +20,7 @@ export default defineComponent({
     width="480"
     @input="$emit('input', $event)"
   >
-    <v-card>
+    <v-card data-testid="dialog-delete-all-scope">
       <v-card-title>Delete all tracks?</v-card-title>
       <v-card-text>
         <p class="mb-2">

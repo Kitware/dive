@@ -29,7 +29,7 @@ export default defineComponent({
     max-width="400"
     @input="!$event && $emit('close')"
   >
-    <v-card outlined>
+    <v-card data-testid="dialog-job-launch" outlined>
       <v-card-title>
         Job Launch
       </v-card-title>

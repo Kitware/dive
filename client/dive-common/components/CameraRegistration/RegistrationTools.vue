@@ -834,6 +834,7 @@ export default defineComponent({
       { bind: 'del', handler: deleteSelectedCorrespondence },
       { bind: 'backspace', handler: deleteSelectedCorrespondence },
     ]"
+    data-testid="context-panel-camera-registration"
     class="mx-4"
   >
     <span class="text-body-medium">
