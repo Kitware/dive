@@ -46,6 +46,24 @@ Baselines and reports are git-ignored. Share baselines as a CI artifact or copy 
 between worktrees. To compare across worktrees, point `PARITY_BASELINE_DIR` at the reference
 worktree's `client/parity/baselines` (absolute path).
 
+### Reference baselines for the Vue 3 migration
+
+Baselines are **not committed**: a full set is ~15 MB of PNGs that changes on every
+re-record. For the Vue 3 / Vuetify migration the reference is a **pinned commit on `main`**
+(the last Vue 2 commit the migration branch was cut from). Anyone can rebuild identical
+baselines from it:
+
+```bash
+git worktree add ../dive-parity-ref <pinned-ref>
+cd ../dive-parity-ref/client && npm ci && npm run parity:baseline
+# then, in the migration worktree:
+PARITY_BASELINE_DIR=/abs/path/to/dive-parity-ref/client/parity/baselines npm run parity:check
+```
+
+Record baselines and check on the same machine and browser (`PARITY_CHANNEL`). Don't
+symlink `node_modules` into a worktree: Vite refuses to serve files outside the checkout, so
+icon fonts silently fail to load and every icon renders as a box.
+
 ### Moving baselines between branches
 
 The usual flow uses two worktrees:
@@ -147,7 +165,9 @@ The desktop renderer runs in the same headless Chrome as the web app, loaded fro
 - `lib/desktopBridge.ts` replaces the preload bridge (`window.diveDesktop`). `invoke(channel,
   ...args)` is answered in Node from an `IpcRoutes` table, keyed by channel name. Unhandled
   channels resolve to `null` and are reported as `IPC <channel>` alongside unmocked HTTP.
-  Dialogs resolve as cancelled. The app version is pinned, so a version bump on either branch
+  Native file dialogs resolve as cancelled unless a scenario routes the `OPEN_DIALOG`
+  pseudo-channel (exported by `lib/desktopBridge.ts`) to `{ canceled: false, filePaths }`;
+  that is how `desktop-import` reaches the import dialogs. The app version is pinned, so a version bump on either branch
   isn't a visual diff.
 - `server-info` points the renderer at `http://127.0.0.1:8099/api`. Nothing listens there:
   `parity.desktop()` installs the HTTP mock on that origin (with CORS headers).
@@ -170,7 +190,7 @@ Electron would need an `electron-vite build` per run plus real datasets and sett
 and it would add main-process behavior that doesn't affect how pages look.
 Playwright's `_electron.launch()` remains an option for a separate smoke test.
 
-## Scenario inventory (136 states = 68 per viewport)
+## Scenario inventory (194 states = 97 per viewport)
 
 | File | Scenarios |
 |---|---|
@@ -182,12 +202,20 @@ Playwright's `_electron.launch()` remains an option for a separate smoke test.
 | `annotator-controls` | timeline events view, timeline collapsed, image adjustments, lock-to-track toggled, time filter, next frame, context sidebar |
 | `desktop-pages` | library/recent (+ row selected, bulk-import / open-image-sequence / open-video split menus), settings (+ invalid VIAME path), jobs (history, queued), add-ons, training, models, query, review, pipelines (+ type menu), scoring (+ new run) |
 | `desktop-viewer` | viewer default, Export menu, Import menu, Run pipeline menu, "Other" nav menu, dataset locations dialog |
+| `annotator-details` | track details (empty, selected), attribute editor (edit, add), merge mode, group editing, delete-all-tracks dialog |
+| `annotator-context` | context panels: group manager, attribute details (no mode, filtering, timeline), attribute track filters (+ add-filter dialog), revision history, annotation sets, panel picker open |
+| `annotator-dialogs` | prompt-service delete confirmation, autosave prompt (download with unsaved changes) |
+| `web-review` | review grid with a dataset loaded, datasets tab |
+| `desktop-multicam` | two-camera viewer, multicam toolbar (track selected), camera select, Multi Camera Tools panel, import Multi Camera / Stereo dialogs |
+| `desktop-import` | import image-sequence dialog (+ advanced options), bulk import dialog |
 
-Not covered yet: context-sidebar panels other than the default (group manager, attribute
-details, revision history, annotation sets), attribute editor, merge/group modes,
-multicam, video datasets, large-image, admin stats tab (charts), desktop import wizards
-(they start from a native file dialog; mock `showOpenDialog` to reach them) and
-non-empty desktop job lists.
+`annotator-context` uses `annotatorRichRoutes` (a track group, a second annotation set,
+three revisions) so those panels have rows; the older annotator scenarios keep the plain
+fixture so their captures don't move. Loaded groups never reach the Group Manager list on
+`main` (the group store's sorting is never enabled), so that capture shows "Groups (0)".
+
+Not covered yet: video datasets, large-image, admin stats tab (charts), non-empty desktop
+job lists and stereo calibration / camera registration.
 
 ## Tagging elements (`data-testid`)
 
