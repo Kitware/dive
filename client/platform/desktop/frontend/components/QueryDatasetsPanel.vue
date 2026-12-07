@@ -174,7 +174,7 @@ export default defineComponent({
       @remove="page.removeDataset"
       @remove-many="removeMany"
     />
-    <div class="text-subtitle-2 mb-1">
+    <div class="text-title-small mb-1">
       Pending sequences ({{ pendingDatasets.length }})
     </div>
     <div

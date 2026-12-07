@@ -103,7 +103,7 @@ onBeforeUnmount(() => {
     <navigation-bar />
     <v-container fluid>
       <div class="d-flex align-center mb-3">
-        <h1 class="text-h5">
+        <h1 class="text-headline-small">
           VIAME Add-Ons
         </h1>
         <v-spacer />

@@ -202,7 +202,7 @@ export default defineComponent({
                   <v-btn
                     text
                     small
-                    class="mb-2 error--text text--lighten-3 text-decoration-none"
+                    class="mb-2 text-error-lighten-3 text-decoration-none"
                     :disabled="job.job.pid <= 0"
                     @click="cancelInProgressJob(job.job)"
                   >
