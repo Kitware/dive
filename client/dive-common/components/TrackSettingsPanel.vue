@@ -92,8 +92,11 @@ export default defineComponent({
 </script>
 
 <template>
-  <div class="TrackSettings">
-    <section class="mb-6">
+  <div data-testid="tracklist-settings-panel" class="TrackSettings">
+    <section
+      class="mb-6"
+      data-testid="tracklist-settings-section-new-tracks"
+    >
       <div class="text-title-medium font-weight-medium mb-3">
         New Tracks &amp; Deletion
       </div>
@@ -101,6 +104,7 @@ export default defineComponent({
         <v-col
           cols="12"
           sm="6"
+          data-testid="tracklist-settings-mode"
         >
           <v-select
             v-model="clientSettings.trackSettings.newTrackSettings.mode"
@@ -115,6 +119,7 @@ export default defineComponent({
         <v-col
           cols="12"
           sm="6"
+          data-testid="tracklist-settings-default-type"
         >
           <v-combobox
             v-model="clientSettings.trackSettings.newTrackSettings.type"
@@ -165,7 +170,10 @@ export default defineComponent({
     </section>
 
     <v-divider class="mb-4" />
-    <section class="mb-6">
+    <section
+      class="mb-6"
+      data-testid="tracklist-settings-section-segmentation"
+    >
       <div class="text-title-medium font-weight-medium mb-3">
         Segmentation
       </div>
@@ -220,7 +228,10 @@ export default defineComponent({
     </section>
 
     <v-divider class="mb-4" />
-    <section class="mb-6">
+    <section
+      class="mb-6"
+      data-testid="tracklist-settings-section-track-list"
+    >
       <div class="text-title-medium font-weight-medium mb-3">
         Track List
       </div>
@@ -235,7 +246,10 @@ export default defineComponent({
     </section>
 
     <v-divider class="mb-4" />
-    <section :class="{ 'mb-6': isStereoDataset }">
+    <section
+      :class="{ 'mb-6': isStereoDataset }"
+      data-testid="tracklist-settings-section-multicam"
+    >
       <div class="text-title-medium font-weight-medium mb-3">
         Multi Camera
       </div>
@@ -251,7 +265,7 @@ export default defineComponent({
 
     <template v-if="isStereoDataset">
       <v-divider class="mb-4" />
-      <section>
+      <section data-testid="tracklist-settings-section-stereo">
         <div class="text-title-medium font-weight-medium mb-3">
           Stereo
         </div>

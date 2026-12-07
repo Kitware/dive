@@ -333,11 +333,12 @@ export default defineComponent({
 <template>
   <div
     v-mousetrap="mouseTrap"
+    data-testid="trackdetails"
     :style="{ width: `${width}px` }"
     class="d-flex flex-column fill-height overflow-hidden"
     @click="resetEditIndividual"
   >
-    <v-subheader class="pl-2 d-flex align-center">
+    <v-subheader data-testid="trackdetails-header" class="pl-2 d-flex align-center">
       <span>{{
         multiSelectInProgress
           ? (editingGroupIdRef !== null ? 'Editing Group' : 'Merge Candidates')
@@ -348,6 +349,7 @@ export default defineComponent({
     </v-subheader>
     <div
       v-if="!selectedTrackList.length"
+      data-testid="trackdetails-empty"
       class="ml-4 text-body-small "
     >
       <p>No track or group selected.</p>
@@ -373,12 +375,14 @@ export default defineComponent({
     <template v-else>
       <div
         v-if="editingGroup && !multiCam"
+        data-testid="trackdetails-group"
         class="px-2"
       >
         <div class="d-flex">
           <span class="trackNumber">{{ editingGroup.id }}</span>
           <v-spacer />
           <TypePicker
+            data-testid="trackdetails-group-type"
             :value="editingGroup.getType()[0]"
             :all-types="allGroupTypesRef"
             :read-only-mode="readOnlyMode"
@@ -394,6 +398,7 @@ export default defineComponent({
           class="my-2 input-box px-0"
         />
         <v-btn
+          data-testid="trackdetails-group-delete-btn"
           color="error"
           :disabled="readOnlyMode"
           depressed
@@ -411,6 +416,7 @@ export default defineComponent({
           Delete Group
         </v-btn>
         <v-btn
+          data-testid="trackdetails-group-cancel-btn"
           color="secondary"
           class="mt-2"
           :disabled="readOnlyMode"
@@ -442,14 +448,16 @@ export default defineComponent({
         </option>
       </datalist>
       <div
+        data-testid="trackdetails-tracks"
         :class="{ 'multi-select-list': true, unlimited: editingGroup !== null }"
         class="track-details"
       >
         <v-card
-          v-for="{
+          v-for="({
             track, projection, pair, pairIndex,
-          } in displayRows"
+          }, index) in displayRows"
           :key="track.trackId"
+          :data-testid="'trackdetails-track-' + index"
           class="mx-2 mb-2"
           outlined
           flat
@@ -507,9 +515,10 @@ export default defineComponent({
           </template>
         </v-card>
       </div>
-      <div class="d-flex flex-column">
+      <div data-testid="trackdetails-actions" class="d-flex flex-column">
         <v-btn
           v-if="!multiSelectInProgress && !multiCam"
+          data-testid="trackdetails-merge-btn"
           color="primary lighten-1"
           class="mx-2 mb-2 grow"
           :disabled="readOnlyMode || disabled"
@@ -528,6 +537,7 @@ export default defineComponent({
         </v-btn>
         <v-btn
           v-if="!multiSelectInProgress && !multiCam"
+          data-testid="trackdetails-create-group-btn"
           color="primary darken-1"
           class="mx-2 mb-2 grow"
           :disabled="readOnlyMode || disabled"
@@ -546,6 +556,7 @@ export default defineComponent({
         </v-btn>
         <v-btn
           v-if="multiSelectInProgress && (editingGroupIdRef === null)"
+          data-testid="trackdetails-commit-merge-btn"
           color="primary lighten-1"
           x-small
           depressed
@@ -570,6 +581,7 @@ export default defineComponent({
         </v-btn>
         <v-btn
           v-if="multiSelectInProgress && (editingGroupIdRef === null)"
+          data-testid="trackdetails-abort-merge-btn"
           color="error"
           class="mx-2 mb-2 grow"
           :disabled="readOnlyMode || disabled"
@@ -582,6 +594,7 @@ export default defineComponent({
         </v-btn>
         <v-btn
           v-if="editingMultiTrack"
+          data-testid="trackdetails-delete-selected-btn"
           color="error"
           class="mx-2 mb-2 grow"
           :disabled="readOnlyMode || disabled"
@@ -600,6 +613,7 @@ export default defineComponent({
         </v-btn>
         <div
           v-if="editingMultiTrack"
+          data-testid="trackdetails-multi-type"
           class="d-flex justify-center align-center mb-2 mx-2"
           width="100%"
         >
@@ -619,6 +633,7 @@ export default defineComponent({
         </div>
         <v-btn
           v-if="editingMultiTrack"
+          data-testid="trackdetails-update-type-btn"
           class="mx-2 mb-2"
           :disabled="readOnlyMode || disabled"
           color="primary"

@@ -439,7 +439,7 @@ export default defineComponent({
 </script>
 
 <template>
-  <div class="saved-styles-editor">
+  <div data-testid="typelist-saved-styles" class="saved-styles-editor">
     <v-expansion-panels
       v-model="expanded"
       flat

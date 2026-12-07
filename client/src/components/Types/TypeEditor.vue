@@ -237,10 +237,11 @@ export default defineComponent({
 
 <template>
   <div
+    data-testid="typelist-editor"
     class="type-edit"
   >
     <v-card>
-      <v-card-title>
+      <v-card-title data-testid="typelist-editor-title">
         {{ isStyleOnly ? 'Editing Style' : 'Editing Type' }}
         <v-spacer />
         <v-btn
@@ -273,7 +274,7 @@ export default defineComponent({
         </v-alert>
         <v-form v-model="data.valid">
           <v-row>
-            <v-col clas="py-0">
+            <v-col clas="py-0" data-testid="typelist-editor-name">
               <v-text-field
                 v-model="data.editingType"
                 :disabled="readOnlyMode"
@@ -291,6 +292,7 @@ export default defineComponent({
               <ParentTypePicker
                 :key="data.selectedType"
                 v-model="data.editingParent"
+                data-testid="typelist-editor-parent"
                 :all-types="parentTypes"
                 :excluded-types="[data.selectedType, data.editingType]"
                 :disabled="readOnlyMode"
@@ -319,7 +321,7 @@ export default defineComponent({
           </v-row>
 
           <v-row class="align-center">
-            <v-col>
+            <v-col data-testid="typelist-editor-thickness">
               <v-text-field
                 v-model="data.editingThickness"
                 type="number"
@@ -341,7 +343,7 @@ export default defineComponent({
             </v-col>
           </v-row>
           <v-row>
-            <v-col>
+            <v-col data-testid="typelist-editor-opacity">
               <v-slider
                 v-model="data.editingOpacity"
                 :label="`${data.editingOpacity.toFixed(2)}`"
@@ -362,13 +364,14 @@ export default defineComponent({
             <v-col class="mx-2">
               <v-color-picker
                 v-model="data.editingColor"
+                data-testid="typelist-editor-color"
                 hide-inputs
               />
             </v-col>
           </v-row>
         </v-form>
       </v-card-text>
-      <v-card-actions class="">
+      <v-card-actions data-testid="typelist-editor-actions" class="">
         <v-tooltip
           v-if="!group || isStyleOnly"
           open-delay="100"

@@ -173,6 +173,7 @@ export default defineComponent({
   <!-- Vertical layout (default) -->
   <StackedVirtualSidebarContainer
     v-if="!horizontal"
+    data-testid="sidebar-left"
     :width="width"
     :enable-slot="enableSlot"
   >
@@ -181,6 +182,7 @@ export default defineComponent({
         <div
           v-if="data.currentTab === 'tracks'"
           key="type-tracks"
+          data-testid="sidebar-tracks-panel"
           class="wrapper d-flex flex-column"
         >
           <FilterList
@@ -206,6 +208,7 @@ export default defineComponent({
                 <template #activator="{ on }">
                   <v-btn
                     v-mousetrap="mouseTrap"
+                    data-testid="sidebar-swap-btn"
                     icon
                     small
                     v-on="on"
@@ -261,6 +264,7 @@ export default defineComponent({
               <template #activator="{ on }">
                 <v-btn
                   v-mousetrap="mouseTrap"
+                  data-testid="sidebar-swap-btn"
                   icon
                   small
                   v-on="on"
@@ -282,17 +286,19 @@ export default defineComponent({
   <!-- Horizontal layout (bottom sidebar) -->
   <div
     v-else
+    data-testid="sidebar-horizontal"
     class="horizontal-sidebar d-flex flex-column"
     :style="{ width: `${width}px`, height: '100%' }"
   >
     <!-- Detection List Tab -->
     <div
       v-if="data.horizontalTab === 'tracks'"
+      data-testid="sidebar-horizontal-tracks"
       class="d-flex flex-column fill-height"
       style="overflow: hidden; width: 100%;"
     >
       <!-- Mini confidence slider at top -->
-      <div class="confidence-row px-2 py-1">
+      <div data-testid="sidebar-horizontal-confidence" class="confidence-row px-2 py-1">
         <ConfidenceFilter
           :confidence.sync="confidenceFilters.default"
           :disabled="disableAnnotationFilters"
@@ -326,6 +332,7 @@ export default defineComponent({
             <v-tooltip bottom>
               <template #activator="{ on }">
                 <v-btn
+                  data-testid="sidebar-horizontal-tab-btn"
                   icon
                   x-small
                   class="ml-1"
@@ -346,6 +353,7 @@ export default defineComponent({
     <!-- Detection Details Tab -->
     <div
       v-else-if="data.horizontalTab === 'attributes'"
+      data-testid="sidebar-horizontal-details"
       class="horizontal-details-panel"
     >
       <track-details-panel
@@ -365,6 +373,7 @@ export default defineComponent({
           <v-tooltip bottom>
             <template #activator="{ on }">
               <v-btn
+                data-testid="sidebar-horizontal-tab-btn"
                 icon
                 x-small
                 v-on="on"
@@ -383,6 +392,7 @@ export default defineComponent({
     <!-- Type Filters Tab -->
     <div
       v-else-if="data.horizontalTab === 'types'"
+      data-testid="sidebar-horizontal-types"
       class="d-flex flex-column fill-height horizontal-types-panel"
     >
       <FilterList
@@ -404,6 +414,7 @@ export default defineComponent({
           <v-tooltip bottom>
             <template #activator="{ on }">
               <v-btn
+                data-testid="sidebar-horizontal-tab-btn"
                 icon
                 small
                 v-on="on"

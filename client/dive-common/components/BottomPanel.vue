@@ -91,6 +91,7 @@ export default defineComponent({
 
 <template>
   <div
+    data-testid="bottompanel"
     class="d-flex flex-shrink-0"
     :style="{
       'border-top': '1px solid #444',
@@ -98,6 +99,7 @@ export default defineComponent({
     }"
   >
     <div
+      data-testid="bottompanel-controls"
       class="d-flex flex-column bottom-panel-section"
       :style="{
         width: sidebarMode === 'bottom' ? '28%' : '100%',
@@ -118,6 +120,7 @@ export default defineComponent({
 
     <div
       v-if="sidebarMode === 'bottom'"
+      data-testid="bottompanel-tracklist"
       class="d-flex flex-column bottom-panel-section"
       :style="{ width: '44%', 'min-width': '0', overflow: 'hidden' }"
     >
@@ -150,10 +153,11 @@ export default defineComponent({
 
     <div
       v-if="sidebarMode === 'bottom'"
+      data-testid="bottompanel-right"
       class="d-flex flex-column bottom-panel-section"
       :style="{ width: '28%', 'min-width': '0', overflow: 'hidden' }"
     >
-      <div class="right-panel-header d-flex align-center px-2 py-1">
+      <div data-testid="bottompanel-right-header" class="right-panel-header d-flex align-center px-2 py-1">
         <span class="right-panel-title">
           {{ bottomRightPanelView === 'filters' ? 'Type Filters' : 'Track Details' }}
         </span>
@@ -161,6 +165,7 @@ export default defineComponent({
         <v-tooltip bottom>
           <template #activator="{ on }">
             <v-btn
+              data-testid="bottompanel-right-swap-btn"
               icon
               x-small
               v-on="on"
@@ -176,7 +181,7 @@ export default defineComponent({
       </div>
 
       <template v-if="bottomRightPanelView === 'filters'">
-        <div class="bottom-filter-list">
+        <div data-testid="bottompanel-filterlist" class="bottom-filter-list">
           <FilterList
             :show-empty-types="clientSettings.typeSettings.showEmptyTypes"
             :height="130"
@@ -195,7 +200,7 @@ export default defineComponent({
             </template>
           </FilterList>
         </div>
-        <div class="confidence-row-bottom px-2 py-1">
+        <div data-testid="bottompanel-confidence" class="confidence-row-bottom px-2 py-1">
           <ConfidenceFilter
             :confidence.sync="confidenceFilters.default"
             :disabled="disableAnnotationFilters"
@@ -214,11 +219,12 @@ export default defineComponent({
 
       <template v-else>
         <div
+          data-testid="bottompanel-details"
           class="flex-grow-1 bottom-details-panel"
           style="overflow-y: auto; overflow-x: hidden;"
           @click="resetEditIndividual"
         >
-          <div v-if="selectedTrackForDetails" class="pa-2">
+          <div v-if="selectedTrackForDetails" data-testid="bottompanel-details-content" class="pa-2">
             <ConfidenceSubsection
               v-if="showConfidenceFirst"
               :confidence-pairs="selectedTrackForDetails.confidencePairs"
@@ -268,7 +274,7 @@ export default defineComponent({
               @set-type="acceptTrackType($event)"
             />
           </div>
-          <div v-else class="pa-3 text-body-small text-grey">
+          <div v-else data-testid="bottompanel-details-empty" class="pa-3 text-body-small text-grey">
             No track selected. Select a track to view its type classifications and attributes.
           </div>
         </div>

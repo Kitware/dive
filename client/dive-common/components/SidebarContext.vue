@@ -50,13 +50,14 @@ export default defineComponent({
   <div>
     <v-card
       v-if="context.state.active !== null"
+      data-testid="sidebar-context"
       :width="width"
       tile
       outlined
       class="d-flex flex-column context-sidebar-panel"
       :style="sidebarStyle(appTopOffset)"
     >
-      <div class="d-flex align-center mx-1">
+      <div data-testid="sidebar-context-header" class="d-flex align-center mx-1">
         <v-select
           :items="options"
           :value="context.state.active"
@@ -69,6 +70,7 @@ export default defineComponent({
         />
         <v-spacer />
         <v-btn
+          data-testid="sidebar-context-close-btn"
           icon
           color="white"
           class="shrink"
@@ -79,7 +81,7 @@ export default defineComponent({
           </v-icon>
         </v-btn>
       </div>
-      <div class="sidebar-content">
+      <div data-testid="sidebar-context-content" class="sidebar-content">
         <slot
           v-bind="{ name: context.state.active, subCategory: context.state.subCategory }"
         />
