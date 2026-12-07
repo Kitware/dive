@@ -2,6 +2,7 @@
 import {
   computed, defineComponent, onBeforeMount, ref, watch,
 } from 'vue';
+import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
 import { isAxiosError } from 'axios';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 import { Pipelines, useApi, Pipe } from 'dive-common/apispec';
@@ -28,6 +29,7 @@ function formatBytes(bytes: number) {
 export default defineComponent({
   name: 'TrainedModels',
   setup() {
+    const { mdAndDown } = useDiveDisplay();
     const {
       getPipelineList, deleteTrainedPipeline, exportTrainedPipeline,
     } = useApi();
@@ -253,6 +255,7 @@ export default defineComponent({
     ];
 
     return {
+      mdAndDown,
       fileInput,
       importDialog,
       archive,
@@ -281,7 +284,7 @@ export default defineComponent({
 </script>
 
 <template>
-  <v-container :fluid="$vuetify.breakpoint.mdAndDown">
+  <v-container :fluid="mdAndDown">
     <input
       ref="fileInput"
       type="file"

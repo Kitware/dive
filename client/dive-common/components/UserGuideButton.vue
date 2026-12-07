@@ -1,5 +1,6 @@
 <script>
 import UserGuideDialog from 'dive-common/components/UserGuideDialog.vue';
+import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
 
 export default {
   components: {
@@ -10,6 +11,10 @@ export default {
       type: Boolean,
       default: false,
     },
+  },
+  setup() {
+    const { mdAndDown } = useDiveDisplay();
+    return { mdAndDown };
   },
   data() {
     return {
@@ -53,7 +58,7 @@ export default {
             mdi-help-circle
           </v-icon>
           <span
-            v-show="!$vuetify.breakpoint.mdAndDown"
+            v-show="!mdAndDown"
             class="pl-1"
           >
             Help

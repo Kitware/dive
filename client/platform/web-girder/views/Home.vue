@@ -4,6 +4,7 @@ import {
   ref,
   computed,
 } from 'vue';
+import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
 import { isAxiosError } from 'axios';
 import {
   GirderFileManager, GirderMarkdown,
@@ -61,6 +62,7 @@ export default defineComponent({
   // everything below needs to be refactored to composition-api
   inject: ['girderRest'],
   setup() {
+    const { mdAndDown } = useDiveDisplay();
     const loading = ref(false);
     const { prompt } = usePrompt();
     const {
@@ -148,6 +150,7 @@ export default defineComponent({
     const selectedDescription = computed(() => (location.value as { description?: string } | null)?.description);
 
     return {
+      mdAndDown,
       // data
       buttonOptions,
       menuOptions,
@@ -239,7 +242,7 @@ export default defineComponent({
     />
     <v-container
       fill-height
-      :fluid="$vuetify.breakpoint.mdAndDown"
+      :fluid="mdAndDown"
     >
       <v-row
         class="fill-height nowraptable"

@@ -2,6 +2,7 @@
 import {
   computed, defineComponent, onBeforeMount, ref,
 } from 'vue';
+import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 import { Pipelines, useApi, Pipe } from 'dive-common/apispec';
 import { DataTableHeader } from 'vuetify';
@@ -12,6 +13,7 @@ export default defineComponent({
   name: 'ModelsPage',
   components: { NavigationBar },
   setup() {
+    const { mdAndDown } = useDiveDisplay();
     const {
       getPipelineList, deleteTrainedPipeline, exportTrainedPipeline,
     } = useApi();
@@ -145,6 +147,7 @@ export default defineComponent({
     ];
 
     return {
+      mdAndDown,
       busy,
       error,
       importModel,
@@ -163,7 +166,7 @@ export default defineComponent({
 <template>
   <v-main>
     <navigation-bar />
-    <v-container :fluid="$vuetify.breakpoint.mdAndDown">
+    <v-container :fluid="mdAndDown">
       <v-card class="trained-models-wrapper mt-4 pa-6">
         <v-card-title>
           Trained Models
