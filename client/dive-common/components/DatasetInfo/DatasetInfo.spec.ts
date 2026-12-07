@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils';
 import Vue, {
-  CreateElement, defineComponent, nextTick, ref,
+  defineComponent, h, nextTick, ref, SetupContext,
 } from 'vue';
 
 import {
@@ -25,8 +25,8 @@ import DatasetInfo from './DatasetInfo.vue';
 Vue.config.ignoredElements = [/^v-/];
 
 const VTooltipStub = {
-  render(this: Vue, h: CreateElement) {
-    return h('div', [this.$scopedSlots.activator?.({ on: {}, attrs: {} })]);
+  setup(_: unknown, { slots }: SetupContext) {
+    return () => h('div', [slots.activator?.({ on: {}, attrs: {} })]);
   },
 };
 
