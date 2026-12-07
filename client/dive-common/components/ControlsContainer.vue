@@ -38,11 +38,11 @@ export default defineComponent({
       required: true,
     },
     eventChartData: {
-      type: Object as PropType<unknown>,
+      type: Object as PropType<Record<string, unknown>>,
       required: true,
     },
     groupChartData: {
-      type: Object as PropType<unknown>,
+      type: Object as PropType<Record<string, unknown>>,
       required: true,
     },
     datasetType: {

@@ -1,5 +1,5 @@
 <script>
-import Vue from 'vue';
+import { defineComponent } from 'vue';
 
 import {
   GirderDataBrowser,
@@ -13,7 +13,7 @@ import {
 } from '@girder/components/src';
 import DataSharedBreadCrumb from './DataSharedBreadCrumb.vue';
 
-export default Vue.extend({
+export default defineComponent({
   components: {
     GirderAccessControl,
     GirderBreadcrumb,
@@ -31,7 +31,7 @@ export default Vue.extend({
       default: () => [],
     },
     location: {
-      type: Object,
+      type: /** @type {import('vue').PropType<Record<string, unknown> | null>} */ (Object),
       validator: createLocationValidator(true),
       default: null,
     },

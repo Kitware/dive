@@ -6,6 +6,7 @@
  * Recipes will usually deactivate themselves when the recipe is complete.
  */
 import { Ref } from 'vue';
+import type EventBus from 'dive-common/utils/eventBus';
 
 import { Mousetrap } from './types';
 import Track from './track';
@@ -30,7 +31,7 @@ interface Recipe {
   toggleable: Ref<boolean>;
   /** Whether the recipe is currently loading (e.g., initializing models) */
   loading?: Ref<boolean>;
-  bus: Vue;
+  bus: EventBus;
   update: (
     mode: 'in-progress' | 'editing',
     frameNum: number,

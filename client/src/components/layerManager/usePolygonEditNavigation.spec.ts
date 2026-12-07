@@ -1,4 +1,5 @@
-import Vue, { ref } from 'vue';
+import { ref } from 'vue';
+import { createEventBus } from 'dive-common/utils/eventBus';
 import useAnnotationClickHandling from './useAnnotationClickHandling';
 import type { EditAnnotationTypes } from '../../layers/EditAnnotationLayer';
 
@@ -12,7 +13,7 @@ function harness() {
   const mode = ref<false | EditAnnotationTypes>('Polygon');
   const frame = ref(0);
   const camera = ref('left');
-  const layer = () => ({ bus: new Vue() });
+  const layer = () => ({ bus: createEventBus() });
   const edit = {
     ...layer(), type: 'Polygon', getMode: () => 'editing', disable: vi.fn(),
   };

@@ -1,3 +1,9 @@
-import Vue from 'vue';
+import { createEventBus } from 'dive-common/utils/eventBus';
 
-export default new Vue();
+/** App-wide web events and the arguments their handlers receive. */
+export type WebGirderEvents = {
+  'refresh-data-browser': [];
+  'jobs-synced': [];
+};
+
+export default createEventBus<WebGirderEvents>();
