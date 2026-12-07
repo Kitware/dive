@@ -431,7 +431,7 @@ export default defineComponent({
               <v-card-text>
                 <v-row class="align-center" dense>
                   <v-col>
-                    <div class="text-caption mb-2">
+                    <div class="text-body-small mb-2">
                       Filter tracks to only show those that intersect with this time range.
                     </div>
                   </v-col>
@@ -751,7 +751,7 @@ export default defineComponent({
                   <v-card-text>
                     <v-row class="align-center" dense>
                       <v-col>
-                        <div class="text-caption mb-2">
+                        <div class="text-body-small mb-2">
                           Filter tracks to only show those that intersect with this time range.
                         </div>
                       </v-col>
@@ -1040,7 +1040,7 @@ export default defineComponent({
                 <v-card-text>
                   <v-row class="align-center" dense>
                     <v-col>
-                      <div class="text-caption mb-2">
+                      <div class="text-body-small mb-2">
                         Filter tracks to only show those that intersect with this time range.
                       </div>
                     </v-col>

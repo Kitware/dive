@@ -463,7 +463,7 @@ describe('FilterList hierarchy members', () => {
     expect(vm.virtualTypes[0].depth).toBe(0);
     expect(vm.virtualHeight).toBe(130);
     expect(wrapper.find('.shared-lineage-text').classes()).toEqual(expect.arrayContaining([
-      'text-body-2', 'grey--text', 'text--lighten-1',
+      'text-body-medium', 'text-grey-lighten-1',
     ]));
     expect(wrapper.find('.shared-lineage-text-inner').text()).toBe(
       'domain › kingdom › phylum › class › branch',

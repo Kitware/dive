@@ -134,7 +134,7 @@ export default defineComponent({
 
 <template>
   <div class="mx-4">
-    <span class="text-body-2">
+    <span class="text-body-medium">
       Adjust brightness, contrast, saturation, and sharpness. For high bit-depth TIFF
       (Web large-image or Desktop TIFF sequences), percentile stretch remaps intensity
       using the histogram below.
@@ -142,7 +142,7 @@ export default defineComponent({
     <v-divider class="my-3" />
     <v-row>
       <v-col cols="4">
-        <span class="text-caption">Brightness</span>
+        <span class="text-body-small">Brightness</span>
       </v-col>
       <v-col>
         <v-slider
@@ -161,7 +161,7 @@ export default defineComponent({
     </v-row>
     <v-row>
       <v-col cols="4">
-        <span class="text-caption">Contrast</span>
+        <span class="text-body-small">Contrast</span>
       </v-col>
       <v-col>
         <v-slider
@@ -180,7 +180,7 @@ export default defineComponent({
     </v-row>
     <v-row>
       <v-col cols="4">
-        <span class="text-caption">Saturation</span>
+        <span class="text-body-small">Saturation</span>
       </v-col>
       <v-col>
         <v-slider
@@ -199,7 +199,7 @@ export default defineComponent({
     </v-row>
     <v-row>
       <v-col cols="4">
-        <span class="text-caption">Sharpness</span>
+        <span class="text-body-small">Sharpness</span>
       </v-col>
       <v-col>
         <v-slider
@@ -226,7 +226,7 @@ export default defineComponent({
         class="ma-0"
       >
         <v-col cols="8">
-          <span class="text-caption">Percentile Stretch</span>
+          <span class="text-body-small">Percentile Stretch</span>
         </v-col>
         <v-col class="pa-0">
           <v-switch
@@ -240,7 +240,7 @@ export default defineComponent({
       <v-row class="ma-0 mt-1 mb-2">
         <v-col cols="12" class="pa-0">
           <div class="histogram-shell">
-            <div v-if="percentileHistogramLoading" class="histogram-status text-caption">
+            <div v-if="percentileHistogramLoading" class="histogram-status text-body-small">
               Loading histogram...
             </div>
             <template v-else-if="hasHistogram">
@@ -255,12 +255,12 @@ export default defineComponent({
                 <line :x1="lowMarkerX" y1="0" :x2="lowMarkerX" y2="40" class="histogram-marker-low" />
                 <line :x1="highMarkerX" y1="0" :x2="highMarkerX" y2="40" class="histogram-marker-high" />
               </svg>
-              <div class="histogram-bounds text-caption">
+              <div class="histogram-bounds text-body-small">
                 <span>{{ histogramMinLabel }}</span>
                 <span>{{ histogramMaxLabel }}</span>
               </div>
             </template>
-            <div v-else class="histogram-status text-caption">
+            <div v-else class="histogram-status text-body-small">
               Histogram unavailable for this frame.
             </div>
           </div>
@@ -269,7 +269,7 @@ export default defineComponent({
       <template v-if="stretchEnabled">
         <v-row class="percentile-slider-row">
           <v-col cols="4">
-            <span class="text-caption">Low %</span>
+            <span class="text-body-small">Low %</span>
           </v-col>
           <v-col cols="5">
             <v-slider
@@ -288,7 +288,7 @@ export default defineComponent({
         </v-row>
         <v-row class="percentile-slider-row">
           <v-col cols="4">
-            <span class="text-caption">High %</span>
+            <span class="text-body-small">High %</span>
           </v-col>
           <v-col cols="5">
             <v-slider

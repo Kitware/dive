@@ -164,7 +164,7 @@ export default defineComponent({
         @change="$emit('setCheckedTypes', $event)"
       >
         <template #label>
-          <div class="text-body-2 grey--text text--lighten-1 d-flex flex-row nowrap">
+          <div class="text-body-medium text-grey-lighten-1 d-flex flex-row nowrap">
             <v-tooltip
               open-delay="200"
               bottom

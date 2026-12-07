@@ -812,7 +812,7 @@ export default defineComponent({
     >
       <span
         v-if="compactSharedLineage"
-        class="shared-lineage-text text-body-2 grey--text text--lighten-1"
+        class="shared-lineage-text text-body-medium text-grey-lighten-1"
         :title="sharedLineageText"
       ><span class="shared-lineage-text-inner">{{ sharedLineageText }}</span></span>
       <v-btn
@@ -831,7 +831,7 @@ export default defineComponent({
     >
       <div
         v-if="emptyListText"
-        class="empty-list text-body-2 grey--text text--lighten-1 mx-2"
+        class="empty-list text-body-medium text-grey-lighten-1 mx-2"
       >
         {{ emptyListText }}
       </div>
@@ -913,7 +913,7 @@ export default defineComponent({
           <p class="mb-0 font-weight-medium">
             Visible {{ group ? 'groups' : 'tracks' }} of these types ({{ visibleCount }}):
           </p>
-          <p class="mb-1 text-caption">
+          <p class="mb-1 text-body-small">
             A {{ group ? 'group' : 'track' }} counts when it passes the current filters and the
             {{ group ? 'type' : 'label' }} it is showing is one of these types.
           </p>
@@ -954,17 +954,17 @@ export default defineComponent({
           >
             <p
               v-if="keptPreview.kept.length === 0"
-              class="mb-0 text-caption"
+              class="mb-0 text-body-small"
             >
               No other tracks use these types, so all of them will be deleted.
             </p>
             <template v-else>
-              <p class="mb-1 text-body-2">
+              <p class="mb-1 text-body-medium">
                 {{ keptPreview.trackCount }} track(s) not covered by the option above still use
                 some of these types. They may be hidden by filters, outside the time range, or on
                 another camera:
               </p>
-              <ul class="mb-2 delete-type-list text-body-2">
+              <ul class="mb-2 delete-type-list text-body-medium">
                 <li
                   v-for="item in keptPreview.kept"
                   :key="item.type"
@@ -972,7 +972,7 @@ export default defineComponent({
                   {{ item.type }} ({{ item.tracks }} track(s))
                 </li>
               </ul>
-              <p class="mb-1 text-body-2">
+              <p class="mb-1 text-body-medium">
                 What should happen to those tracks?
               </p>
               <v-radio-group
@@ -998,7 +998,7 @@ export default defineComponent({
               </v-radio-group>
               <p
                 v-if="!canRelabelKept"
-                class="mt-2 mb-0 text-caption"
+                class="mt-2 mb-0 text-body-small"
               >
                 Relabeling is unavailable because "unknown" is one of these types.
               </p>

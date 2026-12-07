@@ -142,7 +142,7 @@ export default defineComponent({
         Edit a type to rename it or change its parent. Clear its parent to move it to the top level.
         Changes are applied immediately and saved with the dataset.
       </p>
-      <p class="text-caption">
+      <p class="text-body-small">
         Counts include all tracks across cameras, regardless of visibility or confidence filters.
         Direct counts match the stored type; branch counts include descendants, counting each track once.
       </p>
@@ -154,7 +154,7 @@ export default defineComponent({
         <v-btn small text :disabled="searching" @click="collapseAll">
           Collapse All
         </v-btn>
-        <span v-if="searching" class="text-caption ml-2">
+        <span v-if="searching" class="text-body-small ml-2">
           Matching branches expand while searching.
         </span>
       </div>
