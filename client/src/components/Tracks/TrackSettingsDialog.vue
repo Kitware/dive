@@ -41,7 +41,7 @@ export default defineComponent({
       @input="$emit('input', $event)"
     >
       <v-card>
-        <v-card-title class="text-h6">
+        <v-card-title class="text-title-large">
           Track Settings
           <v-spacer />
           <v-btn

@@ -117,7 +117,7 @@ export default defineComponent({
       class="mt-1"
     >
       <v-spacer />
-      <div class="text-caption grey--text text--lighten-1">
+      <div class="text-body-small text-grey-lighten-1">
         {{ group.memberIds.join(', ') }}
       </div>
     </v-row>
