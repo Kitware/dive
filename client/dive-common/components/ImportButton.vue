@@ -1,6 +1,8 @@
 <script lang="ts">
 import type { DatasetType } from 'dive-common/apispec';
-import { computed, defineComponent, PropType } from 'vue';
+import {
+  computed, defineComponent, PropType, mergeProps,
+} from 'vue';
 
 export const DefaultButtonAttrs = {
   block: true,
@@ -61,6 +63,7 @@ export default defineComponent({
     const hasDropdown = computed(() => props.multiCamImport || props.bulkImport);
 
     return {
+      mergeProps,
       hasDropdown,
       menuWidth,
     };
@@ -76,21 +79,20 @@ export default defineComponent({
       :nudge-left="menuWidth"
       :max-width="menuWidth"
     >
-      <template #activator="{ on }">
+      <template #activator="{ props }">
         <v-tooltip
           v-if="tooltip"
           location="bottom"
           max-width="360"
           open-delay="50"
         >
-          <template #activator="{ on: tooltipOn, attrs }">
+          <template #activator="{ props: tooltipProps }">
             <v-btn
               :data-testid="'import-btn-' + openType"
-              v-bind="{ ...buttonAttrs, ...attrs }"
+              v-bind="mergeProps(buttonAttrs, tooltipProps)"
               :size="!small ? 'large' : undefined"
               :small="small"
               class="px-0 import-button"
-              v-on="tooltipOn"
               @click="$emit('open', openType)"
             >
               <div class="col-11">
@@ -102,7 +104,7 @@ export default defineComponent({
               <v-icon
                 v-if="multiCamImport"
                 class="button-dropdown col-1"
-                v-on="on"
+                v-bind="props"
               >
                 mdi-chevron-down
               </v-icon>
@@ -128,7 +130,7 @@ export default defineComponent({
           <v-icon
             v-if="hasDropdown"
             class="button-dropdown col-1"
-            v-on="on"
+            v-bind="props"
           >
             mdi-chevron-down
           </v-icon>
@@ -214,10 +216,10 @@ export default defineComponent({
             max-width="360"
             open-delay="50"
           >
-            <template #activator="{ on: tooltipOn }">
+            <template #activator="{ props: tooltipProps }">
               <v-list-item
                 style="align-items':'center"
-                v-on="tooltipOn"
+                v-bind="tooltipProps"
                 @click="$emit('open', 'large-image')"
               >
                 <v-list-item-icon>

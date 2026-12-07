@@ -2815,8 +2815,8 @@ export default defineComponent({
       @update:model-value="!$event && (autoPopulateMessage = '')"
     >
       {{ autoPopulateMessage }}
-      <template #action="{ attrs }">
-        <v-btn variant="text" v-bind="attrs" @click="autoPopulateMessage = ''">
+      <template #actions>
+        <v-btn variant="text" @click="autoPopulateMessage = ''">
           Close
         </v-btn>
       </template>

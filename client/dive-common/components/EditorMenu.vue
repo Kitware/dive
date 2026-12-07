@@ -602,16 +602,15 @@ export default defineComponent({
           offset-y
           :close-on-content-click="false"
         >
-          <template #activator="{ on, attrs }">
+          <template #activator="{ props }">
             <v-btn
               data-testid="editbar-edit-buttons-activator"
-              v-bind="attrs"
+              v-bind="props"
               :disabled="toolsDisabled || !!activeEditButton?.loading"
               :loading="!!activeEditButton?.loading"
               :color="activeEditButton?.active ? editingHeader.color : ''"
               class="mx-1 mode-button toolbar-group-activator tool-button"
               size="small"
-              v-on="on"
             >
               <pre
                 v-if="activeEditButton?.mousetrap"
@@ -641,10 +640,9 @@ export default defineComponent({
                   location="bottom"
                   :disabled="!button.unavailable"
                 >
-                  <template #activator="{ on: tooltipOn, attrs: tooltipAttrs }">
+                  <template #activator="{ props: tooltipProps }">
                     <span
-                      v-bind="button.unavailable ? tooltipAttrs : {}"
-                      v-on="button.unavailable ? tooltipOn : {}"
+                      v-bind="button.unavailable ? tooltipProps : {}"
                     >
                       <v-btn
                         :disabled="toolsDisabled || !!button.loading"
@@ -702,11 +700,10 @@ export default defineComponent({
             location="bottom"
             :disabled="!button.unavailable"
           >
-            <template #activator="{ on: tooltipOn, attrs: tooltipAttrs }">
+            <template #activator="{ props: tooltipProps }">
               <span
-                v-bind="button.unavailable ? tooltipAttrs : {}"
+                v-bind="button.unavailable ? tooltipProps : {}"
                 class="d-inline-block"
-                v-on="button.unavailable ? tooltipOn : {}"
               >
                 <v-btn
                   :data-testid="'editbar-btn-' + index"

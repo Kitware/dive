@@ -1,5 +1,5 @@
 <script lang="ts">
-import { defineComponent, computed } from 'vue';
+import { defineComponent, computed, mergeProps } from 'vue';
 import { clientSettings } from 'dive-common/store/settings';
 import TrackItem from '../TrackItem.vue';
 import DeleteAllScopeDialog from '../../DeleteAllScopeDialog.vue';
@@ -46,6 +46,7 @@ export default defineComponent({
       () => (columnVisibility.value?.attributeColumns || []).filter((key: string) => key.startsWith('track_')),
     );
     return {
+      mergeProps,
       readOnlyMode,
       allTypes,
       columnVisibility,
@@ -68,19 +69,18 @@ export default defineComponent({
           :nudge-bottom="28"
           class="track-settings-menu-content"
         >
-          <template #activator="{ on: menuOn, attrs }">
+          <template #activator="{ props: menuProps }">
             <v-tooltip
               open-delay="100"
               location="bottom"
             >
-              <template #activator="{ on: tooltipOn }">
+              <template #activator="{ props: tooltipProps }">
                 <v-btn
                   data-testid="tracklist-column-settings-btn"
                   icon
                   size="small"
                   class="mr-2"
-                  v-bind="attrs"
-                  v-on="{ ...menuOn, ...tooltipOn }"
+                  v-bind="mergeProps(menuProps, tooltipProps)"
                 >
                   <v-icon
                     size="small"
@@ -102,14 +102,14 @@ export default defineComponent({
           <slot name="settings" />
         </TrackSettingsDialog>
         <v-tooltip open-delay="100" location="bottom">
-          <template #activator="{ on }">
+          <template #activator="{ props }">
             <v-btn
               data-testid="tracklist-delete-btn"
               :disabled="filteredTracks.length === 0 || readOnlyMode"
               icon
               size="small"
               class="mr-2"
-              v-on="on"
+              v-bind="props"
               @click="multiDelete()"
             >
               <v-icon size="small" color="error">
@@ -125,14 +125,14 @@ export default defineComponent({
           location="bottom"
           max-width="200"
         >
-          <template #activator="{ on }">
+          <template #activator="{ props }">
             <v-btn
               data-testid="tracklist-add-btn"
               :disabled="readOnlyMode"
               variant="outlined"
               size="x-small"
               :color="newTrackColor"
-              v-on="on"
+              v-bind="props"
               @click="trackAdd()"
             >
               <v-icon size="x-small">

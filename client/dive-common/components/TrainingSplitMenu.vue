@@ -1,5 +1,7 @@
 <script lang="ts">
-import { defineComponent, PropType, ref } from 'vue';
+import {
+  defineComponent, mergeProps, PropType, ref,
+} from 'vue';
 import { useApi } from 'dive-common/apispec';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 import { TrainingSplit, TrainingSplitOptions } from 'dive-common/trainingSplit';
@@ -61,7 +63,9 @@ export default defineComponent({
       }
     }
 
-    return { apply, saving, options: TrainingSplitOptions };
+    return {
+      apply, saving, options: TrainingSplitOptions, mergeProps,
+    };
   },
 });
 </script>
@@ -71,16 +75,15 @@ export default defineComponent({
     v-bind="menuOptions"
     offset-y
   >
-    <template #activator="{ on }">
+    <template #activator="{ props }">
       <slot
         name="activator"
-        :on="on"
+        :props="props"
         :saving="saving"
       >
         <v-btn
-          v-bind="buttonOptions"
+          v-bind="mergeProps(buttonOptions, props)"
           :loading="saving"
-          v-on="on"
         >
           <v-icon>
             mdi-label-multiple-outline

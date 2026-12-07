@@ -1,6 +1,6 @@
 <script lang="ts">
 import {
-  computed, defineComponent, ref, PropType, onMounted,
+  computed, defineComponent, ref, PropType, onMounted, mergeProps,
 } from 'vue';
 import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
 import { useApi } from 'dive-common/apispec';
@@ -416,6 +416,7 @@ export default defineComponent({
       }
     };
     return {
+      mergeProps,
       mdAndDown,
       openUpload,
       openCalibrationUpload,
@@ -452,15 +453,14 @@ export default defineComponent({
     v-bind="menuOptions"
     max-width="280"
   >
-    <template #activator="{ on: menuOn }">
+    <template #activator="{ props: menuProps }">
       <v-tooltip location="bottom">
-        <template #activator="{ on: tooltipOn }">
+        <template #activator="{ props: tooltipProps }">
           <v-btn
             data-testid="topbar-import-btn"
             class="ma-0"
-            v-bind="buttonOptions"
+            v-bind="mergeProps(buttonOptions, tooltipProps, menuProps)"
             :disabled="!datasetId || processing"
-            v-on="{ ...tooltipOn, ...menuOn }"
           >
             <div>
               <v-icon>
@@ -552,11 +552,10 @@ export default defineComponent({
                 small
                 hide-details
               >
-                <template #selection="{ attrs, item, selected }">
+                <template #chip="{ props, item }">
                   <v-chip
-                    v-bind="attrs"
+                    v-bind="props"
                     size="small"
-                    :model-value="selected"
                     variant="outlined"
                   >
                     <strong>{{ item }}</strong>&nbsp;
@@ -581,8 +580,8 @@ export default defineComponent({
                 :disabled="!warpToAllCamerasHint"
                 open-delay="200"
               >
-                <template #activator="{ on }">
-                  <div v-on="on">
+                <template #activator="{ props }">
+                  <div v-bind="props">
                     <v-checkbox
                       v-model="warpToAllCameras"
                       :disabled="!canWarpToAllCameras"

@@ -1,6 +1,6 @@
 <script lang="ts">
 import {
-  defineComponent, computed, PropType, ref, onBeforeMount, watch,
+  defineComponent, computed, PropType, ref, onBeforeMount, watch, mergeProps,
 } from 'vue';
 import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
 
@@ -153,6 +153,7 @@ export default defineComponent({
     };
 
     return {
+      mergeProps,
       mdAndDown,
       brandData,
       trainingConfigurations,
@@ -189,23 +190,22 @@ export default defineComponent({
       :close-on-content-click="false"
       :disabled="jobsDisabled"
     >
-      <template #activator="{ on: menuOn }">
+      <template #activator="{ props: menuProps }">
         <v-tooltip
           location="bottom"
           :open-delay="250"
           :disabled="menuOptions.offsetX && !jobsDisabled"
         >
-          <template #activator="{ on: tooltipOn }">
+          <template #activator="{ props: tooltipProps }">
             <!-- Wrapper keeps tooltip working when the button is disabled -->
             <span
               class="d-inline-block"
               style="width: 100%"
-              v-on="tooltipOn"
+              v-bind="tooltipProps"
             >
               <v-btn
-                v-bind="buttonOptions"
+                v-bind="mergeProps(buttonOptions, jobsDisabled ? {} : menuProps)"
                 :disabled="trainingDisabled || buttonOptions.disabled"
-                v-on="jobsDisabled ? {} : menuOn"
               >
                 <v-icon>
                   mdi-brain
@@ -274,7 +274,7 @@ export default defineComponent({
               :hint="selectedTrainingConfig"
               persistent-hint
             >
-              <template #item="{ item, on, attrs }">
+              <template #item="{ item, props: itemProps }">
                 <v-tooltip
                   location="left"
                   :open-delay="250"
@@ -282,10 +282,9 @@ export default defineComponent({
                   max-width="300"
                   content-class="pipeline-description-tooltip"
                 >
-                  <template #activator="{ on: tooltipOn, attrs: tooltipAttrs }">
+                  <template #activator="{ props: tooltipProps }">
                     <v-list-item
-                      v-bind="{ ...attrs, ...tooltipAttrs }"
-                      v-on="{ ...on, ...tooltipOn }"
+                      v-bind="mergeProps(itemProps, tooltipProps)"
                     >
                       <v-list-item-title>{{ simplifyTrainingName(item.name || item) }}</v-list-item-title>
                     </v-list-item>

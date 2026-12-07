@@ -2,7 +2,7 @@
 import type { DataTableHeader } from 'vuetify';
 
 import {
-  computed, defineComponent, onBeforeMount, reactive, ref, watch,
+  computed, defineComponent, onBeforeMount, reactive, ref, watch, mergeProps,
 } from 'vue';
 import {
   Pipelines, TrainingConfigs, useApi,
@@ -271,6 +271,7 @@ export default defineComponent({
     ];
 
     return {
+      mergeProps,
       data,
       labelFile,
       clearLabelText,
@@ -350,7 +351,7 @@ export default defineComponent({
             :hint="data.selectedTrainingConfig"
             persistent-hint
           >
-            <template #item="{ item, on, attrs }">
+            <template #item="{ item, props: itemProps }">
               <v-tooltip
                 location="left"
                 :open-delay="250"
@@ -358,10 +359,9 @@ export default defineComponent({
                 max-width="300"
                 content-class="pipeline-description-tooltip"
               >
-                <template #activator="{ on: tooltipOn, attrs: tooltipAttrs }">
+                <template #activator="{ props: tooltipProps }">
                   <v-list-item
-                    v-bind="{ ...attrs, ...tooltipAttrs }"
-                    v-on="{ ...on, ...tooltipOn }"
+                    v-bind="mergeProps(itemProps, tooltipProps)"
                   >
                     <v-list-item-title>{{ simplifyTrainingName(item.name) }}</v-list-item-title>
                   </v-list-item>

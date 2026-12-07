@@ -1,6 +1,6 @@
 <script lang="ts">
 import {
-  defineComponent, reactive, computed, toRef, watch, ref,
+  defineComponent, reactive, computed, toRef, watch, ref, mergeProps,
 } from 'vue';
 import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
 
@@ -188,6 +188,7 @@ export default defineComponent({
     }
 
     return {
+      mergeProps,
       mdAndDown,
       data,
       doExport,
@@ -215,14 +216,13 @@ export default defineComponent({
     v-bind="menuOptions"
     max-width="280"
   >
-    <template #activator="{ on: menuOn }">
+    <template #activator="{ props: menuProps }">
       <v-tooltip location="bottom">
-        <template #activator="{ on: tooltipOn }">
+        <template #activator="{ props: tooltipProps }">
           <v-btn
             class="ma-0"
             data-testid="topbar-export-btn"
-            v-bind="buttonOptions"
-            v-on="{ ...tooltipOn, ...menuOn }"
+            v-bind="mergeProps(buttonOptions, tooltipProps, menuProps)"
           >
             <div>
               <v-icon>
