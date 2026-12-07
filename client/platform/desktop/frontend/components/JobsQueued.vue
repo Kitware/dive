@@ -106,12 +106,16 @@ export default defineComponent({
     <v-col>
       <v-row>
         <v-col>
-          <h1 class="text-headline-large mb-4 font-weight-light">
+          <h1
+            class="text-headline-large mb-4 font-weight-light"
+            data-testid="desktop-jobs-queued-title"
+          >
             Queued Jobs ({{ queuedJobSpecs.length }})
           </h1>
           <v-card
             v-for="jobSpec, index in queuedJobSpecs"
             :key="index"
+            :data-testid="'desktop-jobs-queued-row-' + index"
           >
             <v-row>
               <v-col cols="9">

@@ -48,12 +48,12 @@ export default defineComponent({
 </script>
 
 <template>
-  <v-app-bar app>
+  <v-app-bar app data-testid="topbar-app-bar">
     <!-- Vuetify applies toolbar height and background styles to direct-child tabs. -->
-    <v-tabs ref="container" icons-and-text show-arrows="never" class="desktop-nav-tabs desktop-navigation" color="accent" :style="{ '--desktop-tab-width': tabWidth }">
+    <v-tabs ref="container" icons-and-text show-arrows="never" class="desktop-nav-tabs desktop-navigation" color="accent" :style="{ '--desktop-tab-width': tabWidth }" data-testid="topbar-nav-tabs">
       <template v-for="item in navigation.visible">
         <job-tab v-if="item.name === 'jobs'" :key="item.name" />
-        <v-tab v-else :key="item.name" :to="{ name: item.name, params: item.params }" :title="item.title">
+        <v-tab v-else :key="item.name" :to="{ name: item.name, params: item.params }" :title="item.title" :data-testid="`topbar-${item.name}-tab`">
           {{ item.label }}<v-icon>{{ item.icon }}</v-icon>
         </v-tab>
       </template>

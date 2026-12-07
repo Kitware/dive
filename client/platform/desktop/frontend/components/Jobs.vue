@@ -31,11 +31,18 @@ export default defineComponent({
     <v-tabs
       v-model="tab"
       centered
+      data-testid="desktop-jobs-tabs"
     >
-      <v-tab style="flex-grow:1">
+      <v-tab
+        style="flex-grow:1"
+        data-testid="desktop-jobs-history-tab"
+      >
         Job History
       </v-tab>
-      <v-tab style="flex-grow:1">
+      <v-tab
+        style="flex-grow:1"
+        data-testid="desktop-jobs-queued-tab"
+      >
         Queued Jobs
       </v-tab>
     </v-tabs>

@@ -61,16 +61,21 @@ export default defineComponent({
 
 <template>
   <div>
-    <v-app-bar app>
+    <v-app-bar
+      app
+      data-testid="topbar-app-bar"
+    >
       <NavigationTitle :name="brandData.name" />
       <v-tabs
         icons-and-text
         color="accent"
         class="mx-2"
+        data-testid="topbar-nav-tabs"
       >
         <v-tab
           exact
           :to="locationRoute"
+          data-testid="topbar-data-tab"
         >
           Data
           <v-icon>mdi-database</v-icon>
@@ -79,21 +84,27 @@ export default defineComponent({
         <v-tab
           v-if="pipelinesEnabled || trainingEnabled"
           to="/trained-models"
+          data-testid="topbar-models-tab"
         >
           Models <v-icon>mdi-brain</v-icon>
         </v-tab>
-        <v-tab to="/review">
+        <v-tab
+          to="/review"
+          data-testid="topbar-review-tab"
+        >
           Review <v-icon>mdi-view-grid-outline</v-icon>
         </v-tab>
         <v-tab
           v-if="pipelinesEnabled"
           to="/scoring"
+          data-testid="topbar-scoring-tab"
         >
           Scoring <v-icon>mdi-chart-box-outline</v-icon>
         </v-tab>
         <v-tab
           v-if="isAdmin"
           to="/admin"
+          data-testid="topbar-admin-tab"
         >
           Admin <v-icon>mdi-badge-account</v-icon>
         </v-tab>
@@ -105,11 +116,13 @@ export default defineComponent({
         hide-options-menu
         hide-search-icon
         class="mx-2 grow"
+        data-testid="topbar-search"
         @select="setRouteFromLocation"
       />
       <user-guide-button />
       <v-btn
         text
+        data-testid="topbar-logout-btn"
         @click="logout"
       >
         Logout
@@ -119,6 +132,7 @@ export default defineComponent({
       v-if="brandData.alertMessage"
       color="warning"
       app
+      data-testid="girder-alert-banner"
     >
       <v-icon
         class="pr-2"

@@ -282,7 +282,7 @@ export default defineComponent({
 <template>
   <v-container>
     <!-- Dropdowns for Date Range and GroupBy -->
-    <v-row>
+    <v-row data-testid="girder-admin-stats-filters">
       <v-col cols="2" sm="4">
         <v-select
           v-model="selectedDateRange"

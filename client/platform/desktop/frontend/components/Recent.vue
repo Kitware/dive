@@ -457,7 +457,7 @@ export default defineComponent({
       width="800"
       :value="checkingMedia || importMultiCamDialog"
     >
-      <v-card v-if="checkingMedia" outlined>
+      <v-card v-if="checkingMedia" outlined data-testid="dialog-desktop-checking-media">
         <v-card-title class="text-headline-small">
           {{ bulkImport ? 'Importing...' : 'Calculating...' }}
           <v-progress-linear
@@ -529,6 +529,7 @@ export default defineComponent({
       <v-col>
         <v-alert
           v-if="upgradedVersion"
+          data-testid="desktop-recent-upgraded-alert"
           color="success darken-2"
           dismissible
           @input="acknowledgeVersion"
@@ -547,6 +548,7 @@ export default defineComponent({
         </v-alert>
         <v-alert
           v-if="downgradedVersion"
+          data-testid="desktop-recent-downgraded-alert"
           type="warning"
           color="warning darken-1"
         >
@@ -561,16 +563,24 @@ export default defineComponent({
             md="6"
             sm="6"
           >
-            <h1 class="text-display-small mb-1 font-weight-light">
+            <h1
+              class="text-display-small mb-1 font-weight-light"
+              data-testid="desktop-recent-title"
+            >
               DIVE Annotation Tool
             </h1>
-            <div class="text-body-medium text-grey mb-4">
+            <div
+              class="text-body-medium text-grey mb-4"
+              data-testid="desktop-recent-version"
+            >
               <span>DIVE v{{ currentVersion }}</span>
               <span v-if="viamePathValid">
                 &middot; VIAME {{ viameVersion ? `v${viameVersion}` : '(version unknown)' }}
               </span>
             </div>
-            <h3>Useful Links</h3>
+            <h3 data-testid="desktop-recent-links-heading">
+              Useful Links
+            </h3>
             <div>
               <BrowserLink
                 display="inline"
@@ -599,9 +609,11 @@ export default defineComponent({
           <v-col
             md="6"
             sm="6"
+            data-testid="desktop-recent-import-buttons"
           >
             <ImportButton
               name="Bulk Import"
+              data-testid="desktop-recent-bulk-import-btn"
               icon="mdi-folder-multiple"
               open-type="bulk"
               class="my-3"
@@ -613,6 +625,7 @@ export default defineComponent({
             />
             <ImportButton
               name="Open Image Sequence"
+              data-testid="desktop-recent-open-image-sequence-btn"
               icon="mdi-folder-open"
               open-type="image-sequence"
               class="my-3"
@@ -623,6 +636,7 @@ export default defineComponent({
             />
             <ImportButton
               name="Open Video"
+              data-testid="desktop-recent-open-video-btn"
               icon="mdi-file-video"
               open-type="video"
               class="my-3"
@@ -636,10 +650,12 @@ export default defineComponent({
           <v-card
             class="px-4 py-2 my-4"
             min-width="100%"
+            data-testid="desktop-recent-card"
           >
             <div
               v-if="filteredRecents.length > 0 || searchText"
               class="d-flex flex-row"
+              data-testid="desktop-recent-toolbar"
             >
               <div class="text-headline-large font-weight-light mb-2">
                 Recent
@@ -653,6 +669,7 @@ export default defineComponent({
                       color="primary"
                       outlined
                       small
+                      data-testid="desktop-recent-run-pipeline-btn"
                       v-on="on"
                       @click="runPipelineOnSelected"
                     >
@@ -674,6 +691,7 @@ export default defineComponent({
                       color="primary"
                       outlined
                       small
+                      data-testid="desktop-recent-training-btn"
                       v-on="on"
                       @click="runTrainingOnSelected"
                     >
@@ -695,6 +713,7 @@ export default defineComponent({
                       color="primary"
                       outlined
                       small
+                      data-testid="desktop-recent-index-btn"
                       v-on="on"
                       @click="indexSelected"
                     >
@@ -716,6 +735,7 @@ export default defineComponent({
                       color="primary"
                       outlined
                       small
+                      data-testid="desktop-recent-review-btn"
                       v-on="on"
                       @click="reviewSelected"
                     >
@@ -737,6 +757,7 @@ export default defineComponent({
                       color="primary"
                       outlined
                       small
+                      data-testid="desktop-recent-score-btn"
                       v-on="on"
                       @click="scoreSelected"
                     >
@@ -758,6 +779,7 @@ export default defineComponent({
                       color="error"
                       outlined
                       small
+                      data-testid="desktop-recent-delete-btn"
                       v-on="on"
                       @click="confirmDeleteSelected"
                     >
@@ -795,6 +817,7 @@ export default defineComponent({
             <h2
               v-else
               class="text-headline-large font-weight-light mb-2"
+              data-testid="desktop-recent-empty-title"
             >
               Open images or video to get started
             </h2>
@@ -806,6 +829,7 @@ export default defineComponent({
               :footer-props="{ itemsPerPageOptions }"
               :items-per-page.sync="clientSettings.rowsPerPage"
               no-data-text="No data loaded"
+              data-testid="desktop-recent-table"
               @current-items="visibleRecents = $event"
             >
               <template #[`header.select`]>
@@ -826,8 +850,11 @@ export default defineComponent({
                   @click="preloadCheck(item)"
                 />
               </template>
-              <template #[`item.name`]="{ item }">
-                <span :key="item.id">
+              <template #[`item.name`]="{ item, index }">
+                <span
+                  :key="item.id"
+                  :data-testid="'desktop-recent-row-' + index"
+                >
                   <div v-if="setOrGetConversionJob(item.id)">
                     <span class="text-primary-darken-1 text-title-medium pt-1">
                       {{ item.name }}

@@ -12,7 +12,10 @@ export default defineComponent({
 </script>
 
 <template>
-  <v-tab to="/jobs">
+  <v-tab
+    to="/jobs"
+    data-testid="topbar-jobs-tab"
+  >
     Jobs
     <v-badge
       :value="runningJobIds"

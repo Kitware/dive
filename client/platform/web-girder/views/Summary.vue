@@ -58,6 +58,7 @@ export default defineComponent({
     :footer-props="{ itemsPerPageOptions }"
     item-key="_id"
     show-expand
+    data-testid="girder-summary-table"
   >
     <template
       #expanded-item="{ headers, item }"

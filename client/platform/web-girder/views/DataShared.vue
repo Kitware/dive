@@ -118,11 +118,13 @@ export default defineComponent({
     :footer-props="{ itemsPerPageOptions }"
     item-key="_id"
     show-select
+    data-testid="girder-shared-table"
   >
     <!-- eslint-disable-next-line -->
-    <template v-slot:item.name="{ item }">
+    <template v-slot:item.name="{ item, index }">
       <div
         class="filename"
+        :data-testid="'girder-shared-row-' + index"
         @click="$router.push({ name: 'home', params: { routeType: 'folder', routeId: item._id } })"
       >
         <v-tooltip

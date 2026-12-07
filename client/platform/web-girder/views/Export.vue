@@ -333,6 +333,7 @@ export default defineComponent({
             class="ma-0"
             v-bind="buttonOptions"
             :disabled="!isDownloadButtonDisplayed"
+            data-testid="girder-download-btn"
             v-on="{ ...tooltipOn, ...menuOn }"
 
             @click="prepareExport()"
@@ -364,6 +365,7 @@ export default defineComponent({
       <v-card
         outlined
         class="downloadMenu"
+        data-testid="girder-download-menu"
       >
         <v-card-title>
           Download options
