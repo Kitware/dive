@@ -248,7 +248,7 @@ export default defineComponent({
   font-size: 12.5px;
   letter-spacing: 0.02em;
 }
-.query-launch-button ::v-deep .v-btn__content {
+.query-launch-button :deep(.v-btn__content) {
   display: block;
   text-align: center;
   white-space: normal;

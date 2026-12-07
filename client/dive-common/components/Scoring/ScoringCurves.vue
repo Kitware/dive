@@ -336,7 +336,7 @@ export default defineComponent({
   max-width: 90px;
 }
 
-.threshold-field ::v-deep input {
+.threshold-field :deep(input) {
   font-size: 12px;
   padding: 2px 0;
 }

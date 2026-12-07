@@ -273,8 +273,8 @@ export default defineComponent({
   max-width: 720px;
 }
 
-.error-table ::v-deep td,
-.error-table ::v-deep th {
+.error-table :deep(td),
+.error-table :deep(th) {
   font-size: 12px !important;
   height: 24px !important;
 }

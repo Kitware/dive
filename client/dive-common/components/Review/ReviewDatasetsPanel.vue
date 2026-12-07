@@ -195,7 +195,7 @@ export default defineComponent({
   white-space: nowrap;
 }
 
-.datasets-table ::v-deep td {
+.datasets-table :deep(td) {
   padding: 4px 8px !important;
 }
 </style>

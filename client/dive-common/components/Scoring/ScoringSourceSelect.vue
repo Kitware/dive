@@ -132,7 +132,7 @@ export default defineComponent({
   min-width: 170px;
 }
 
-.source-select ::v-deep .v-select__selection {
+.source-select :deep(.v-select__selection) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

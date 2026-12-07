@@ -106,7 +106,7 @@ export default defineComponent({
   overflow: hidden;
 }
 
-.filename-text-wrap ::v-deep .v-tooltip {
+.filename-text-wrap :deep(.v-tooltip) {
   display: block;
   min-width: 0;
 }

@@ -686,18 +686,18 @@ html.scoring-print {
   overflow-y: auto;
 }
 
-.result-item ::v-deep .v-list-item__content {
+.result-item :deep(.v-list-item__content) {
   min-width: 0;
 }
 
-.result-item ::v-deep .v-list-item__title {
+.result-item :deep(.v-list-item__title) {
   font-size: 13px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.result-item ::v-deep .v-list-item__subtitle {
+.result-item :deep(.v-list-item__subtitle) {
   font-size: 11px;
   overflow: hidden;
   text-overflow: ellipsis;
