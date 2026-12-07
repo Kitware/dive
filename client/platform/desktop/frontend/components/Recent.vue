@@ -458,7 +458,7 @@ export default defineComponent({
       :value="checkingMedia || importMultiCamDialog"
     >
       <v-card v-if="checkingMedia" outlined>
-        <v-card-title class="text-h5">
+        <v-card-title class="text-headline-small">
           {{ bulkImport ? 'Importing...' : 'Calculating...' }}
           <v-progress-linear
             indeterminate
@@ -794,7 +794,7 @@ export default defineComponent({
             </div>
             <h2
               v-else
-              class="text-h4 font-weight-light mb-2"
+              class="text-headline-large font-weight-light mb-2"
             >
               Open images or video to get started
             </h2>
@@ -829,7 +829,7 @@ export default defineComponent({
               <template #[`item.name`]="{ item }">
                 <span :key="item.id">
                   <div v-if="setOrGetConversionJob(item.id)">
-                    <span class="text-primary-darken-1 text-subtitle-1 pt-1">
+                    <span class="text-primary-darken-1 text-title-medium pt-1">
                       {{ item.name }}
                     </span>
                     <span class="pl-4">
@@ -860,7 +860,7 @@ export default defineComponent({
                     </v-tooltip>
                   </div>
                   <div v-else-if="queuedConversionDatasetIds.includes(item.id)">
-                    <span class="primary--text text--darken-1 text-subtitle-1 pt-1">
+                    <span class="text-primary-darken-1 text-title-medium pt-1">
                       {{ item.name }}
                     </span>
                     <v-chip small>
@@ -896,7 +896,7 @@ export default defineComponent({
               <template #[`item.accessedAt`]="{ item }">
                 <span
                   :key="item.id"
-                  class="grey--text text-body-2"
+                  class="text-grey text-body-medium"
                 >
                   {{ toDisplayString(item.accessedAt) }}
                 </span>
@@ -922,7 +922,7 @@ export default defineComponent({
                       />
                       <span
                         v-else
-                        class="grey--text"
+                        class="text-grey"
                       >
                         None
                       </span>

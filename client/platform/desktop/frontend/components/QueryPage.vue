@@ -368,7 +368,7 @@ export default defineComponent({
               mdi-database
             </v-icon>
             Index
-            <span class="ml-1 grey--text">({{ page.datasets.value.length }})</span>
+            <span class="ml-1 text-grey">({{ page.datasets.value.length }})</span>
           </v-btn>
         </v-btn-toggle>
         <v-spacer />
@@ -394,13 +394,13 @@ export default defineComponent({
         <template v-else>
           <div
             v-if="page.installed.value === false"
-            class="d-flex flex-column align-center justify-center fill-height grey--text"
+            class="d-flex flex-column align-center justify-center fill-height text-grey"
           >
             Video search tools were not found in the VIAME install.
           </div>
           <div
             v-else-if="page.indexedIds.value.length === 0 && page.mode.value !== 'text'"
-            class="d-flex flex-column align-center justify-center fill-height grey--text"
+            class="d-flex flex-column align-center justify-center fill-height text-grey"
           >
             <div class="mb-3">
               No searchable indices are available. Select one or more on the Index panel.
@@ -450,7 +450,7 @@ export default defineComponent({
                       mdi-database
                     </v-icon>
                     Index
-                    <span class="ml-1 grey--text">({{ page.datasets.value.length }})</span>
+                    <span class="ml-1 text-grey">({{ page.datasets.value.length }})</span>
                   </v-btn>
                 </v-btn-toggle>
               </div>
@@ -481,15 +481,15 @@ export default defineComponent({
                     Text
                   </v-btn>
                 </v-btn-toggle>
-                <span class="text-caption grey--text">
+                <span class="text-body-small text-grey">
                   {{ page.indexedIds.value.length }} of {{ page.datasets.value.length }} indexed
                 </span>
               </div>
               <template v-if="page.mode.value === 'image'">
-                <div class="text-subtitle-2 mb-1">
+                <div class="text-title-small mb-1">
                   Search from an image
                 </div>
-                <div class="text-caption grey--text mb-2">
+                <div class="text-body-small text-grey mb-2">
                   Pick an exemplar image; drag a box on it to search for one object, or leave it to search for the whole image.
                 </div>
                 <v-btn
@@ -512,7 +512,7 @@ export default defineComponent({
                   :box="page.imageBox.value"
                   @update:box="page.imageBox.value = $event"
                 />
-                <div class="text-caption text-truncate grey--text mt-1">
+                <div class="text-body-small text-truncate text-grey mt-1">
                   {{ page.imagePath.value }}
                 </div>
                 <v-btn
@@ -535,7 +535,7 @@ export default defineComponent({
               </template>
 
               <template v-else-if="page.mode.value === 'video'">
-                <div class="text-subtitle-2 mb-1">
+                <div class="text-title-small mb-1">
                   Search from a video frame
                 </div>
                 <v-btn-toggle
@@ -586,7 +586,7 @@ export default defineComponent({
                     </v-icon>
                     {{ page.video.filePath ? 'Change video' : 'Choose video…' }}
                   </v-btn>
-                  <div class="text-caption text-truncate grey--text mt-1">
+                  <div class="text-body-small text-truncate text-grey mt-1">
                     {{ page.video.filePath }}
                   </div>
                 </div>
@@ -619,7 +619,7 @@ export default defineComponent({
                 />
                 <div
                   v-else
-                  class="text-caption grey--text"
+                  class="text-body-small text-grey"
                 >
                   Show the frame, then drag a box on it to search for one object (or search the whole frame).
                 </div>
@@ -643,10 +643,10 @@ export default defineComponent({
               </template>
 
               <template v-else>
-                <div class="text-subtitle-2 mb-1">
+                <div class="text-title-small mb-1">
                   Search by text
                 </div>
-                <div class="text-caption grey--text mb-2">
+                <div class="text-body-small text-grey mb-2">
                   Describe what to find. Sampled frames of every listed dataset are searched with the SAM3 text model;
                   hits can then seed a similarity search over the index.
                 </div>
@@ -740,7 +740,7 @@ export default defineComponent({
                 />
                 <div
                   v-if="page.mode.value !== 'text'"
-                  class="text-caption grey--text mt-2"
+                  class="text-body-small text-grey mt-2"
                 >
                   <span v-if="page.warmStartModel.value">Warm start model: {{ page.warmStartModel.value }}</span>
                   <a
@@ -778,13 +778,13 @@ export default defineComponent({
                   color="grey darken-4"
                   class="flex-grow-0"
                 >
-                  <v-toolbar-title class="text-subtitle-1">
+                  <v-toolbar-title class="text-title-medium">
                     Text Query Hits
                   </v-toolbar-title>
                   <v-spacer />
                   <span
                     v-if="page.textProgress.running"
-                    class="text-caption mr-3"
+                    class="text-body-small mr-3"
                   >
                     {{ page.textProgress.done }} / {{ page.textProgress.total }} frames
                   </span>
@@ -817,7 +817,7 @@ export default defineComponent({
                 />
                 <div
                   v-if="page.textHits.value.length === 0"
-                  class="d-flex align-center justify-center flex-grow-1 grey--text"
+                  class="d-flex align-center justify-center flex-grow-1 text-grey"
                 >
                   {{ page.textProgress.running ? 'Searching…' : 'No text query hits to review.' }}
                 </div>
@@ -908,7 +908,7 @@ export default defineComponent({
             >
               {{ option.label }}
             </v-btn>
-            <div class="text-caption grey--text mt-1">
+            <div class="text-body-small text-grey mt-1">
               {{ option.hint }}
             </div>
           </div>

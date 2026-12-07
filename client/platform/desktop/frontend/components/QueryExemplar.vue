@@ -114,7 +114,7 @@ export default defineComponent({
       class="exemplar-box"
       :style="boxStyle()"
     />
-    <div class="text-caption grey--text mt-1">
+    <div class="text-body-small text-grey mt-1">
       {{ draft ? `Box ${draft.map(Math.round).join(', ')} (click to clear)` : 'Whole image; drag to mark one object' }}
     </div>
   </div>

@@ -161,7 +161,7 @@ export default defineComponent({
       </v-alert>
     </div>
     <div v-else>
-      <div class="text-subtitle-2 mb-2">
+      <div class="text-title-small mb-2">
         Search Index
       </div>
       <v-select
@@ -176,7 +176,7 @@ export default defineComponent({
         class="mb-2"
         @change="search.selectIndex($event || null)"
       />
-      <div v-else class="text-caption mb-2">
+      <div v-else class="text-body-small mb-2">
         No search index is available yet.
       </div>
       <v-btn small text color="primary" :to="buildLocation" class="mb-3">
@@ -185,7 +185,7 @@ export default defineComponent({
       <v-divider class="mb-2" />
 
       <!-- Query formulation -->
-      <div class="text-subtitle-2 mb-1">
+      <div class="text-title-small mb-1">
         Query
       </div>
       <div class="mb-3">
@@ -224,7 +224,7 @@ export default defineComponent({
         indeterminate
         class="mb-2"
       />
-      <div v-if="state.busy" class="text-caption mb-2">
+      <div v-if="state.busy" class="text-body-small mb-2">
         {{ state.busy }}
       </div>
       <v-alert
@@ -232,7 +232,7 @@ export default defineComponent({
         type="error"
         dense
         text
-        class="text-caption"
+        class="text-body-small"
       >
         {{ state.error }}
       </v-alert>

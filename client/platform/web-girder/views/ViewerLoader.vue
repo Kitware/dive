@@ -779,7 +779,7 @@ export default defineComponent({
                 rounded
                 class="mt-3"
               />
-              <div class="text-caption mt-1">
+              <div class="text-body-small mt-1">
                 {{ stereoDownloadLabel }}
               </div>
             </template>

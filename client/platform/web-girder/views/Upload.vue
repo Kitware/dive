@@ -991,7 +991,7 @@ export default defineComponent({
         v-if="multicamImporting"
         outlined
       >
-        <v-card-title class="text-h5">
+        <v-card-title class="text-headline-small">
           {{ multicamImportProgress?.message ?? 'Importing multicam dataset' }}
           <v-progress-linear
             :value="multicamImportProgress?.percent ?? 0"
@@ -1001,7 +1001,7 @@ export default defineComponent({
           />
           <div
             v-if="multicamImportProgress"
-            class="text-caption mt-1 grey--text text--lighten-1"
+            class="text-body-small mt-1 text-grey-lighten-1"
           >
             {{ multicamImportProgress.percent }}%
           </div>
@@ -1127,7 +1127,7 @@ export default defineComponent({
               dense
               outlined
               type="error"
-              class="mt-4 mb-0 text-body-2"
+              class="mt-4 mb-0 text-body-medium"
             >
               {{ pendingUpload.error }}
             </v-alert>
@@ -1253,13 +1253,13 @@ export default defineComponent({
               v-if="pendingUpload.ignored.length"
               class="mx-4 mt-6"
             >
-              <div class="text-caption warning--text">
+              <div class="text-body-small text-warning">
                 Ignored (not uploaded):
               </div>
               <div
                 v-for="(ignoredFile, ignoredIndex) in pendingUpload.ignored"
                 :key="`${ignoredIndex}-${ignoredFile.name}`"
-                class="text-caption grey--text"
+                class="text-body-small text-grey"
               >
                 {{ ignoredFile.name }} ({{ ignoredFile.reason }})
               </div>
@@ -1267,7 +1267,7 @@ export default defineComponent({
             <!-- mt-3 clears the negative bottom margin the row above ends on. -->
             <div
               v-if="uploading"
-              class="mx-4 mt-3 text-body-2 d-flex align-center"
+              class="mx-4 mt-3 text-body-medium d-flex align-center"
             >
               <v-progress-circular
                 indeterminate

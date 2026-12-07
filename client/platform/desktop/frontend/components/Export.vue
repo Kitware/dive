@@ -254,7 +254,7 @@ export default defineComponent({
           >
             <v-card outlined>
               <v-card-text class="pa-3">
-                <v-card-text class="text-h4">
+                <v-card-text class="text-headline-large">
                   Error
                 </v-card-text>
                 <v-alert
@@ -282,7 +282,7 @@ export default defineComponent({
           <v-alert
             v-if="data.outPath"
             dense
-            class="text-caption"
+            class="text-body-small"
             type="success"
           >
             Export succeeded.

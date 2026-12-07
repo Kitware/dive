@@ -70,7 +70,7 @@ export default defineComponent({
       <v-row>
         <span style="display: none;">{{ clockDriver }}</span>
         <v-col>
-          <h1 class="text-h4 mb-4 font-weight-light">
+          <h1 class="text-headline-large mb-4 font-weight-light">
             Job History ({{ recentHistory.length }})
           </h1>
           <v-card
@@ -116,7 +116,7 @@ export default defineComponent({
                 </div>
               </v-col>
               <v-col cols="8">
-                <v-card-title class="primary--text text--lighten-3 text-decoration-none pt-0">
+                <v-card-title class="text-primary-lighten-3 text-decoration-none pt-0">
                   {{ job.job.jobType }}:
                   <template v-if="job.job.datasetIds.length > 0">
                     {{ datasets[job.job.datasetIds[0]]
@@ -218,7 +218,7 @@ export default defineComponent({
                 <v-btn
                   text
                   small
-                  class="mb-2 primary--text text--lighten-3 text-decoration-none"
+                  class="mb-2 text-primary-lighten-3 text-decoration-none"
                   @click="toggleVisibleOutput(job.job)"
                 >
                   <v-icon

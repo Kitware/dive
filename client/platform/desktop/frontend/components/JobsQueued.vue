@@ -106,7 +106,7 @@ export default defineComponent({
     <v-col>
       <v-row>
         <v-col>
-          <h1 class="text-h4 mb-4 font-weight-light">
+          <h1 class="text-headline-large mb-4 font-weight-light">
             Queued Jobs ({{ queuedJobSpecs.length }})
           </h1>
           <v-card
@@ -115,7 +115,7 @@ export default defineComponent({
           >
             <v-row>
               <v-col cols="9">
-                <v-card-title class="primary--text text--lighten-3 text-decoration-none pt-0">
+                <v-card-title class="text-primary-lighten-3 text-decoration-none pt-0">
                   <v-icon class="pr-4">
                     mdi-timer-sand
                   </v-icon>
@@ -150,7 +150,7 @@ export default defineComponent({
                 <v-btn
                   text
                   small
-                  class="mb-2 error--text text--lighten-3 tet-decoration-none"
+                  class="mb-2 text-error-lighten-3 tet-decoration-none"
                   @click="removeJobFromQueue(jobSpec)"
                 >
                   <v-icon

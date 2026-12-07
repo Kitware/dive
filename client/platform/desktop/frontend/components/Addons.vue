@@ -122,7 +122,7 @@ onBeforeUnmount(() => {
         before managing add-ons.
       </v-alert>
       <template v-else>
-        <p v-if="catalog" class="text-caption">
+        <p v-if="catalog" class="text-body-small">
           Target Location: {{ catalog.installDir }}<br>
           Catalog: {{ catalog.catalogSource === 'online' ? 'latest from GitHub' : 'bundled with this VIAME installation' }}
         </p>
@@ -202,7 +202,7 @@ onBeforeUnmount(() => {
                 </v-alert>
                 <div v-if="!catalog.job.localArchive" class="mb-3">
                   <div>Download <span v-if="catalog.job.downloadProgress !== undefined">{{ Math.floor(catalog.job.downloadProgress) }}%</span></div>
-                  <div v-if="catalog.job.downloadBytes !== undefined" class="text-caption">
+                  <div v-if="catalog.job.downloadBytes !== undefined" class="text-body-small">
                     {{ (catalog.job.downloadBytes / 1048576).toFixed(1) }} MB downloaded<span v-if="catalog.job.downloadTotalBytes"> / {{ (catalog.job.downloadTotalBytes / 1048576).toFixed(1) }} MB</span>
                   </div>
                   <v-progress-linear

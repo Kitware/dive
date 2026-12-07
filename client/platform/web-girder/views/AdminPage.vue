@@ -33,7 +33,7 @@ export default {
 <template>
   <v-container>
     <v-card class="mt-4">
-      <v-card-title class="text-h6">
+      <v-card-title class="text-title-large">
         <v-tabs v-model="currentTab">
           <v-tab> Recents </v-tab>
           <v-tab> Users </v-tab>

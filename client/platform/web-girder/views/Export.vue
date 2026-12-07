@@ -380,7 +380,7 @@ export default defineComponent({
           color="error"
           class="mx-2"
         >
-          <p class="text-h5">
+          <p class="text-headline-small">
             Error
           </p>
           {{ error }}

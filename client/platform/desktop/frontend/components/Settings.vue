@@ -180,7 +180,7 @@ export default defineComponent({
                 hide-details
                 class="my-0"
               />
-              <div class="text-caption grey--text mt-1">
+              <div class="text-body-small text-grey mt-1">
                 When enabled, videos that would otherwise need transcoding are played by
                 extracting frames on demand instead. This saves disk space and makes them
                 available right away, but playback is slower and the dataset depends on the

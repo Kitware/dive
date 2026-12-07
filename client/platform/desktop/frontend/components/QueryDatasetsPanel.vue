@@ -120,7 +120,7 @@ export default defineComponent({
 <template>
   <div class="query-datasets">
     <div class="d-flex align-center mb-2">
-      <h3 class="text-subtitle-1">
+      <h3 class="text-title-medium">
         Sequences in the search index ({{ page.indexMembers.value.length }})
       </h3>
       <v-spacer />
@@ -128,7 +128,7 @@ export default defineComponent({
         Delete entire index
       </v-btn>
     </div>
-    <p class="text-caption">
+    <p class="text-body-small">
       One shared index stores one entry per video or sequence. Rebuilding a sequence replaces its entry.
     </p>
     <v-simple-table v-if="page.indexMembers.value.length" dense class="datasets-table mb-4">
@@ -144,7 +144,7 @@ export default defineComponent({
       <tbody>
         <tr v-for="member in page.indexMembers.value" :key="member.streamName">
           <td><a @click="open(member.datasetId)">{{ member.name }}</a></td>
-          <td class="text-caption">
+          <td class="text-body-small">
             {{ methodLabel(member.method) }}
           </td>
           <td class="text-right">
@@ -155,11 +155,11 @@ export default defineComponent({
         </tr>
       </tbody>
     </v-simple-table>
-    <p v-else class="text-caption grey--text">
+    <p v-else class="text-body-small text-grey">
       No successfully generated index entries yet.
     </p>
     <v-divider class="mb-4" />
-    <h3 class="text-subtitle-1 mb-2">
+    <h3 class="text-title-medium mb-2">
       Build index
     </h3>
     <DatasetPicker
@@ -179,7 +179,7 @@ export default defineComponent({
     </div>
     <div
       v-if="pendingDatasets.length === 0"
-      class="text-caption grey--text py-2"
+      class="text-body-small text-grey py-2"
     >
       None yet. Add datasets from the list above, or select them in the library and choose Index.
     </div>
@@ -211,7 +211,7 @@ export default defineComponent({
         </v-btn>
         <span
           v-if="page.installed.value === false"
-          class="text-caption error--text ml-3"
+          class="text-body-small text-error ml-3"
         >
           Video search tools were not found in the VIAME install.
         </span>
@@ -236,7 +236,7 @@ export default defineComponent({
             <td class="name-cell">
               <a @click="open(dataset.id)">{{ dataset.name }}</a>
             </td>
-            <td class="text-caption">
+            <td class="text-body-small">
               {{ dataset.type || '' }}
             </td>
             <td>
@@ -249,8 +249,8 @@ export default defineComponent({
                   {{ indexBadge(dataset.index).icon }}
                 </v-icon>
                 <span
-                  class="text-caption"
-                  :class="dataset.index === 'error' ? 'error--text' : 'grey--text'"
+                  class="text-body-small"
+                  :class="dataset.index === 'error' ? 'text-error' : 'text-grey'"
                   :title="dataset.index === 'not-indexed' ? dataset.error : undefined"
                 >{{ dataset.index === 'error' && dataset.error ? dataset.error : indexBadge(dataset.index).text }}</span>
               </span>

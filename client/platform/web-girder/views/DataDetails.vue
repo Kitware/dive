@@ -6,7 +6,7 @@
       dense="dense"
       color="primary"
     >
-      <v-toolbar-title class="subtitle-1">
+      <v-toolbar-title class="text-title-medium">
         <v-icon class="pr-2 mdi-18px">
           {{ icon }}
         </v-icon>{{ title }}

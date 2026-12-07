@@ -127,7 +127,7 @@ export default defineComponent({
     class="import-card"
     style="overflow-x: hidden;"
   >
-    <v-card-title class="text-h5">
+    <v-card-title class="text-headline-small">
       Import new {{ MediaTypes[argCopy.jsonConfig.type] }}
     </v-card-title>
     <v-card-text>
@@ -141,7 +141,7 @@ export default defineComponent({
         <p
           v-for="(duplicate, i) in duplicates"
           :key="duplicate.id"
-          class="text-caption my-0"
+          class="text-body-small my-0"
         >
           {{ i + 1 }}: {{ duplicate.name }}, created on
           {{ (new Date(duplicate.createdAt)).toLocaleString() }}
@@ -256,7 +256,7 @@ export default defineComponent({
             {{ showAdvanced ? 'mdi-chevron-up' : 'mdi-chevron-down' }}
           </v-icon>
           <span
-            class="primary--text text--lighten-3"
+            class="text-primary-lighten-3"
           >
             <span v-if="!showAdvanced">
               Show advanced options

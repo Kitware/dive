@@ -323,7 +323,7 @@ export default defineComponent({
               </v-btn>
             </div>
             <template v-if="busy">
-              <div class="text-caption mb-1">
+              <div class="text-body-small mb-1">
                 {{ uploadLabel }}
               </div>
               <v-progress-linear
