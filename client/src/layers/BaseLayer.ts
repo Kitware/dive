@@ -1,5 +1,6 @@
 /*eslint class-methods-use-this: "off"*/
-import Vue, { Ref } from 'vue';
+import { Ref } from 'vue';
+import EventBus, { createEventBus } from 'dive-common/utils/eventBus';
 
 import { MediaController } from '../components/annotators/mediaControllerType';
 import { applyHomography, Matrix3 } from '../alignedView/homography';
@@ -65,7 +66,7 @@ export default abstract class BaseLayer<D> {
 
   selectedIndex: number[]; // sparse array
 
-  bus: Vue;
+  bus: EventBus;
 
   /**
    * Draw-time display transform (native image space -> aligned/reference
@@ -89,7 +90,7 @@ export default abstract class BaseLayer<D> {
     this.style = {};
     this.featureLayer = null;
     this.selectedIndex = [];
-    this.bus = new Vue();
+    this.bus = createEventBus();
     this.initialize();
   }
 

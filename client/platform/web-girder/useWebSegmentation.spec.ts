@@ -1,4 +1,6 @@
-import Vue, { ref, nextTick } from 'vue';
+import {
+  defineComponent, ref, nextTick, VueConstructor,
+} from 'vue';
 import { mount } from '@vue/test-utils';
 import Track from 'vue-media-annotator/track';
 import { headTailFeatures } from 'vue-media-annotator/headTail';
@@ -67,10 +69,10 @@ function harness() {
   };
   const error = vi.fn();
   let service!: ReturnType<typeof useWebSegmentation>;
-  wrappers.push(mount(Vue.extend({
+  wrappers.push(mount(defineComponent({
     setup() { service = useWebSegmentation(() => viewer, stereo as unknown as ReturnType<typeof useStereoOnnxWeb>, error); return {}; },
     render: (h) => h('div'),
-  })));
+  }) as unknown as VueConstructor));
   return {
     service, source, tracks, stereo, error,
   };

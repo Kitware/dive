@@ -1,5 +1,5 @@
 <script>
-import Vue from 'vue';
+import { defineComponent } from 'vue';
 import { mixins } from '@girder/components/src';
 import { clone } from 'lodash';
 import { getResponseError } from 'vue-media-annotator/utils';
@@ -12,7 +12,7 @@ import {
 } from 'platform/web-girder/api';
 import { GirderUploadManager } from 'platform/web-girder/utils';
 
-export default Vue.extend({
+export default defineComponent({
   name: 'GirderUpload',
   mixins: [mixins.fileUploader, mixins.sizeFormatter, mixins.progressReporter],
   inject: ['girderRest'],
@@ -26,7 +26,7 @@ export default Vue.extend({
       required: true,
     },
     preUploadErrorMessage: {
-      type: String,
+      type: /** @type {import('vue').PropType<string | null>} */ (String),
       default: null,
     },
   },
