@@ -338,7 +338,7 @@ export default defineComponent({
         </div>
       </v-col>
       <v-col cols="auto">
-        <v-row v-for="(color, key) in jobColorMapping" :key="key" dense align="center" justify="end">
+        <v-row v-for="(color, key) in jobColorMapping" :key="key" dense class="align-center justify-end">
           <span>{{ key }}</span>
           <span class="mx-1">({{ statsTableData.jobs[key] }}):</span>
 
@@ -362,7 +362,7 @@ export default defineComponent({
           <v-card-text>
             <v-row>
               <v-col cols="auto">
-                <v-row v-for="(color, key) in userColorMapping" :key="`userDataset_${key}`" dense align="center" justify="end">
+                <v-row v-for="(color, key) in userColorMapping" :key="`userDataset_${key}`" dense class="align-center justify-end">
                   <span>{{ key }}</span>
                   <span class="mx-1">({{ responseData.groupByUser.datasets[key] }}):</span>
 
@@ -387,7 +387,7 @@ export default defineComponent({
           <v-card-text>
             <v-row>
               <v-col cols="auto">
-                <v-row v-for="(color, key) in userColorMapping" :key="`userJob_${key}`" dense align="center" justify="end">
+                <v-row v-for="(color, key) in userColorMapping" :key="`userJob_${key}`" dense class="align-center justify-end">
                   <span>{{ key }}</span>
                   <span class="mx-1">({{ responseData.groupByUser.jobs[key] }}):</span>
 

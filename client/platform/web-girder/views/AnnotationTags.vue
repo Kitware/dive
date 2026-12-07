@@ -86,7 +86,7 @@ export default defineComponent({
       <v-list-item>
         <v-row
           dense
-          align="center"
+          class="align-center"
         >
           <v-col cols="8">
             Set
@@ -103,7 +103,7 @@ export default defineComponent({
       >
         <v-row
           dense
-          align="center"
+          class="align-center"
         >
           <v-col cols="8">
             <v-chip

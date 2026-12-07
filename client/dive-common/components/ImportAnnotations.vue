@@ -562,8 +562,7 @@ export default defineComponent({
               </v-combobox>
             </v-row>
             <v-row
-              class="flex-nowrap"
-              align="center"
+              class="flex-nowrap align-center"
             >
               <v-checkbox
                 :input-value="!additive"

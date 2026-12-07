@@ -53,7 +53,7 @@ export default defineComponent({
   <div class="d-flex flex-column">
     <v-subheader class="flex-grow-1 trackHeader px-2">
       <v-container class="py-2">
-        <v-row align="center">
+        <v-row class="align-center">
           Tracks ({{ filteredTracks.length }})
           <v-spacer />
           <TrackSettingsDialog v-model="data.settingsActive">
