@@ -2054,13 +2054,10 @@ export default defineComponent({
             }
           }
         }
-        cameraStore.camMap.value.forEach((cam, key) => {
-          const { trackStore } = cam;
-          // Enable Sorting after loading is complete if it isn't enabled already
-          if (trackStore) {
-            trackStore.setEnableSorting();
-          }
-
+        // Enable sorting now that loading is complete, if it isn't already. This
+        // covers groups too: without it the Group Manager lists no loaded groups.
+        cameraStore.enableSorting();
+        cameraStore.camMap.value.forEach((_cam, key) => {
           if (!multiCamList.value.includes(key)) {
             cameraStore.removeCamera(key);
             removeSaveCamera(key);
