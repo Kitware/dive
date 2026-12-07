@@ -211,8 +211,8 @@ Playwright's `_electron.launch()` remains an option for a separate smoke test.
 
 `annotator-context` uses `annotatorRichRoutes` (a track group, a second annotation set,
 three revisions) so those panels have rows; the older annotator scenarios keep the plain
-fixture so their captures don't move. Loaded groups never reach the Group Manager list on
-`main` (the group store's sorting is never enabled), so that capture shows "Groups (0)".
+fixture so their captures don't move. The Group Manager capture lists the fixture's one
+group ("Groups (1)"); before #2081 it was always empty.
 
 Not covered yet: video datasets, large-image, admin stats tab (charts), non-empty desktop
 job lists and stereo calibration / camera registration.
