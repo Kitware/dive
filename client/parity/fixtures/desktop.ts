@@ -77,6 +77,8 @@ export const ipcRoutes: IpcRoutes = {
   'segmentation-sam3-installed': false,
   'load-global-style-settings': null,
   'desktop:cli-open-pending': null,
+  'desktop:get-viame-version': '0.23.6',
+  'dataset-has-calibration-file': false,
   'desktop:addons-list': {
     installDir: '/opt/noaa/viame',
     catalogSource: 'bundled',
