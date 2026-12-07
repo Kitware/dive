@@ -53,6 +53,7 @@ export default defineComponent({
 
 <template>
   <StackedVirtualSidebarContainer
+    data-testid="context-panel-attribute-details"
     :width="width"
     :enable-slot="false"
   >

@@ -62,6 +62,7 @@ export default defineComponent({
 <template>
   <div
     ref="container"
+    data-testid="review-grid"
     class="review-grid"
     :style="gridStyle"
   >

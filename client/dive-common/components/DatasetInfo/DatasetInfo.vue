@@ -226,7 +226,7 @@ export default defineComponent({
 </script>
 
 <template>
-  <div>
+  <div data-testid="context-panel-dataset-info">
     <v-container>
       <v-expansion-panels
         v-model="openInfoPanels"

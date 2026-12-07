@@ -42,7 +42,7 @@ export default defineComponent({
 </script>
 
 <template>
-  <div class="review-controls d-flex align-center flex-wrap px-2 py-1">
+  <div data-testid="review-grid-controls" class="review-controls d-flex align-center flex-wrap px-2 py-1">
     <slot name="before" />
     <span class="text-body-small text-grey mr-1">Grid</span>
     <v-text-field

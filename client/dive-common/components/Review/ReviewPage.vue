@@ -467,9 +467,10 @@ export default defineComponent({
 </script>
 
 <template>
-  <div class="review-page">
-    <div class="review-toolbar d-flex align-center flex-wrap px-2 pt-2">
+  <div data-testid="review-page" class="review-page">
+    <div data-testid="review-toolbar" class="review-toolbar d-flex align-center flex-wrap px-2 pt-2">
       <v-btn-toggle
+        data-testid="review-view-toggle"
         :value="view"
         mandatory
         dense
@@ -505,6 +506,7 @@ export default defineComponent({
 
       <template v-if="view === 'results' && readyDatasets > 0">
         <v-btn-toggle
+          data-testid="review-query-mode-toggle"
           :value="review.query.mode"
           mandatory
           dense
@@ -698,7 +700,7 @@ export default defineComponent({
             Page actions
           </v-btn>
         </template>
-        <v-card class="pa-3 page-actions">
+        <v-card data-testid="review-page-actions-menu" class="pa-3 page-actions">
           <div class="text-body-small text-grey mb-2">
             Applies to the {{ grid.pageItems.value.length }} entries on this page.
           </div>
@@ -749,7 +751,7 @@ export default defineComponent({
       {{ review.error.value }}
     </v-alert>
 
-    <div class="review-body px-2 pb-2">
+    <div data-testid="review-body" class="review-body px-2 pb-2">
       <ReviewDatasetsPanel
         v-if="view === 'datasets'"
         @open-dataset="openDataset"
@@ -820,8 +822,9 @@ export default defineComponent({
           @cell-size="grid.cellSize.value = $event"
         >
           <ReviewCell
-            v-for="cell in cells"
+            v-for="(cell, index) in cells"
             :key="cell.entry.key"
+            :data-testid="'review-cell-' + index"
             :views="cell.views"
             :animate="true"
             :activate-on-hover="review.settings.activateOnHover"
@@ -859,7 +862,7 @@ export default defineComponent({
       persistent
       @input="onLeaveDialogInput"
     >
-      <v-card>
+      <v-card data-testid="dialog-review-unsaved-changes">
         <v-card-title style="word-break: normal;">
           Unsaved changes
         </v-card-title>

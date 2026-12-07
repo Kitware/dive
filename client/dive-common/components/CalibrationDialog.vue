@@ -128,7 +128,7 @@ export default defineComponent({
     scrollable
     @input="$emit('input', $event)"
   >
-    <v-card class="rounded-lg">
+    <v-card data-testid="dialog-calibration" class="rounded-lg">
       <v-toolbar flat color="primary" dark dense>
         <v-icon left>
           mdi-checkerboard
@@ -307,7 +307,7 @@ export default defineComponent({
     </v-card>
 
     <v-dialog v-model="confirmDeleteDialog" max-width="400px" persistent>
-      <v-card>
+      <v-card data-testid="dialog-calibration-confirm-delete">
         <v-toolbar flat color="error" dark dense>
           <v-icon left>
             mdi-alert

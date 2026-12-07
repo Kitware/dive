@@ -212,6 +212,7 @@ export default defineComponent({
 
 <template>
   <span
+    data-testid="visibility-bar"
     class="toolbar-group-host"
   >
     <!-- Dropdown mode when collapsed -->
@@ -224,6 +225,7 @@ export default defineComponent({
     >
       <template #activator="{ on, attrs }">
         <v-btn
+          data-testid="visibility-buttons-activator"
           v-bind="attrs"
           class="mx-1 mode-button toolbar-group-activator"
           small
@@ -236,7 +238,7 @@ export default defineComponent({
           />
         </v-btn>
       </template>
-      <v-list dense>
+      <v-list data-testid="visibility-buttons-menu" dense>
         <v-list-item
           v-for="button in viewButtons"
           :key="`${button.id}-menu`"
@@ -334,6 +336,7 @@ export default defineComponent({
         <v-list-item v-if="isVisible('TrackTail')">
           <v-list-item-content>
             <v-card
+              data-testid="visibility-menu-tail-settings"
               class="pa-4 flex-column d-flex"
               outlined
               flat
@@ -368,6 +371,7 @@ export default defineComponent({
         <v-list-item v-if="suppressionDisplay.enabled">
           <v-list-item-content>
             <v-card
+              data-testid="visibility-menu-suppression-settings"
               class="pa-4 flex-column d-flex"
               outlined
               flat
@@ -434,6 +438,7 @@ export default defineComponent({
     <outlined-labeled-group
       v-else
       :key="`visibility-${layoutKey}`"
+      data-testid="visibility-buttons-group"
     >
       <template #legend>
         <span class="d-inline-flex align-center">
@@ -451,7 +456,7 @@ export default defineComponent({
         </span>
       </template>
       <template
-        v-for="button in primaryViewButtons"
+        v-for="(button, index) in primaryViewButtons"
       >
         <v-menu
           v-if="button.id === 'text'"
@@ -463,6 +468,7 @@ export default defineComponent({
         >
           <template #activator="{ on, attrs }">
             <v-btn
+              :data-testid="'visibility-btn-' + index"
               v-bind="attrs"
               :color="button.active ? 'grey darken-2' : ''"
               class="mx-1 mode-button"
@@ -474,6 +480,7 @@ export default defineComponent({
             </v-btn>
           </template>
           <v-card
+            data-testid="visibility-text-menu"
             class="pa-4 flex-column d-flex"
             outlined
           >
@@ -520,6 +527,7 @@ export default defineComponent({
         <v-btn
           v-else
           :key="`${button.id}-view-button`"
+          :data-testid="'visibility-btn-' + index"
           :color="button.active ? 'grey darken-2' : ''"
           class="mx-1 mode-button"
           small
@@ -538,6 +546,7 @@ export default defineComponent({
           <v-tooltip bottom>
             <template #activator="{ on: tooltipOn, attrs: tooltipAttrs }">
               <v-btn
+                data-testid="visibility-advanced-btn"
                 v-bind="{ ...menuAttrs, ...tooltipAttrs }"
                 :color="advancedVisibilityActive ? 'grey darken-2' : ''"
                 class="mx-1 mode-button"
@@ -551,6 +560,7 @@ export default defineComponent({
           </v-tooltip>
         </template>
         <v-card
+          data-testid="visibility-advanced-menu"
           class="pa-3 flex-column d-flex"
           outlined
         >

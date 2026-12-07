@@ -110,6 +110,7 @@ export default defineComponent({
       <attribute-string-filter-settings
         v-if="settingsDialog && copiedFilter !== null"
         v-model="copiedFilter"
+        data-testid="dialog-attribute-string-filter"
         :filter-names="filterNames"
       >
         <v-card-title> Number Filter Settings </v-card-title>

@@ -133,7 +133,7 @@ export default defineComponent({
 </script>
 
 <template>
-  <div class="mx-4">
+  <div data-testid="context-panel-image-enhancements" class="mx-4">
     <span class="text-body-medium">
       Adjust brightness, contrast, saturation, and sharpness. For high bit-depth TIFF
       (Web large-image or Desktop TIFF sequences), percentile stretch remaps intensity

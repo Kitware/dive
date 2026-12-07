@@ -173,7 +173,7 @@ export default defineComponent({
     max-width="560"
     persistent
   >
-    <v-card v-if="request">
+    <v-card v-if="request" data-testid="dialog-pipeline-camera-assign">
       <v-card-title class="text-title-large">
         Assign cameras
       </v-card-title>

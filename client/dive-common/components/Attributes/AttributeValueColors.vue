@@ -162,7 +162,7 @@ export default defineComponent({
       v-model="editingColor"
       max-width="300"
     >
-      <v-card>
+      <v-card data-testid="dialog-attribute-value-color">
         <v-card-title>
           Edit color
         </v-card-title>

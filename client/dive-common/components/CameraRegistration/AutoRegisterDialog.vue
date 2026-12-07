@@ -84,7 +84,7 @@ export default defineComponent({
     max-width="420"
     @input="$emit('input', $event)"
   >
-    <v-card>
+    <v-card data-testid="dialog-auto-register">
       <v-card-title>Auto Register Frames</v-card-title>
       <v-card-text>
         <p class="text-body-medium">

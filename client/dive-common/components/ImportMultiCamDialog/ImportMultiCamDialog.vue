@@ -81,6 +81,7 @@ export default defineComponent({
 
 <template>
   <v-card
+    data-testid="dialog-import-multicam"
     outlined
     class="import-card px-3"
   >

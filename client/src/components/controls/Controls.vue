@@ -311,6 +311,7 @@ export default defineComponent({
         disabled: visible(),
       },
     ]"
+    data-testid="controls-bar"
     :class="{ 'controls-bottom-layout': bottomLayout }"
     style="position: relative;"
   >
@@ -318,15 +319,19 @@ export default defineComponent({
       class="px-4 py-1"
       tile
     >
-      <v-slider
-        hide-details
-        :min="0"
-        :max="mediaController.maxFrame.value"
-        :value="data.frame"
-        @start="dragHandler.start"
-        @end="dragHandler.end"
-        @input="input"
-      />
+      <!-- Plain wrapper so the test id sits on the slider's box in Vuetify 2 and 3
+        (Vuetify 2's VSlider forwards $attrs to its inner <input>). -->
+      <div data-testid="controls-frame-slider">
+        <v-slider
+          hide-details
+          :min="0"
+          :max="mediaController.maxFrame.value"
+          :value="data.frame"
+          @start="dragHandler.start"
+          @end="dragHandler.end"
+          @input="input"
+        />
+      </div>
       <div
         v-if="alignedGapCount > 0"
         class="aligned-gap-indicator"
@@ -334,6 +339,7 @@ export default defineComponent({
         :title="`${alignedGapCount} timeline slot(s) with a missing camera frame`"
       />
       <v-row
+        data-testid="controls-row"
         no-gutters
         :class="{
           'bottom-controls-row': wrapBottomControls,
@@ -341,6 +347,7 @@ export default defineComponent({
         }"
       >
         <v-col
+          data-testid="controls-left"
           class="pl-1 py-1 shrink"
           :class="{ 'bottom-controls-left': bottomLayout }"
         >
@@ -353,6 +360,7 @@ export default defineComponent({
         </v-col>
         <v-col
           v-if="bottomLayout"
+          data-testid="controls-actions"
           class="py-1 d-flex align-center bottom-controls-actions"
           style="min-width: auto;"
         >
@@ -406,6 +414,7 @@ export default defineComponent({
             <template #activator="{ on, attrs }">
               <v-btn
                 ref="timeFilterBtnRef"
+                data-testid="controls-time-filter-btn"
                 icon
                 small
                 :color="timeFilterActive ? 'primary' : 'default'"
@@ -420,6 +429,7 @@ export default defineComponent({
               </v-btn>
             </template>
             <v-card
+              data-testid="controls-time-filter-menu"
               outlined
               class="pa-2 pr-4"
               color="blue-grey darken-3"
@@ -516,6 +526,7 @@ export default defineComponent({
           >
             <template #activator="{ on, attrs }">
               <v-btn
+                data-testid="controls-lock-camera-btn"
                 icon
                 small
                 :color="clientSettings.annotatorPreferences.lockedCamera.enabled ? 'primary' : 'default'"
@@ -530,6 +541,7 @@ export default defineComponent({
               </v-btn>
             </template>
             <v-card
+              data-testid="controls-lock-camera-menu"
               outlined
               class="pa-2 pr-4"
               color="blue-grey darken-3"
@@ -650,6 +662,7 @@ export default defineComponent({
             bottom
           >
             <v-btn
+              data-testid="controls-image-adjust-btn"
               icon
               small
               :title="!isDefaultImage ? 'Image Adjustments (Modified)' : 'Image Adjustments'"
@@ -673,6 +686,7 @@ export default defineComponent({
         </v-col>
         <template v-else>
           <v-col
+            data-testid="controls-playback-buttons"
             class="py-1 shrink d-flex align-center"
             :class="{ 'bottom-controls-actions': bottomLayout }"
             :style="{ 'min-width': bottomLayout ? 'auto' : '100px' }"
@@ -726,6 +740,7 @@ export default defineComponent({
               >
                 <template #activator="{ on, attrs }">
                   <v-btn
+                    data-testid="controls-time-filter-btn"
                     icon
                     small
                     :color="timeFilterActive ? 'primary' : 'default'"
@@ -740,6 +755,7 @@ export default defineComponent({
                   </v-btn>
                 </template>
                 <v-card
+                  data-testid="controls-time-filter-menu"
                   outlined
                   class="pa-2 pr-4"
                   color="blue-grey darken-3"
@@ -836,6 +852,7 @@ export default defineComponent({
               >
                 <template #activator="{ on, attrs }">
                   <v-btn
+                    data-testid="controls-lock-camera-btn"
                     icon
                     small
                     :color="clientSettings.annotatorPreferences.lockedCamera.enabled ? 'primary' : 'default'"
@@ -850,6 +867,7 @@ export default defineComponent({
                   </v-btn>
                 </template>
                 <v-card
+                  data-testid="controls-lock-camera-menu"
                   outlined
                   class="pa-2 pr-4"
                   color="blue-grey darken-3"
@@ -970,6 +988,7 @@ export default defineComponent({
                 bottom
               >
                 <v-btn
+                  data-testid="controls-image-adjust-btn"
                   icon
                   small
                   :title="!isDefaultImage ? 'Image Adjustments (Modified)' : 'Image Adjustments'"
@@ -993,6 +1012,7 @@ export default defineComponent({
             </template>
           </v-col>
           <v-col
+            data-testid="controls-middle"
             class="pl-1 py-1"
             :class="{ 'bottom-controls-middle': bottomLayout }"
           >
@@ -1000,6 +1020,7 @@ export default defineComponent({
           </v-col>
           <v-col
             v-if="!bottomLayout"
+            data-testid="controls-actions"
             class="pl-1 py-1 shrink d-flex"
             align="right"
           >
@@ -1015,6 +1036,7 @@ export default defineComponent({
             >
               <template #activator="{ on, attrs }">
                 <v-btn
+                  data-testid="controls-time-filter-btn"
                   icon
                   small
                   :color="timeFilterActive ? 'primary' : 'default'"
@@ -1029,6 +1051,7 @@ export default defineComponent({
                 </v-btn>
               </template>
               <v-card
+                data-testid="controls-time-filter-menu"
                 outlined
                 class="pa-2 pr-4"
                 color="blue-grey darken-3"
@@ -1125,6 +1148,7 @@ export default defineComponent({
             >
               <template #activator="{ on, attrs }">
                 <v-btn
+                  data-testid="controls-lock-camera-btn"
                   icon
                   small
                   :color="clientSettings.annotatorPreferences.lockedCamera.enabled ? 'primary' : 'default'"
@@ -1139,6 +1163,7 @@ export default defineComponent({
                 </v-btn>
               </template>
               <v-card
+                data-testid="controls-lock-camera-menu"
                 outlined
                 class="pa-2 pr-4"
                 color="blue-grey darken-3"
@@ -1259,6 +1284,7 @@ export default defineComponent({
               bottom
             >
               <v-btn
+                data-testid="controls-image-adjust-btn"
                 icon
                 small
                 :title="!isDefaultImage ? 'Image Adjustments (Modified)' : 'Image Adjustments'"
@@ -1286,6 +1312,7 @@ export default defineComponent({
       </v-row>
       <div
         v-if="bottomLayout"
+        data-testid="controls-bottom-filename"
         class="bottom-controls-filename px-1 py-1"
       >
         <slot name="middle" />

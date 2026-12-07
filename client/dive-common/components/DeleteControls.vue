@@ -62,7 +62,7 @@ export default defineComponent({
 </script>
 
 <template>
-  <span class="mx-1 d-flex align-center">
+  <span data-testid="editbar-delete-controls" class="mx-1 d-flex align-center">
     <!-- Add Polygon button - shown in polygon edit mode -->
     <v-tooltip
       v-if="isPolygonMode"

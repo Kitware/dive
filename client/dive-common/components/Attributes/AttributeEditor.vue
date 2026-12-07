@@ -255,7 +255,7 @@ export default defineComponent({
 </script>
 
 <template>
-  <v-card class="attribute-settings">
+  <v-card data-testid="dialog-attribute-editor" class="attribute-settings">
     <v-card-title class="pb-0">
       Attributes
       <v-card-text>

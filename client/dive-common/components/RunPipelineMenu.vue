@@ -569,6 +569,7 @@ export default defineComponent({
               v-on="tooltipOn"
             >
               <v-btn
+                data-testid="topbar-run-pipeline-btn"
                 v-bind="buttonOptions"
                 :disabled="pipelinesNotRunnable || buttonOptions.disabled"
                 :color="pipelinesCurrentlyRunning ? 'warning' : buttonOptions.color"
@@ -593,7 +594,7 @@ export default defineComponent({
       </template>
 
       <template>
-        <v-card v-if="pipelinesCurrentlyRunning">
+        <v-card v-if="pipelinesCurrentlyRunning" data-testid="topbar-run-pipeline-menu-running">
           <v-card-title> Pipeline Running </v-card-title>
           <v-card-text>
             Data cannot be edited while a pipeline is queued.
@@ -626,13 +627,13 @@ export default defineComponent({
             </v-btn>
           </v-row>
         </v-card>
-        <v-card v-else-if="readOnlyMode">
+        <v-card v-else-if="readOnlyMode" data-testid="topbar-run-pipeline-menu-readonly">
           <v-card-title> Read only Mode</v-card-title>
           <v-card-text>
             This Dataset is in ReadOnly Mode.  You cannot run pipelines on this dataset.
           </v-card-text>
         </v-card>
-        <v-card v-else-if="includesLargeImage">
+        <v-card v-else-if="includesLargeImage" data-testid="topbar-run-pipeline-menu-large-image">
           <v-card-title> Large Image</v-card-title>
           <v-card-text>
             Pipelines are not supported yet for Large Images.
@@ -640,6 +641,7 @@ export default defineComponent({
         </v-card>
         <v-card
           v-else-if="pipelines"
+          data-testid="topbar-run-pipeline-menu"
           outlined
         >
           <v-card-title class="pb-2">
@@ -669,6 +671,7 @@ export default defineComponent({
                 >
                   <template #activator="{ on }">
                     <v-btn
+                      :data-testid="'topbar-run-pipeline-category-' + categoryIndex"
                       depressed
                       block
                       v-on="on"
@@ -685,6 +688,7 @@ export default defineComponent({
                   </template>
 
                   <v-list
+                    :data-testid="'topbar-run-pipeline-submenu-' + categoryIndex"
                     dense
                     outlined
                     class="pipeline-submenu-list"
