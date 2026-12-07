@@ -1,7 +1,7 @@
 import {
   defineComponent, h, nextTick, shallowReactive,
 } from 'vue';
-import { shallowMount } from '@vue/test-utils';
+import { shallowMount } from 'vue-media-annotator/testing/testUtils';
 import ParentTypePicker from './ParentTypePicker.vue';
 
 const Autocomplete = {
@@ -35,7 +35,9 @@ function mountPicker({
     }),
   });
   const wrapper = shallowMount(Host, {
-    stubs: { ParentTypePicker: false, VAutocomplete: Autocomplete },
+    global: {
+      stubs: { ParentTypePicker: false, VAutocomplete: Autocomplete },
+    },
   });
   return {
     props, input, searchValid, autocomplete: wrapper.findComponent(Autocomplete),

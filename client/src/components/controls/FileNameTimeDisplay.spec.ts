@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /* eslint-disable @typescript-eslint/no-explicit-any -- vue-test-utils typing of defineComponent */
 import { ref, shallowRef } from 'vue';
-import { mount } from '@vue/test-utils';
+import { mount } from 'vue-media-annotator/testing/testUtils';
 import FileNameTimeDisplay from './FileNameTimeDisplay.vue';
 
 const selectedCamera = ref('left');
@@ -21,7 +21,7 @@ vi.mock('../annotators/useMediaController', () => ({
 }));
 
 it('shows the selected camera filename', async () => {
-  const wrapper = mount(FileNameTimeDisplay as any, { propsData: { displayType: 'filename' } });
+  const wrapper = mount(FileNameTimeDisplay as any, { props: { displayType: 'filename' } });
   expect(wrapper.text()).toContain('f0028.jpg');
   selectedCamera.value = 'right';
   controllers.right.filename.value = 'f0029.jpg';

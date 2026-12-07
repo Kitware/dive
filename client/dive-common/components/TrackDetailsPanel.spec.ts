@@ -1,5 +1,5 @@
 import { defineComponent, h, ref } from 'vue';
-import { shallowMount } from '@vue/test-utils';
+import { shallowMount } from 'vue-media-annotator/testing/testUtils';
 import Track from 'vue-media-annotator/track';
 import { createTrackProjection } from 'vue-media-annotator/TrackProjection';
 import TrackDetailsPanel from './TrackDetailsPanel.vue';
@@ -69,7 +69,7 @@ function mountPanel() {
       },
     }),
   });
-  const wrapper = shallowMount(Host, { stubs: { TrackDetailsPanel: false } });
+  const wrapper = shallowMount(Host, { global: { stubs: { TrackDetailsPanel: false } } });
   if (!child) {
     throw new Error('TrackDetailsPanel did not mount');
   }

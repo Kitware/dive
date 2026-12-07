@@ -2,7 +2,7 @@
 import {
   defineComponent, h, nextTick, ref, Ref,
 } from 'vue';
-import { shallowMount } from '@vue/test-utils';
+import { shallowMount, toArray } from 'vue-media-annotator/testing/testUtils';
 import Track from 'vue-media-annotator/track';
 import MultiCamToolbar from './MultiCamToolbar.vue';
 
@@ -38,12 +38,14 @@ function mountToolbar(expanded: boolean) {
   localStorage.setItem('multiCamToolbar.expanded', String(expanded));
   const Host = defineComponent({ setup: () => () => h(MultiCamToolbar) });
   return shallowMount(Host, {
-    directives: { mousetrap: () => undefined },
-    stubs: {
-      MultiCamToolbar: false,
-      OutlinedLabeledGroup: Slots,
-      'v-tooltip': Slots,
-      'v-menu': Slots,
+    global: {
+      directives: { mousetrap: () => undefined },
+      stubs: {
+        MultiCamToolbar: false,
+        OutlinedLabeledGroup: Slots,
+        'v-tooltip': Slots,
+        'v-menu': Slots,
+      },
     },
   });
 }
@@ -79,12 +81,12 @@ describe.each([true, false])('MultiCamToolbar expanded=%s', (expanded) => {
     state.selectedCamera.value = 'left';
     await nextTick();
     expect(wrapper.text()).not.toContain('mdi-star-minus');
-    const button = wrapper.findAll('v-btn')
-      .wrappers.find((item) => item.text().includes('mdi-delete'));
+    const button = toArray(wrapper.findAll('v-btn'))
+      .find((item) => item.text().includes('mdi-delete'));
     expect(button).toBeDefined();
     await button!.trigger('click');
     expect(state.removeTrack).toHaveBeenCalledWith([1], true, 'left');
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   it('restores frame deletion when a second state is added', async () => {
@@ -95,6 +97,6 @@ describe.each([true, false])('MultiCamToolbar expanded=%s', (expanded) => {
     await nextTick();
     expect(wrapper.text()).toContain('mdi-star-minus');
     expect(wrapper.text()).toContain('Delete track from current camera');
-    wrapper.destroy();
+    wrapper.unmount();
   });
 });

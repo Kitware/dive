@@ -1,4 +1,4 @@
-import { shallowMount, Wrapper } from '@vue/test-utils';
+import { shallowMount, MountedWrapper } from 'vue-media-annotator/testing/testUtils';
 import Vue, { ComponentOptions } from 'vue';
 import UnsavedChangesDialog from './UnsavedChangesDialog.vue';
 
@@ -13,7 +13,7 @@ interface DialogVm extends Vue {
 }
 Vue.config.ignoredElements = [/^v-/];
 function mountDialog(save = vi.fn().mockResolvedValue(undefined)) {
-  const wrapper = shallowMount(UnsavedChangesDialog as unknown as ComponentOptions<Vue>, { propsData: { save } }) as Wrapper<DialogVm>;
+  const wrapper = shallowMount(UnsavedChangesDialog as unknown as ComponentOptions<Vue>, { props: { save } }) as MountedWrapper<DialogVm>;
   return { wrapper, save };
 }
 
@@ -23,7 +23,7 @@ it.each([false, true])('keeps the stay/discard choice (%s) without saving', asyn
   wrapper.vm.finish(leave);
   expect(await result).toBe(leave);
   expect(save).not.toHaveBeenCalled();
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 it('waits for the save to finish before allowing navigation', async () => {
@@ -41,7 +41,7 @@ it('waits for the save to finish before allowing navigation', async () => {
   await saving;
   expect(await result).toBe(true);
   expect(wrapper.vm.show).toBe(false);
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 it('keeps navigation blocked on save failure and permits retry', async () => {
@@ -54,7 +54,7 @@ it('keeps navigation blocked on save failure and permits retry', async () => {
   await wrapper.vm.saveAndLeave();
   expect(await result).toBe(true);
   expect(save).toHaveBeenCalledTimes(2);
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 it('treats dismissal as staying and shares repeated navigation requests', async () => {
@@ -64,7 +64,7 @@ it('treats dismissal as staying and shares repeated navigation requests', async 
   wrapper.vm.dismiss(false);
   expect(await first).toBe(false);
   const next = wrapper.vm.confirm();
-  wrapper.destroy();
+  wrapper.unmount();
   expect(await next).toBe(false);
 });
 
@@ -76,5 +76,5 @@ it.each(['saving', 'readonly'])('does not save while %s', async (prop) => {
   expect(save).not.toHaveBeenCalled();
   wrapper.vm.finish(false);
   expect(await result).toBe(false);
-  wrapper.destroy();
+  wrapper.unmount();
 });

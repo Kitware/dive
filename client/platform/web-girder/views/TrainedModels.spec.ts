@@ -1,4 +1,4 @@
-import { shallowMount, Wrapper } from '@vue/test-utils';
+import { shallowMount, MountedWrapper } from 'vue-media-annotator/testing/testUtils';
 import Vue from 'vue';
 import TrainedModels from './TrainedModels.vue';
 
@@ -53,8 +53,8 @@ interface ModelsVm extends Vue {
   onnxTooltip(item: typeof model): string;
 }
 
-function mountModels(): Wrapper<ModelsVm> {
-  return shallowMount(TrainedModels, { mocks: { $vuetify: { breakpoint: { mdAndDown: false } } } }) as Wrapper<ModelsVm>;
+function mountModels(): MountedWrapper<ModelsVm> {
+  return shallowMount(TrainedModels, { global: { mocks: { $vuetify: { breakpoint: { mdAndDown: false } } } } }) as MountedWrapper<ModelsVm>;
 }
 
 it('places ZIP export before ONNX conversion and keeps the description in one paragraph', () => {
@@ -63,7 +63,7 @@ it('places ZIP export before ONNX conversion and keeps the description in one pa
   expect(headers.indexOf('Export to ZIP')).toBeLessThan(headers.indexOf('Convert to ONNX'));
   expect(wrapper.find('br').exists()).toBe(false);
   expect(wrapper.text()).toContain('Import');
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 it('opens the file picker from Import, then populates the dialog with the chosen ZIP', () => {
@@ -79,7 +79,7 @@ it('opens the file picker from Import, then populates the dialog with the chosen
   wrapper.vm.onFilePicked({ target: input } as unknown as Event);
   expect(wrapper.vm.archive).toBe(file);
   expect(wrapper.vm.importDialog).toBe(true);
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 it('imports a ZIP with upload progress, refreshes the list, and closes the import dialog', async () => {
@@ -93,7 +93,7 @@ it('imports a ZIP with upload progress, refreshes the list, and closes the impor
   expect(wrapper.vm.importDialog).toBe(false);
   expect(wrapper.vm.archive).toBeNull();
   expect(wrapper.vm.busy).toBe(false);
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 it('keeps a failed import open and displays the error', async () => {
@@ -105,7 +105,7 @@ it('keeps a failed import open and displays the error', async () => {
   expect(wrapper.vm.error).toContain('Invalid model ZIP');
   expect(wrapper.vm.importDialog).toBe(true);
   expect(wrapper.vm.busy).toBe(false);
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 it('keeps ONNX conversion separate from ZIP export', async () => {
@@ -114,14 +114,14 @@ it('keeps ONNX conversion separate from ZIP export', async () => {
   expect(mocks.exportTrainedPipeline).toHaveBeenCalledWith('model-id', model);
   expect(mocks.push).toHaveBeenCalledWith('/jobs');
   expect(mocks.importModelPack).not.toHaveBeenCalled();
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 it('explains why ONNX conversion is unavailable without convertible weights', () => {
   const wrapper = mountModels();
   expect(wrapper.vm.onnxTooltip({ ...model, onnxConvertible: false })).toContain('.weights');
   expect(wrapper.vm.onnxTooltip(model)).toBe('Convert to ONNX');
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 it('does not start ONNX conversion when the pack is not convertible', async () => {
@@ -129,7 +129,7 @@ it('does not start ONNX conversion when the pack is not convertible', async () =
   await wrapper.vm.exportModel({ ...model, onnxConvertible: false });
   expect(mocks.exportTrainedPipeline).not.toHaveBeenCalled();
   expect(mocks.push).not.toHaveBeenCalled();
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 it('polls until the pack is gone, then toasts and stops', async () => {
@@ -145,5 +145,5 @@ it('polls until the pack is gone, then toasts and stops', async () => {
   expect(wrapper.vm.toast).toBe(true);
   expect(wrapper.vm.toastMessage).toContain('Deleted "Fish"');
   expect(wrapper.vm.busy).toBe(false);
-  wrapper.destroy();
+  wrapper.unmount();
 });

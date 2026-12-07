@@ -1,5 +1,5 @@
 import { defineComponent, h, ref } from 'vue';
-import { shallowMount } from '@vue/test-utils';
+import { shallowMount } from 'vue-media-annotator/testing/testUtils';
 import Track from 'vue-media-annotator/track';
 import BottomPanel from './BottomPanel.vue';
 
@@ -69,7 +69,7 @@ describe('BottomPanel track details classification editing', () => {
         },
       }),
     });
-    shallowMount(Host, { stubs: { BottomPanel: false } });
+    shallowMount(Host, { global: { stubs: { BottomPanel: false } } });
     if (!child) {
       throw new Error('BottomPanel did not mount');
     }

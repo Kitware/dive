@@ -1,7 +1,7 @@
 import {
   defineComponent, h, nextTick, ref, reactive,
 } from 'vue';
-import { shallowMount } from '@vue/test-utils';
+import { shallowMount } from 'vue-media-annotator/testing/testUtils';
 import { compileHierarchy } from 'dive-common/typeHierarchy';
 import { clientSettings } from 'dive-common/store/settings';
 import { typeListViewStore } from './typeListViewState';
@@ -47,7 +47,7 @@ function mountFilterList(props: Record<string, unknown>) {
       },
     }),
   });
-  const wrapper = shallowMount(Host, { stubs: { FilterList: false } });
+  const wrapper = shallowMount(Host, { global: { stubs: { FilterList: false } } });
   if (!child) {
     throw new Error('FilterList did not mount');
   }
@@ -204,7 +204,7 @@ describe('FilterList hierarchy members', () => {
     const first = mountFilterList({ ...firstFixture, showEmptyTypes: true, height: 240 });
     first.vm.toggleSharedLineage();
     first.vm.toggleExpanded('branch');
-    first.wrapper.destroy();
+    first.wrapper.unmount();
 
     const secondFixture = makeHierarchyFixture(hierarchy);
     const second = mountFilterList({ ...secondFixture, showEmptyTypes: true, height: 240 });
@@ -218,7 +218,7 @@ describe('FilterList hierarchy members', () => {
     await nextTick();
     expect(second.vm.compactSharedLineage).toBe(false);
     expect(second.vm.virtualTypes.map(({ type }) => type)).toEqual(['root', 'parent', 'branch']);
-    second.wrapper.destroy();
+    second.wrapper.unmount();
   });
 
   it('restores each dataset independently and does not overwrite its state during hydration', async () => {
@@ -232,7 +232,7 @@ describe('FilterList hierarchy members', () => {
     expect(vm.compactSharedLineage).toBe(false);
     await nextTick();
     expect(vm.compactSharedLineage).toBe(false);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   it('discards an open Type Editor draft when the dataset changes', async () => {
@@ -333,7 +333,7 @@ describe('FilterList hierarchy members', () => {
     await nextTick();
 
     expect(vm.virtualHeight).toBe(236);
-    wrapper.destroy();
+    wrapper.unmount();
     expect(disconnect).toHaveBeenCalledOnce();
     vi.unstubAllGlobals();
   });
@@ -1240,5 +1240,5 @@ it('keeps the bottom list mounted when an imported hierarchy adds a shared linea
   expect(vm.sharedLineage).toEqual(['Biota', 'Animalia', 'Gadidae', 'Gadus']);
   expect(vm.virtualTypes.map(({ type }) => type)).toEqual(['Gadus morhua']);
   expect(vm.virtualHeight).toBeGreaterThan(0);
-  wrapper.destroy();
+  wrapper.unmount();
 });

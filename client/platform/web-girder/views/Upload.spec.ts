@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils';
+import { mount } from 'vue-media-annotator/testing/testUtils';
 import Vue, {
   CreateElement, defineComponent, h, nextTick, SetupContext,
 } from 'vue';
@@ -122,11 +122,13 @@ function mountUpload(
     }),
   });
   const wrapper = mount(Host, {
-    stubs: {
-      ImportButton: Stub,
-      ImportMultiCamDialog: Stub,
-      ImportMultiCamBatchDialog: Stub,
-      UploadGirder: uploadGirder,
+    global: {
+      stubs: {
+        ImportButton: Stub,
+        ImportMultiCamDialog: Stub,
+        ImportMultiCamBatchDialog: Stub,
+        UploadGirder: uploadGirder,
+      },
     },
   });
   if (!child) {

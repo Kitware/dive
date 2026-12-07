@@ -1,7 +1,7 @@
 import {
   defineComponent, h, reactive,
 } from 'vue';
-import { shallowMount } from '@vue/test-utils';
+import { shallowMount } from 'vue-media-annotator/testing/testUtils';
 import TypeItem from './TypeItem.vue';
 
 function mountTypeItem(props: Record<string, unknown>) {
@@ -20,10 +20,12 @@ function mountTypeItem(props: Record<string, unknown>) {
     }),
   });
   const wrapper = shallowMount(Host, {
-    stubs: {
-      TypeItem: false,
-      VTooltip: {
-        template: '<div><slot name="activator" :on="{}" :attrs="{}" /><slot /></div>',
+    global: {
+      stubs: {
+        TypeItem: false,
+        VTooltip: {
+          template: '<div><slot name="activator" :on="{}" :attrs="{}" /><slot /></div>',
+        },
       },
     },
   });

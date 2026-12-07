@@ -1,7 +1,7 @@
 import {
   defineComponent, h, nextTick, reactive, ref,
 } from 'vue';
-import { shallowMount } from '@vue/test-utils';
+import { shallowMount, toArray } from 'vue-media-annotator/testing/testUtils';
 import { clientSettings } from 'dive-common/store/settings';
 import TypeSettingsPanel from './TypeSettingsPanel.vue';
 
@@ -27,9 +27,11 @@ function mountPanel(props: PanelProps) {
     }),
   });
   const wrapper = shallowMount(Host, {
-    stubs: {
-      TypeSettingsPanel: false,
-      'v-btn': { template: '<button @click="$emit(\'click\')"><slot /></button>' },
+    global: {
+      stubs: {
+        TypeSettingsPanel: false,
+        'v-btn': { template: '<button @click="$emit(\'click\')"><slot /></button>' },
+      },
     },
   });
   if (!panel) throw new Error('Settings did not mount');
@@ -48,7 +50,7 @@ describe('TypeSettingsPanel hierarchy state', () => {
   it('disables Prevent Cascade with exact help while preserving its saved value', async () => {
     clientSettings.typeSettings.preventCascadeTypes = true;
     const { wrapper, setProps } = mountPanel({ allTypes: ['fish'], hierarchyActive: true });
-    const preventSwitch = () => wrapper.findAll('v-switch').wrappers.find(
+    const preventSwitch = () => toArray(wrapper.findAll('v-switch')).find(
       (item) => item.attributes('label') === 'Prevent Cascade Types',
     );
 
@@ -70,7 +72,7 @@ describe('TypeSettingsPanel hierarchy state', () => {
 
   it('leaves the other type settings enabled', () => {
     const { wrapper } = mountPanel({ allTypes: [], hierarchyActive: true });
-    const switches = wrapper.findAll('v-switch').wrappers;
+    const switches = toArray(wrapper.findAll('v-switch'));
     ['Show Empty', 'Lock Types', 'Filter Types by Frame', 'Show Max Count Button'].forEach(
       (label) => expect(switches.find((item) => item.attributes('label') === label)
         ?.attributes('disabled')).toBeUndefined(),
@@ -81,21 +83,21 @@ describe('TypeSettingsPanel hierarchy state', () => {
 it('closes the settings popup before opening the import dialog', async () => {
   const { wrapper, panel } = mountPanel({ allTypes: [], hierarchyActive: false });
   panel.active = true;
-  const add = wrapper.findAll('button').wrappers.find((button) => button.text().includes('Types'));
+  const add = toArray(wrapper.findAll('button')).find((button) => button.text().includes('Types'));
   if (!add) throw new Error('Import button is missing');
   await add.trigger('click');
   expect(panel.active).toBe(false);
   expect(panel.importDialog).toBe(true);
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 it('opens type management from settings and closes the popup', async () => {
   const { wrapper, panel } = mountPanel({ allTypes: [], hierarchyActive: false });
   panel.active = true;
-  const manage = wrapper.findAll('button').wrappers.find((button) => button.text().includes('Manage Types'));
+  const manage = toArray(wrapper.findAll('button')).find((button) => button.text().includes('Manage Types'));
   if (!manage) throw new Error('Manage Types button is missing');
   await manage.trigger('click');
   expect(panel.active).toBe(false);
   expect(panel.manageDialog).toBe(true);
-  wrapper.destroy();
+  wrapper.unmount();
 });

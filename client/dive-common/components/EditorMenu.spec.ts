@@ -1,11 +1,11 @@
 import type { VueConstructor } from 'vue';
-import { shallowMount } from '@vue/test-utils';
+import { shallowMount } from 'vue-media-annotator/testing/testUtils';
 import EditorMenu from './EditorMenu.vue';
 import HeadTail from '../recipes/headtail';
 
 function mountMenu(props = {}) {
   return shallowMount(EditorMenu as unknown as VueConstructor, {
-    propsData: {
+    props: {
       editingTrack: false,
       editingMode: false,
       editingDetails: 'disabled',
@@ -13,7 +13,9 @@ function mountMenu(props = {}) {
       recipes: [],
       ...props,
     },
-    directives: { mousetrap: () => {} },
+    global: {
+      directives: { mousetrap: () => {} },
+    },
   });
 }
 
@@ -26,7 +28,7 @@ describe('annotation toolbar', () => {
     expect(vm.toolTitle(vm.editButtons[0])).toBe('Create annotation: Rectangle');
     vm.editButtons[0].click();
     expect(wrapper.emitted('set-annotation-state')).toEqual([[{ editing: 'rectangle' }]]);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   it('shows editing tools when a track is selected but not yet being edited', () => {
@@ -35,7 +37,7 @@ describe('annotation toolbar', () => {
     expect(vm.creatingAnnotation).toBe(false);
     expect(vm.toolsDisabled).toBe(false);
     expect(vm.toolTitle(vm.editButtons[0])).toBe('Rectangle');
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   it.each(['disabled', 'multiSelectActive', 'groupEditActive', 'lassoModeActive'])('blocks tool clicks and shortcuts while %s', (prop) => {
@@ -48,7 +50,7 @@ describe('annotation toolbar', () => {
     vm.mousetrap.forEach((shortcut) => shortcut.handler());
     expect(wrapper.emitted('set-annotation-state')).toBeUndefined();
     expect(activate).not.toHaveBeenCalled();
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   it('opens text query without creating an empty annotation', async () => {
@@ -59,6 +61,6 @@ describe('annotation toolbar', () => {
     expect(wrapper.emitted('text-query-init')).toHaveLength(1);
     expect(wrapper.emitted('set-annotation-state')).toBeUndefined();
     expect(vm.textQueryDialogOpen).toBe(true);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 });
