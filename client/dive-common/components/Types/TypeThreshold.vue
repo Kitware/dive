@@ -46,7 +46,7 @@ export default defineComponent({
 
 <template>
   <div class="mx-4">
-    <span class="text-body-2">
+    <span class="text-body-medium">
       Any individual type thresholds take effect when they are set higher than the base threshold.
     </span>
     <v-divider class="my-3" />

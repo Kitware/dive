@@ -662,11 +662,11 @@ export default defineComponent({
             </div>
             <div
               v-else
-              class="grey--text"
+              class="text-grey"
             >
               No camera file loaded.
             </div>
-            <div class="caption pt-1">
+            <div class="text-body-small pt-1">
               Import any VIAME-supported stereo calibration; it is stored with the dataset.
             </div>
           </v-card-text>

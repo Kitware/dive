@@ -87,7 +87,7 @@ export default defineComponent({
     <div
       v-for="row in rows"
       :key="`${row.imageA}::${row.imageB}::${row.source}`"
-      class="d-flex align-center text-caption frame-row"
+      class="d-flex align-center text-body-small frame-row"
       :class="{ 'frame-row--current': row.current }"
     >
       <v-simple-checkbox
@@ -111,7 +111,7 @@ export default defineComponent({
       >
         <template #activator="{ on }">
           <span
-            class="frame-label warning--text"
+            class="frame-label text-warning"
             v-on="on"
           >
             <v-icon
@@ -135,7 +135,7 @@ export default defineComponent({
         >
           <template #activator="{ on }">
             <span
-              class="grey--text mx-1"
+              class="text-grey mx-1"
               v-on="on"
             >
               skipped: {{ row.skipped }}
@@ -147,7 +147,7 @@ export default defineComponent({
       <template v-else>
         <span
           class="mx-1"
-          :class="`${rmsColor(row)}--text`"
+          :class="`text-${rmsColor(row)}`"
         >
           {{ row.rmsPx !== null ? `rms ${row.rmsPx.toFixed(1)} px` : '—' }}
         </span>

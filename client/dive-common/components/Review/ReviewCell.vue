@@ -336,7 +336,7 @@ export default defineComponent({
         />
         <div
           v-if="subtitle || attributeText"
-          class="grey--text cell-caption-line"
+          class="text-grey cell-caption-line"
           :title="attributeText || subtitle"
         >
           {{ attributeText || subtitle }}

@@ -224,7 +224,7 @@ export default defineComponent({
           <div
             v-if="mode === 'Detection'"
             no-gutters
-            class="text-caption"
+            class="text-body-small"
           >
             {{ `Frame: ${frameRef}` }}
           </div>

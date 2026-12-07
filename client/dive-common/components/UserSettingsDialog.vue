@@ -48,7 +48,7 @@ export default defineComponent({
       <v-card-title>User Settings</v-card-title>
       <v-card-text>
         <template v-if="reviewSettings">
-          <div class="text-subtitle-2 mb-2">
+          <div class="text-title-small mb-2">
             Review
           </div>
           <v-switch

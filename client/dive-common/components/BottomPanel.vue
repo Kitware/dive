@@ -268,7 +268,7 @@ export default defineComponent({
               @set-type="acceptTrackType($event)"
             />
           </div>
-          <div v-else class="pa-3 text-caption grey--text">
+          <div v-else class="pa-3 text-body-small text-grey">
             No track selected. Select a track to view its type classifications and attributes.
           </div>
         </div>
@@ -292,7 +292,7 @@ export default defineComponent({
   padding-top: 4px !important;
   padding-bottom: 4px !important;
 
-  .text-body-2 {
+  .text-body-medium {
     font-size: 14px !important;
     font-weight: 600;
     color: white !important;

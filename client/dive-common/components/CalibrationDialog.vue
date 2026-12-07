@@ -133,7 +133,7 @@ export default defineComponent({
         <v-icon left>
           mdi-checkerboard
         </v-icon>
-        <v-toolbar-title class="text-h6">
+        <v-toolbar-title class="text-title-large">
           Camera Calibration Information
         </v-toolbar-title>
         <v-spacer />
@@ -145,16 +145,16 @@ export default defineComponent({
       <v-card-text class="pa-4">
         <div v-if="sourceFileName || jsonFileName" class="mb-4">
           <div v-if="sourceFileName" class="mb-2">
-            <span class="text-subtitle-1 font-weight-bold mr-2">Source file:</span>
+            <span class="text-title-medium font-weight-bold mr-2">Source file:</span>
             <span>{{ sourceFileName }}</span>
           </div>
           <div v-if="jsonFileName">
-            <span class="text-subtitle-1 font-weight-bold mr-2">JSON file:</span>
+            <span class="text-title-medium font-weight-bold mr-2">JSON file:</span>
             <span>{{ jsonFileName }}</span>
           </div>
         </div>
         <div v-if="calibration" class="mb-6">
-          <div class="text-subtitle-1 font-weight-bold mb-2">
+          <div class="text-title-medium font-weight-bold mb-2">
             General
           </div>
           <v-simple-table dense class="mb-4 elevation-1">
@@ -178,7 +178,7 @@ export default defineComponent({
             </template>
           </v-simple-table>
 
-          <div class="text-subtitle-1 font-weight-bold mb-2">
+          <div class="text-title-medium font-weight-bold mb-2">
             Intrinsics
           </div>
           <v-simple-table dense class="mb-4 elevation-1">
@@ -228,12 +228,12 @@ export default defineComponent({
             </template>
           </v-simple-table>
 
-          <div class="text-subtitle-1 font-weight-bold mb-2">
+          <div class="text-title-medium font-weight-bold mb-2">
             Extrinsics
           </div>
           <v-row>
             <v-col cols="12" md="6">
-              <v-card outlined class="pa-2 text-caption font-mono">
+              <v-card outlined class="pa-2 text-body-small font-mono">
                 <div class="font-weight-bold mb-1">
                   Translation T (mm):
                 </div>
@@ -243,7 +243,7 @@ export default defineComponent({
               </v-card>
             </v-col>
             <v-col cols="12" md="6">
-              <v-card outlined class="pa-2 text-caption font-mono">
+              <v-card outlined class="pa-2 text-body-small font-mono">
                 <div class="font-weight-bold mb-1">
                   Rotation R:
                 </div>
@@ -255,7 +255,7 @@ export default defineComponent({
           </v-row>
         </div>
         <div v-else-if="conversionError">
-          <div class="text-subtitle-1 font-weight-bold mb-2 error--text">
+          <div class="text-title-medium font-weight-bold mb-2 text-error">
             Calibration Conversion Failed
           </div>
           <div>
@@ -263,7 +263,7 @@ export default defineComponent({
           </div>
         </div>
         <div v-else-if="sourceFileName || jsonFileName">
-          <div class="text-subtitle-1 font-weight-bold mb-2">
+          <div class="text-title-medium font-weight-bold mb-2">
             Calibration Not Ready
           </div>
           <div>
@@ -272,7 +272,7 @@ export default defineComponent({
           </div>
         </div>
         <div v-else>
-          <div class="text-subtitle-1 font-weight-bold mb-2">
+          <div class="text-title-medium font-weight-bold mb-2">
             No Calibration Loaded
           </div>
           <div>
@@ -286,7 +286,7 @@ export default defineComponent({
 
       <v-divider />
 
-      <v-card-actions class="pa-4 lighten-3">
+      <v-card-actions class="pa-4">
         <v-btn text color="grey darken-1" @click="close">
           Cancel
         </v-btn>
@@ -312,7 +312,7 @@ export default defineComponent({
           <v-icon left>
             mdi-alert
           </v-icon>
-          <v-toolbar-title class="text-h6">
+          <v-toolbar-title class="text-title-large">
             Confirm Deletion
           </v-toolbar-title>
           <v-spacer />

@@ -307,7 +307,7 @@ export default defineComponent({
               Destination folder
               <span
                 v-if="selectedDatasetIds.length > 1"
-                class="text--secondary"
+                class="text-medium-emphasis"
               >
                 (shared for all selected datasets)
               </span>

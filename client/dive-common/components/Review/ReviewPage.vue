@@ -499,7 +499,7 @@ export default defineComponent({
             mdi-database
           </v-icon>
           Datasets
-          <span class="ml-1 grey--text">({{ review.datasets.value.length }})</span>
+          <span class="ml-1 text-grey">({{ review.datasets.value.length }})</span>
         </v-btn>
       </v-btn-toggle>
 
@@ -538,7 +538,7 @@ export default defineComponent({
             @click:append="toggleTypeMenu"
           />
           <div class="d-flex align-center threshold-field mr-2">
-            <span class="text-caption grey--text mr-2 text-no-wrap">Min confidence</span>
+            <span class="text-body-small text-grey mr-2 text-no-wrap">Min confidence</span>
             <v-slider
               :value="review.query.threshold"
               min="0"
@@ -699,7 +699,7 @@ export default defineComponent({
           </v-btn>
         </template>
         <v-card class="pa-3 page-actions">
-          <div class="text-caption grey--text mb-2">
+          <div class="text-body-small text-grey mb-2">
             Applies to the {{ grid.pageItems.value.length }} entries on this page.
           </div>
           <div class="d-flex align-center mb-2">
@@ -757,7 +757,7 @@ export default defineComponent({
       <template v-else>
         <div
           v-if="readyDatasets === 0"
-          class="d-flex flex-column align-center justify-center fill-height grey--text"
+          class="d-flex flex-column align-center justify-center fill-height text-grey"
         >
           <v-icon
             large
@@ -790,7 +790,7 @@ export default defineComponent({
         </div>
         <div
           v-else-if="review.items.value.length === 0"
-          class="d-flex flex-column align-center justify-center fill-height grey--text"
+          class="d-flex flex-column align-center justify-center fill-height text-grey"
         >
           <v-icon
             large

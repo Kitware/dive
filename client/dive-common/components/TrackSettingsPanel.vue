@@ -94,7 +94,7 @@ export default defineComponent({
 <template>
   <div class="TrackSettings">
     <section class="mb-6">
-      <div class="text-subtitle-1 font-weight-medium mb-3">
+      <div class="text-title-medium font-weight-medium mb-3">
         New Tracks &amp; Deletion
       </div>
       <v-row dense>
@@ -166,7 +166,7 @@ export default defineComponent({
 
     <v-divider class="mb-4" />
     <section class="mb-6">
-      <div class="text-subtitle-1 font-weight-medium mb-3">
+      <div class="text-title-medium font-weight-medium mb-3">
         Segmentation
       </div>
       <template v-if="!isDesktopRuntime">
@@ -221,7 +221,7 @@ export default defineComponent({
 
     <v-divider class="mb-4" />
     <section class="mb-6">
-      <div class="text-subtitle-1 font-weight-medium mb-3">
+      <div class="text-title-medium font-weight-medium mb-3">
         Track List
       </div>
       <v-switch
@@ -236,7 +236,7 @@ export default defineComponent({
 
     <v-divider class="mb-4" />
     <section :class="{ 'mb-6': isStereoDataset }">
-      <div class="text-subtitle-1 font-weight-medium mb-3">
+      <div class="text-title-medium font-weight-medium mb-3">
         Multi Camera
       </div>
       <v-switch
@@ -252,7 +252,7 @@ export default defineComponent({
     <template v-if="isStereoDataset">
       <v-divider class="mb-4" />
       <section>
-        <div class="text-subtitle-1 font-weight-medium mb-3">
+        <div class="text-title-medium font-weight-medium mb-3">
           Stereo
         </div>
         <v-switch

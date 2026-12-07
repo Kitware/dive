@@ -174,14 +174,14 @@ export default defineComponent({
     persistent
   >
     <v-card v-if="request">
-      <v-card-title class="text-h6">
+      <v-card-title class="text-title-large">
         Assign cameras
       </v-card-title>
       <v-card-text>
         <p class="mb-1">
           <strong>{{ request.pipelineName }}</strong> on <strong>{{ request.datasetName }}</strong>
         </p>
-        <p class="text-body-2 mb-4">
+        <p class="text-body-medium mb-4">
           Which dataset camera feeds each pipeline camera. Camera 1 is the frame the
           pipeline warps the other cameras' detections onto.
         </p>

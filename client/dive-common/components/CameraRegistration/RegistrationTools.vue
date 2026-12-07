@@ -836,7 +836,7 @@ export default defineComponent({
     ]"
     class="mx-4"
   >
-    <span class="text-body-2">
+    <span class="text-body-medium">
       Register cameras by importing a registration file (Import menu) or by
       picking corresponding points between two cameras.
     </span>
@@ -844,7 +844,7 @@ export default defineComponent({
 
     <span
       v-if="sourceReadout"
-      class="text-caption grey--text d-block"
+      class="text-body-small text-grey d-block"
     >
       Source: {{ sourceReadout }}
     </span>
@@ -853,7 +853,7 @@ export default defineComponent({
          that's already done. -->
     <span
       v-if="refinedFromSource"
-      class="text-caption warning--text d-block"
+      class="text-body-small text-warning d-block"
     >
       This pair has been refined in-app since the source registration was
       produced.
@@ -872,8 +872,8 @@ export default defineComponent({
       class="mt-2"
     >
       <div
-        class="d-flex align-center text-caption mb-1"
-        :class="`${alignmentSummary.color}--text`"
+        class="d-flex align-center text-body-small mb-1"
+        :class="`text-${alignmentSummary.color}`"
       >
         <v-icon
           small
@@ -910,8 +910,8 @@ export default defineComponent({
       </div>
       <div
         v-if="loopClosure"
-        class="d-flex align-center text-caption"
-        :class="loopClosure.consistent ? 'success--text' : 'warning--text'"
+        class="d-flex align-center text-body-small"
+        :class="loopClosure.consistent ? 'text-success' : 'text-warning'"
       >
         <v-icon
           small
@@ -952,7 +952,7 @@ export default defineComponent({
       class="mb-3"
     />
 
-    <div class="d-flex align-center text-caption">
+    <div class="d-flex align-center text-body-small">
       <v-icon
         small
         :color="transformStatus.color"
@@ -960,13 +960,13 @@ export default defineComponent({
       >
         {{ transformStatus.icon }}
       </v-icon>
-      <span :class="`${transformStatus.color}--text`">
+      <span :class="`text-${transformStatus.color}`">
         {{ transformStatus.text }}
       </span>
     </div>
     <span
       v-if="hasLoadedTransform"
-      class="text-caption grey--text d-block mt-1"
+      class="text-body-small text-grey d-block mt-1"
     >
       Linked pan/zoom and the overlay warp use the loaded transform. Picking
       points is optional: fitting {{ minPoints }} or more pairs replaces it.
@@ -990,7 +990,7 @@ export default defineComponent({
           @click="seekNextMarker"
         />
       </div>
-      <span class="text-caption grey--text d-block mb-2">
+      <span class="text-body-small text-grey d-block mb-2">
         The fit pools points from every checked frame, auto and manual alike.
         Uncheck a frame to exclude it without deleting its points.
       </span>
@@ -1004,7 +1004,7 @@ export default defineComponent({
           mdi-auto-fix
         </v-icon>
         <span class="font-weight-medium">Auto</span>
-        <span class="text-caption grey--text mx-2">
+        <span class="text-body-small text-grey mx-2">
           {{ autoSummary.enabled }}/{{ autoSummary.total }} frames
           <template v-if="autoSummary.rmsPx !== null">
             · rms {{ autoSummary.rmsPx.toFixed(1) }} px
@@ -1042,7 +1042,7 @@ export default defineComponent({
           rounded
           color="primary"
         />
-        <span class="text-caption grey--text d-block mt-1">
+        <span class="text-body-small text-grey d-block mt-1">
           {{ autoRegisterStatus || 'Auto Register running…' }}
         </span>
       </div>
@@ -1056,7 +1056,7 @@ export default defineComponent({
         v-if="!autoRows.length"
         class="ml-2 mb-1"
       >
-        <span class="text-caption grey--text d-block">
+        <span class="text-body-small text-grey d-block">
           No auto-registered frames yet.
         </span>
         <v-btn
@@ -1090,7 +1090,7 @@ export default defineComponent({
         />
         <span
           v-if="!queuedSlots.length"
-          class="text-caption grey--text"
+          class="text-body-small text-grey"
         >
           Queue frames to match
         </span>
@@ -1136,7 +1136,7 @@ export default defineComponent({
           mdi-cursor-default-click-outline
         </v-icon>
         <span class="font-weight-medium">Manual</span>
-        <span class="text-caption grey--text mx-2">
+        <span class="text-body-small text-grey mx-2">
           {{ manualSummary.enabled }}/{{ manualSummary.total }} frames
           <template v-if="manualSummary.rmsPx !== null">
             · rms {{ manualSummary.rmsPx.toFixed(1) }} px
@@ -1164,14 +1164,14 @@ export default defineComponent({
       />
       <span
         v-if="!manualRows.length"
-        class="text-caption grey--text d-block ml-2 mb-1"
+        class="text-body-small text-grey d-block ml-2 mb-1"
       >
         No hand-picked frames.
       </span>
 
       <span
         v-if="skippedCount"
-        class="text-caption grey--text d-block mt-1"
+        class="text-body-small text-grey d-block mt-1"
       >
         {{ skippedCount }} candidate(s) the matcher rejected are not listed.
       </span>
@@ -1185,13 +1185,13 @@ export default defineComponent({
     />
     <span
       v-if="autoRegisterError"
-      class="text-caption error--text d-block mt-1"
+      class="text-body-small text-error d-block mt-1"
     >
       {{ autoRegisterError }}
     </span>
     <span
       v-else-if="autoRegisterStatus && !autoRegistering"
-      class="text-caption success--text d-block mt-1"
+      class="text-body-small text-success d-block mt-1"
     >
       {{ autoRegisterStatus }}
     </span>
@@ -1216,13 +1216,13 @@ export default defineComponent({
       hide-details
       class="mt-0"
     />
-    <span class="text-caption grey--text d-block">
+    <span class="text-body-small text-grey d-block">
       Click matching features in each camera to add correspondence pairs.
     </span>
 
     <template v-if="pickingEnabled">
       <div
-        class="text-caption mt-2"
+        class="text-body-small mt-2"
         style="font-family: monospace;"
       >
         {{ cursorReadout || 'Move the cursor over a camera to see its coordinates.' }}
@@ -1294,14 +1294,14 @@ export default defineComponent({
             </v-simple-table>
             <span
               v-else-if="hasLoadedTransform"
-              class="text-caption grey--text"
+              class="text-body-small text-grey"
             >
               Transform loaded from a file (no picked points). Picking {{ minPoints }} or more
               points and fitting will replace it.
             </span>
             <span
               v-else
-              class="text-caption grey--text"
+              class="text-body-small text-grey"
             >
               No correspondences on this frame yet
               ({{ correspondences.length }} total across all frames; at least
@@ -1326,7 +1326,7 @@ export default defineComponent({
         class="my-2"
         @change="setTransformType"
       />
-      <div class="d-flex align-center text-caption mt-1">
+      <div class="d-flex align-center text-body-small mt-1">
         <v-icon
           small
           :color="canFit ? 'success' : 'grey'"
@@ -1334,7 +1334,7 @@ export default defineComponent({
         >
           {{ canFit ? 'mdi-check-circle' : 'mdi-progress-clock' }}
         </v-icon>
-        <span :class="canFit ? 'success--text' : 'grey--text'">
+        <span :class="canFit ? 'text-success' : 'text-grey'">
           <template v-if="canFit">
             Ready to fit ({{ correspondences.length }} / {{ minPoints }} point pairs)
           </template>
@@ -1348,7 +1348,7 @@ export default defineComponent({
     <!-- Kept outside the picking section so fit failures stay visible. -->
     <span
       v-if="fitError"
-      class="text-caption error--text d-block"
+      class="text-body-small text-error d-block"
     >
       Could not fit transform: {{ fitError }}
     </span>
@@ -1379,8 +1379,8 @@ export default defineComponent({
     </v-btn-toggle>
 
     <span
-      class="text-caption"
-      :class="{ 'grey--text': alignment.mode === 'original' }"
+      class="text-body-small"
+      :class="{ 'text-grey': alignment.mode === 'original' }"
     >Warp Opacity</span>
     <v-slider
       v-model="alignment.opacity"

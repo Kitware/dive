@@ -58,7 +58,7 @@ export default defineComponent({
   <div class="px-2">
     <div
       v-if="rows.length === 0"
-      class="text-caption grey--text pa-2"
+      class="text-body-small text-grey pa-2"
     >
       Per-class metrics were not requested for this run. Enable "Per class" in the scoring parameters.
     </div>

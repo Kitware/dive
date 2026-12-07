@@ -135,7 +135,7 @@ export default defineComponent({
           v-on="on"
           @click="deleteSelected"
         >
-          <span class="mr-1 text-body-2 font-weight-bold">DEL</span>
+          <span class="mr-1 text-body-medium font-weight-bold">DEL</span>
           <span v-if="selectedFeatureHandle >= 0">
             pt{{ selectedFeatureHandle }}
           </span>

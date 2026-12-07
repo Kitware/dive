@@ -55,7 +55,7 @@ export default defineComponent({
     />
     <div
       v-if="sourcePath"
-      class="text-caption mb-3"
+      class="text-body-small mb-3"
     >
       The left half of each frame loads as the left camera and the right half
       as the right camera.

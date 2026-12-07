@@ -41,7 +41,7 @@ export default defineComponent({
 
 <template>
   <v-expansion-panel>
-    <v-expansion-panel-header class="dataset-info-panel-header px-1 py-1 text-subtitle-1 font-weight-medium">
+    <v-expansion-panel-header class="dataset-info-panel-header px-1 py-1 text-title-medium font-weight-medium">
       <span>{{ title }}</span>
       <v-spacer />
       <v-tooltip
@@ -90,7 +90,7 @@ export default defineComponent({
       </v-list>
       <div
         v-else
-        class="pa-2 grey--text"
+        class="pa-2 text-grey"
       >
         {{ emptyState }}
       </div>
