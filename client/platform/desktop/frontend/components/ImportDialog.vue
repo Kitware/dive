@@ -245,7 +245,7 @@ export default defineComponent({
       </v-row>
       <p class="mb-5">
         <span
-          class="text-body-1"
+          class="text-body-large"
           style="cursor: pointer;"
           @click="showAdvanced = !showAdvanced"
         >

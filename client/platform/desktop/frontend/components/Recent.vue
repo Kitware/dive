@@ -561,10 +561,10 @@ export default defineComponent({
             md="6"
             sm="6"
           >
-            <h1 class="text-h3 mb-1 font-weight-light">
+            <h1 class="text-display-small mb-1 font-weight-light">
               DIVE Annotation Tool
             </h1>
-            <div class="text-body-2 grey--text mb-4">
+            <div class="text-body-medium text-grey mb-4">
               <span>DIVE v{{ currentVersion }}</span>
               <span v-if="viamePathValid">
                 &middot; VIAME {{ viameVersion ? `v${viameVersion}` : '(version unknown)' }}
@@ -641,7 +641,7 @@ export default defineComponent({
               v-if="filteredRecents.length > 0 || searchText"
               class="d-flex flex-row"
             >
-              <div class="text-h4 font-weight-light mb-2">
+              <div class="text-headline-large font-weight-light mb-2">
                 Recent
               </div>
               <v-spacer />
@@ -829,7 +829,7 @@ export default defineComponent({
               <template #[`item.name`]="{ item }">
                 <span :key="item.id">
                   <div v-if="setOrGetConversionJob(item.id)">
-                    <span class="primary--text text--darken-1 text-subtitle-1 pt-1">
+                    <span class="text-primary-darken-1 text-subtitle-1 pt-1">
                       {{ item.name }}
                     </span>
                     <span class="pl-4">
@@ -841,7 +841,7 @@ export default defineComponent({
                   </div>
                   <div v-else-if="item.error">
                     <span
-                      class="error--text text-subtitle-1 pt-1 link"
+                      class="text-error text-title-medium pt-1 link"
                       @click="preloadCheck(item)"
                     >
                       {{ item.name }}
@@ -872,13 +872,13 @@ export default defineComponent({
                   </div>
                   <div
                     v-else
-                    class="link primary--text text--lighten-3 text-subtitle-1 pt-1"
+                    class="link text-primary-lighten-3 text-title-medium pt-1"
                     style="line-height: initial;"
                     @click="preloadCheck(item)"
                   >
                     {{ item.name }}
                   </div>
-                  <div class="grey--text text-caption d-flex align-center">
+                  <div class="text-grey text-body-small d-flex align-center">
                     <dataset-source-info
                       :dataset-id="item.id"
                       class="flex-shrink-0 mr-1"
