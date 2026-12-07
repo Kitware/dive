@@ -140,13 +140,13 @@ export default defineComponent({
     >
       <div
         v-if="title"
-        class="text-subtitle-2"
+        class="text-title-small"
       >
         {{ title }}
       </div>
       <div
         v-if="hint"
-        class="text-caption grey--text"
+        class="text-body-small text-grey"
       >
         {{ hint }}
       </div>

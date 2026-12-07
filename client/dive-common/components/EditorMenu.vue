@@ -555,7 +555,7 @@ export default defineComponent({
           {{ editingHeader.icon }}
         </v-icon>
         <div>
-          <div class="text-subtitle-2">
+          <div class="text-title-small">
             {{ editingHeader.text }}
           </div>
           <div
@@ -753,7 +753,7 @@ export default defineComponent({
           {{ segmentationCancelWarning ? 'Cancel' : 'Reset' }}
           <span
             v-if="segmentationPredicting && !segmentationCancelWarning"
-            class="text-caption ml-1"
+            class="text-body-small ml-1"
           >(Esc)</span>
         </v-btn>
       </template>
@@ -774,7 +774,7 @@ export default defineComponent({
           Cancel
           <span
             v-if="!autoPopulateCancelWarning"
-            class="text-caption ml-1"
+            class="text-body-small ml-1"
           >(Esc)</span>
         </v-btn>
       </template>
@@ -807,7 +807,7 @@ export default defineComponent({
       :persistent="textQueryInitializing || textQueryLoading"
     >
       <v-card>
-        <v-card-title class="text-h6">
+        <v-card-title class="text-title-large">
           <v-icon left>
             mdi-text-search
           </v-icon>
@@ -824,7 +824,7 @@ export default defineComponent({
               color="primary"
               size="48"
             />
-            <p class="text-body-2 mt-3">
+            <p class="text-body-medium mt-3">
               Loading text query model...
             </p>
           </div>
@@ -839,13 +839,13 @@ export default defineComponent({
             >
               mdi-alert-circle
             </v-icon>
-            <p class="text-body-2 mt-3 error--text">
+            <p class="text-body-medium mt-3 text-error">
               {{ textQueryServiceError }}
             </p>
           </div>
           <!-- Normal input form when service is ready -->
           <template v-else>
-            <p class="text-body-2 mb-3">
+            <p class="text-body-medium mb-3">
               Enter a description of objects to find in the current frame.
             </p>
             <v-text-field
@@ -882,7 +882,7 @@ export default defineComponent({
               :disabled="textQueryLoading"
             />
           </template>
-          <p class="text-caption mt-3 mb-0 text--secondary">
+          <p class="text-body-small mt-3 mb-0 text-medium-emphasis">
             Textual query support uses architectures derived from Meta's SAM3 project
           </p>
         </v-card-text>
@@ -915,18 +915,18 @@ export default defineComponent({
       max-width="500"
     >
       <v-card>
-        <v-card-title class="text-h6">
+        <v-card-title class="text-title-large">
           <v-icon left>
             mdi-package-down
           </v-icon>
           SAM3 Add-On Required
         </v-card-title>
         <v-card-text>
-          <p class="text-body-2 mb-3">
+          <p class="text-body-medium mb-3">
             Text query requires the SAM3 Text Query Segmentation and Tracking Models
             add-on to be installed in your VIAME directory.
           </p>
-          <p class="text-body-2 mb-0">
+          <p class="text-body-medium mb-0">
             Download and install the add-on directly from the Add-Ons page.
           </p>
         </v-card-text>

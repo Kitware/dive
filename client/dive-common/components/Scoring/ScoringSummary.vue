@@ -82,7 +82,7 @@ export default defineComponent({
     </div>
     <div
       v-if="result"
-      class="text-caption grey--text px-1 pb-1"
+      class="text-body-small text-grey px-1 pb-1"
     >
       <div
         v-for="(pair, i) in result.pairs"
@@ -133,7 +133,7 @@ export default defineComponent({
       class="px-1"
     >
       <a
-        class="text-caption"
+        class="text-body-small"
         @click="showText = !showText"
       >{{ showText ? 'Hide' : 'Show' }} tool output</a>
       <pre

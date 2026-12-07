@@ -246,11 +246,11 @@ export default defineComponent({
     outlined
     class="import-card"
   >
-    <v-card-title class="text-h5">
+    <v-card-title class="text-headline-small">
       {{ title }}
     </v-card-title>
     <v-card-text>
-      <p class="grey--text text--lighten-1">
+      <p class="text-grey-lighten-1">
         {{ description }}
       </p>
       <v-row
@@ -269,7 +269,7 @@ export default defineComponent({
         </v-btn>
         <span
           v-if="scan"
-          class="ml-4 grey--text"
+          class="ml-4 text-grey"
         >
           {{ scan.rootPath }}
         </span>
@@ -346,13 +346,13 @@ export default defineComponent({
                 placeholder="Dataset name"
                 :disabled="importing || finished || !selectedState[item.name]"
               />
-              <div class="grey--text text-caption">
+              <div class="text-grey text-body-small">
                 Collect folder: {{ item.name }}
               </div>
             </template>
             <span
               v-else
-              class="grey--text"
+              class="text-grey"
             >{{ item.name }}</span>
           </template>
           <template #item.cameras="{ item }">
@@ -368,11 +368,11 @@ export default defineComponent({
             </span>
             <span
               v-else
-              class="grey--text"
+              class="text-grey"
             >none</span>
             <div
               v-if="item.transformFiles.length"
-              class="grey--text text-caption"
+              class="text-grey text-body-small"
             >
               Registration: {{ item.transformFiles.join(', ') }}
             </div>
@@ -381,21 +381,21 @@ export default defineComponent({
             <div
               v-for="problem in item.problems"
               :key="`problem-${problem}`"
-              class="error--text text-caption"
+              class="text-error text-body-small"
             >
               {{ problem }}
             </div>
             <div
               v-for="warning in item.warnings"
               :key="`warning-${warning}`"
-              class="warning--text text-caption"
+              class="text-warning text-body-small"
             >
               {{ warning }}
             </div>
             <div
               v-if="statuses[item.name] && statuses[item.name].message"
-              class="text-caption"
-              :class="statuses[item.name].state === 'done' ? 'warning--text' : 'error--text'"
+              class="text-body-small"
+              :class="statuses[item.name].state === 'done' ? 'text-warning' : 'text-error'"
             >
               {{ statuses[item.name].message }}
             </div>

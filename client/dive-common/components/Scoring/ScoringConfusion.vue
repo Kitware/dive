@@ -53,7 +53,7 @@ export default defineComponent({
   <div class="px-2">
     <div
       v-if="!matrix"
-      class="text-caption grey--text pa-2"
+      class="text-body-small text-grey pa-2"
     >
       No confusion matrix in this result.
     </div>
@@ -83,16 +83,16 @@ export default defineComponent({
         />
         <div
           v-if="accuracy !== null"
-          class="text-body-2 mt-2"
+          class="text-body-medium mt-2"
         >
           Classification accuracy among matches: <b>{{ (accuracy * 100).toFixed(1) }}%</b>
         </div>
-        <div class="text-caption grey--text mt-2">
+        <div class="text-body-small text-grey mt-2">
           Rows are truth classes, columns are computed classes. The background row holds
           false positives and the background column holds missed objects. Click a cell to
           browse the objects behind it in the Errors tab.
         </div>
-        <div class="text-caption mt-2">
+        <div class="text-body-small mt-2">
           <div
             v-for="name in matrix.classNames.filter((n) => n !== 'background')"
             :key="name"

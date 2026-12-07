@@ -104,7 +104,7 @@ export default defineComponent({
       class="pa-3"
       outlined
     >
-      <div class="text-body-2 mb-3 align-tip">
+      <div class="text-body-medium mb-3 align-tip">
         {{ tip }}
       </div>
       <v-btn

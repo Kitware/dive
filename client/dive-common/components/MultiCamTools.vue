@@ -126,7 +126,7 @@ export default defineComponent({
 
 <template>
   <div class="mx-4">
-    <span class="text-body-2">
+    <span class="text-body-medium">
       Multi Camera Tools for creating tracks, linking and unlinking tracks
     </span>
     <v-divider class="my-3" />
@@ -202,7 +202,7 @@ export default defineComponent({
         </div>
       </div>
     </div>
-    <div v-else class="text-body-2">
+    <div v-else class="text-body-medium">
       <p>No track selected.</p>
       <p>This panel is used for:</p>
       <ul>

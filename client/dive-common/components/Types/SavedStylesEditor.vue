@@ -448,10 +448,10 @@ export default defineComponent({
       <v-expansion-panel>
         <v-expansion-panel-header class="px-0">
           <div class="d-flex align-center pr-2">
-            <span class="text-subtitle-1">
+            <span class="text-title-medium">
               Saved Styles
             </span>
-            <span class="text-caption grey--text ml-2">
+            <span class="text-body-small text-grey ml-2">
               ({{ totalCount }})
             </span>
             <v-progress-circular
@@ -466,7 +466,7 @@ export default defineComponent({
         <v-expansion-panel-content class="px-0">
           <div
             v-if="hint"
-            class="text-caption grey--text mb-2"
+            class="text-body-small text-grey mb-2"
           >
             {{ hint }}
           </div>
@@ -541,10 +541,10 @@ export default defineComponent({
             background-color="transparent"
             height="36"
           >
-            <v-tab class="text-caption">
+            <v-tab class="text-body-small">
               Types ({{ typeCount }})
             </v-tab>
-            <v-tab class="text-caption">
+            <v-tab class="text-body-small">
               Groups ({{ groupCount }})
             </v-tab>
           </v-tabs>
@@ -558,14 +558,14 @@ export default defineComponent({
               :disabled="loading || (tab === 1 ? !groupItems.length : !typeItems.length)"
               @input="toggleSelectAllVisible"
             />
-            <span class="text-caption grey--text ml-1">
+            <span class="text-body-small text-grey ml-1">
               Select all
             </span>
           </div>
 
           <v-tabs-items
             v-model="tab"
-            class="transparent"
+            class="bg-transparent"
           >
             <v-tab-item>
               <v-list
@@ -592,10 +592,10 @@ export default defineComponent({
                     />
                   </v-list-item-icon>
                   <v-list-item-content>
-                    <v-list-item-title class="text-body-2">
+                    <v-list-item-title class="text-body-medium">
                       {{ item.name }}
                     </v-list-item-title>
-                    <v-list-item-subtitle class="text-caption">
+                    <v-list-item-subtitle class="text-body-small">
                       {{ styleSourceLabel(item) }}
                     </v-list-item-subtitle>
                   </v-list-item-content>
@@ -623,7 +623,7 @@ export default defineComponent({
                 </v-list-item>
                 <div
                   v-if="!typeItems.length && !loading"
-                  class="text-caption grey--text text-center py-4"
+                  class="text-body-small text-grey text-center py-4"
                 >
                   {{ search.trim() || datasetFilter
                     ? 'No matching type styles.'
@@ -656,10 +656,10 @@ export default defineComponent({
                     />
                   </v-list-item-icon>
                   <v-list-item-content>
-                    <v-list-item-title class="text-body-2">
+                    <v-list-item-title class="text-body-medium">
                       {{ item.name }}
                     </v-list-item-title>
-                    <v-list-item-subtitle class="text-caption">
+                    <v-list-item-subtitle class="text-body-small">
                       {{ styleSourceLabel(item) }}
                     </v-list-item-subtitle>
                   </v-list-item-content>
@@ -687,7 +687,7 @@ export default defineComponent({
                 </v-list-item>
                 <div
                   v-if="!groupItems.length && !loading"
-                  class="text-caption grey--text text-center py-4"
+                  class="text-body-small text-grey text-center py-4"
                 >
                   {{ search.trim() || datasetFilter
                     ? 'No matching group styles.'

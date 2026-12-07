@@ -310,7 +310,7 @@ export default defineComponent({
       </v-alert>
       <template v-if="source === 'file' && preview.incoming && preview.names.length">
         <p>{{ preview.names.length }} types; {{ preview.edges.length }} parent relationships.</p>
-        <p v-if="preview.edges.length" class="text-caption mb-2">
+        <p v-if="preview.edges.length" class="text-body-small mb-2">
           Remove a type to drop it and unused parents above it; its children become roots.
         </p>
         <div class="category-preview mb-3">
@@ -320,7 +320,7 @@ export default defineComponent({
             class="category-tree-row"
             :style="{ paddingLeft: `${row.depth * 16}px` }"
           >
-            <span>{{ row.name }}<span v-if="row.rank" class="text-caption"> · {{ row.rank }}</span></span>
+            <span>{{ row.name }}<span v-if="row.rank" class="text-body-small"> · {{ row.rank }}</span></span>
             <v-btn
               icon
               x-small

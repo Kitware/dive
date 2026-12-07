@@ -259,7 +259,7 @@ export default defineComponent({
     <v-card-title class="pb-0">
       Attributes
       <v-card-text>
-        <v-card-title class="text-h6">
+        <v-card-title class="text-title-large">
           <v-tabs v-model="currentTab">
             <v-tab> Main </v-tab>
             <v-tab> Rendering </v-tab>

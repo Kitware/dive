@@ -2693,7 +2693,7 @@ export default defineComponent({
     >
       <slot name="title" />
       <span
-        class="title pl-3 flex-row"
+        class="text-title-large pl-3 flex-row"
         style="white-space:nowrap;overflow:hidden;text-overflow: ellipsis;"
       >
         <slot name="dataset-name-prefix" />
@@ -2814,7 +2814,7 @@ export default defineComponent({
           >
             <template #activator="{ on }">
               <v-chip
-                class="warning pr-1"
+                class="bg-warning pr-1"
                 style="white-space:nowrap;display:inline"
                 small
                 v-on="on"
@@ -3334,7 +3334,7 @@ html {
   padding-bottom: 4px !important;
 
   /* Match title styling with Tracks header */
-  .text-body-2 {
+  .text-body-medium {
     font-size: 14px !important;
     font-weight: 600;
     color: white !important;

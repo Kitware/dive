@@ -85,13 +85,13 @@ export default defineComponent({
         class="add-select"
         @change="add"
       />
-      <span class="text-caption grey--text ml-3 hidden-md-and-down">
+      <span class="text-body-small text-grey ml-3 hidden-md-and-down">
         Each sequence is scored against its own truth; metrics are pooled.
       </span>
     </div>
     <div
       v-if="scoring.pairs.value.length === 0"
-      class="text-caption grey--text py-2"
+      class="text-body-small text-grey py-2"
     >
       No sequences yet. Add one above, or select datasets in the library and choose Score.
     </div>

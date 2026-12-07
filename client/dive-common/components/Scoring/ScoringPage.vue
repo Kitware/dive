@@ -273,7 +273,7 @@ export default defineComponent({
           Back to results
         </v-btn>
         <v-spacer />
-        <span class="text-caption toolbar-hint mr-3">
+        <span class="text-body-small toolbar-hint mr-3">
           {{ canSavePdf ? 'Saves the report below as a PDF.' : 'Choose "Save as PDF" in the print dialog.' }}
         </span>
         <v-btn
@@ -305,7 +305,7 @@ export default defineComponent({
     >
       <aside class="runs-rail">
         <v-card outlined>
-          <v-card-title class="text-subtitle-2 py-2 px-3">
+          <v-card-title class="text-title-small py-2 px-3">
             Previous runs
             <v-spacer />
             <v-btn
@@ -325,7 +325,7 @@ export default defineComponent({
           >
             <div
               v-if="resultItems.length === 0"
-              class="text-caption grey--text px-3 pb-2"
+              class="text-body-small text-grey px-3 pb-2"
             >
               No scoring runs stored yet.
             </div>
@@ -391,13 +391,13 @@ export default defineComponent({
           <template v-if="scoring.result.value">
             <div class="d-flex align-center px-3 pt-2 results-header">
               <div class="results-title-block">
-                <div class="text-subtitle-1">
+                <div class="text-title-medium">
                   {{ scoring.result.value.title }}
                 </div>
-                <div class="text-caption grey--text">
+                <div class="text-body-small text-grey">
                   {{ new Date(scoring.result.value.created).toLocaleString() }}
                 </div>
-                <div class="text-caption grey--text mt-1 result-sources">
+                <div class="text-body-small text-grey mt-1 result-sources">
                   <div
                     v-for="(pair, i) in scoring.result.value.pairs"
                     :key="i"
@@ -494,7 +494,7 @@ export default defineComponent({
           </template>
           <v-card-text
             v-else
-            class="text-body-2 grey--text"
+            class="text-body-medium text-grey"
           >
             <div v-if="scoring.running.value">
               Scoring is running; results appear here when the job finishes.
@@ -516,7 +516,7 @@ export default defineComponent({
           outlined
           class="new-run-card"
         >
-          <v-card-title class="text-h6 py-2">
+          <v-card-title class="text-title-large py-2">
             <v-icon class="mr-2">
               mdi-chart-box-outline
             </v-icon>
@@ -540,7 +540,7 @@ export default defineComponent({
                 </v-icon>
                 Parameters
               </v-btn>
-              <span class="text-caption grey--text mx-2">{{ paramsSummary }}</span>
+              <span class="text-body-small text-grey mx-2">{{ paramsSummary }}</span>
               <v-spacer />
               <v-btn
                 depressed
@@ -557,7 +557,7 @@ export default defineComponent({
             </div>
             <div
               v-if="scoring.status.value"
-              class="text-caption d-flex align-center mt-2"
+              class="text-body-small d-flex align-center mt-2"
             >
               <v-progress-circular
                 indeterminate
@@ -719,7 +719,7 @@ html.scoring-print {
   min-width: 0;
   overflow: hidden;
 
-  .text-subtitle-1 {
+  .text-title-medium {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

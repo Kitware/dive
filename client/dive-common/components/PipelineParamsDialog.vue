@@ -102,7 +102,7 @@ export default defineComponent({
         <v-icon left>
           mdi-cog
         </v-icon>
-        <v-toolbar-title class="text-h6">
+        <v-toolbar-title class="text-title-large">
           Pipeline Configuration
         </v-toolbar-title>
         <v-spacer />
@@ -113,10 +113,10 @@ export default defineComponent({
 
       <v-card-text class="pa-4">
         <div class="mb-6">
-          <div class="text-h5 font-weight-bold mb-1">
+          <div class="text-headline-small font-weight-bold mb-1">
             {{ pipeline.name }}
           </div>
-          <div v-if="pipeline.metadata?.description" class="text-body-2 text--secondary">
+          <div v-if="pipeline.metadata?.description" class="text-body-medium text-medium-emphasis">
             {{ pipeline.metadata.description }}
           </div>
         </div>
@@ -130,14 +130,14 @@ export default defineComponent({
             class="mb-3"
           >
             <div class="d-flex align-center">
-              <v-icon small class="mr-2 text--secondary">
+              <v-icon small class="mr-2 text-medium-emphasis">
                 {{ getIcon(param.type) }}
               </v-icon>
               <label
                 :for="`input-${param.key}`"
-                class="text-caption font-weight-bold text-uppercase text--secondary"
+                class="text-body-small font-weight-bold text-uppercase text-medium-emphasis"
               >
-                {{ param.label }}<span v-if="param.required" class="error--text"> *</span>
+                {{ param.label }}<span v-if="param.required" class="text-error"> *</span>
               </label>
             </div>
 
@@ -240,7 +240,7 @@ export default defineComponent({
 
       <v-divider />
 
-      <v-card-actions class="pa-4 lighten-3">
+      <v-card-actions class="pa-4">
         <v-btn text color="grey darken-1" @click="close">
           Cancel
         </v-btn>

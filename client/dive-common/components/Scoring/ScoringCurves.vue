@@ -202,7 +202,7 @@ export default defineComponent({
         </v-btn>
       </v-btn-toggle>
       <v-spacer />
-      <span class="text-caption mr-2">Threshold</span>
+      <span class="text-body-small mr-2">Threshold</span>
       <v-slider
         v-model="threshold"
         :min="0"
@@ -266,7 +266,7 @@ export default defineComponent({
           Detection ROC
           <span
             v-if="roc && roc.meanPd !== null"
-            class="text-caption grey--text"
+            class="text-body-small text-grey"
           >(mean Pd {{ roc.meanPd.toFixed(3) }})</span>
         </div>
         <ScoringLineChart
@@ -313,7 +313,7 @@ export default defineComponent({
             </tr>
           </tbody>
         </table>
-        <div class="text-caption grey--text mt-1">
+        <div class="text-body-small text-grey mt-1">
           "@ t" columns read each curve at the selected threshold. Hover a curve for the
           threshold behind any point; click a point to select its threshold.
         </div>

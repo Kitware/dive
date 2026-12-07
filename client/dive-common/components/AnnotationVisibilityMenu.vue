@@ -294,7 +294,7 @@ export default defineComponent({
                   >
                     mdi-eye-off
                   </v-icon>
-                  <span class="ml-1 text--secondary">(labels & tooltips)</span>
+                  <span class="ml-1 text-medium-emphasis">(labels & tooltips)</span>
                 </span>
               </template>
             </v-checkbox>
@@ -511,7 +511,7 @@ export default defineComponent({
                   >
                     mdi-eye-off
                   </v-icon>
-                  <span class="ml-1 text--secondary">(labels & tooltips)</span>
+                  <span class="ml-1 text-medium-emphasis">(labels & tooltips)</span>
                 </span>
               </template>
             </v-checkbox>

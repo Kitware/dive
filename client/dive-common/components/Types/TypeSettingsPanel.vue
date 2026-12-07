@@ -201,7 +201,7 @@ export default defineComponent({
               />
               <div
                 v-if="hierarchyActive"
-                class="ml-1 text-caption"
+                class="ml-1 text-body-small"
               >
                 Not applicable to hierarchical types; DIVE selects the deepest qualifying type.
               </div>
