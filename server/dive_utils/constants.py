@@ -181,6 +181,11 @@ MultiCamJsonFileName = "multiCam.json"
 # job constants
 JOBCONST_DATASET_ID = 'dataset_id'
 JOBCONST_PARAMS = 'params'
+# Set on a running training job to make it stop and keep its best model
+JOBCONST_STOP_TRAINING = 'dive_stop_training'
+# Where `viame train` works, relative to its cwd, and the file that stops it
+TrainingDirectoryName = 'deep_training'
+TrainingStopFileName = 'stop_training'
 JOBCONST_PRIVATE_QUEUE = 'private_queue'
 JOBCONST_CREATOR = 'creator'
 

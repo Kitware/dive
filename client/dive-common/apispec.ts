@@ -480,6 +480,8 @@ interface Api {
     },
     /** Address that receives progress and completion reports from the run. */
     monitorEmail?: string,
+    /** Hours after which the run stops and keeps its best model so far. */
+    timeLimitHours?: number,
     /** Cameras of stereo and multicamera datasets to train on; default all. */
     trainingCameras?: TrainingCameras,
   ): Promise<unknown>;

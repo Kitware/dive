@@ -8,10 +8,12 @@ from girder.exceptions import RestException
 from girder.models.folder import Folder
 from girder.models.item import Item
 from girder.models.token import Token
+from girder_jobs.models.job import Job
 
 from dive_utils import asbool, fromMeta
 from dive_utils.constants import (
     JOB_TOKEN_LEASE_DAYS,
+    JOBCONST_STOP_TRAINING,
     DatasetMarker,
     FPSMarker,
     MarkForPostProcess,
@@ -33,6 +35,8 @@ class RpcResource(Resource):
         self.route("POST", ("export",), self.export_pipeline_onnx)
         self.route("POST", ("model", "import"), self.import_model_pack)
         self.route("POST", ("train",), self.run_training)
+        self.route("PUT", ("train", ":id", "stop"), self.stop_training)
+        self.route("GET", ("train", ":id", "stop"), self.get_stop_training)
         self.route("POST", ("score",), self.run_scoring)
         self.route("POST", ("postprocess", ":id"), self.postprocess)
         self.route("POST", ("convert_dive", ":id"), self.convert_dive)
@@ -179,6 +183,24 @@ class RpcResource(Resource):
             annotatedFramesOnly,
             forceTranscoded,
         )
+
+    @access.user
+    @autoDescribeRoute(
+        Description(
+            "Stop a running training job after its current step and keep the best model so far"
+        ).modelParam("id", "Training job ID", model=Job, level=AccessType.WRITE)
+    )
+    def stop_training(self, job):
+        return crud_rpc.stop_training(job)
+
+    @access.user
+    @autoDescribeRoute(
+        Description("Whether a training job has been asked to stop early").modelParam(
+            "id", "Training job ID", model=Job, level=AccessType.READ
+        )
+    )
+    def get_stop_training(self, job):
+        return {'stopRequested': bool(job.get(JOBCONST_STOP_TRAINING, False))}
 
     @access.user
     @autoDescribeRoute(
