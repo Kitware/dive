@@ -128,7 +128,7 @@ export default defineComponent({
           variant="outlined"
           hide-details="auto"
           class="flex-grow-1"
-          @change="onRenameCamera(key, $event)"
+          @change="onRenameCamera(key, ($event.target as HTMLInputElement).value)"
         />
       </ImportMultiCamCameraOrderControls>
       <ImportMultiCamChooseSource

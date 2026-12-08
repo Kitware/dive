@@ -165,7 +165,7 @@ export default defineComponent({
         v-model="inferFrameIndexFromFilename"
         label="Infer frame index from filename"
         hint="Example: test_seattle_2020_fl09_C_20200830_020814.141365_rgb.jpg"
-        dense
+        density="compact"
         persistent-hint
         class="mt-0"
       />
@@ -178,7 +178,7 @@ export default defineComponent({
           v-if="importType"
           v-model="importAnnotationFilesCheck"
           label="Import Annotations"
-          dense
+          density="compact"
           persistent-hint
         />
         <v-spacer />
