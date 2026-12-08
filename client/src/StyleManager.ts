@@ -1,4 +1,4 @@
-import type Vuetify from 'vuetify';
+import type { ThemeInstance } from 'vuetify';
 
 import {
   ref, Ref, computed, set as VueSet, del as VueDel,
@@ -62,7 +62,7 @@ export type StyleEditChange = {
 
 interface UseStylingParams {
   markChangesPending: () => void;
-  vuetify?: Vuetify;
+  vuetify?: { theme: ThemeInstance };
   /**
    * Invoked after a user (or programmatic) style edit through updateTypeStyle.
    * Used to mirror the change into a cross-dataset "shared color" store. Not
@@ -157,7 +157,7 @@ export default class StyleManager {
     };
     const selected: Style = {
       ...standard,
-      color: vuetify?.preset.theme.themes.dark.accent as string || 'cyan',
+      color: vuetify?.theme.themes.value.dark?.colors.accent || 'cyan',
       strokeWidth: 5,
       opacity: 1.0,
       fill: false,

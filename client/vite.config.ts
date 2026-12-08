@@ -50,7 +50,11 @@ export default defineConfig(({ mode }) => {
 
   const sharedConfig: UserConfig = {
     css: cssConfig,
-    plugins: [vue(), vuetify({ autoImport: true })],
+    plugins: [vue(), vuetify({
+      autoImport: true,
+      // Vuetify's styles compiled with DIVE's v2-look settings (type scale, breakpoints).
+      styles: { configFile: 'dive-common/vuetify/settings.scss' },
+    })],
     resolve: {
       dedupe: ['axios', 'vue', 'vuetify'],
       alias: {
