@@ -212,6 +212,14 @@ export default function register() {
     await fs.promises.writeFile(path.join(trainDir, 'stop_training'), 'stop\n');
   });
 
+  // Trainers that watch for the stop file leave this marker beside it
+  ipcMain.handle('training-stop-supported', async (_, job: DesktopJob) => {
+    if (job.jobType !== 'training' || !job.workingDir) {
+      return false;
+    }
+    return fs.existsSync(path.join(job.workingDir, 'deep_training', 'stop_training_supported'));
+  });
+
   ipcMain.handle('list-jobs', () => listJobRecords());
 
   /**

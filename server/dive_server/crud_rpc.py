@@ -791,9 +791,22 @@ def stop_training(job: types.GirderModel) -> dict:
         raise RestException('Only training jobs can be stopped early')
     if job.get('status') != JobStatus.RUNNING:
         raise RestException('Only a running training job can be stopped early')
+    if not job.get(constants.JOBCONST_STOP_SUPPORTED):
+        raise RestException(
+            'This job cannot be stopped early: its trainer has not started or '
+            'does not support stopping and keeping its model'
+        )
     # updateJob sets only this field, so a concurrent worker status update survives
     Job().updateJob(job, otherFields={constants.JOBCONST_STOP_TRAINING: True}, notify=False)
     return {'stopRequested': True}
+
+
+def set_training_stop_supported(job: types.GirderModel) -> dict:
+    """Record that a training job's trainer honours a stop request."""
+    if 'pipeline_name' not in (job.get(constants.JOBCONST_PARAMS) or {}):
+        raise RestException('Only training jobs can be stopped early')
+    Job().updateJob(job, otherFields={constants.JOBCONST_STOP_SUPPORTED: True}, notify=False)
+    return {'stopSupported': True}
 
 
 def _scoring_source_dict(source: ScoringSourceModel) -> types.ScoringSourceJob:

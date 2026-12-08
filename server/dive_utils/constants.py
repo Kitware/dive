@@ -183,11 +183,15 @@ JOBCONST_DATASET_ID = 'dataset_id'
 JOBCONST_PARAMS = 'params'
 # Set on a running training job to make it stop and keep its best model
 JOBCONST_STOP_TRAINING = 'dive_stop_training'
+# Set by the worker once the job's trainer reports that it honours a stop request
+JOBCONST_STOP_SUPPORTED = 'dive_stop_supported'
 # Web server environment variable: maximum hours a training job may run once started
 MaxTrainingHoursEnv = 'DIVE_MAX_TRAINING_HOURS'
 # Where `viame train` works, relative to its cwd, and the file that stops it
 TrainingDirectoryName = 'deep_training'
 TrainingStopFileName = 'stop_training'
+# Written by trainers that watch for the stop file
+TrainingStopSupportedFileName = 'stop_training_supported'
 JOBCONST_PRIVATE_QUEUE = 'private_queue'
 JOBCONST_CREATOR = 'creator'
 
