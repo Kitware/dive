@@ -163,6 +163,7 @@ export default defineComponent({
         <v-select
           v-model="status"
           :items="statusItems"
+          item-title="text"
           density="compact"
           variant="outlined"
           hide-details
@@ -171,6 +172,7 @@ export default defineComponent({
         <v-select
           v-model="klass"
           :items="[{ value: '', text: 'All classes' }, ...classes.map((c) => ({ value: c, text: c }))]"
+          item-title="text"
           density="compact"
           variant="outlined"
           hide-details
@@ -180,6 +182,7 @@ export default defineComponent({
           v-if="sequenceItems.length > 1"
           v-model="sequence"
           :items="sequenceItems"
+          item-title="text"
           density="compact"
           variant="outlined"
           hide-details
@@ -188,7 +191,7 @@ export default defineComponent({
         />
         <v-checkbox
           v-model="showMatches"
-          dense
+          density="compact"
           hide-details
           label="Show matches"
           class="mt-0 ml-2"
