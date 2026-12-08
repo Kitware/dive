@@ -257,6 +257,10 @@ export default defineComponent({
     const filteredRecents = computed(() => recents.value
       .filter((v) => v.name.toLowerCase().indexOf((searchText.value || '').toLowerCase()) >= 0));
     const visibleRecents = ref([] as JsonConfigCache[]);
+    /** v-data-table reports the rows on the current page as items wrapping the original in raw. */
+    function setVisibleRecents(rows: { raw: JsonConfigCache }[]) {
+      visibleRecents.value = rows.map((row) => row.raw);
+    }
     const allSelected = computed(() => visibleRecents.value.length > 0
       && visibleRecents.value.every((item) => selectedIds.value.has(item.id)));
     const someSelected = computed(() => visibleRecents.value.some(
@@ -421,6 +425,7 @@ export default defineComponent({
       stereo,
       filteredRecents,
       visibleRecents,
+      setVisibleRecents,
       selectedRecents,
       allSelected,
       someSelected,
@@ -830,7 +835,7 @@ export default defineComponent({
               :items-per-page-options="itemsPerPageOptions"
               no-data-text="No data loaded"
               data-testid="desktop-recent-table"
-              @update:current-items="visibleRecents = $event.map((row: { raw: JsonConfigCache }) => row.raw)"
+              @update:current-items="setVisibleRecents"
             >
               <template #[`header.select`]>
                 <v-checkbox-btn
