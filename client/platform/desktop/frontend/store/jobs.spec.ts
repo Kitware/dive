@@ -50,3 +50,34 @@ it('does not show a failure pop-up for a canceled indexing job', async () => {
   });
   expect(prompt).not.toHaveBeenCalled();
 });
+it('restores running and finished jobs from the main process after a reload', async () => {
+  const runningJob: Partial<DesktopJobUpdate> = indexingJob();
+  delete runningJob.body;
+  const finished = { ...runningJob, key: 'killed', endTime: new Date() };
+  const invoke = vi.fn().mockResolvedValue([
+    { job: runningJob, logs: ['still going'], totalLogLength: 900 },
+    { job: finished, logs: [], totalLogLength: 0 },
+  ]);
+  const trackStartedJob = vi.fn();
+  (Queue.prototype as unknown as Record<string, unknown>).trackStartedJob = trackStartedJob;
+  vi.stubGlobal('window', { navigator: { userAgent: '' }, diveDesktop: { on: vi.fn(), invoke } });
+  const { jobHistory, restoreJobs, runningJobs } = await import('./jobs');
+  await restoreJobs();
+  expect(invoke).toHaveBeenCalledWith('list-jobs');
+  expect(jobHistory.value.index.truncatedLogs).toEqual(['still going']);
+  expect(jobHistory.value.index.totalLogLength).toBe(900);
+  expect(runningJobs.value.map((entry) => entry.job.key)).toEqual(['index']);
+  expect(trackStartedJob).toHaveBeenCalledWith(expect.objectContaining({ key: 'index' }));
+  // Killed by a signal: never left with a null exit code, and not re-announced.
+  expect(jobHistory.value.killed.job.exitCode).toBe(139);
+  expect(prompt).not.toHaveBeenCalled();
+});
+
+it('keeps a successful exit when an unterminated log line arrives later', async () => {
+  const { updateHistory, jobHistory } = await import('./jobs');
+  const job = indexingJob();
+  updateHistory({ ...job, exitCode: 0, endTime: new Date() });
+  updateHistory({ ...job, body: ['last line'] });
+  expect(jobHistory.value[job.key].job.exitCode).toBe(0);
+  expect(jobHistory.value[job.key].truncatedLogs).toContain('last line');
+});

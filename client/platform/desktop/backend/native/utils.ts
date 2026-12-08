@@ -1,18 +1,59 @@
-import { spawn } from 'child_process';
+import { ChildProcess, spawn } from 'child_process';
 import fs from 'fs-extra';
 import moment from 'moment';
 import path from 'path';
 import os from 'os';
 
-import { observeChild } from 'platform/desktop/backend/native/processManager';
+import { observeChild, whenProcessEnds } from 'platform/desktop/backend/native/processManager';
 import {
   DesktopJob, DesktopJobUpdater, JsonConfig, Settings, JobsFolderName,
 } from 'platform/desktop/constants';
 
-const processChunk = (chunk: Buffer) => chunk
-  .toString('utf-8')
-  .split('\n')
-  .filter((a) => a);
+const ProgressRedrawIntervalMs = 1_000;
+const PartialLineFlushMs = 1_000;
+const MaxPartialLineChars = 64 * 1024;
+
+/** What a terminal would show for a line holding carriage-return redraws. */
+const lastRedraw = (line: string) => line.split('\r').filter((a) => a).pop() ?? '';
+
+/**
+ * Turn output chunks into whole lines. A chunk boundary can fall mid-line, and
+ * progress bars redraw one line with carriage returns: each redraw would
+ * otherwise be its own entry and push real output out of the line limit.
+ * Redraws are passed on at most once per `ProgressRedrawIntervalMs`.
+ */
+function createLineSplitter(now: () => number = Date.now) {
+  let pending = '';
+  let lastProgress = Number.NEGATIVE_INFINITY;
+
+  const flush = (): string[] => {
+    const line = lastRedraw(pending);
+    pending = '';
+    return line ? [line] : [];
+  };
+
+  const push = (text: string): string[] => {
+    const parts = (pending + text).split('\n');
+    pending = parts.pop() ?? '';
+    const lines = parts.map(lastRedraw).filter((a) => a);
+    // A trailing \r may be the first half of a \r\n split across chunks.
+    const redrawEnd = pending.lastIndexOf('\r', pending.length - 2);
+    if (redrawEnd >= 0) {
+      const redraw = lastRedraw(pending.slice(0, redrawEnd));
+      pending = pending.slice(redrawEnd + 1);
+      if (redraw && now() - lastProgress >= ProgressRedrawIntervalMs) {
+        lastProgress = now();
+        lines.push(redraw);
+      }
+    }
+    if (pending.length > MaxPartialLineChars) {
+      lines.push(...flush());
+    }
+    return lines;
+  };
+
+  return { push, flush };
+}
 
 function getBinaryPath(name: string) {
   const platform = process.env.npm_config_platform || os.platform();
@@ -34,6 +75,59 @@ function getBinaryPath(name: string) {
   return existing || candidates[0];
 }
 
+const pendingLogWrites = new Map<string, Promise<void>>();
+
+/**
+ * Append to a job log in call order. A failed write (disk full, job folder
+ * removed) is reported and does not stop the job.
+ */
+function appendJobLog(logfile: string, text: string): Promise<void> {
+  const previous = pendingLogWrites.get(logfile) ?? Promise.resolve();
+  const next = previous
+    .then(() => fs.appendFile(logfile, text))
+    .catch((err) => console.error(`Could not write job log ${logfile}`, err));
+  pendingLogWrites.set(logfile, next);
+  next.then(() => {
+    if (pendingLogWrites.get(logfile) === next) {
+      pendingLogWrites.delete(logfile);
+    }
+  });
+  return next;
+}
+
+/**
+ * Run `onEnd` with the exit code once the job process has finished, and make
+ * sure the job always reports an end even if `onEnd` throws.
+ */
+function finishJob(
+  child: ChildProcess,
+  jobBase: DesktopJob,
+  updater: DesktopJobUpdater,
+  logfile: string | undefined,
+  onEnd: (code: number | null) => Promise<void> | void,
+): Promise<void> {
+  const fail = async (message: string) => {
+    if (logfile) {
+      await appendJobLog(logfile, `\n${message}\n`);
+    }
+    updater({
+      ...jobBase, body: [message], exitCode: 1, endTime: new Date(),
+    });
+  };
+  return whenProcessEnds(child)
+    .then(async ({ code, error }) => {
+      if (error) {
+        await fail(`Failed to run the job: ${error.message}`);
+        return;
+      }
+      await onEnd(code);
+    })
+    .catch((err) => {
+      console.error(err);
+      return fail(`Job finalization failed: ${err instanceof Error ? err.message : String(err)}`);
+    });
+}
+
 /**
  * Middleware to echo to stdout and write to file
  */
@@ -42,18 +136,25 @@ function jobFileEchoMiddleware(
   updater: DesktopJobUpdater,
   logfile?: string,
 ) {
+  const splitter = createLineSplitter();
+  let partialLineTimer: ReturnType<typeof setTimeout> | undefined;
+  const report = (body: string[]) => {
+    if (body.length) {
+      updater({ ...jobBase, body });
+    }
+  };
   return (chunk: Buffer) => {
-    process.stdout.write(chunk.toString('utf-8'));
+    const text = chunk.toString('utf-8');
+    process.stdout.write(text);
     // No way in windows to display and log stdout at same time without 3rd party tools
     if (logfile) {
-      fs.appendFile(logfile, chunk.toString('utf-8'), (err) => {
-        if (err) throw err;
-      });
+      appendJobLog(logfile, text);
     }
-    updater({
-      ...jobBase,
-      body: processChunk(chunk),
-    });
+    report(splitter.push(text));
+    // Show an unterminated line (a prompt, the last line before exit) once output pauses.
+    clearTimeout(partialLineTimer);
+    partialLineTimer = setTimeout(() => report(splitter.flush()), PartialLineFlushMs);
+    partialLineTimer.unref?.();
   };
 }
 
@@ -201,6 +302,8 @@ function buildTrainingExitManifest(
 
 export {
   getBinaryPath,
+  appendJobLog,
+  finishJob,
   jobFileEchoMiddleware,
   createWorkingDirectory,
   createCustomWorkingDirectory,
@@ -208,4 +311,6 @@ export {
   splitExt,
   updateJobFilesOnCancel,
   buildTrainingExitManifest,
+  createLineSplitter,
+  DiveJobManifestName,
 };

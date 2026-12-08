@@ -10,6 +10,8 @@ import {
   ConversionArgs,
   DesktopJob,
   DesktopJobUpdate,
+  JobLogLineLimit,
+  JobRecord,
   ExportTrainedPipeline,
   JobArgs,
   JobType,
@@ -32,7 +34,7 @@ interface DesktopJobHistory {
   errorNotified?: boolean;
 }
 
-const truncateOutputAtLines = 500;
+const truncateOutputAtLines = JobLogLineLimit;
 const cancelledJobExitCode = 143; // SIGTERM (128 + 15)
 // A finished process that still reports a null exit code was killed by a signal
 // (e.g. SIGSEGV from a native crash, or SIGKILL from the OOM killer) rather than
@@ -70,6 +72,8 @@ export function updateHistory(args: DesktopJobUpdate) {
     existing.truncatedLogs.splice(0, existing.truncatedLogs.length - truncateOutputAtLines);
     existing.totalLogLength += args.body.length;
   }
+  // A delayed partial log line carries the state from spawn time.
+  if (existing.job.endTime && !args.endTime) return;
   // Preparation registers a job before its process and working directory exist.
   ['pid', 'command', 'title', 'workingDir', 'datasetIds'].forEach((field) => {
     const key = field as 'pid' | 'command' | 'title' | 'workingDir' | 'datasetIds';
@@ -179,7 +183,7 @@ function init() {
   window.diveDesktop.on('job-update', (args: DesktopJobUpdate) => {
     updateHistory(args);
     if (args.jobType === 'conversion') {
-      setOrGetConversionJob(args.datasetIds[0], !args.endTime);
+      setOrGetConversionJob(args.datasetIds[0], !jobHistory.value[args.key].job.endTime);
     }
   });
   window.diveDesktop.on('cancel-job', (args: DesktopJob) => {
@@ -204,6 +208,41 @@ const reactiveCpuQueue = reactive(cpuJobQueue);
 
 const queuedCpuJobs = computed(() => reactiveCpuQueue.jobSpecs);
 const queuedGpuJobs = computed(() => reactiveGpuQueue.jobSpecs);
+
+const GpuJobTypes: DesktopJob['jobType'][] = ['pipeline', 'training', 'indexing'];
+
+/**
+ * Reload this session's jobs from the main process. After a window reload the
+ * job processes are still running, and without their queue slots the next GPU
+ * job would start alongside them.
+ */
+export async function restoreJobs(): Promise<void> {
+  const records = await window.diveDesktop.invoke('list-jobs') as JobRecord[];
+  (records || []).forEach(({ job, logs, totalLogLength }) => {
+    const restored = { ...job };
+    if (restored.cancelledJob) {
+      restored.exitCode = cancelledJobExitCode;
+    } else if (restored.endTime !== undefined && restored.exitCode === null) {
+      restored.exitCode = abnormalTerminationExitCode;
+    }
+    set<DesktopJobHistory>(jobHistory.value, job.key, {
+      job: restored,
+      truncatedLogs: logs,
+      totalLogLength,
+      // Its failure, if any, was already reported before the reload.
+      errorNotified: restored.endTime !== undefined,
+    });
+    if (restored.endTime !== undefined) {
+      return;
+    }
+    if (restored.jobType === 'conversion') {
+      setOrGetConversionJob(restored.datasetIds[0], true);
+    }
+    (GpuJobTypes.includes(restored.jobType) ? gpuJobQueue : cpuJobQueue).trackStartedJob(restored);
+  });
+}
+
+restoreJobs().catch((err) => console.error('Could not restore jobs', err));
 
 function removeJobFromQueue(jobArgs: JobArgs) {
   switch (jobArgs.type) {

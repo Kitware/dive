@@ -1,5 +1,4 @@
 import npath from 'path';
-import { spawn } from 'child_process';
 import fs from 'fs-extra';
 
 import {
@@ -9,10 +8,10 @@ import {
   FFProbeFrameResults,
   JsonConfig,
 } from 'platform/desktop/constants';
-import { observeChild } from 'platform/desktop/backend/native/processManager';
+import { spawnJob } from 'platform/desktop/backend/native/processManager';
 
 import {
-  jobFileEchoMiddleware, spawnResult, createWorkingDirectory, getBinaryPath,
+  jobFileEchoMiddleware, spawnResult, createWorkingDirectory, getBinaryPath, finishJob,
 } from './utils';
 // TODO:  Check to Refactor this
 import {
@@ -194,8 +193,8 @@ async function convertMedia(
   settings: Settings,
   args: ConversionArgs,
   updater: DesktopJobUpdater,
-  onComplete?: (jobKey: string, meta: JsonConfig) => void,
-  onFail?: (jobKey: string, meta: JsonConfig, errorMessage: string) => void,
+  onComplete?: (jobKey: string, meta: JsonConfig) => void | Promise<void>,
+  onFail?: (jobKey: string, meta: JsonConfig, errorMessage: string) => void | Promise<void>,
   setTranscodingKey = false,
   mediaIndex = 0,
   key = '',
@@ -222,7 +221,7 @@ async function convertMedia(
   }
   ffmpegArgs.push(args.mediaList[mediaIndex][1]);
 
-  const job = observeChild(spawn(ffmpegPath, ffmpegArgs, { shell: false }));
+  const job = spawnJob(ffmpegPath, ffmpegArgs, { shell: false });
   if (job.pid === undefined) {
     throw new Error('Failed to start conversion process');
   }
@@ -256,45 +255,48 @@ async function convertMedia(
   job.stdout.on('data', jobFileEchoMiddleware(jobBase, updater, joblog));
   job.stderr.on('data', jobFileEchoMiddleware(jobBase, updater, joblog));
 
-  job.on('exit', async (code) => {
+  finishJob(job, jobBase, updater, joblog, async (code) => {
     if (code !== 0) {
-      console.error('Error with running conversion');
+      await onFail?.(jobKey, args.meta, `Transcoding job failed with exit code ${code}`);
       updater({
         ...jobBase,
         body: [''],
         exitCode: code,
         endTime: new Date(),
       });
-      // Update meta to reflect error
-      onFail?.(jobKey, args.meta, `Transcoding job failed with exit code ${code}`);
     } else {
-      if (args.meta.type === 'video' || multiType === 'video') {
-        const updatedFile = await checkAndFixFrameAlignment(
-          args.mediaList[mediaIndex][1],
-          jobWorkDir,
-        );
-        if (updatedFile !== args.mediaList[mediaIndex][1]) {
-          // eslint-disable-next-line no-param-reassign
-          args.meta.transcodedMisalign = true;
-          //We need to copy over and replace the media File to the properly updated file.
-          await fs.move(updatedFile, args.mediaList[mediaIndex][1], { overwrite: true });
+      try {
+        if (args.meta.type === 'video' || multiType === 'video') {
+          const updatedFile = await checkAndFixFrameAlignment(
+            args.mediaList[mediaIndex][1],
+            jobWorkDir,
+          );
+          if (updatedFile !== args.mediaList[mediaIndex][1]) {
+            // eslint-disable-next-line no-param-reassign
+            args.meta.transcodedMisalign = true;
+            //We need to copy over and replace the media File to the properly updated file.
+            await fs.move(updatedFile, args.mediaList[mediaIndex][1], { overwrite: true });
+          }
         }
-      }
 
-      if (mediaIndex === args.mediaList.length - 1) {
-        if (onComplete) { onComplete(jobKey, args.meta); }
-        updater({
-          ...jobBase,
-          body: [''],
-          exitCode: code,
-          endTime: new Date(),
-        });
-      } else {
-        updater({
-          ...jobBase,
-          body: [`Conversion ${mediaIndex + 1} of ${args.mediaList.length} Complete`],
-        });
-        convertMedia(settings, args, updater, onComplete, onFail, setTranscodingKey, mediaIndex + 1, jobKey, jobWorkDir);
+        if (mediaIndex === args.mediaList.length - 1) {
+          await onComplete?.(jobKey, args.meta);
+          updater({
+            ...jobBase,
+            body: [''],
+            exitCode: code,
+            endTime: new Date(),
+          });
+        } else {
+          updater({
+            ...jobBase,
+            body: [`Conversion ${mediaIndex + 1} of ${args.mediaList.length} Complete`],
+          });
+          await convertMedia(settings, args, updater, onComplete, onFail, setTranscodingKey, mediaIndex + 1, jobKey, jobWorkDir);
+        }
+      } catch (err) {
+        await onFail?.(jobKey, args.meta, `Transcoding failed: ${err instanceof Error ? err.message : String(err)}`);
+        throw err;
       }
     }
   });
