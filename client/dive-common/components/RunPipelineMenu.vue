@@ -593,163 +593,160 @@ export default defineComponent({
         </v-tooltip>
       </template>
 
-      <template>
-        <v-card v-if="pipelinesCurrentlyRunning" data-testid="topbar-run-pipeline-menu-running">
-          <v-card-title> Pipeline Running </v-card-title>
-          <v-card-text>
-            Data cannot be edited while a pipeline is queued.
-            Pipelines produce output that will replace the existing annotations.
-            You can check the status of your job or cancel it
-          </v-card-text>
-          <v-row class="pb-1">
-            <!-- Viewer Loaded with single Job Running -->
-            <v-btn
-              v-if="singlePipelineValue && singlePipelineValue !== true"
-              size="large"
-              variant="flat"
-              :href="singlePipelineValue"
-              target="_blank"
-              color="info"
-              class="ma-auto"
-            >
-              View Running Job
-            </v-btn>
-            <!-- Desktop Job Running or Home/DataBrowser View -->
-            <v-btn
-              v-else
-              size="large"
-              variant="flat"
-              to="/jobs"
-              color="info"
-              class="ma-auto"
-            >
-              View Running Job
-            </v-btn>
-          </v-row>
-        </v-card>
-        <v-card v-else-if="readOnlyMode" data-testid="topbar-run-pipeline-menu-readonly">
-          <v-card-title> Read only Mode</v-card-title>
-          <v-card-text>
-            This Dataset is in ReadOnly Mode.  You cannot run pipelines on this dataset.
-          </v-card-text>
-        </v-card>
-        <v-card v-else-if="includesLargeImage" data-testid="topbar-run-pipeline-menu-large-image">
-          <v-card-title> Large Image</v-card-title>
-          <v-card-text>
-            Pipelines are not supported yet for Large Images.
-          </v-card-text>
-        </v-card>
-        <v-card
-          v-else-if="pipelines"
-          data-testid="topbar-run-pipeline-menu"
-          border
-        >
-          <v-card-title class="pb-2">
-            VIAME Pipelines
-          </v-card-title>
+      <v-card v-if="pipelinesCurrentlyRunning" data-testid="topbar-run-pipeline-menu-running">
+        <v-card-title> Pipeline Running </v-card-title>
+        <v-card-text>
+          Data cannot be edited while a pipeline is queued.
+          Pipelines produce output that will replace the existing annotations.
+          You can check the status of your job or cancel it
+        </v-card-text>
+        <v-row class="pb-1">
+          <!-- Viewer Loaded with single Job Running -->
+          <v-btn
+            v-if="singlePipelineValue && singlePipelineValue !== true"
+            size="large"
+            variant="flat"
+            :href="singlePipelineValue"
+            target="_blank"
+            color="info"
+            class="ma-auto"
+          >
+            View Running Job
+          </v-btn>
+          <!-- Desktop Job Running or Home/DataBrowser View -->
+          <v-btn
+            v-else
+            size="large"
+            variant="flat"
+            to="/jobs"
+            color="info"
+            class="ma-auto"
+          >
+            View Running Job
+          </v-btn>
+        </v-row>
+      </v-card>
+      <v-card v-else-if="readOnlyMode" data-testid="topbar-run-pipeline-menu-readonly">
+        <v-card-title> Read only Mode</v-card-title>
+        <v-card-text>
+          This Dataset is in ReadOnly Mode.  You cannot run pipelines on this dataset.
+        </v-card-text>
+      </v-card>
+      <v-card v-else-if="includesLargeImage" data-testid="topbar-run-pipeline-menu-large-image">
+        <v-card-title> Large Image</v-card-title>
+        <v-card-text>
+          Pipelines are not supported yet for Large Images.
+        </v-card-text>
+      </v-card>
+      <v-card
+        v-else-if="pipelines"
+        data-testid="topbar-run-pipeline-menu"
+        border
+      >
+        <v-card-title class="pb-2">
+          VIAME Pipelines
+        </v-card-title>
 
-          <v-card-text class="pb-0">
-            Choose a pipeline type. Check the
-            <a
-              href="https://kitware.github.io/dive/Pipeline-Documentation/"
-              target="_blank"
-            >docs</a>
-            for more information about these options.
-            <v-row class="px-3 pipeline-categories-row">
-              <v-col
-                v-for="(pipeType, categoryIndex) in Object.keys(pipelines)"
+        <v-card-text class="pb-0">
+          Choose a pipeline type. Check the
+          <a
+            href="https://kitware.github.io/dive/Pipeline-Documentation/"
+            target="_blank"
+          >docs</a>
+          for more information about these options.
+          <v-row class="px-3 pipeline-categories-row">
+            <v-col
+              v-for="(pipeType, categoryIndex) in Object.keys(pipelines)"
+              :key="pipeType"
+              cols="12"
+              :class="{ 'pipeline-category-col--last': categoryIndex === Object.keys(pipelines).length - 1 }"
+            >
+              <v-menu
                 :key="pipeType"
-                cols="12"
-                :class="{ 'pipeline-category-col--last': categoryIndex === Object.keys(pipelines).length - 1 }"
+                location="end"
+                max-height="none"
+                content-class="pipeline-menu-content"
               >
-                <v-menu
-                  :key="pipeType"
-                  offset-x
-                  location="right"
-                  max-height="none"
-                  content-class="pipeline-menu-content"
-                >
-                  <template #activator="{ props }">
-                    <v-btn
-                      :data-testid="'topbar-run-pipeline-category-' + categoryIndex"
-                      variant="flat"
-                      block
-                      v-bind="props"
-                    >
-                      {{ pipeTypeDisplay(pipeType) }}
-                      <v-icon
-                        end
-                        color="accent"
-                        class="ml-2"
-                      >
-                        mdi-menu-right
-                      </v-icon>
-                    </v-btn>
-                  </template>
-
-                  <v-list
-                    :data-testid="'topbar-run-pipeline-submenu-' + categoryIndex"
-                    density="compact"
-                    border
-                    class="pipeline-submenu-list"
+                <template #activator="{ props }">
+                  <v-btn
+                    :data-testid="'topbar-run-pipeline-category-' + categoryIndex"
+                    variant="flat"
+                    block
+                    v-bind="props"
                   >
-                    <v-tooltip
-                      v-for="pipeline in pipelines[pipeType].pipes"
-                      :key="`${pipeline.name}-${pipeline.pipe}`"
-                      location="left"
-                      :open-delay="250"
-                      :disabled="pipelineTooltipDisabled(pipeline)"
-                      max-width="400"
-                      content-class="pipeline-description-tooltip"
+                    {{ pipeTypeDisplay(pipeType) }}
+                    <v-icon
+                      end
+                      color="accent"
+                      class="ml-2"
                     >
-                      <template #activator="{ props }">
-                        <v-list-item
-                          v-bind="props"
-                          :class="{ 'pipeline-item--unavailable': isPipelineDisabledForCalibration(pipeline) }"
-                          @click="runPipelineOnSelectedItem(pipeline)"
-                        >
-                          <v-list-item-title class="font-weight-regular pipeline-item-title">
-                            <span class="pipeline-item-name">{{ pipeline.name }}</span>
-                            <span class="pipeline-item-actions">
-                              <span
-                                v-if="categoryHasCalibrationWarning(pipeType)"
-                                class="pipeline-item-action"
-                              >
-                                <PipelineCalibrationWarningIcon
-                                  v-if="isPipelineDisabledForCalibration(pipeline)"
-                                />
-                              </span>
-                              <span
-                                v-if="categoryHasParams(pipeType)"
-                                class="pipeline-item-action"
-                              >
-                                <!-- The gear is its own hit target: clicking it
-                                  configures, clicking anywhere else on the entry
-                                  runs with the pipeline's own defaults. -->
-                                <v-btn
-                                  v-if="pipelineHasParams(pipeline)"
-                                  icon
-                                  size="small"
-                                  class="pipeline-params-button"
-                                  :aria-label="`Configure ${pipeline.name}`"
-                                  @click.stop="openDiveParamsDialog(pipeline)"
-                                >
-                                  <v-icon>mdi-cog-outline</v-icon>
-                                </v-btn>
-                              </span>
+                      mdi-menu-right
+                    </v-icon>
+                  </v-btn>
+                </template>
+
+                <v-list
+                  :data-testid="'topbar-run-pipeline-submenu-' + categoryIndex"
+                  density="compact"
+                  border
+                  class="pipeline-submenu-list"
+                >
+                  <v-tooltip
+                    v-for="pipeline in pipelines[pipeType].pipes"
+                    :key="`${pipeline.name}-${pipeline.pipe}`"
+                    location="left"
+                    :open-delay="250"
+                    :disabled="pipelineTooltipDisabled(pipeline)"
+                    max-width="400"
+                    content-class="pipeline-description-tooltip"
+                  >
+                    <template #activator="{ props }">
+                      <v-list-item
+                        v-bind="props"
+                        :class="{ 'pipeline-item--unavailable': isPipelineDisabledForCalibration(pipeline) }"
+                        @click="runPipelineOnSelectedItem(pipeline)"
+                      >
+                        <v-list-item-title class="font-weight-regular pipeline-item-title">
+                          <span class="pipeline-item-name">{{ pipeline.name }}</span>
+                          <span class="pipeline-item-actions">
+                            <span
+                              v-if="categoryHasCalibrationWarning(pipeType)"
+                              class="pipeline-item-action"
+                            >
+                              <PipelineCalibrationWarningIcon
+                                v-if="isPipelineDisabledForCalibration(pipeline)"
+                              />
                             </span>
-                          </v-list-item-title>
-                        </v-list-item>
-                      </template>
-                      <RunPipelineToast :pipeline="pipeline" />
-                    </v-tooltip>
-                  </v-list>
-                </v-menu>
-              </v-col>
-            </v-row>
-          </v-card-text>
-        </v-card>
-      </template>
+                            <span
+                              v-if="categoryHasParams(pipeType)"
+                              class="pipeline-item-action"
+                            >
+                              <!-- The gear is its own hit target: clicking it
+                                configures, clicking anywhere else on the entry
+                                runs with the pipeline's own defaults. -->
+                              <v-btn
+                                v-if="pipelineHasParams(pipeline)"
+                                icon
+                                size="small"
+                                class="pipeline-params-button"
+                                :aria-label="`Configure ${pipeline.name}`"
+                                @click.stop="openDiveParamsDialog(pipeline)"
+                              >
+                                <v-icon>mdi-cog-outline</v-icon>
+                              </v-btn>
+                            </span>
+                          </span>
+                        </v-list-item-title>
+                      </v-list-item>
+                    </template>
+                    <RunPipelineToast :pipeline="pipeline" />
+                  </v-tooltip>
+                </v-list>
+              </v-menu>
+            </v-col>
+          </v-row>
+        </v-card-text>
+      </v-card>
     </v-menu>
     <JobLaunchDialog
       :value="jobState.count > 0"
@@ -781,8 +778,8 @@ export default defineComponent({
 </template>
 
 <style>
-/* Vuetify sets overflow-y: auto on .v-menu__content; scroll only on the list */
-.pipeline-menu-content.v-menu__content {
+/* Vuetify sets overflow-y: auto on the overlay content; scroll only on the list */
+.pipeline-menu-content.v-overlay__content {
   overflow-y: visible;
   overflow-x: visible;
   contain: none;
@@ -798,7 +795,7 @@ export default defineComponent({
   scrollbar-gutter: stable;
 }
 
-.pipeline-item-title.v-list-item__title {
+.pipeline-item-title.v-list-item-title {
   display: flex;
   align-items: center;
 }
@@ -840,9 +837,9 @@ export default defineComponent({
   margin-bottom: 12px;
 }
 
-.pipeline-description-tooltip.v-tooltip__content {
-  background: #3a3a3a !important;
-  opacity: 1 !important;
+.pipeline-description-tooltip.v-overlay__content {
+  background: #3a3a3a;
+  color: #fff;
 }
 
 .pipeline-item--unavailable {
