@@ -23,7 +23,12 @@ export default defineComponent({
     },
   },
   emits: ['update:options', 'job-click'],
-  setup(props, { slots }) {
+  setup(props, { slots, emit }) {
+    // Vue 2 GWC emitted job-click for a click anywhere on the row.
+    function onRowClick(event: Event, { item }: { item: unknown }) {
+      emit('job-click', event, item);
+    }
+
     const headers = [
       { title: 'Job Title', key: 'title' },
       { title: 'Type', key: 'type' },
@@ -57,6 +62,9 @@ export default defineComponent({
     ));
 
     return {
+      // Vuetify 2's default footer options, without "All" (the list pages on the server).
+      itemsPerPageOptions: [5, 10, 15],
+      onRowClick,
       items,
       pageRange,
       serverItemsLength,
@@ -74,14 +82,14 @@ export default defineComponent({
     :items-per-page="options.itemsPerPage"
     :page="options.page"
     :sort-by="options.sortBy"
+    :items-per-page-options="itemsPerPageOptions"
+    page-text="{0}-{1}"
     item-value="_id"
     @update:options="$emit('update:options', $event)"
+    @click:row="onRowClick"
   >
     <template #item.title="{ item }">
-      <span
-        class="one-line"
-        @click="$emit('job-click', $event, item)"
-      >{{ item.title }}</span>
+      <span class="one-line">{{ item.title }}</span>
     </template>
     <template #item.type="{ item }">
       <span class="one-line">{{ item.type }}</span>
@@ -100,11 +108,6 @@ export default defineComponent({
         name="jobwidget"
         v-bind="slotProps"
       />
-    </template>
-    <template #bottom>
-      <div class="v-datatable__actions__options pa-2">
-        {{ pageRange.first }}-{{ pageRange.last }}
-      </div>
     </template>
   </v-data-table-server>
 </template>

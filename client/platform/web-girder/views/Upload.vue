@@ -801,9 +801,9 @@ export default defineComponent({
     ).length;
     // Processes the pending upload from the GirderUpload system to determine the progress
     const computeUploadProgress = (pendingUpload: PendingUpload) => {
-      // use methods and properties from mixins
+      // use methods and properties from UploadGirder (usefileUploader)
       if (girderUpload.value) {
-        //Need to use the girderUpload ref to get these values out of the mixin
+        //Need to use the girderUpload ref to get these values out of usefileUploader
         const { formatSize, totalProgress, totalSize } = girderUpload.value;
         if (pendingUpload.files.length === 1 && !pendingUpload.uploading) {
           return formatSize(pendingUpload.files[0].progress.size);
@@ -920,8 +920,8 @@ export default defineComponent({
       }
       return {
         block: true,
-        color: 'grey darken-3',
-        depressed: true,
+        color: 'grey-darken-3',
+        variant: 'flat',
         disabled: uploading.value,
       };
     });
@@ -1042,7 +1042,6 @@ export default defineComponent({
     >
       <v-toolbar
         flat
-        dark
         data-testid="girder-upload-toolbar"
       >
         <v-toolbar-title>Upload datasets</v-toolbar-title>
@@ -1285,7 +1284,7 @@ export default defineComponent({
           </v-card>
           <div>
             <v-list data-testid="girder-upload-import-list">
-              <v-list-item>
+              <v-list-item class="py-0">
                 <import-button
                   :name="`Add ${pendingUploads.length ? 'Another ' : ''}Image Sequence`"
                   icon="mdi-folder-open"
@@ -1300,7 +1299,7 @@ export default defineComponent({
                   @multi-cam-batch="importMultiCamBatchDialog = true"
                 />
               </v-list-item>
-              <v-list-item>
+              <v-list-item class="py-0">
                 <import-button
                   :name="`Add ${pendingUploads.length ? 'Another ' : ''}Video`"
                   icon="mdi-file-video"
@@ -1313,7 +1312,7 @@ export default defineComponent({
                   @multi-cam="openMultiCamDialog"
                 />
               </v-list-item>
-              <v-list-item>
+              <v-list-item class="py-0">
                 <import-button
                   :name="`Add ${pendingUploads.length ? 'Another ' : ''}Tiled TIFF / NITF`"
                   icon="mdi-folder-open"
@@ -1325,7 +1324,7 @@ export default defineComponent({
                   @open="openImport($event)"
                 />
               </v-list-item>
-              <v-list-item>
+              <v-list-item class="py-0">
                 <import-button
                   :name="`Add ${pendingUploads.length ? 'Another ' : ''}Zip File`"
                   icon="mdi-zip-box"

@@ -251,6 +251,7 @@ export default defineComponent({
             v-model="filterTypes"
             :items="jobTypes"
             chips
+            closable-chips
             label="Job Types"
             multiple
             variant="outlined"
@@ -268,6 +269,7 @@ export default defineComponent({
             v-model="filterStatus"
             :items="jobStatusList"
             chips
+            closable-chips
             label="Job Statuses"
             multiple
             variant="outlined"
@@ -277,6 +279,7 @@ export default defineComponent({
               <v-chip
                 v-bind="props"
                 :color="getJobStatusColor(item)"
+                variant="flat"
               >
                 <strong>{{ item }}</strong>&nbsp;
               </v-chip>

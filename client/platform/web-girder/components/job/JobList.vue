@@ -30,11 +30,11 @@ export default defineComponent({
       status: null as number | null,
       jobType: null as string | null,
     });
+    // Vuetify 4 data-table options. Newest first, as Girder's own default.
     const options = reactive({
       itemsPerPage: 10,
       page: 1,
-      sortBy: ['updated'],
-      descending: true,
+      sortBy: [{ key: 'updated', order: 'desc' }] as { key: string; order?: 'asc' | 'desc' | boolean }[],
     });
     const morePages = ref(true);
     const refresh = ref(0);
@@ -50,9 +50,11 @@ export default defineComponent({
         limit: options.itemsPerPage + 1,
         offset: options.itemsPerPage * (options.page - 1),
       };
-      if (options.sortBy?.length) {
-        params.sort = options.sortBy;
-        params.sortdir = options.descending ? -1 : 1;
+      // The Vue 2 list sent `sort` as an array (`sort[0]=updated`), which Girder ignored.
+      const [sort] = options.sortBy;
+      if (sort) {
+        params.sort = sort.key;
+        params.sortdir = sort.order === 'asc' ? 1 : -1;
       }
       if (jobFilter.status !== null) {
         params.statuses = JSON.stringify([jobFilter.status]);

@@ -15,6 +15,15 @@
     'xl': 1904px,
     'xxl': 2560px,
   ),
+  // G-16: v2 container widths and gutter. v4 derives max-widths from the
+  // breakpoints (lg 1100px) and pads 16px; v2 used 900/1185/1785 and 12px.
+  $container-max-widths: (
+    'md': 900px,
+    'lg': 1185px,
+    'xl': 1785px,
+    'xxl': 1785px,
+  ),
+  $container-padding-x: 12px,
 
   // G-15: the MD3 type classes DIVE uses (renamed on main in P0-12) keep their
   // Vuetify 2 metrics. This replaces P0-12's v4-typography-shim.scss.
