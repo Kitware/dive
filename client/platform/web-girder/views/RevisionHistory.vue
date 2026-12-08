@@ -11,6 +11,8 @@ export default defineComponent({
   name: 'RevisionHistory',
   description: 'Revision History',
 
+  emits: ['update:revision'],
+
   setup(_, { emit }) {
     const saveCount = usePendingSaveCount();
     const datasetId = useDatasetId();
@@ -70,7 +72,8 @@ export default defineComponent({
     <v-alert
       v-if="revisionId"
       type="info"
-      tile
+      rounded="0"
+      class="mb-4"
     >
       <h4>Inspecting revision {{ revisionId }}.</h4>
       Past revisions are not editable.
@@ -86,7 +89,8 @@ export default defineComponent({
     <v-alert
       v-else
       color="grey-darken-3"
-      tile
+      rounded="0"
+      class="mb-4"
     >
       Choose a previous revision to inspect in read-only mode.
     </v-alert>
@@ -97,7 +101,7 @@ export default defineComponent({
       <v-list-item
         v-for="revision in revisions"
         :key="revision.revision"
-        :input-value="revision.revision === revisionId"
+        :active="revision.revision === revisionId"
         @click="checkout(revision.revision)"
       >
         <v-list-item-title>
@@ -133,9 +137,9 @@ export default defineComponent({
         </v-list-item-subtitle>
         <v-list-item-subtitle v-text="(new Date(revision.created)).toLocaleString()" />
 
-        <v-list-item-action>
-          <v-list-item-action-text v-text="`+${revision.additions} -${revision.deletions}`" />
-        </v-list-item-action>
+        <template #append>
+          <span class="text-body-small text-medium-emphasis" v-text="`+${revision.additions} -${revision.deletions}`" />
+        </template>
       </v-list-item>
       <span
         v-intersect.quiet="loadNext"
@@ -151,7 +155,8 @@ export default defineComponent({
     <v-alert
       v-else-if="!loading && count > 0"
       type="info"
-      tile
+      rounded="0"
+      class="mb-4"
     >
       No revision history yet.  A revision is created each time you press save
       <v-icon>mdi-content-save</v-icon>.

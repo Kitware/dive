@@ -74,17 +74,15 @@ export default defineComponent({
         <v-list-item
           v-for="(row, index) in rows"
           :key="`${title}_${index}`"
-          class="px-1 info-row"
+          class="px-1 pt-1 pb-0 info-row"
         >
-          <v-list-item-content class="d-block py-1">
-            <v-list-item-subtitle class="font-weight-medium wrap-text info-key">
-              {{ row.name }}
-            </v-list-item-subtitle>
-            <div
-              class="wrap-text info-value"
-              v-text="row.value"
-            />
-          </v-list-item-content>
+          <v-list-item-subtitle class="font-weight-medium wrap-text info-key">
+            {{ row.name }}
+          </v-list-item-subtitle>
+          <div
+            class="wrap-text info-value"
+            v-text="row.value"
+          />
         </v-list-item>
       </v-list>
       <div

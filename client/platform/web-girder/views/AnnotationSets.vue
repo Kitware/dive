@@ -130,7 +130,7 @@ export default defineComponent({
           <v-col cols="4">
             <v-switch
               v-if="compareChecks.length"
-              :value="compareChecks[index].checked"
+              :model-value="compareChecks[index].checked"
               :disabled="selectedSet === compareChecks[index].name"
               density="compact"
               @update:model-value="selectForComparison(set)"

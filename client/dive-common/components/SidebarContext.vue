@@ -1,5 +1,5 @@
 <script lang="ts">
-import { computed, defineComponent } from 'vue';
+import { computed, defineComponent, type CSSProperties } from 'vue';
 import context from 'dive-common/store/context';
 import { useDiveApplication } from 'vue-media-annotator/use/useDiveVuetify';
 
@@ -20,7 +20,7 @@ export default defineComponent({
       text: entry.description,
       value,
     })));
-    function sidebarStyle(top: number) {
+    function sidebarStyle(top: number): CSSProperties {
       if (props.sidebarMode === 'bottom') {
         // In bottom mode, use fixed positioning to overlay on the right side
         // Match the toolbar offset used by v-main and stop above the 260px bottom panel.
@@ -52,7 +52,7 @@ export default defineComponent({
       v-if="context.state.active !== null"
       data-testid="sidebar-context"
       :width="width"
-      tile
+      rounded="0"
       border
       class="d-flex flex-column context-sidebar-panel"
       :style="sidebarStyle(appTopOffset)"
@@ -60,7 +60,11 @@ export default defineComponent({
       <div data-testid="sidebar-context-header" class="d-flex align-center mx-1">
         <v-select
           :items="options"
+          item-title="text"
+          item-value="value"
           :model-value="context.state.active"
+          :menu-props="{ contentClass: 'sidebar-context-menu' }"
+          :list-props="{ density: 'compact' }"
           density="compact"
           variant="solo"
           flat
@@ -74,7 +78,7 @@ export default defineComponent({
           icon
           color="white"
           variant="text"
-          class="shrink"
+          class="flex-grow-0 flex-shrink-1"
           @click="context.toggle(null)"
         >
           <v-icon>
@@ -90,6 +94,15 @@ export default defineComponent({
     </v-card>
   </div>
 </template>
+
+<style lang="scss">
+/* The select's menu is teleported out of this component, so this can't be scoped.
+   Matches the v2 dense list: 13px / 500 titles. */
+.sidebar-context-menu .v-list-item-title {
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+</style>
 
 <style scoped lang="scss">
 .context-sidebar-panel {

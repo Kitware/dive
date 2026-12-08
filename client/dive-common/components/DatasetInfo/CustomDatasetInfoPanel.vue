@@ -22,6 +22,8 @@ export default defineComponent({
     },
   },
 
+  emits: ['change'],
+
   setup(props, { emit }) {
     const newKey = ref('');
     const newValue = ref('');
@@ -118,55 +120,55 @@ export default defineComponent({
         <v-list-item
           v-for="key in datasetInfoKeys"
           :key="`customDatasetInfo_${key}`"
-          class="px-1"
+          class="px-1 pt-1 pb-0"
         >
-          <v-list-item-content class="d-block py-1">
-            <v-list-item-subtitle class="font-weight-medium wrap-text">
-              {{ key }}
-            </v-list-item-subtitle>
-            <div class="d-flex align-center">
-              <v-text-field
-                v-if="!readOnly"
-                :model-value="datasetInfo[key]"
-                density="compact"
-                hide-details
-                single-line
-                class="pt-0 mt-0"
-                @change="updateEntry(key, $event)"
-              />
-              <span
-                v-else
-                class="text-truncate flex-grow-1 min-width-0"
-              >
-                {{ datasetInfo[key] }}
-              </span>
-              <v-btn
-                icon
-                size="small"
-                class="ml-1 flex-shrink-0"
-                :aria-label="`Expand ${key}`"
-                :title="`Expand ${key}`"
-                @click="openEditor(key)"
-              >
-                <v-icon size="small">
-                  mdi-arrow-expand
-                </v-icon>
-              </v-btn>
-              <v-btn
-                v-if="!readOnly"
-                icon
-                size="small"
-                class="flex-shrink-0"
-                :aria-label="`Delete ${key}`"
-                :title="`Delete ${key}`"
-                @click="removeEntry(key)"
-              >
-                <v-icon size="small" color="error">
-                  mdi-delete
-                </v-icon>
-              </v-btn>
-            </div>
-          </v-list-item-content>
+          <v-list-item-subtitle class="font-weight-medium wrap-text">
+            {{ key }}
+          </v-list-item-subtitle>
+          <div class="d-flex align-center">
+            <v-text-field
+              v-if="!readOnly"
+              :model-value="datasetInfo[key]"
+              density="compact"
+              hide-details
+              single-line
+              class="pt-0 mt-0"
+              @change="updateEntry(key, ($event.target as HTMLInputElement).value)"
+            />
+            <span
+              v-else
+              class="text-truncate flex-grow-1 min-width-0"
+            >
+              {{ datasetInfo[key] }}
+            </span>
+            <v-btn
+              icon
+              size="small"
+              variant="text"
+              class="ml-1 flex-shrink-0"
+              :aria-label="`Expand ${key}`"
+              :title="`Expand ${key}`"
+              @click="openEditor(key)"
+            >
+              <v-icon size="small">
+                mdi-arrow-expand
+              </v-icon>
+            </v-btn>
+            <v-btn
+              v-if="!readOnly"
+              icon
+              size="small"
+              variant="text"
+              class="flex-shrink-0"
+              :aria-label="`Delete ${key}`"
+              :title="`Delete ${key}`"
+              @click="removeEntry(key)"
+            >
+              <v-icon size="small" color="error">
+                mdi-delete
+              </v-icon>
+            </v-btn>
+          </div>
         </v-list-item>
       </v-list>
 
@@ -196,6 +198,7 @@ export default defineComponent({
         <v-btn
           icon
           size="small"
+          variant="text"
           :disabled="!newKey.trim()"
           aria-label="Add dataset info field"
           title="Add dataset info field"
