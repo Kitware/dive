@@ -138,6 +138,7 @@ export default defineComponent({
       item-value="jsonConfig.id"
       :headers="headers"
       show-select
+      select-strategy="all"
       disable-sort
       data-testid="desktop-bulk-import-table"
       @update:model-value="updateSelected"
