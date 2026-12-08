@@ -2,6 +2,7 @@
 import {
   computed, onMounted, onBeforeUnmount, ref,
 } from 'vue';
+import type { DataTableHeader } from 'vuetify';
 import type { AddonCatalog, AddonJob, ViameAddon } from 'platform/desktop/addons';
 import { invoke as ipcInvoke } from 'platform/desktop/frontend/ipc';
 import NavigationBar from './NavigationBar.vue';
@@ -19,13 +20,13 @@ const cancelling = ref(false);
 const search = ref('');
 const busy = computed(() => starting.value || !!catalog.value?.job?.running);
 const canInstall = computed(() => !!catalog.value?.installerAvailable && !catalog.value?.readOnly && !busy.value);
-const headers = [
-  { text: 'Add-on', value: 'name' }, { text: 'Description', value: 'description' },
+const headers: DataTableHeader[] = [
+  { title: 'Add-on', key: 'name' }, { title: 'Description', key: 'description' },
   {
-    text: 'Status', value: 'status', align: 'center', class: 'addon-status-header',
+    title: 'Status', key: 'status', align: 'center', headerProps: { class: 'addon-status-header' },
   },
   {
-    text: 'Actions', value: 'actions', sortable: false, align: 'center',
+    title: 'Actions', key: 'actions', sortable: false, align: 'center',
   },
 ];
 async function refresh(silent = false) {
@@ -153,7 +154,7 @@ onBeforeUnmount(() => {
           :items="catalog ? catalog.addons : []"
           :search="search"
           :loading="loading"
-          item-key="name"
+          item-value="name"
           :items-per-page="-1"
           no-data-text="No add-ons available in this VIAME installation's catalog."
           data-testid="desktop-addons-table"
@@ -253,8 +254,8 @@ onBeforeUnmount(() => {
 
 <style scoped>
 /* Keep the label centered independently of the optional sorting arrow. */
-:deep(.addon-status-header) { position: relative; }
-:deep(.addon-status-header .v-data-table-header__icon) { position: absolute; top: 50%; margin-top: -9px; margin-left: 4px; }
+:deep(.addon-status-header .v-data-table-header__content) { position: relative; }
+:deep(.addon-status-header .v-data-table-header__sort-icon) { position: absolute; top: 50%; left: 100%; margin-top: -9px; margin-left: 4px; }
 .addon-actions { display: grid; grid-template-columns: minmax(210px, 1fr) minmax(170px, 1fr); gap: 12px; align-items: center; padding: 8px 0; }
 .addon-output { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 300px; overflow-y: auto; }
 </style>

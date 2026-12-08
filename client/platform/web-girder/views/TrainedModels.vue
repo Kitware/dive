@@ -220,35 +220,35 @@ export default defineComponent({
 
     const trainedHeadersTmpl: DataTableHeader[] = [
       {
-        text: 'Model',
-        value: 'name',
+        title: 'Model',
+        key: 'name',
         sortable: true,
       },
       {
-        text: 'Owner',
-        value: 'ownerLogin',
+        title: 'Owner',
+        key: 'ownerLogin',
         sortable: true,
       },
       {
-        text: 'Browse',
-        value: 'browse',
+        title: 'Browse',
+        key: 'browse',
         sortable: false,
         width: 80,
       },
       {
-        text: 'Export to ZIP',
-        value: 'zip',
+        title: 'Export to ZIP',
+        key: 'zip',
         sortable: false,
         width: 120,
       },
       {
-        text: 'Convert to ONNX',
-        value: 'export',
+        title: 'Convert to ONNX',
+        key: 'export',
         sortable: false,
         width: 160,
       }, {
-        text: 'Delete',
-        value: 'delete',
+        title: 'Delete',
+        key: 'delete',
         sortable: false,
         width: 80,
       },

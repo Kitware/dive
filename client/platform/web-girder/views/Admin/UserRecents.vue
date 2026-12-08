@@ -3,6 +3,7 @@ import {
   computed,
   defineComponent, ref, Ref,
 } from 'vue';
+import type { DataTableHeader } from 'vuetify';
 import { getRecentUsers } from 'platform/web-girder/api/admin.service';
 import type { GirderModel } from '@girder/components/src';
 import moment from 'moment';
@@ -14,13 +15,13 @@ export default defineComponent({
     const offset = ref(0);
     const table: Ref<GirderModel[]> = ref([]);
     const selected: Ref<{Name: string; Description: string}[]> = ref([]);
-    const headers: Ref<{text: string; value: string}[]> = ref([
-      { text: 'Login', value: 'login' },
-      { text: 'First', value: 'first' },
-      { text: 'Last', value: 'last' },
-      { text: 'Email', value: 'email' },
-      { text: 'Created', value: 'created' },
-      { text: 'Dir', value: 'dir' },
+    const headers: Ref<DataTableHeader[]> = ref([
+      { title: 'Login', key: 'login' },
+      { title: 'First', key: 'first' },
+      { title: 'Last', key: 'last' },
+      { title: 'Email', key: 'email' },
+      { title: 'Created', key: 'created' },
+      { title: 'Dir', key: 'dir' },
     ]);
     const getData = async () => {
       table.value = (await getRecentUsers(limit.value, offset.value)).data;
@@ -57,13 +58,12 @@ export default defineComponent({
           v-model="selected"
           :headers="headers"
           :items="data"
-          item-key="Name"
           :items-per-page="-1"
           hide-default-footer
           data-testid="girder-admin-users-table"
           class="elevation-1"
         >
-          <template #item.dir="{ item }">
+          <template #[`item.dir`]="{ item }">
             <v-tooltip
               location="bottom"
             >
@@ -84,7 +84,7 @@ export default defineComponent({
               <span>Launch User Directory</span>
             </v-tooltip>
           </template>
-          <template #item.created="{ item }">
+          <template #[`item.created`]="{ item }">
             <span> {{ item.created }}</span>
           </template>
         </v-data-table>

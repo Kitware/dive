@@ -2,6 +2,7 @@
 import {
   computed, defineComponent, PropType, ref, watch,
 } from 'vue';
+import type { DataTableHeader } from 'vuetify';
 import { useScoring } from 'dive-common/use/useScoring';
 import { perFrameErrorCounts, ScoringMatch } from 'dive-common/scoring/metrics';
 import ScoringLineChart from './charts/ScoringLineChart.vue';
@@ -105,18 +106,18 @@ export default defineComponent({
       if (source) emit('open-viewer', source);
     }
 
-    const headers = computed(() => [
-      ...(pairs.value.length > 1 ? [{ text: 'Sequence', value: 'sequence' }] : []),
-      { text: 'Frame', value: 'frame', align: 'end' },
-      { text: 'Status', value: 'status' },
-      { text: 'Computed', value: 'computedId', align: 'end' },
-      { text: 'Truth', value: 'gtId', align: 'end' },
-      { text: 'Computed class', value: 'computedClass' },
-      { text: 'Truth class', value: 'gtClass' },
-      { text: 'Conf', value: 'confidence', align: 'end' },
-      { text: 'IoU', value: 'iou', align: 'end' },
+    const headers = computed<DataTableHeader[]>(() => [
+      ...(pairs.value.length > 1 ? [{ title: 'Sequence', key: 'sequence' }] : []),
+      { title: 'Frame', key: 'frame', align: 'end' },
+      { title: 'Status', key: 'status' },
+      { title: 'Computed', key: 'computedId', align: 'end' },
+      { title: 'Truth', key: 'gtId', align: 'end' },
+      { title: 'Computed class', key: 'computedClass' },
+      { title: 'Truth class', key: 'gtClass' },
+      { title: 'Conf', key: 'confidence', align: 'end' },
+      { title: 'IoU', key: 'iou', align: 'end' },
       {
-        text: '', value: 'open', sortable: false, width: 32,
+        title: '', key: 'open', sortable: false, width: 32,
       },
     ]);
 
@@ -216,7 +217,7 @@ export default defineComponent({
         :items="filtered"
         density="compact"
         :items-per-page="10"
-        :footer-props="{ 'items-per-page-options': [10, 25, 100] }"
+        :items-per-page-options="[10, 25, 100]"
         class="error-table"
       >
         <template #[`item.sequence`]="{ item }">
