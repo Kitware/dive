@@ -80,6 +80,7 @@ export default defineComponent({
         <v-select
           v-model="clientSettings.typeSettings.colorScope"
           :items="colorScopeItems"
+          item-title="text"
           color="primary"
           item-color="primary"
           class="my-0"
