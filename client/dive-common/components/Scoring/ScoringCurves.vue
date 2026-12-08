@@ -211,7 +211,7 @@ export default defineComponent({
         density="compact"
         hide-details
         class="threshold-slider"
-        @end="applied = false"
+        @update:model-value="applied = false"
       />
       <v-text-field
         v-model.number="threshold"
