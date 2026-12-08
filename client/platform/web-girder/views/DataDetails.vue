@@ -4,8 +4,7 @@
     data-testid="girder-data-details"
   >
     <v-toolbar
-      flat="flat"
-      dark="dark"
+      flat
       density="compact"
       color="primary"
       data-testid="girder-data-details-toolbar"
@@ -184,3 +183,27 @@ export default defineComponent({
   },
 });
 </script>
+
+<style lang="scss" scoped>
+/*
+ * GirderDetailList in Vuetify 2's dense look (GWC's Vue 3 build passes the
+ * v2-only `dense` prop): a 40px dimmed "Info" heading and 40px rows of 14px text.
+ */
+.data-details :deep(.v-list) {
+  > div:first-child {
+    display: flex;
+    align-items: center;
+    height: 40px;
+    color: rgba(var(--v-theme-on-surface), 0.7);
+  }
+
+  .v-list-item {
+    min-height: 40px;
+    padding-inline: 0;
+  }
+
+  .v-list-item-title {
+    font-size: 0.875rem;
+  }
+}
+</style>

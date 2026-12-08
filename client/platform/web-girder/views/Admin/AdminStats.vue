@@ -308,7 +308,7 @@ export default defineComponent({
           thumb-label="always"
           hide-details
           class="mt-6"
-          @change="fetchData"
+          @end="fetchData()"
         />
       </v-col>
     </v-row>
@@ -515,7 +515,7 @@ export default defineComponent({
               v-if="annotationStatsError"
               type="error"
               density="compact"
-              text
+              variant="tonal"
               class="mt-4"
             >
               {{ annotationStatsError }}
@@ -693,7 +693,7 @@ export default defineComponent({
         <v-card-text class="pt-4 annotation-stats-info">
           <v-alert
             type="info"
-            text
+            variant="tonal"
             density="compact"
             class="mb-4"
           >

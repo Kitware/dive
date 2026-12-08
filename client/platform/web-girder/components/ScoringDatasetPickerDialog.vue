@@ -133,7 +133,7 @@ export default defineComponent({
   <v-dialog
     :model-value="scoringDatasetPickerState.open"
     max-width="800"
-    :overlay-opacity="0.95"
+    :opacity="0.95"
     @update:model-value="onDialogInput"
   >
     <v-card v-if="location">

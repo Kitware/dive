@@ -27,9 +27,9 @@ export default defineComponent({
 
 <template>
   <v-tabs
-    dense
     align-tabs="end"
-    class="px-4"
+    color="primary"
+    class="px-4 flex-grow-1"
     data-testid="girder-share-tabs"
     @update:model-value="clearSelected"
   >
@@ -81,6 +81,11 @@ export default defineComponent({
 </template>
 
 <style scoped>
+/* v2 drew unselected tabs at 60% of the text color. */
+.v-tabs :deep(.v-tab:not(.v-tab--selected)) {
+  color: rgba(var(--v-theme-on-surface), 0.6);
+}
+
 .tab-icon {
   width: 28px;
   margin-right: 10px;
