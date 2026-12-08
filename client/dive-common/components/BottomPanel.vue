@@ -169,6 +169,7 @@ export default defineComponent({
             <v-btn
               data-testid="bottompanel-right-swap-btn"
               icon
+              variant="text"
               size="x-small"
               v-bind="props"
               @click="toggleBottomRightPanel()"

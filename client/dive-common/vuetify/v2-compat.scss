@@ -67,11 +67,12 @@
   }
 
   // G-2: v2 icon buttons were transparent squares sized by the button height;
-  // v4 draws an elevated circle.
+  // v4 draws an elevated circle (50% radius + surface fill).
   .v-btn.v-btn--icon {
     width: var(--v-btn-height);
     height: var(--v-btn-height);
     min-width: 0;
+    border-radius: 0;
 
     &.v-btn--variant-elevated,
     &.v-btn--variant-flat {

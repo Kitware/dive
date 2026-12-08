@@ -339,7 +339,9 @@ export default defineComponent({
     class="d-flex flex-column fill-height overflow-hidden"
     @click="resetEditIndividual"
   >
-    <v-list-subheader data-testid="trackdetails-header" class="pl-2 d-flex align-center">
+    <!-- Plain div: v-list-subheader wraps children in a block __text node, which
+         stacks the title and trailing swap button onto separate lines. -->
+    <div data-testid="trackdetails-header" class="trackdetails-header pl-2 d-flex align-center">
       <span>{{
         multiSelectInProgress
           ? (editingGroupIdRef !== null ? 'Editing Group' : 'Merge Candidates')
@@ -347,7 +349,7 @@ export default defineComponent({
       }}</span>
       <v-spacer />
       <slot name="header-trailing" />
-    </v-list-subheader>
+    </div>
     <div
       v-if="!selectedTrackList.length"
       data-testid="trackdetails-empty"
@@ -694,6 +696,14 @@ export default defineComponent({
 
 <style lang="scss" scoped>
 @import 'vue-media-annotator/components/styles/common.scss';
+/* Vuetify 2's v-subheader look; v-list-subheader wraps children and breaks trailing actions. */
+.trackdetails-header {
+  flex: 0 0 auto;
+  min-height: 40px;
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: color-mix(in srgb, rgb(var(--v-theme-on-surface)) calc(var(--v-medium-emphasis-opacity) * 100%), transparent);
+}
 .track-details {
   min-height: 85px;
 }

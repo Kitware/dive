@@ -111,6 +111,7 @@ export default defineComponent({
               data-testid="tracklist-delete-btn"
               :disabled="filteredTracks.length === 0 || readOnlyMode"
               icon
+              variant="text"
               size="small"
               class="mr-2"
               v-bind="props"

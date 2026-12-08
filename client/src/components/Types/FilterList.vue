@@ -777,6 +777,7 @@ export default defineComponent({
                   class="hover-show-child"
                   :disabled="deletableTypes.length === 0 || readOnlyMode"
                   icon
+                  variant="text"
                   size="small"
                   v-bind="props"
                   @click="clickDelete()"
