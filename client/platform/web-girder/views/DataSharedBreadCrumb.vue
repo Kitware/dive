@@ -1,5 +1,5 @@
 <script>
-import { createLocationValidator, getLocationType } from '@girder/components/src';
+import { createLocationValidator, getLocationType } from '@girder/components';
 
 export default {
   inject: ['girderRest'],
@@ -25,62 +25,27 @@ export default {
   data() {
     return {
       loading: false,
+      pathBreadcrumb: [],
     };
   },
   computed: {
+    pathBreadcrumbDeps() {
+      return [this.location, this.rootLocationDisabled, this.girderRest.user];
+    },
     // have a separate computed to prevent append triggering remote requests
     breadcrumb() {
       const { append } = this;
       return [...this.pathBreadcrumb, ...append];
     },
   },
-  asyncComputed: {
-    pathBreadcrumb: {
-      default: [],
-      async get() {
-        this.loading = true;
-        const breadcrumb = [];
-        const { rootLocationDisabled, girderRest, location } = this;
-        // The reason for this local user variable is that
-        // we have to set up reactivity dependancy before the first async function call
-        const { user } = girderRest;
-        const type = getLocationType(location);
-        const { name, _id } = location;
-        if (type === 'folder') {
-          // The last breadcrumb isn't returned by rootpath.
-          if (name) {
-            breadcrumb.unshift(this.extractCrumbData(location));
-          } else {
-            const { data } = await this.girderRest.get(`folder/${_id}`);
-            breadcrumb.unshift(this.extractCrumbData(data));
-          }
-          // Get the rest of the path.
-          const { data } = await this.girderRest.get(`folder/${_id}/rootpath_or_relative`);
-          data.reverse().forEach((crumb) => {
-            breadcrumb.unshift(this.extractCrumbData(crumb.object));
-          });
-        } else if (type === 'user' || type === 'collection') {
-          const { data } = await this.girderRest.get(`${type}/${_id}`);
-          breadcrumb.unshift(this.extractCrumbData(data));
-        }
-        if (!rootLocationDisabled) {
-          if (
-            type === 'users'
-            || (user && breadcrumb.length && breadcrumb[0].type === 'user')
-          ) {
-            breadcrumb.unshift({ type: 'users' });
-          }
-          if (
-            type === 'collections'
-            || (breadcrumb.length && breadcrumb[0].type === 'collection')
-          ) {
-            breadcrumb.unshift({ type: 'collections' });
-          }
-          breadcrumb.unshift({ type: 'root' });
-        }
-        this.loading = false;
-        return breadcrumb;
+  watch: {
+    // Was a vue-async-computed property (Vue 2 GWC installed the plugin). Same
+    // dependencies: what the request reads before its first await.
+    pathBreadcrumbDeps: {
+      handler() {
+        this.fetchPathBreadcrumb();
       },
+      immediate: true,
     },
   },
   created() {
@@ -89,6 +54,50 @@ export default {
     }
   },
   methods: {
+    async fetchPathBreadcrumb() {
+      this.loading = true;
+      const breadcrumb = [];
+      const { rootLocationDisabled, girderRest, location } = this;
+      // The reason for this local user variable is that
+      // we have to set up reactivity dependancy before the first async function call
+      const { user } = girderRest;
+      const type = getLocationType(location);
+      const { name, _id } = location;
+      if (type === 'folder') {
+        // The last breadcrumb isn't returned by rootpath.
+        if (name) {
+          breadcrumb.unshift(this.extractCrumbData(location));
+        } else {
+          const { data } = await this.girderRest.get(`folder/${_id}`);
+          breadcrumb.unshift(this.extractCrumbData(data));
+        }
+        // Get the rest of the path.
+        const { data } = await this.girderRest.get(`folder/${_id}/rootpath_or_relative`);
+        data.reverse().forEach((crumb) => {
+          breadcrumb.unshift(this.extractCrumbData(crumb.object));
+        });
+      } else if (type === 'user' || type === 'collection') {
+        const { data } = await this.girderRest.get(`${type}/${_id}`);
+        breadcrumb.unshift(this.extractCrumbData(data));
+      }
+      if (!rootLocationDisabled) {
+        if (
+          type === 'users'
+          || (user && breadcrumb.length && breadcrumb[0].type === 'user')
+        ) {
+          breadcrumb.unshift({ type: 'users' });
+        }
+        if (
+          type === 'collections'
+          || (breadcrumb.length && breadcrumb[0].type === 'collection')
+        ) {
+          breadcrumb.unshift({ type: 'collections' });
+        }
+        breadcrumb.unshift({ type: 'root' });
+      }
+      this.loading = false;
+      this.pathBreadcrumb = breadcrumb;
+    },
     extractCrumbData(object) {
       return {
         ...object,

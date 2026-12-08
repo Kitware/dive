@@ -1,4 +1,4 @@
-import { GirderModel, RestClient } from '@girder/components/src';
+import { GirderModel, RestClient } from '@girder/components';
 
 // TODO remove after GWC types are fixed
 interface AugmentedRestClient extends RestClient {
@@ -30,10 +30,10 @@ export default function registerNotifications(_rc: any) {
   function emitNotification(notification: GirderNotification) {
     const { type } = notification;
     for (let i = type.indexOf('.'); i !== -1; i = type.indexOf('.', i + 1)) {
-      rc.$emit(`message:${type.substring(0, i)}`, notification);
+      rc.emit(`message:${type.substring(0, i)}`, notification);
     }
-    rc.$emit(`message:${type}`, notification);
-    rc.$emit('message', notification);
+    rc.emit(`message:${type}`, notification);
+    rc.emit('message', notification);
   }
 
   function scheduleReconnect() {
@@ -64,7 +64,7 @@ export default function registerNotifications(_rc: any) {
     const socket = new WebSocket(`${wsProtocol}//${host}/notifications/me?token=${token}`);
     socket.onmessage = (e: MessageEvent) => emitNotification(JSON.parse(e.data));
     // Notifications are not replayed, so listeners re-sync whatever they track.
-    socket.onopen = () => rc.$emit('notifications:connected');
+    socket.onopen = () => rc.emit('notifications:connected');
     // An error is always followed by close, which owns the single reconnect.
     socket.onclose = () => {
       if (webSocketInstance === socket) {
@@ -85,8 +85,8 @@ export default function registerNotifications(_rc: any) {
     socket?.close();
   }
 
-  rc.$on('login', connect);
-  rc.$on('logout', disconnect);
+  rc.on('userLoggedIn', connect);
+  rc.on('userLoggedOut', disconnect);
 
   return { connect, disconnect };
 }

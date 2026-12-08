@@ -7,9 +7,10 @@ import {
   cancelJob, deleteJob, getJobTypesStatus, getRecentJobs,
 } from 'platform/web-girder/api/admin.service';
 import type { DataTableHeader } from 'vuetify';
-import type { GirderJob } from '@girder/components/src';
-import JobProgress from '@girder/components/src/components/Job/JobProgress.vue';
-import { all, getByValue, Status } from '@girder/components/src/components/Job/status';
+import JobProgress from 'platform/web-girder/components/job/JobProgress.vue';
+import {
+  all, getByValue, type GirderJob, type Status,
+} from 'platform/web-girder/components/job/status';
 import moment from 'moment';
 import { isObject } from 'lodash';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
@@ -162,14 +163,14 @@ export default defineComponent({
     onMounted(async () => {
       pollTimer = window.setInterval(refreshInBackground, AdminJobPollMs);
       document.addEventListener('visibilitychange', refreshInBackground);
-      girderRest.$on('notifications:connected', refreshInBackground);
+      girderRest.on('notifications:connected', refreshInBackground);
       await initTypes();
       await getData();
     });
     onBeforeUnmount(() => {
       window.clearInterval(pollTimer);
       document.removeEventListener('visibilitychange', refreshInBackground);
-      girderRest.$off('notifications:connected', refreshInBackground);
+      girderRest.off('notifications:connected', refreshInBackground);
     });
 
     watch(() => jobs.runningJobIds.value, async (current: boolean, prev: boolean) => {
@@ -179,7 +180,9 @@ export default defineComponent({
     });
 
     const formatStatus = (status: number, updated: string) => {
-      const statusDef = getByValue(status);
+      const statusDef = getByValue(status) ?? {
+        text: 'Unknown', value: status, icon: 'mdi-help', color: 'grey',
+      };
       return {
         statusText: statusDef.text,
         statusColor: statusDef.color,

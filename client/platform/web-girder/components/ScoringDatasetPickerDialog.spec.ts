@@ -5,7 +5,7 @@ import {
   pickReviewDataset, pickScoringDataset, finishScoringDatasetPicker, scoringDatasetPickerState,
 } from '../api/scoringDatasetPicker';
 
-vi.mock('@girder/components/src', () => ({ GirderFileManager: {} }));
+vi.mock('@girder/components', () => ({ GirderFileManager: {} }));
 vi.mock('platform/web-girder/plugins/girder', () => ({ useGirderRest: () => ({ user: { _id: 'user', login: 'reader' } }) }));
 vi.mock('platform/web-girder/store/useLocation', () => ({ useLocation: () => ({ getLocation: () => null }) }));
 

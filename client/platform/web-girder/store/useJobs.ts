@@ -1,6 +1,5 @@
 import { computed, ref } from 'vue';
-import { GirderJob } from '@girder/components/src';
-import { all } from '@girder/components/src/components/Job/status';
+import { all, type GirderJob } from 'platform/web-girder/components/job/status';
 
 import { deleteRecordKey, setRecordKey } from 'dive-common/utils/recordRef';
 import eventBus from 'platform/web-girder/eventBus';
@@ -288,11 +287,11 @@ function syncJobsInBackground() {
 }
 
 export async function initJobs(): Promise<void> {
-  girderRest.$on('message:job_status', ({ data: job }: { data: GirderJob }) => {
+  girderRest.on('message:job_status', ({ data: job }: { data: GirderJob }) => {
     updateJobFromMessage(job);
     eventBus.$emit('refresh-data-browser');
   });
-  girderRest.$on('notifications:connected', syncJobsInBackground);
+  girderRest.on('notifications:connected', syncJobsInBackground);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
       syncJobsInBackground();

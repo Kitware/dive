@@ -1,7 +1,7 @@
 <script lang="ts">
 import { defineComponent } from 'vue';
 
-import { GirderSearch } from '@girder/components/src';
+import { GirderSearch } from '@girder/components';
 import NavigationTitle from 'dive-common/components/NavigationTitle.vue';
 import UserGuideButton from 'dive-common/components/UserGuideButton.vue';
 
@@ -43,10 +43,10 @@ export default defineComponent({
     },
   },
   async created() {
-    this.girderRest.$on('logout', this.onLogout);
+    this.girderRest.on('userLoggedOut', this.onLogout);
   },
   beforeUnmount() {
-    this.girderRest.$off('logout', this.onLogout);
+    this.girderRest.off('userLoggedOut', this.onLogout);
   },
   methods: {
     onLogout() {

@@ -10,7 +10,7 @@ import {
   getLocationType,
   isRootLocation,
   createLocationValidator,
-} from '@girder/components/src';
+} from '@girder/components';
 import DataSharedBreadCrumb from './DataSharedBreadCrumb.vue';
 
 export default defineComponent({

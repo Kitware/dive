@@ -1,6 +1,6 @@
 <script>
 import { defineComponent } from 'vue';
-import { mixins } from '@girder/components/src';
+import * as mixins from 'platform/web-girder/mixins';
 import { clone } from 'lodash';
 import { getResponseError } from 'vue-media-annotator/utils';
 import {

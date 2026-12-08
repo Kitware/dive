@@ -5,7 +5,7 @@ import {
 } from 'vue';
 import type { DataTableHeader } from 'vuetify';
 import { getRecentUsers } from 'platform/web-girder/api/admin.service';
-import type { GirderModel } from '@girder/components/src';
+import type { GirderModel } from '@girder/components';
 import moment from 'moment';
 
 export default defineComponent({

@@ -3,7 +3,7 @@ import {
   computed, defineComponent, Ref, ref, PropType, mergeProps,
 } from 'vue';
 import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
-import { GirderFileManager, GirderModelType } from '@girder/components/src';
+import { GirderFileManager, GirderModelType } from '@girder/components';
 import useRequest from 'dive-common/use/useRequest';
 import { RootlessLocationType } from 'platform/web-girder/store/types';
 import { GirderConfigStatic } from 'platform/web-girder/constants';

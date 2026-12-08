@@ -4,7 +4,7 @@ import {
 } from 'vue';
 import {
   getLocationType, GirderModel,
-} from '@girder/components/src';
+} from '@girder/components';
 import { itemsPerPageOptions } from 'dive-common/constants';
 import {
   getMultiCamIcon,

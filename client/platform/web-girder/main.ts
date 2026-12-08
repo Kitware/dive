@@ -1,14 +1,13 @@
 import { createApp } from 'vue';
 import VueGtag from 'vue-gtag';
 import * as Sentry from '@sentry/vue';
-import Girder from '@girder/components/src';
 
 import registerNotifications from 'vue-media-annotator/notificatonBus';
 import promptService from 'dive-common/vue-utilities/prompt-service';
 import vMousetrap from 'dive-common/vue-utilities/v-mousetrap';
 
 import getVuetify from './plugins/vuetify';
-import girderRest from './plugins/girder';
+import girderRest, { provideGirder } from './plugins/girder';
 import App from './App.vue';
 import './store';
 import router from './router';
@@ -55,6 +54,9 @@ Promise.all([
     status: user.status,
   } : null);
   const vuetify = getVuetify(useBrand().getBrandData()?.vuetify);
+  // girder_web_components is not installed as a plugin: its plugin creates its own
+  // Vuetify instance. DIVE provides what GWC's components inject instead.
+  provideGirder(app);
   app
     // vue-router 4 starts the initial navigation when it is installed, so
     // install it only once the user is known: the route guards read
@@ -62,10 +64,6 @@ Promise.all([
     .use(router)
     .use(vuetify)
     .use(promptService(vuetify))
-    // girder_web_components is still the Vue 2 build until Phase 3 (P3-1).
-    .use(Girder)
-    .provide('girderRest', girderRest)
-    .provide('notificationBus', girderRest) // gwc.JobList expects this
     .provide('vuetify', vuetify)
     .mount('#app')
     .$promptAttach();

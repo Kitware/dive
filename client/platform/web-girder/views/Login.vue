@@ -2,7 +2,7 @@
 import {
   defineComponent, reactive, toRefs, onBeforeUnmount,
 } from 'vue';
-import { GirderAuthentication } from '@girder/components/src';
+import { GirderAuthentication } from '@girder/components';
 
 import { useGirderRest } from 'platform/web-girder/plugins/girder';
 import { useRouter } from 'vue-router';
@@ -27,8 +27,8 @@ export default defineComponent({
       }
       router.push('/');
     }
-    girderRest.$on('login', onLogin);
-    onBeforeUnmount(() => girderRest.$off('login', onLogin));
+    girderRest.on('userLoggedIn', onLogin);
+    onBeforeUnmount(() => girderRest.off('userLoggedIn', onLogin));
 
     /** Redirect if user already logged in */
     if (girderRest.user) {

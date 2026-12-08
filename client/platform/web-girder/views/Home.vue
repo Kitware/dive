@@ -8,7 +8,7 @@ import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
 import { isAxiosError } from 'axios';
 import {
   GirderFileManager, GirderMarkdown,
-} from '@girder/components/src';
+} from '@girder/components';
 import RunPipelineMenu from 'dive-common/components/RunPipelineMenu.vue';
 import TrainingSplitMenu from 'dive-common/components/TrainingSplitMenu.vue';
 import type { SubType } from 'dive-common/apispec';

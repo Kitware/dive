@@ -3,7 +3,7 @@ import {
   defineComponent, ref, reactive, watch, toRefs,
 } from 'vue';
 import type { DataTableHeader } from 'vuetify';
-import { GirderModel, mixins } from '@girder/components/src';
+import { type GirderModel, formatSize } from '@girder/components';
 import { clientSettings } from 'dive-common/store/settings';
 import { itemsPerPageOptions } from 'dive-common/constants';
 import {
@@ -37,7 +37,6 @@ export default defineComponent({
     ];
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const fixSize: any = mixins.sizeFormatter.methods;
 
     const updateOptions = async () => {
       const { sortBy, page } = tableOptions;
@@ -50,7 +49,7 @@ export default defineComponent({
       total.value = Number.parseInt(response.headers['girder-total-count'], 10);
       dataList.value.forEach((element) => {
         // eslint-disable-next-line no-param-reassign
-        element.formattedSize = fixSize.formatSize(element.size);
+        element.formattedSize = formatSize(element.size);
         // eslint-disable-next-line no-param-reassign
         element.type = isAnnotationFolder(element) ? 'Dataset' : 'Folder';
       });
