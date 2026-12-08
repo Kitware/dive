@@ -16,6 +16,8 @@ export default defineComponent({
     },
   },
 
+  emits: ['delete-point', 'delete-annotation', 'add-hole', 'add-polygon'],
+
   computed: {
     disabled(): boolean {
       if (this.selectedFeatureHandle < 0 && this.editingMode === false) {
