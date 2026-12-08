@@ -80,11 +80,11 @@ export default defineComponent({
     >
       <v-checkbox
         class="my-0 ml-0 pt-0"
-        dense
+        density="compact"
         hide-details
         :model-value="inputValue"
         :color="color"
-        @update:model-value="groupFilters.updateCheckedId(group.id, $event)"
+        @update:model-value="groupFilters.updateCheckedId(group.id, !!$event)"
       />
       <v-tooltip
         open-delay="200"
