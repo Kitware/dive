@@ -66,6 +66,7 @@ export default defineComponent({
       default: false,
     },
   },
+  emits: ['update:collapsed', 'select-group'],
   setup(_, { emit }) {
     const handler = useHandler();
     const currentView = ref('Detections');
@@ -228,10 +229,9 @@ export default defineComponent({
 <template>
   <v-col
     data-testid="controls-container"
-    dense
     :style="bottomLayout
       ? 'position: relative; padding: 0px; margin: 0px; width: 100%; height: 100%; display: flex; flex-direction: column; min-height: 0;'
-      : 'position: absolute; bottom: 0px; padding: 0px; margin: 0px;'"
+      : 'position: absolute; bottom: 0px; padding: 0px; margin: 0px; width: 100%;'"
   >
     <Controls
       :is-default-image="isDefaultImage"
@@ -261,8 +261,8 @@ export default defineComponent({
 
           <v-menu
             v-model="activeCountSettings"
-            :nudge-top="28"
-            location="top"
+            location="top start"
+            :offset="8"
             :close-on-content-click="false"
             open-on-hover
             open-delay="750"
@@ -399,9 +399,7 @@ export default defineComponent({
             <span class="mr-2">
               <v-menu
                 :close-on-content-click="false"
-                location="top"
-                offset-y
-                nudge-left="3"
+                location="top start"
                 open-on-hover
                 close-delay="500"
                 open-delay="250"
@@ -421,7 +419,7 @@ export default defineComponent({
                     max="1.0"
                     step="0.05"
                     direction="vertical"
-                    @change="setVolume"
+                    @end="setVolume"
                   />
                   <v-row density="compact" class="align-center">
                     <b class="ma-auto">{{ volume * 100 }}%</b>
@@ -432,21 +430,17 @@ export default defineComponent({
             <span class="mr-2">
               <v-menu
                 :close-on-content-click="false"
-                location="top"
-                offset-y
-                nudge-left="3"
+                location="top start"
                 open-on-hover
                 close-delay="500"
                 open-delay="250"
-                rounded="lg"
               >
                 <template #activator="{ props }">
                   <v-badge
                     :model-value="speed != 1.0"
                     color="#0277bd88"
                     :content="`${speed}X`"
-                    offset-y="5px"
-                    overlap
+                    :offset-y="-7"
                   >
                     <v-icon
                       v-bind="props"
@@ -456,7 +450,7 @@ export default defineComponent({
                     </v-icon>
                   </v-badge>
                 </template>
-                <v-card data-testid="controls-speed-menu" style="overflow:hidden; width:60px;">
+                <v-card data-testid="controls-speed-menu" rounded="lg" style="overflow:hidden; width:60px;">
                   <v-slider
                     :model-value="ticks.indexOf(speed)"
                     min="0"
