@@ -123,7 +123,10 @@ export const diveVuetifyOptions: VuetifyOptions = {
   },
   icons: {
     defaultSet: 'mdi',
-    aliases: { ...mdiAliases, ...girderIconAliases },
+    // G-26: v2's alert icons (`$warning`/`$error`); v4 uses alert-circle / close-circle.
+    aliases: {
+      ...mdiAliases, ...girderIconAliases, warning: 'mdi-exclamation', error: 'mdi-alert',
+    },
     sets: { mdi },
   },
   // G-10: v2's breakpoints. v2 thresholds were 960 / 1280 / 1920 minus a 16px
@@ -163,6 +166,10 @@ export const diveVuetifyOptions: VuetifyOptions = {
     VSwitch: { density: 'compact', color: 'primary', inset: false },
     VSlider: { density: 'compact', color: 'primary' },
     VTooltip: { location: 'bottom' },
+    // G-27: v2 card-action buttons kept the button default (elevated) with 8px
+    // padding; v4's VCardActions makes them slim (8px, kept) text buttons.
+    // `variant="text"` on a button still wins.
+    VCardActions: { VBtn: { variant: 'elevated' } },
   },
 };
 
