@@ -79,57 +79,57 @@ export default defineComponent({
       <div class="text-body-small text-grey mb-1">
         Core Columns
       </div>
-      <v-checkbox
+      <v-checkbox-btn
         v-model="columnVisibility.type"
-        dense
-        hide-details
+        density="compact"
+        color="primary"
         label="Type"
-        class="my-0 py-0"
+        class="column-checkbox"
       />
-      <v-checkbox
+      <v-checkbox-btn
         v-model="columnVisibility.confidence"
-        dense
-        hide-details
+        density="compact"
+        color="primary"
         label="Confidence"
-        class="my-0 py-0"
+        class="column-checkbox"
       />
 
       <!-- Frame columns -->
       <div class="text-body-small text-grey mt-2 mb-1">
         Frame Columns
       </div>
-      <v-checkbox
+      <v-checkbox-btn
         v-model="columnVisibility.startFrame"
-        dense
-        hide-details
+        density="compact"
+        color="primary"
         label="Start Frame"
-        class="my-0 py-0"
+        class="column-checkbox"
       />
-      <v-checkbox
+      <v-checkbox-btn
         v-model="columnVisibility.endFrame"
-        dense
-        hide-details
+        density="compact"
+        color="primary"
         label="End Frame"
-        class="my-0 py-0"
+        class="column-checkbox"
       />
 
       <div class="text-body-small text-grey mt-2 mb-1">
         Timestamp Columns
       </div>
-      <v-checkbox
+      <v-checkbox-btn
         v-model="columnVisibility.startTimestamp"
-        dense
-        hide-details
+        density="compact"
+        color="primary"
         label="Start Timestamp"
-        class="my-0 py-0"
+        class="column-checkbox"
         :disabled="!fps"
       />
-      <v-checkbox
+      <v-checkbox-btn
         v-model="columnVisibility.endTimestamp"
-        dense
-        hide-details
+        density="compact"
+        color="primary"
         label="End Timestamp"
-        class="my-0 py-0"
+        class="column-checkbox"
         :disabled="!fps"
       />
       <div
@@ -146,14 +146,14 @@ export default defineComponent({
       <div class="text-body-small text-grey mb-1">
         Track Attributes
       </div>
-      <v-checkbox
+      <v-checkbox-btn
         v-for="attr in trackAttributes"
         :key="attr.key"
         :model-value="isAttributeEnabled(attr.key)"
-        dense
-        hide-details
+        density="compact"
+        color="primary"
         :label="attr.name"
-        class="my-0 py-0"
+        class="column-checkbox"
         @update:model-value="toggleAttribute(attr.key)"
       />
     </template>
@@ -163,14 +163,14 @@ export default defineComponent({
       <div class="text-body-small text-grey mb-1">
         Detection Attributes
       </div>
-      <v-checkbox
+      <v-checkbox-btn
         v-for="attr in detectionAttributes"
         :key="attr.key"
         :model-value="isAttributeEnabled(attr.key)"
-        dense
-        hide-details
+        density="compact"
+        color="primary"
         :label="attr.name"
-        class="my-0 py-0"
+        class="column-checkbox"
         @update:model-value="toggleAttribute(attr.key)"
       />
     </template>
@@ -191,14 +191,14 @@ export default defineComponent({
       <div class="text-body-small text-grey mb-1" style="font-size: 10px;">
         Previously enabled but not in current dataset
       </div>
-      <v-checkbox
+      <v-checkbox-btn
         v-for="key in orphanedColumns"
         :key="key"
         :model-value="true"
-        dense
-        hide-details
+        density="compact"
+        color="primary"
         :label="key.split('_').pop()"
-        class="my-0 py-0"
+        class="column-checkbox"
         @update:model-value="toggleAttribute(key)"
       />
     </template>
@@ -206,18 +206,26 @@ export default defineComponent({
     <div class="text-body-small text-grey mt-2 mb-1">
       Other Columns
     </div>
-    <v-checkbox
+    <v-checkbox-btn
       v-if="columnVisibility"
       v-model="columnVisibility.notes"
-      dense
-      hide-details
+      density="compact"
+      color="primary"
       label="Notes"
-      class="my-0 py-0"
+      class="column-checkbox"
     />
   </v-card>
 </template>
 
-<style scoped>
+<style lang="scss" scoped>
+/* v2's dense checkbox rows: a 24px box, 8px before the label */
+.column-checkbox {
+  --v-selection-control-size: 24px;
+
+  :deep(.v-label) {
+    padding-inline-start: 8px;
+  }
+}
 .subheading {
   font-weight: 600;
   font-size: 14px;
