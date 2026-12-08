@@ -15,6 +15,7 @@ export default defineComponent({
     },
 
   },
+  emits: ['save'],
   setup(props, { emit }) {
     const attributeColors: Ref<{key: number; val: string}[]> = ref([]);
 
@@ -275,6 +276,7 @@ export default defineComponent({
           </v-btn>
           <v-btn
             color="primary"
+            variant="elevated"
             :disabled="!validForm"
             @click="saveEditingColor"
           >
@@ -310,9 +312,6 @@ export default defineComponent({
     cursor: pointer;
     border: 2px solid white
   }
-}
-.border {
-  border: 2px solid gray;
 }
 
 </style>
