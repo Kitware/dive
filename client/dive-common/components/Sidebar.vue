@@ -224,7 +224,7 @@ export default defineComponent({
             </template>
           </FilterList>
           <slot v-if="enableSlot" />
-          <v-divider />
+          <v-divider class="flex-0-0" />
           <TrackList
             class="flex-grow-0 flex-shrink-0"
             :new-track-mode="trackSettings.newTrackSettings.mode"
