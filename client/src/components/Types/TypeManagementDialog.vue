@@ -8,6 +8,7 @@ import TypeEditor from './TypeEditor.vue';
 export default defineComponent({
   name: 'TypeManagementDialog',
   components: { TypeEditor },
+  emits: ['close'],
   setup() {
     const filters = useTrackFilters();
     const styles = useTrackStyleManager();
@@ -130,7 +131,7 @@ export default defineComponent({
 
 <template>
   <v-card data-testid="typelist-manage-dialog">
-    <v-card-title>
+    <v-card-title class="d-flex align-center">
       Manage Types
       <v-spacer />
       <v-btn icon aria-label="Close type manager" @click="$emit('close')">

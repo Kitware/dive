@@ -78,6 +78,8 @@ export default defineComponent({
     },
   },
 
+  emits: ['change'],
+
   setup(props, { emit }) {
     const { loadGlobalStyleSettings, saveGlobalStyleSettings } = useApi();
     const { prompt } = usePrompt();
@@ -473,7 +475,7 @@ export default defineComponent({
           <v-alert
             v-if="error"
             density="compact"
-            text
+            variant="tonal"
             type="error"
             class="mb-2"
           >
@@ -512,6 +514,7 @@ export default defineComponent({
             <v-select
               v-model="datasetFilter"
               :items="datasetFilterItems"
+              item-title="text"
               density="compact"
               variant="outlined"
               hide-details
@@ -551,23 +554,24 @@ export default defineComponent({
 
           <div class="d-flex align-center px-1 py-1">
             <v-checkbox-btn
-              :value="allVisibleSelected"
+              :model-value="allVisibleSelected"
               :indeterminate="selectedVisibleCount > 0 && !allVisibleSelected"
               :ripple="false"
-              class="mt-0 pt-0"
+              density="compact"
+              class="flex-grow-0"
               :disabled="loading || (tab === 1 ? !groupItems.length : !typeItems.length)"
-              @input="toggleSelectAllVisible"
+              @update:model-value="toggleSelectAllVisible"
             />
             <span class="text-body-small text-grey ml-1">
               Select all
             </span>
           </div>
 
-          <v-tabs-items
+          <v-window
             v-model="tab"
             class="bg-transparent"
           >
-            <v-tab-item>
+            <v-window-item>
               <v-list
                 density="compact"
                 class="py-0 style-list"
@@ -577,20 +581,20 @@ export default defineComponent({
                   :key="`type-${item.name}`"
                   class="px-0 style-list-item"
                 >
-                  <v-list-item-action class="mr-1 style-list-action">
+                  <template #prepend>
                     <v-checkbox-btn
-                      :value="isSelected(item)"
+                      :model-value="isSelected(item)"
                       :ripple="false"
-                      @input="toggleSelected(item)"
+                      density="compact"
+                      class="mr-1 flex-grow-0 style-list-action"
+                      @update:model-value="toggleSelected(item)"
                     />
-                  </v-list-item-action>
-                  <v-list-item-icon class="mr-3 style-list-icon">
                     <div
-                      class="color-swatch"
+                      class="color-swatch mr-3"
                       :style="{ backgroundColor: item.color }"
                       :title="styleSourceLabel(item)"
                     />
-                  </v-list-item-icon>
+                  </template>
 
                   <v-list-item-title class="text-body-medium">
                     {{ item.name }}
@@ -599,28 +603,30 @@ export default defineComponent({
                     {{ styleSourceLabel(item) }}
                   </v-list-item-subtitle>
 
-                  <v-list-item-action class="style-list-action style-list-buttons">
-                    <v-btn
-                      icon
-                      size="small"
-                      @click="openEdit(item)"
-                    >
-                      <v-icon size="small">
-                        mdi-pencil
-                      </v-icon>
-                    </v-btn>
-                    <v-btn
-                      icon
-                      size="small"
-                      color="error"
-                      variant="text"
-                      @click="deleteStyle(item)"
-                    >
-                      <v-icon size="small">
-                        mdi-delete
-                      </v-icon>
-                    </v-btn>
-                  </v-list-item-action>
+                  <template #append>
+                    <div class="d-flex align-center style-list-buttons">
+                      <v-btn
+                        icon
+                        size="small"
+                        @click="openEdit(item)"
+                      >
+                        <v-icon size="small">
+                          mdi-pencil
+                        </v-icon>
+                      </v-btn>
+                      <v-btn
+                        icon
+                        size="small"
+                        color="error"
+                        variant="text"
+                        @click="deleteStyle(item)"
+                      >
+                        <v-icon size="small">
+                          mdi-delete
+                        </v-icon>
+                      </v-btn>
+                    </div>
+                  </template>
                 </v-list-item>
                 <div
                   v-if="!typeItems.length && !loading"
@@ -631,8 +637,8 @@ export default defineComponent({
                     : 'No saved type styles yet.' }}
                 </div>
               </v-list>
-            </v-tab-item>
-            <v-tab-item>
+            </v-window-item>
+            <v-window-item>
               <v-list
                 density="compact"
                 class="py-0 style-list"
@@ -642,20 +648,20 @@ export default defineComponent({
                   :key="`group-${item.name}`"
                   class="px-0 style-list-item"
                 >
-                  <v-list-item-action class="mr-1 style-list-action">
+                  <template #prepend>
                     <v-checkbox-btn
-                      :value="isSelected(item)"
+                      :model-value="isSelected(item)"
                       :ripple="false"
-                      @input="toggleSelected(item)"
+                      density="compact"
+                      class="mr-1 flex-grow-0 style-list-action"
+                      @update:model-value="toggleSelected(item)"
                     />
-                  </v-list-item-action>
-                  <v-list-item-icon class="mr-3 style-list-icon">
                     <div
-                      class="color-swatch"
+                      class="color-swatch mr-3"
                       :style="{ backgroundColor: item.color }"
                       :title="styleSourceLabel(item)"
                     />
-                  </v-list-item-icon>
+                  </template>
 
                   <v-list-item-title class="text-body-medium">
                     {{ item.name }}
@@ -664,28 +670,30 @@ export default defineComponent({
                     {{ styleSourceLabel(item) }}
                   </v-list-item-subtitle>
 
-                  <v-list-item-action class="style-list-action style-list-buttons">
-                    <v-btn
-                      icon
-                      size="small"
-                      @click="openEdit(item)"
-                    >
-                      <v-icon size="small">
-                        mdi-pencil
-                      </v-icon>
-                    </v-btn>
-                    <v-btn
-                      icon
-                      size="small"
-                      color="error"
-                      variant="text"
-                      @click="deleteStyle(item)"
-                    >
-                      <v-icon size="small">
-                        mdi-delete
-                      </v-icon>
-                    </v-btn>
-                  </v-list-item-action>
+                  <template #append>
+                    <div class="d-flex align-center style-list-buttons">
+                      <v-btn
+                        icon
+                        size="small"
+                        @click="openEdit(item)"
+                      >
+                        <v-icon size="small">
+                          mdi-pencil
+                        </v-icon>
+                      </v-btn>
+                      <v-btn
+                        icon
+                        size="small"
+                        color="error"
+                        variant="text"
+                        @click="deleteStyle(item)"
+                      >
+                        <v-icon size="small">
+                          mdi-delete
+                        </v-icon>
+                      </v-btn>
+                    </div>
+                  </template>
                 </v-list-item>
                 <div
                   v-if="!groupItems.length && !loading"
@@ -696,8 +704,8 @@ export default defineComponent({
                     : 'No saved group styles yet.' }}
                 </div>
               </v-list>
-            </v-tab-item>
-          </v-tabs-items>
+            </v-window-item>
+          </v-window>
         </v-expansion-panel-text>
       </v-expansion-panel>
     </v-expansion-panels>
@@ -764,21 +772,14 @@ export default defineComponent({
 .style-list-item {
   align-items: center;
 
-  :deep(.v-list-item__action),
-  :deep(.v-list-item__icon) {
+  :deep(.v-list-item__prepend),
+  :deep(.v-list-item__append) {
     align-self: center;
-    margin-top: 0;
-    margin-bottom: 0;
-    height: auto;
   }
 
-  :deep(.v-list-item__action) {
-    display: flex;
-    align-items: center;
-  }
-
-  :deep(.style-list-buttons) {
-    flex-direction: row;
+  /* v3 adds a gap after prepend content; the v2 layout spaced it with mr-3. */
+  :deep(.v-list-item__spacer) {
+    display: none;
   }
 }
 
