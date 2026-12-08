@@ -42,7 +42,7 @@ export default defineComponent({
       @update:model-value="$emit('update:modelValue', $event)"
     >
       <v-card data-testid="tracklist-settings-dialog">
-        <v-card-title data-testid="tracklist-settings-title" class="text-title-large">
+        <v-card-title data-testid="tracklist-settings-title" class="text-title-large d-flex align-center">
           Track Settings
           <v-spacer />
           <v-btn
