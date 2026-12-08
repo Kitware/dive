@@ -127,6 +127,15 @@ export default defineConfig(({ mode }) => {
     base: '/',
     test: {
       globals: true,
+      // Vuetify 4 imports its own .css per component. Node can't load those, so run
+      // Vuetify through Vite, which hands CSS to vitest (empty by default: `css.include`).
+      server: { deps: { inline: ['vuetify'] } },
+      setupFiles: ['test/setup/vuetify.ts'],
+      // girder_web_components' entry points are still Vue 2 / Vuetify 2 (Phase 3).
+      alias: [{
+        find: /^@girder\/components(\/src)?$/,
+        replacement: resolve(__dirname, 'test/stubs/girderComponents.ts'),
+      }],
       projects: [
         {
           extends: true,
