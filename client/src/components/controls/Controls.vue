@@ -298,7 +298,7 @@ export default defineComponent({
   >
     <v-card
       class="px-4 py-1"
-      tile
+      rounded="0"
     >
       <!-- Plain wrapper so the test id sits on the slider's box in Vuetify 2 and 3
         (Vuetify 2's VSlider forwards $attrs to its inner <input>). -->
@@ -329,7 +329,7 @@ export default defineComponent({
       >
         <v-col
           data-testid="controls-left"
-          class="pl-1 py-1 shrink"
+          class="pl-1 py-1 flex-grow-0 flex-shrink-1"
           :class="{ 'bottom-controls-left': bottomLayout }"
         >
           <div class="d-flex align-center w-100">
@@ -382,9 +382,8 @@ export default defineComponent({
           <v-divider vertical class="mx-1" />
           <v-menu
             v-model="activeTimeFilter"
-            location="bottom right"
-            offset-y
-            :nudge-bottom="8"
+            location="bottom start"
+            :offset="8"
             content-class="time-filter-menu-content"
             :close-on-content-click="false"
             open-on-hover
@@ -439,7 +438,7 @@ export default defineComponent({
                         density="compact"
                         hide-details
                         thumb-label="always"
-                        @change="updateTimeFilterMin"
+                        @update:model-value="updateTimeFilterMin"
                       >
                         <template v-if="isVideo" #append>
                           <v-text-field
@@ -469,7 +468,7 @@ export default defineComponent({
                         density="compact"
                         hide-details
                         thumb-label="always"
-                        @change="updateTimeFilterMax"
+                        @update:model-value="updateTimeFilterMax"
                       >
                         <template v-if="isVideo" #append>
                           <v-text-field
@@ -495,8 +494,7 @@ export default defineComponent({
           </v-menu>
           <v-menu
             v-model="activeLockedCamera"
-            :nudge-left="28"
-            location="top end"
+            location="start bottom"
             :close-on-content-click="false"
             open-on-hover
             open-delay="750"
@@ -533,7 +531,6 @@ export default defineComponent({
                   <v-col>
                     <v-switch
                       v-model="transitionVal"
-                      small
                       label="Transition"
                       @update:model-value="clientSettings.annotatorPreferences.lockedCamera.transition = clientSettings.annotatorPreferences.lockedCamera.transition ? false : 200"
                     />
@@ -571,7 +568,7 @@ export default defineComponent({
                       density="compact"
                       hide-details
                       thumb-label="always"
-                      @change="clientSettings.annotatorPreferences.lockedCamera.transition = $event"
+                      @update:model-value="clientSettings.annotatorPreferences.lockedCamera.transition = $event"
                     />
                   </v-col>
                 </v-row>
@@ -579,7 +576,6 @@ export default defineComponent({
                   <v-col>
                     <v-switch
                       v-model="multBoundsVal"
-                      small
                       label="Multiply Bounds"
                       @update:model-value="clientSettings.annotatorPreferences.lockedCamera.multiBounds = clientSettings.annotatorPreferences.lockedCamera.multiBounds ? false : 2"
                     />
@@ -617,7 +613,7 @@ export default defineComponent({
                       density="compact"
                       hide-details
                       thumb-label="always"
-                      @change="clientSettings.annotatorPreferences.lockedCamera.multiBounds = $event"
+                      @update:model-value="clientSettings.annotatorPreferences.lockedCamera.multiBounds = $event"
                     />
                   </v-col>
                 </v-row>
@@ -636,7 +632,6 @@ export default defineComponent({
             :model-value="!isDefaultImage"
             color="warning"
             dot
-            overlap
             location="bottom end"
           >
             <v-btn
@@ -666,7 +661,7 @@ export default defineComponent({
         <template v-else>
           <v-col
             data-testid="controls-playback-buttons"
-            class="py-1 shrink d-flex align-center"
+            class="py-1 flex-grow-0 flex-shrink-1 d-flex align-center"
             :class="{ 'bottom-controls-actions': bottomLayout }"
             :style="{ 'min-width': bottomLayout ? 'auto' : '100px' }"
           >
@@ -709,8 +704,7 @@ export default defineComponent({
               <v-divider vertical class="mx-1" />
               <v-menu
                 v-model="activeTimeFilter"
-                :nudge-left="28"
-                location="top end"
+                location="start bottom"
                 :close-on-content-click="false"
                 open-on-hover
                 open-delay="750"
@@ -764,7 +758,7 @@ export default defineComponent({
                             density="compact"
                             hide-details
                             thumb-label="always"
-                            @change="updateTimeFilterMin"
+                            @update:model-value="updateTimeFilterMin"
                           >
                             <template v-if="isVideo" #append>
                               <v-text-field
@@ -794,7 +788,7 @@ export default defineComponent({
                             density="compact"
                             hide-details
                             thumb-label="always"
-                            @change="updateTimeFilterMax"
+                            @update:model-value="updateTimeFilterMax"
                           >
                             <template v-if="isVideo" #append>
                               <v-text-field
@@ -820,8 +814,7 @@ export default defineComponent({
               </v-menu>
               <v-menu
                 v-model="activeLockedCamera"
-                :nudge-left="28"
-                location="top end"
+                location="start bottom"
                 :close-on-content-click="false"
                 open-on-hover
                 open-delay="750"
@@ -858,7 +851,6 @@ export default defineComponent({
                       <v-col>
                         <v-switch
                           v-model="transitionVal"
-                          small
                           label="Transition"
                           @update:model-value="clientSettings.annotatorPreferences.lockedCamera.transition = clientSettings.annotatorPreferences.lockedCamera.transition ? false : 200"
                         />
@@ -896,7 +888,7 @@ export default defineComponent({
                           density="compact"
                           hide-details
                           thumb-label="always"
-                          @change="clientSettings.annotatorPreferences.lockedCamera.transition = $event"
+                          @update:model-value="clientSettings.annotatorPreferences.lockedCamera.transition = $event"
                         />
                       </v-col>
                     </v-row>
@@ -904,7 +896,6 @@ export default defineComponent({
                       <v-col>
                         <v-switch
                           v-model="multBoundsVal"
-                          small
                           label="Multiply Bounds"
                           @update:model-value="clientSettings.annotatorPreferences.lockedCamera.multiBounds = clientSettings.annotatorPreferences.lockedCamera.multiBounds ? false : 2"
                         />
@@ -942,7 +933,7 @@ export default defineComponent({
                           density="compact"
                           hide-details
                           thumb-label="always"
-                          @change="clientSettings.annotatorPreferences.lockedCamera.multiBounds = $event"
+                          @update:model-value="clientSettings.annotatorPreferences.lockedCamera.multiBounds = $event"
                         />
                       </v-col>
                     </v-row>
@@ -961,7 +952,6 @@ export default defineComponent({
                 :model-value="!isDefaultImage"
                 color="warning"
                 dot
-                overlap
                 location="bottom end"
               >
                 <v-btn
@@ -999,13 +989,12 @@ export default defineComponent({
           <v-col
             v-if="!bottomLayout"
             data-testid="controls-actions"
-            class="pl-1 py-1 shrink d-flex"
+            class="pl-1 py-1 flex-grow-0 flex-shrink-1 d-flex"
             align="right"
           >
             <v-menu
               v-model="activeTimeFilter"
-              :nudge-left="28"
-              location="top end"
+              location="start bottom"
               :close-on-content-click="false"
               open-on-hover
               open-delay="750"
@@ -1059,7 +1048,7 @@ export default defineComponent({
                           density="compact"
                           hide-details
                           thumb-label="always"
-                          @change="updateTimeFilterMin"
+                          @update:model-value="updateTimeFilterMin"
                         >
                           <template v-if="isVideo" #append>
                             <v-text-field
@@ -1089,7 +1078,7 @@ export default defineComponent({
                           density="compact"
                           hide-details
                           thumb-label="always"
-                          @change="updateTimeFilterMax"
+                          @update:model-value="updateTimeFilterMax"
                         >
                           <template v-if="isVideo" #append>
                             <v-text-field
@@ -1115,8 +1104,7 @@ export default defineComponent({
             </v-menu>
             <v-menu
               v-model="activeLockedCamera"
-              :nudge-left="28"
-              location="top end"
+              location="start bottom"
               :close-on-content-click="false"
               open-on-hover
               open-delay="750"
@@ -1153,7 +1141,6 @@ export default defineComponent({
                     <v-col>
                       <v-switch
                         v-model="transitionVal"
-                        small
                         label="Transition"
                         @update:model-value="clientSettings.annotatorPreferences.lockedCamera.transition = clientSettings.annotatorPreferences.lockedCamera.transition ? false : 200"
                       />
@@ -1191,7 +1178,7 @@ export default defineComponent({
                         density="compact"
                         hide-details
                         thumb-label="always"
-                        @change="clientSettings.annotatorPreferences.lockedCamera.transition = $event"
+                        @update:model-value="clientSettings.annotatorPreferences.lockedCamera.transition = $event"
                       />
                     </v-col>
                   </v-row>
@@ -1199,7 +1186,6 @@ export default defineComponent({
                     <v-col>
                       <v-switch
                         v-model="multBoundsVal"
-                        small
                         label="Multiply Bounds"
                         @update:model-value="clientSettings.annotatorPreferences.lockedCamera.multiBounds = clientSettings.annotatorPreferences.lockedCamera.multiBounds ? false : 2"
                       />
@@ -1237,7 +1223,7 @@ export default defineComponent({
                         density="compact"
                         hide-details
                         thumb-label="always"
-                        @change="clientSettings.annotatorPreferences.lockedCamera.multiBounds = $event"
+                        @update:model-value="clientSettings.annotatorPreferences.lockedCamera.multiBounds = $event"
                       />
                     </v-col>
                   </v-row>
@@ -1256,7 +1242,6 @@ export default defineComponent({
               :model-value="!isDefaultImage"
               color="warning"
               dot
-              overlap
               location="bottom end"
             >
               <v-btn
@@ -1352,7 +1337,7 @@ export default defineComponent({
 
 .time-filter-label {
   white-space: nowrap;
-  padding-right: 8px !important;
+  padding-right: 8px;
 }
 
 .time-filter-input {

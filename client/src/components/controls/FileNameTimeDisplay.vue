@@ -105,11 +105,6 @@ export default defineComponent({
   overflow: hidden;
 }
 
-.filename-text-wrap :deep(.v-tooltip) {
-  display: block;
-  min-width: 0;
-}
-
 .filename-text,
 .display-text {
   vertical-align: baseline;
