@@ -34,5 +34,10 @@ export default {
 <style lang="scss" scoped>
 .my-title {
   overflow: unset;
+
+  /* v4 moved v2's title clipping (overflow/ellipsis) onto an inner placeholder. */
+  :deep(.v-toolbar-title__placeholder) {
+    overflow: unset;
+  }
 }
 </style>

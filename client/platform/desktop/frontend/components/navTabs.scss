@@ -5,3 +5,17 @@
   padding: 0 6px;
   white-space: nowrap;
 }
+
+/*
+ * Vuetify 2 `icons-and-text` look on Vuetify 4 `stacked` tabs. The templates put the label
+ * before the icon, so reverse the stack to keep the icon on top, with v2's 6px icon gap.
+ */
+.desktop-nav-tabs .v-tab > .v-btn__content {
+  flex-direction: column-reverse;
+  gap: 6px;
+}
+
+/* v2 dimmed unselected tabs to 60% instead of the full text colour. */
+.desktop-nav-tabs .v-tab:not(.v-tab--selected, .v-btn--active) {
+  color: rgba(var(--v-theme-on-surface), 0.6);
+}
