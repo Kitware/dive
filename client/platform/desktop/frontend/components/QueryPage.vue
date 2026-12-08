@@ -980,7 +980,7 @@ export default defineComponent({
 .query-page {
   position: absolute;
   /* v2 positioned this inside .v-main__wrap, below the app bar; v4 has no wrap. */
-  inset: var(--v-layout-top) var(--v-layout-right) var(--v-layout-bottom) var(--v-layout-left);
+  inset: var(--v-layout-top, 0) var(--v-layout-right, 0) var(--v-layout-bottom, 0) var(--v-layout-left, 0);
   display: flex;
   flex-direction: column;
   min-height: 0;
