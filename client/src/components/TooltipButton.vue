@@ -59,7 +59,8 @@ export default defineComponent({
         v-bind="props"
         @click="$emit('click', $event)"
       >
-        <v-icon>
+        <!-- v2 drew an x-small icon button's icon at 18px, small and default at 24px. -->
+        <v-icon :size="size === 'x-small' ? 18 : undefined">
           {{ icon }}
         </v-icon>
       </v-btn>
