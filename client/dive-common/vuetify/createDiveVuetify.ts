@@ -150,7 +150,16 @@ export const diveVuetifyOptions: VuetifyOptions = {
     VAutocomplete: { density: 'compact', variant: 'underlined' },
     VTextarea: { variant: 'underlined' },
     VFileInput: { density: 'compact', variant: 'underlined' },
-    VCheckbox: { density: 'compact' },
+    // G-18: v2 drew a checked v-checkbox in primary on DIVE's dark app (v4 uses
+    // the text color) and DIVE's checkboxes were mostly `dense`, whose glyph was
+    // 20px. The nested VIcon default reaches only icons inside a v-checkbox, so
+    // bare v-checkbox-btn (v2 v-simple-checkbox: 24px, text color) is unchanged.
+    // An explicit `color` or `<v-icon size>` still wins.
+    VCheckbox: {
+      density: 'compact',
+      color: 'primary',
+      VIcon: { size: 20 },
+    },
     VSwitch: { density: 'compact', color: 'primary', inset: false },
     VSlider: { density: 'compact', color: 'primary' },
     VTooltip: { location: 'bottom' },

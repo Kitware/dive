@@ -81,11 +81,12 @@
     }
   }
 
-  // G-3: v2 icon sizes for the size names (`size="small"` after P1-4's autofix).
-  .v-icon--size-x-small { font-size: 16px; }
-  .v-icon--size-small { font-size: 20px; }
-  .v-icon--size-large { font-size: 28px; }
-  .v-icon--size-x-large { font-size: 36px; }
+  // G-3: v2 icon sizes for the size names (`size="small"` after P1-4's autofix):
+  // v2 VIcon's SIZE_MAP, fixed px. v4 sizes them in em of the parent's font.
+  .v-icon--size-x-small { font-size: 12px; }
+  .v-icon--size-small { font-size: 16px; }
+  .v-icon--size-large { font-size: 36px; }
+  .v-icon--size-x-large { font-size: 40px; }
 
   // G-5: v2 floating badges were smaller.
   .v-badge.v-badge--floating .v-badge__badge {
