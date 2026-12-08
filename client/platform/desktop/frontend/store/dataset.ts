@@ -3,6 +3,7 @@ import { JsonConfig } from 'platform/desktop/constants';
 import { DatasetType, SubType } from 'dive-common/apispec';
 import { deleteRecordKey, setRecordKey } from 'dive-common/utils/recordRef';
 import type { TrainingSplit } from 'dive-common/trainingSplit';
+import { invoke as ipcInvoke } from 'platform/desktop/frontend/ipc';
 import { initializedSettings } from './settings';
 
 const RecentsKey = 'desktop.recent';
@@ -99,7 +100,7 @@ function clearRecents() {
 async function autoDiscover() {
   /* Make sure settings are ready on backend */
   await initializedSettings;
-  const discovered = await window.diveDesktop.invoke<JsonConfig[]>('autodiscover-data');
+  const discovered = await ipcInvoke<JsonConfig[]>('autodiscover-data');
   const discoveredIds = new Set(discovered.map((d) => d.id));
 
   Object.keys(datasets.value).forEach((id) => {

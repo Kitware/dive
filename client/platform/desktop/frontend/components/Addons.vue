@@ -3,6 +3,7 @@ import {
   computed, onMounted, onBeforeUnmount, ref,
 } from 'vue';
 import type { AddonCatalog, AddonJob, ViameAddon } from 'platform/desktop/addons';
+import { invoke as ipcInvoke } from 'platform/desktop/frontend/ipc';
 import NavigationBar from './NavigationBar.vue';
 import { viamePathValid } from '../store/settings';
 
@@ -38,7 +39,7 @@ async function refresh(silent = false) {
   refreshing = true;
   if (!silent) loading.value = true;
   try {
-    catalog.value = await window.diveDesktop.invoke<AddonCatalog>('desktop:addons-list');
+    catalog.value = await ipcInvoke<AddonCatalog>('desktop:addons-list');
     if (catalog.value.job?.running && !cancelDismissed.value) showProgress.value = true;
     if (cancelDismissed.value && catalog.value.job?.error) error.value = catalog.value.job.error;
   } catch (err) {
@@ -64,7 +65,7 @@ async function install(addon: ViameAddon, fromFile = false) {
     }
     if (catalog.value) catalog.value.job = null;
     showProgress.value = true;
-    const job = await window.diveDesktop.invoke<AddonJob>('desktop:addons-install', {
+    const job = await ipcInvoke<AddonJob>('desktop:addons-install', {
       name: addon.name, archive,
     });
     if (catalog.value) catalog.value.job = job;
@@ -77,7 +78,7 @@ async function cancel() {
   showProgress.value = false;
   error.value = '';
   try {
-    const job = await window.diveDesktop.invoke<AddonJob | null>('desktop:addons-cancel');
+    const job = await ipcInvoke<AddonJob | null>('desktop:addons-cancel');
     if (catalog.value) catalog.value.job = job;
   } catch (err) {
     error.value = (err as Error).message;

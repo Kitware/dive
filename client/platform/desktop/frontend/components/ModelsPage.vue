@@ -7,6 +7,7 @@ import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 import { Pipelines, useApi, Pipe } from 'dive-common/apispec';
 import { DataTableHeader } from 'vuetify';
 import { useRouter } from 'vue-router';
+import { invoke as ipcInvoke } from 'platform/desktop/frontend/ipc';
 import NavigationBar from './NavigationBar.vue';
 
 export default defineComponent({
@@ -40,7 +41,7 @@ export default defineComponent({
       busy.value = true;
       error.value = '';
       try {
-        await window.diveDesktop.invoke('import-model-pack', selected.filePaths[0]);
+        await ipcInvoke('import-model-pack', selected.filePaths[0]);
         await refresh();
       } catch (err) {
         error.value = String(err);
@@ -59,7 +60,7 @@ export default defineComponent({
       busy.value = true;
       error.value = '';
       try {
-        await window.diveDesktop.invoke('export-model-pack', item, selected.filePath);
+        await ipcInvoke('export-model-pack', item, selected.filePath);
       } catch (err) {
         error.value = String(err);
       } finally {
