@@ -178,7 +178,7 @@ export default defineComponent({
   font-size: 12px;
   .helpContextRow{
     &:hover{
-      background-color: var(--v-dropzone-base);
+      background-color: rgb(var(--v-theme-dropzone));
     }
   }
 }

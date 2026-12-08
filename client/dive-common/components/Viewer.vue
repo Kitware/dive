@@ -1,10 +1,10 @@
 <script lang="ts">
 import {
   defineComponent, defineAsyncComponent, ref, toRef, computed, Ref,
-  reactive, watch, inject, provide, nextTick, onBeforeUnmount, PropType,
+  reactive, watch, provide, nextTick, onBeforeUnmount, PropType,
+  ComponentPublicInstance,
 } from 'vue';
-import type { Vue } from 'vue/types/vue';
-import type Vuetify from 'vuetify/lib';
+import { useTheme } from 'vuetify';
 import { cloneDeep, debounce } from 'lodash';
 
 /* VUE MEDIA ANNOTATOR */
@@ -235,7 +235,7 @@ export default defineComponent({
     const datasetId = toRef(props, 'id');
     const multiCamList: Ref<string[]> = ref(['singleCam']);
     const defaultCamera = ref('singleCam');
-    const playbackComponent = ref(undefined as Vue | undefined);
+    const playbackComponent = ref(undefined as ComponentPublicInstance | undefined);
     const readonlyState = computed(() => props.readOnlyMode
     || props.revision !== undefined || !!(props.comparisonSets && props.comparisonSets.length));
     const sets: Ref<string[]> = ref([]);
@@ -521,7 +521,8 @@ export default defineComponent({
       segmentationRecipe,
     ];
 
-    const vuetify = inject('vuetify') as Vuetify;
+    // Vuetify 4 has no injectable instance on desktop; StyleManager only reads the theme.
+    const vuetify = { theme: useTheme() };
     const trackStyleManager = new StyleManager({ markChangesPending, vuetify });
     const groupStyleManager = new StyleManager({ markChangesPending, vuetify });
 
@@ -2682,7 +2683,6 @@ export default defineComponent({
     />
     <v-app-bar
       data-testid="annotator-appbar"
-      app
       extension-height="56"
     >
       <slot name="title" />
@@ -2909,8 +2909,11 @@ export default defineComponent({
           density="compact"
           @update:model-value="changeCamera"
         >
-          <template #item="{ item }">
-            {{ item }} {{ item === defaultCamera ? '(Default)' : '' }}
+          <template #item="{ props, item }">
+            <v-list-item
+              v-bind="props"
+              :title="`${item} ${item === defaultCamera ? '(Default)' : ''}`"
+            />
           </template>
         </v-select>
         <aligned-view-toggle v-if="multiCamList.length > 1 && subType !== 'stereo'" />
@@ -2974,7 +2977,6 @@ export default defineComponent({
       >
         <template #activator="{ props }">
           <v-badge
-            overlap
             location="bottom end"
             :color="readonlyState ? 'warning' : undefined"
             :icon="readonlyState ? 'mdi-exclamation-thick' : undefined"
@@ -3023,7 +3025,7 @@ export default defineComponent({
         :is-stereo-dataset="subType === 'stereo'"
         @track-seek="seekToFrame($event)"
       >
-        <template>
+        <template #default>
           <v-divider />
           <primary-attribute-track-filter
             :toggle="context.toggle"
@@ -3048,7 +3050,6 @@ export default defineComponent({
         data-testid="annotator-main"
         style="position: relative;"
         class="d-flex flex-column grow"
-        dense
       >
         <div
           v-if="progress.loaded"
@@ -3366,6 +3367,17 @@ html {
   color: white;
 }
 
+// v2 toolbar rows were padded 4px 16px (v4: none).
+.viewer .v-app-bar .v-toolbar__content,
+.viewer .v-app-bar .v-toolbar__extension {
+  padding: 4px 16px;
+}
+
+// v2 toolbars made default-size icon buttons 48px (v4/G-2: 36px).
+.viewer .v-app-bar .v-toolbar__content .v-btn--icon.v-btn--size-default {
+  --v-btn-height: 48px;
+}
+
 .camera-select {
   width: 100px;
   max-width: 100px;
@@ -3373,20 +3385,15 @@ html {
   font-size: 0.9em;
 }
 
-.camera-select .v-select__selections {
+.camera-select .v-field__input {
   flex-wrap: nowrap;
   min-width: 0;
 }
 
-.camera-select .v-select__selection--comma {
+.camera-select .v-select__selection-text {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.camera-select fieldset {
-  height: 33px;
-  margin-top: 4px;
 }
 
 .annotation-source-chip {

@@ -29,7 +29,6 @@ export default {
     <v-btn
       v-if="!annotating"
       data-testid="topbar-user-guide-btn"
-      dense
       variant="flat"
       :href="userGuideLink"
       target="_blank"
@@ -49,7 +48,6 @@ export default {
       <template #activator="{ props }">
         <v-btn
           data-testid="topbar-help-btn"
-          dense
           variant="flat"
           target="_blank"
           color="secondary-darken-2"
@@ -72,7 +70,6 @@ export default {
         <v-card-actions>
           <v-spacer />
           <v-btn
-            dense
             variant="flat"
             :href="userGuideLink"
             target="_blank"
