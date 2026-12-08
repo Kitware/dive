@@ -77,7 +77,6 @@ export default defineComponent({
         <v-btn
           icon
           size="small"
-
           class="dataset-source-info-btn"
           aria-label="Dataset source locations"
           v-bind="props"

@@ -68,7 +68,6 @@ export default defineComponent({
         <template #activator="{ props }">
           <span
             class="filename-text"
-
             v-bind="props"
           >{{ display }}</span>
         </template>

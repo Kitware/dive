@@ -613,6 +613,7 @@ export default defineComponent({
                       icon
                       size="small"
                       color="error"
+                      variant="text"
                       @click="deleteStyle(item)"
                     >
                       <v-icon size="small">
@@ -677,6 +678,7 @@ export default defineComponent({
                       icon
                       size="small"
                       color="error"
+                      variant="text"
                       @click="deleteStyle(item)"
                     >
                       <v-icon size="small">

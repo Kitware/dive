@@ -33,7 +33,6 @@ export default defineComponent({
   >
     <template #activator="{ props }">
       <v-icon
-
         :small="small"
         color="warning"
         class="pipeline-calibration-warning-icon"

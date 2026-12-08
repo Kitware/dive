@@ -20,6 +20,7 @@ export default defineComponent({
       default: null,
     },
   },
+  emits: ['styles-change', 'update:modelValue'],
   setup(_, { emit }) {
     const colorScopeItems = [
       { text: 'Shared across all data', value: 'shared' },

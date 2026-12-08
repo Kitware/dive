@@ -83,7 +83,6 @@ export default defineComponent({
     <template #activator="{ props }">
       <!-- span wrapper: a disabled v-btn swallows the menu's hover events -->
       <span
-
         v-bind="props"
       >
         <v-btn
@@ -91,6 +90,7 @@ export default defineComponent({
           size="small"
           class="mx-1"
           :color="enabled ? 'primary' : 'default'"
+          variant="text"
           :disabled="!available || pickingEnabled"
           @click="toggle"
         >

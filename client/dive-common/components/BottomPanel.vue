@@ -72,6 +72,7 @@ export default defineComponent({
     saveThreshold: { type: Function as PropType<() => void>, required: true },
     isStereoDataset: { type: Boolean, default: false },
   },
+  emits: ['update:controlsCollapsed'],
   setup(props) {
     const cameraStore = useCameraStore();
     const trackFilters = useTrackFilters();
@@ -109,12 +110,13 @@ export default defineComponent({
     >
       <ControlsContainer
         :ref="controlsRef"
-        v-model:collapsed="controlsCollapsed"
+        :collapsed="controlsCollapsed"
         bottom-layout
         :wrap-bottom-controls="sidebarMode === 'bottom'"
         v-bind="{
           lineChartData, eventChartData, groupChartData, datasetType, isDefaultImage,
         }"
+        @update:collapsed="$emit('update:controlsCollapsed', $event)"
       />
     </div>
 

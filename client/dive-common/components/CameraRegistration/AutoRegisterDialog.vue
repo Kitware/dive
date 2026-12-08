@@ -28,6 +28,7 @@ export default defineComponent({
       default: false,
     },
   },
+  emits: ['run', 'update:modelValue'],
   setup(props, { emit }) {
     const maxFrames = ref(12);
     const candidatesPerBin = ref(2);

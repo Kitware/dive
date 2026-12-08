@@ -22,6 +22,7 @@ export default defineComponent({
     },
   },
 
+  emits: ['update:modelValue'],
   setup(props, { emit }) {
     const updateField = (key: string, val: number | string) => {
       emit('update:modelValue', { ...props.modelValue, [key]: val });

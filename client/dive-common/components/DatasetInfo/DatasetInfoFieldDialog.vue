@@ -25,6 +25,7 @@ export default defineComponent({
     },
   },
 
+  emits: ['save', 'update:modelValue'],
   setup(props, { emit }) {
     // The dialog owns a draft so edits can be cancelled without touching the
     // parent. Reset it from the source value each time the dialog opens.

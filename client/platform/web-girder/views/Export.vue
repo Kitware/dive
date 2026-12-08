@@ -335,7 +335,6 @@ export default defineComponent({
             v-bind="mergeProps(buttonOptions, tooltipProps, menuProps)"
             :disabled="!isDownloadButtonDisplayed"
             data-testid="girder-download-btn"
-
             @click="prepareExport()"
           >
             <v-icon>

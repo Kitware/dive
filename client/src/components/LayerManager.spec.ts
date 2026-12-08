@@ -51,6 +51,8 @@ const layerMocks = vi.hoisted(() => {
 
     addDOMWidget = mountWidget;
 
+    unmountWidgets = vi.fn();
+
     setToolTipWidget = vi.fn();
 
     setDisplayTransform = vi.fn();

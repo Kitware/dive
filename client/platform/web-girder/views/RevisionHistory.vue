@@ -107,7 +107,6 @@ export default defineComponent({
           >
             <template #activator="{ props }">
               <span
-
                 v-bind="props"
                 v-text="`${revision.revision}: ${revision.description}`"
               />

@@ -1,13 +1,13 @@
 <script lang="ts">
 import {
   computed,
+  defineAsyncComponent,
   defineComponent,
   watch,
   ref,
   Ref,
   PropType,
 } from 'vue';
-import { GirderFileManager } from '@girder/components/src';
 import type { GirderModelType } from '@girder/components/src';
 import { parentDatasetId } from 'dive-common/compositeDatasetId';
 import isDesktopRuntime from 'dive-common/isDesktopRuntime';
@@ -27,6 +27,11 @@ type RootPathCrumb = {
   login?: string;
   name?: string;
 };
+
+// Web only (the destination picker); loaded on demand so desktop never pulls in GWC.
+const GirderFileManager = defineAsyncComponent(
+  () => import('@girder/components/src').then((gwc) => gwc.GirderFileManager),
+);
 
 export default defineComponent({
   components: { GirderFileManager },

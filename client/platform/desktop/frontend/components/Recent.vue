@@ -20,7 +20,7 @@ import TrainingSplitMenu from 'dive-common/components/TrainingSplitMenu.vue';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 import { useRequest } from 'dive-common/use';
 import { getResponseError } from 'vue-media-annotator/utils';
-import { DataTableHeader } from 'vuetify';
+import type { DataTableHeader } from 'vuetify';
 
 import { useRouter } from 'vue-router';
 import * as api from '../api';
@@ -257,6 +257,10 @@ export default defineComponent({
     const filteredRecents = computed(() => recents.value
       .filter((v) => v.name.toLowerCase().indexOf((searchText.value || '').toLowerCase()) >= 0));
     const visibleRecents = ref([] as JsonConfigCache[]);
+    /** v-data-table reports the rows on the current page as items wrapping the original in raw. */
+    function setVisibleRecents(rows: { raw: JsonConfigCache }[]) {
+      visibleRecents.value = rows.map((row) => row.raw);
+    }
     const allSelected = computed(() => visibleRecents.value.length > 0
       && visibleRecents.value.every((item) => selectedIds.value.has(item.id)));
     const someSelected = computed(() => visibleRecents.value.some(
@@ -348,32 +352,32 @@ export default defineComponent({
 
     const headers: DataTableHeader[] = [
       {
-        text: '',
-        value: 'select',
+        title: '',
+        key: 'select',
         sortable: false,
         width: 40,
       },
       {
-        text: 'Type',
-        value: 'type',
+        title: 'Type',
+        key: 'type',
         sortable: false,
         width: 40,
       },
       {
-        text: 'Name',
-        value: 'name',
+        title: 'Name',
+        key: 'name',
         sortable: true,
       },
       {
-        text: 'Split',
-        value: 'trainingSplit',
+        title: 'Split',
+        key: 'trainingSplit',
         align: 'center',
         sortable: true,
         width: 130,
       },
       {
-        text: 'Accessed',
-        value: 'accessedAt',
+        title: 'Accessed',
+        key: 'accessedAt',
         align: 'center',
         sortable: true,
         sort: (a: string, b: string) => parseRecentDate(b).valueOf() - parseRecentDate(a).valueOf(),
@@ -421,6 +425,7 @@ export default defineComponent({
       stereo,
       filteredRecents,
       visibleRecents,
+      setVisibleRecents,
       selectedRecents,
       allSelected,
       someSelected,
@@ -441,7 +446,11 @@ export default defineComponent({
       viamePathValid,
       checkingMedia,
       clientSettings,
+      // -1 is the table's "All"; Vuetify labels it from its own locale.
       itemsPerPageOptions: [...itemsPerPageOptions, 1000, -1],
+      // A constant, not an inline array in the template: a new array on every
+      // render would reset the sort the user picked.
+      sortBy: [{ key: 'accessedAt', order: 'asc' as const }],
       queuedConversionDatasetIds,
     };
   },
@@ -825,19 +834,19 @@ export default defineComponent({
               v-bind="{ headers: headers, items: filteredRecents }"
               v-model:items-per-page="clientSettings.rowsPerPage"
               density="compact"
-              sort-by="accessedAt"
-              item-key="id"
-              :footer-props="{ itemsPerPageOptions }"
+              :sort-by="sortBy"
+              item-value="id"
+              :items-per-page-options="itemsPerPageOptions"
               no-data-text="No data loaded"
               data-testid="desktop-recent-table"
-              @current-items="visibleRecents = $event"
+              @update:current-items="setVisibleRecents"
             >
               <template #[`header.select`]>
                 <v-checkbox-btn
-                  :value="allSelected"
+                  :model-value="allSelected"
                   :indeterminate="someSelected && !allSelected"
                   :ripple="false"
-                  @input="toggleSelectAll"
+                  @update:model-value="toggleSelectAll"
                 />
               </template>
               <template #[`item.type`]="{ item }">
@@ -876,7 +885,6 @@ export default defineComponent({
                     <v-tooltip location="bottom">
                       <template #activator="{ props }">
                         <v-icon
-
                           color="error"
                           v-bind="props"
                         >
@@ -963,9 +971,9 @@ export default defineComponent({
               <template #[`item.select`]="{ item }">
                 <v-checkbox-btn
                   :key="item.id"
-                  :value="isSelected(item)"
+                  :model-value="isSelected(item)"
                   :ripple="false"
-                  @input="toggleSelected(item)"
+                  @update:model-value="toggleSelected(item)"
                 />
               </template>
             </v-data-table>

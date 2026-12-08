@@ -239,7 +239,6 @@ export default defineComponent({
           <template #activator="{ props }">
             <span
               class="type-header-label"
-
               v-bind="props"
             >
               {{ header.text }}
@@ -284,6 +283,7 @@ export default defineComponent({
             icon
             size="x-small"
             color="grey"
+            variant="text"
             title="Selected; click to remove"
             @click="$emit('remove', item.id)"
           >
@@ -297,6 +297,7 @@ export default defineComponent({
             icon
             size="x-small"
             color="success"
+            variant="text"
             title="Add"
             @click="$emit('add', item.id)"
           >

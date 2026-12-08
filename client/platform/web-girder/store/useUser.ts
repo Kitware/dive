@@ -2,7 +2,6 @@
 import { merge } from 'lodash';
 import { ref } from 'vue';
 
-import girderRest from '../plugins/girder';
 import type { UserState } from './types';
 
 const user = ref<UserState['user']>(null);
@@ -17,6 +16,9 @@ export function useUser() {
   }
 
   async function loadUser(): Promise<void> {
+    // Loaded on demand: shared components (AttributeValueColors) read `user`, and
+    // the desktop renderer must not pull in girder_web_components.
+    const { default: girderRest } = await import('../plugins/girder');
     const data = await girderRest.fetchUser();
     user.value = merge({}, user.value, data as object);
   }

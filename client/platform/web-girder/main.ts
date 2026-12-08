@@ -21,7 +21,6 @@ import { reportHandledPromiseRejection } from './reportHandledPromiseRejection';
 bindWebGirderRouter(router);
 
 const app = createApp(App);
-app.use(router);
 app.use(vMousetrap);
 
 if (
@@ -57,6 +56,10 @@ Promise.all([
   } : null);
   const vuetify = getVuetify(useBrand().getBrandData()?.vuetify);
   app
+    // vue-router 4 starts the initial navigation when it is installed, so
+    // install it only once the user is known: the route guards read
+    // girderRest.user and would otherwise send a signed-in user to Login.
+    .use(router)
     .use(vuetify)
     .use(promptService(vuetify))
     // girder_web_components is still the Vue 2 build until Phase 3 (P3-1).

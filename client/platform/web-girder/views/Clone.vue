@@ -104,15 +104,18 @@ export default defineComponent({
     :max-width="800"
     :overlay-opacity="0.95"
   >
-    <template #activator="{ props }">
+    <!-- click() loads the clone data and then opens the dialog, so the
+         dialog's activator props are not bound to the button. -->
+    <template #activator>
       <v-tooltip
-        v-bind="props"
         location="bottom"
         open-delay="400"
       >
         <template #activator="{ props: tonProps }">
           <v-btn
             v-bind="mergeProps(tonProps, buttonOptions, { onClick: click })"
+            aria-haspopup="dialog"
+            :aria-expanded="open"
             :disabled="datasetId === null"
             data-testid="girder-clone-btn"
           >

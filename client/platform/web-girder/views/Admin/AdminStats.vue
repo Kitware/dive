@@ -460,8 +460,8 @@ export default defineComponent({
                   icon
                   size="small"
                   color="primary"
+                  variant="text"
                   aria-label="How annotation stats are calculated"
-
                   v-bind="props"
                   @click="showAnnotationStatsInfo = true"
                 >

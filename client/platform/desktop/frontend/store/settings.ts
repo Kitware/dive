@@ -2,6 +2,7 @@ import { ref, computed } from 'vue';
 import { Settings } from 'platform/desktop/constants';
 import { cloneDeep } from 'lodash';
 import * as semver from 'semver';
+import { invoke as ipcInvoke, send as ipcSend } from 'platform/desktop/frontend/ipc';
 
 const SettingsKey = 'desktop.settings';
 const VersionKey = 'desktop.currentVersion';
@@ -43,14 +44,14 @@ const downgradedVersion = computed(() => {
 });
 
 function getDefaultSettings(): Promise<Settings> {
-  return window.diveDesktop.invoke<Settings>('default-settings');
+  return ipcInvoke<Settings>('default-settings');
 }
 
 function validateSettings(s: Settings | null): Promise<string | boolean> {
   if (s === null) {
     return Promise.resolve(false);
   }
-  return window.diveDesktop.invoke<string | boolean>('validate-settings', s);
+  return ipcInvoke<string | boolean>('validate-settings', s);
 }
 
 let refreshRequest = 0;
@@ -68,7 +69,7 @@ async function refreshViamePathValid(): Promise<string | boolean> {
   const validation = await validateSettings(s);
   const valid = validation === true;
   const version = valid && s
-    ? await window.diveDesktop.invoke<string | null>('desktop:get-viame-version', s)
+    ? await ipcInvoke<string | null>('desktop:get-viame-version', s)
     : null;
   if (request === refreshRequest) {
     viamePathValid.value = valid;
@@ -120,7 +121,7 @@ async function init() {
     settingsValue.readonlyMode = settingsValue.overrides.readonlyMode;
   }
   settings.value = settingsValue;
-  window.diveDesktop.send('update-settings', settings.value);
+  ipcSend('update-settings', settings.value);
   await refreshViamePathValid();
   return settings.value;
 }
@@ -129,7 +130,7 @@ async function init() {
 async function updateSettings(s: Settings): Promise<string | boolean> {
   window.localStorage.setItem(SettingsKey, JSON.stringify(s));
   settings.value = cloneDeep(s);
-  window.diveDesktop.send('update-settings', settings.value);
+  ipcSend('update-settings', settings.value);
   return refreshViamePathValid();
 }
 

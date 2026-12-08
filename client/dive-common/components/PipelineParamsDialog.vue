@@ -19,6 +19,7 @@ export default defineComponent({
       default: () => ({}),
     },
   },
+  emits: ['confirm', 'update:modelValue'],
   setup(props, { emit }) {
     const localParams = ref<Record<string, string>>({ ...props.params });
     const getIcon = (type: PipelineParamType): string => {

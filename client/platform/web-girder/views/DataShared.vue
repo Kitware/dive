@@ -135,7 +135,6 @@ export default defineComponent({
             <v-icon
               size="small"
               class="mr-1"
-
               v-bind="props"
             >
               {{ multiCamIcon(item) }}

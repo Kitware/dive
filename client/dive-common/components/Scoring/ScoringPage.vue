@@ -355,6 +355,7 @@ export default defineComponent({
                       icon
                       size="x-small"
                       color="error"
+                      variant="text"
                       @click.stop="removeResult(item.id)"
                     >
                       <v-icon size="small">

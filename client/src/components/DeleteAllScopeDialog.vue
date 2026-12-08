@@ -11,6 +11,7 @@ export default defineComponent({
     scope: { type: String as PropType<ThresholdScope>, required: true },
     lead: { type: String, required: true },
   },
+  emits: ['confirm', 'update:modelValue', 'update:scope'],
 });
 </script>
 

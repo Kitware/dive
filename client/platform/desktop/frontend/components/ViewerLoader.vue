@@ -51,6 +51,7 @@ import {
 } from 'dive-common/recipes/segmentationPolygons';
 import { boundsEnclosing } from 'dive-common/use/autoPopulate';
 import { StitchedSide, tagStitchedPath } from 'vue-media-annotator/stitchedStereo';
+import { invoke as ipcInvoke, send as ipcSend } from 'platform/desktop/frontend/ipc';
 import populateAnnotation from '../autoPopulate';
 import shouldTransferStereoSegmentation from '../stereoSegmentation';
 import Export from './Export.vue';
@@ -2557,7 +2558,7 @@ export default defineComponent({
       // Pending annotation saves OR unsaved Camera Registration panel edits.
       const unsaved = viewerRef.value?.hasUnsavedChanges ?? false;
       if (!unsaved) return true;
-      const choice = await window.diveDesktop.invoke('desktop:confirm-close-unsaved');
+      const choice = await ipcInvoke('desktop:confirm-close-unsaved');
       if (choice === 'cancel') return false;
       if (choice === 'save') {
         try {
@@ -2575,12 +2576,12 @@ export default defineComponent({
 
     onMounted(() => {
       setCloseGuard(desktopCloseGuard);
-      window.diveDesktop.send('desktop:close-guard-active', true);
+      ipcSend('desktop:close-guard-active', true);
     });
 
     onBeforeUnmount(() => {
       setCloseGuard(null);
-      window.diveDesktop.send('desktop:close-guard-active', false);
+      ipcSend('desktop:close-guard-active', false);
     });
 
     return {
@@ -2641,8 +2642,8 @@ export default defineComponent({
 <template>
   <div class="viewer-loader-wrapper">
     <Viewer
+      :id="id"
       ref="viewerRef"
-      v-model:id="id"
       :read-only-mode="readOnlyMode || runningPipelines.length > 0"
       :revision="revisionNum"
       :annotation-source-label="annotationSourceLabel"
@@ -2811,7 +2812,6 @@ export default defineComponent({
       :model-value="!!autoPopulateMessage"
       :timeout="-1"
       location="top right"
-
       @update:model-value="!$event && (autoPopulateMessage = '')"
     >
       {{ autoPopulateMessage }}

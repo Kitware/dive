@@ -185,11 +185,11 @@ export default defineComponent({
       >
         <template #activator="{ props }">
           <v-btn
-
             size="small"
             icon
             class="ma-0"
             :color="hasNotes ? 'white' : 'grey darken-1'"
+            variant="text"
             v-bind="props"
             @click="openNotesDialog"
           >

@@ -62,6 +62,7 @@ export default defineComponent({
       default: null,
     },
   },
+  emits: ['update:modelValue', 'open-result', 'save-model'],
   setup(props, { emit }) {
     const search = useVideoSearch();
     // The annotator handler only exists inside the viewer.
@@ -276,7 +277,7 @@ export default defineComponent({
       modelValue, fullscreen: true, hideOverlay: true, transition: 'dialog-bottom-transition',
     }"
     :class="{ 'results-grid-inline': inline }"
-    @input="inline ? undefined : $emit('update:modelValue', $event)"
+    @update:model-value="inline ? undefined : $emit('update:modelValue', $event)"
   >
     <v-card
       v-if="search && state"
@@ -499,6 +500,7 @@ export default defineComponent({
                 size="small"
                 class="chip-action"
                 color="success"
+                variant="text"
                 title="Mark as a correct match"
                 @click.stop="mark(cell.item, 'positive')"
               >
@@ -511,6 +513,7 @@ export default defineComponent({
                 size="small"
                 class="chip-action"
                 color="error"
+                variant="text"
                 title="Mark as an incorrect match"
                 @click.stop="mark(cell.item, 'negative')"
               >

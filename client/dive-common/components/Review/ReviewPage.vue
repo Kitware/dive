@@ -621,7 +621,7 @@ export default defineComponent({
         <template #activator="{ props }">
           <v-badge
             overlap
-            location="bottom"
+            location="bottom end"
             :content="review.pendingCount.value"
             :model-value="review.pendingCount.value > 0"
             offset-x="14"

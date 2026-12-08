@@ -442,6 +442,7 @@ export default defineComponent({
             icon
             size="x-small"
             color="info"
+            variant="text"
             title="Open in the viewer"
             @click="$router.push({ name: 'viewer', params: { id: item.id } })"
           >

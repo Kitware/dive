@@ -2975,7 +2975,7 @@ export default defineComponent({
         <template #activator="{ props }">
           <v-badge
             overlap
-            location="bottom"
+            location="bottom end"
             :color="readonlyState ? 'warning' : undefined"
             :icon="readonlyState ? 'mdi-exclamation-thick' : undefined"
             :content="!readonlyState ? pendingSaveCount : undefined"
