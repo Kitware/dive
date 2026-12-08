@@ -8,7 +8,7 @@ import {
 } from 'vue';
 
 import { DesktopJob } from 'platform/desktop/constants';
-import { cancelJob, readJobLog } from 'platform/desktop/frontend/api';
+import { cancelJob, readJobLog, stopTrainingJob } from 'platform/desktop/frontend/api';
 
 import BrowserLink from './BrowserLink.vue';
 import NavigationBar from './NavigationBar.vue';
@@ -84,6 +84,15 @@ export default defineComponent({
       loadFullLog();
     }
 
+    const stopRequestedKeys = ref<string[]>([]);
+
+    async function stopAndKeepModel(job: DesktopJob): Promise<void> {
+      if (job.pid > 0 && job.exitCode === null && !job.cancelledJob) {
+        await stopTrainingJob(job);
+        stopRequestedKeys.value = [...stopRequestedKeys.value, job.key];
+      }
+    }
+
     async function cancelInProgressJob(job: DesktopJob): Promise<void> {
       if (job.pid > 0 && job.exitCode === null && !job.cancelledJob) {
         await cancelJob(job);
@@ -107,6 +116,8 @@ export default defineComponent({
       showLogFile,
       toggleVisibleOutput,
       cancelInProgressJob,
+      stopRequestedKeys,
+      stopAndKeepModel,
     };
   },
 });
@@ -245,6 +256,24 @@ export default defineComponent({
                         .format("HH:mm:ss")
                     }}
                   </span>
+                </div>
+                <div v-if="job.job.exitCode === null && job.job.jobType === 'training'">
+                  <v-btn
+                    text
+                    small
+                    class="mb-2 warning--text text--lighten-3 text-decoration-none"
+                    :disabled="job.job.pid <= 0 || stopRequestedKeys.includes(job.job.key)"
+                    @click="stopAndKeepModel(job.job)"
+                  >
+                    <v-icon
+                      color="warning lighten-3"
+                      class="pr-2"
+                    >
+                      mdi-content-save-check-outline
+                    </v-icon>
+                    {{ stopRequestedKeys.includes(job.job.key)
+                      ? 'Stopping, saving model...' : 'Stop and Keep Model' }}
+                  </v-btn>
                 </div>
                 <div v-if="job.job.exitCode === null">
                   <v-btn

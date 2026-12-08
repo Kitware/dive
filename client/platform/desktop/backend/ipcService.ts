@@ -200,6 +200,18 @@ export default function register() {
     closeChildById(job.pid);
   });
 
+  // VIAME trainers watch their training directory for this file and, once it
+  // appears, stop after the current step and package the best model so far.
+  // The job then exits normally and is collected like any finished training.
+  ipcMain.handle('stop-training-job', async (_, job: DesktopJob) => {
+    if (job.jobType !== 'training' || !job.workingDir) {
+      return;
+    }
+    const trainDir = path.join(job.workingDir, 'deep_training');
+    await fs.promises.mkdir(trainDir, { recursive: true });
+    await fs.promises.writeFile(path.join(trainDir, 'stop_training'), 'stop\n');
+  });
+
   ipcMain.handle('list-jobs', () => listJobRecords());
 
   /**

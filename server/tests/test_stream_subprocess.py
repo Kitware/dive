@@ -415,3 +415,44 @@ def test_noisy_orphan_cannot_extend_drain_deadline(monkeypatch):
     start = time.monotonic()
     run_command(['bash', '-c', '(for i in {1..150}; do echo tick; sleep .02; done) & exit 0'])
     assert time.monotonic() - start < 2
+
+
+def test_poll_callback_can_end_the_subprocess_cleanly(monkeypatch, tmp_path):
+    """
+    Training relays a stop request by writing a file the trainer watches for.
+
+    The callback runs on the cancel poll; the process then exits by itself and
+    the run counts as a success, so its output is still collected.
+    """
+    monkeypatch.setattr(utils, 'CANCEL_MONITOR_INTERVAL', 0.1)
+    stop_file = tmp_path / 'stop_training'
+    task = MagicMock()
+    task.canceled = False
+    manager = MagicMock()
+    manager.status = None
+    stream_subprocess(
+        task,
+        {},
+        manager,
+        {'args': ['bash', '-c', f'until [ -e {stop_file} ]; do sleep 0.1; done']},
+        poll_callback=stop_file.touch,
+    )
+    assert stop_file.exists()
+
+
+def test_poll_callback_errors_do_not_stop_the_run(monkeypatch):
+    monkeypatch.setattr(utils, 'CANCEL_MONITOR_INTERVAL', 0.1)
+    task = MagicMock()
+    task.canceled = False
+    manager = MagicMock()
+    manager.status = None
+
+    def failing_poll():
+        raise RuntimeError('server unreachable')
+
+    assert (
+        stream_subprocess(
+            task, {}, manager, {'args': ['bash', '-c', 'sleep 0.5']}, poll_callback=failing_poll
+        )
+        == ""
+    )

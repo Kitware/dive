@@ -46,6 +46,13 @@ export default defineComponent({
     const selectedTrainingConfig = ref<string | null>(null);
     const annotatedFramesOnly = ref<boolean>(false);
     const monitorEmail = ref<string | null>('');
+    const timeLimitHours = ref<string | null>('');
+    const timeLimitRules = [
+      (val: string | null) => (!val || Number(val) > 0 || 'Enter a number of hours'),
+    ];
+    const timeLimitValid = computed(() => (
+      !timeLimitHours.value || Number(timeLimitHours.value) > 0
+    ));
     const emailRules = [
       (val: string | null) => (!val || isValidEmail(val) || 'Enter a valid email address'),
     ];
@@ -114,7 +121,7 @@ export default defineComponent({
     async function runTrainingOnFolder() {
       const outputPipelineName = trainingOutputName.value;
       if (trainingDisabled.value || !outputPipelineName || jobsDisabled.value
-        || !monitorEmailValid.value) {
+        || !monitorEmailValid.value || !timeLimitValid.value) {
         return;
       }
       await _runTrainingRequest(() => {
@@ -129,6 +136,7 @@ export default defineComponent({
           labelText.value || undefined,
           selectedFineTuneObject.value,
           (monitorEmail.value || '').trim() || undefined,
+          Number(timeLimitHours.value) || undefined,
         );
       });
       menuOpen.value = false;
@@ -154,8 +162,11 @@ export default defineComponent({
       trainingConfigurations,
       selectedTrainingConfig,
       monitorEmail,
+      timeLimitHours,
+      timeLimitRules,
       emailRules,
       monitorEmailValid,
+      timeLimitValid,
       annotatedFramesOnly,
       trainingOutputName,
       menuOpen,
@@ -325,6 +336,22 @@ export default defineComponent({
                   persistent-hint
                 />
               </v-col>
+              <v-col cols="12" sm="6">
+                <v-text-field
+                  v-model="timeLimitHours"
+                  :rules="timeLimitRules"
+                  type="number"
+                  min="0"
+                  step="any"
+                  prepend-icon="mdi-timer-outline"
+                  outlined
+                  dense
+                  clearable
+                  label="Time limit in hours (optional)"
+                  hint="Training stops after this long and keeps the best model so far"
+                  persistent-hint
+                />
+              </v-col>
             </v-row>
             <v-checkbox
               v-model="annotatedFramesOnly"
@@ -374,7 +401,7 @@ export default defineComponent({
               block
               color="primary"
               class="mt-4"
-              :disabled="!trainingOutputName || !selectedTrainingConfig || !monitorEmailValid
+              :disabled="!trainingOutputName || !selectedTrainingConfig || !monitorEmailValid || !timeLimitValid
                 || !splitSummary.trainable"
               @click="runTrainingOnFolder"
             >

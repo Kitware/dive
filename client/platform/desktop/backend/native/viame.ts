@@ -1026,6 +1026,13 @@ async function train(
     command.push(`"${runTrainingArgs.monitorEmail}"`);
   }
 
+  // When the limit passes the trainer stops and packages its best model so
+  // far, so the job still ends as a normal trained pipeline.
+  if (runTrainingArgs.timeLimitHours && runTrainingArgs.timeLimitHours > 0) {
+    command.push('--timeout');
+    command.push(`${Math.round(runTrainingArgs.timeLimitHours * 3600)}`);
+  }
+
   const job = spawnJob(command.join(' '), [], {
     shell: viameConstants.shell,
     cwd: jobWorkDir,

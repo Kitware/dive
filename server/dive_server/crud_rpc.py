@@ -53,6 +53,8 @@ class RunTrainingArgs(BaseModel):
     labelText: Optional[str]
     fineTuneModel: Optional[types.TrainingModelTuneArgs]
     monitorEmail: Optional[str] = None
+    # Training stops and keeps its best model after this many hours
+    timeLimitHours: Optional[float] = None
 
 
 class ScoringSourceModel(BaseModel):
@@ -733,6 +735,11 @@ def run_training(
         'label_txt': bodyParams.labelText,
         'model': fineTuneModel,
         'monitor_email': bodyParams.monitorEmail or None,
+        'timeout_seconds': (
+            int(bodyParams.timeLimitHours * 3600)
+            if bodyParams.timeLimitHours and bodyParams.timeLimitHours > 0
+            else None
+        ),
         'user_id': user.get('_id', 'unknown'),
         'user_login': user.get('login', 'unknown'),
         'force_transcoded': force_transcoded,
@@ -755,6 +762,17 @@ def run_training(
             constants.JOBCONST_CREATOR: str(user['_id']),
         },
     )
+
+
+def stop_training(job: types.GirderModel) -> dict:
+    """Ask a running training job to stop and keep the best model it has."""
+    if 'pipeline_name' not in (job.get(constants.JOBCONST_PARAMS) or {}):
+        raise RestException('Only training jobs can be stopped early')
+    if job.get('status') != JobStatus.RUNNING:
+        raise RestException('Only a running training job can be stopped early')
+    # updateJob sets only this field, so a concurrent worker status update survives
+    Job().updateJob(job, otherFields={constants.JOBCONST_STOP_TRAINING: True}, notify=False)
+    return {'stopRequested': True}
 
 
 def _scoring_source_dict(source: ScoringSourceModel) -> types.ScoringSourceJob:

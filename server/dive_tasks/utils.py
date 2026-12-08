@@ -15,7 +15,7 @@ from subprocess import Popen
 import tempfile
 import threading
 import time
-from typing import Deque, Dict, Iterator, List, Optional, Sequence, Tuple, Union
+from typing import Callable, Deque, Dict, Iterator, List, Optional, Sequence, Tuple, Union
 from urllib import request
 from urllib.parse import urlencode, urljoin
 
@@ -512,6 +512,7 @@ def stream_subprocess(
     abort_event: Optional[threading.Event] = None,
     abort_message: str = 'Aborted during subprocess run.',
     log_stderr: bool = True,
+    poll_callback: Optional[Callable[[], None]] = None,
 ) -> Union[str, Tuple[str, str]]:
     """
     Stream live results from process to job manager
@@ -524,6 +525,7 @@ def stream_subprocess(
     :param abort_event: when set, kill the process group and raise RuntimeError
     :param abort_message: message written to the job log and raised on abort
     :param log_stderr: stream stderr into the job log alongside stdout
+    :param poll_callback: called on every cancel poll while the process runs
     """
     start_time = datetime.now()
     assert 'args' in popen_kwargs, "popen_kwargs must contain key 'args'"
@@ -558,6 +560,11 @@ def stream_subprocess(
                 cancel_requested.set()
                 _kill_process_group(process)
                 return
+            if poll_callback is not None:
+                try:
+                    poll_callback()
+                except Exception:  # noqa: B902 - a failed poll must not end cancel monitoring
+                    pass
             if abort_event is None:
                 if stop_event.wait(CANCEL_MONITOR_INTERVAL):
                     return

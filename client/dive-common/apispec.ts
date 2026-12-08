@@ -479,6 +479,8 @@ interface Api {
     },
     /** Address that receives progress and completion reports from the run. */
     monitorEmail?: string,
+    /** Hours after which the run stops and keeps its best model so far. */
+    timeLimitHours?: number,
   ): Promise<unknown>;
 
   /**
