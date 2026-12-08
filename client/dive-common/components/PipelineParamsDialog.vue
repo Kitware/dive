@@ -99,7 +99,7 @@ export default defineComponent({
     @update:model-value="$emit('update:modelValue', $event)"
   >
     <v-card v-if="pipeline" data-testid="dialog-pipeline-params" class="rounded-lg">
-      <v-toolbar flat color="primary" dark density="compact">
+      <v-toolbar flat color="primary" density="compact">
         <v-icon start>
           mdi-cog
         </v-icon>
