@@ -46,6 +46,7 @@ function resetAllStoreState() {
     trainingEnabled: false,
     jobsDisabled: false,
     jobsDisabledMessage: 'Updates will be happening soon, we are disabling jobs until after the updates',
+    maxTrainingHours: null,
   });
 
   const dataset = useDataset();

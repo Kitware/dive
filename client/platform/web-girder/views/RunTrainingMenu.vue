@@ -40,19 +40,34 @@ export default defineComponent({
   setup(props) {
     const { brandData } = useBrand();
     const { getTrainingConfigurations, runTraining } = useApi();
-    const { jobsDisabled, jobsDisabledMessage } = useConfig();
+    const { jobsDisabled, jobsDisabledMessage, maxTrainingHours } = useConfig();
 
     const trainingConfigurations = ref<TrainingConfigs | null>(null);
     const selectedTrainingConfig = ref<string | null>(null);
     const annotatedFramesOnly = ref<boolean>(false);
     const monitorEmail = ref<string | null>('');
     const timeLimitHours = ref<string | null>('');
-    const timeLimitRules = [
-      (val: string | null) => (!val || Number(val) > 0 || 'Enter a number of hours'),
-    ];
-    const timeLimitValid = computed(() => (
-      !timeLimitHours.value || Number(timeLimitHours.value) > 0
-    ));
+    // Empty is allowed: a server with a maximum then applies the maximum.
+    function timeLimitError(val: string | null): string | null {
+      if (!val) {
+        return null;
+      }
+      if (!(Number(val) > 0)) {
+        return 'Enter a number of hours';
+      }
+      if (maxTrainingHours.value !== null && Number(val) > maxTrainingHours.value) {
+        return `This server allows at most ${maxTrainingHours.value} hours`;
+      }
+      return null;
+    }
+    const timeLimitRules = [(val: string | null) => timeLimitError(val) || true];
+    const timeLimitValid = computed(() => timeLimitError(timeLimitHours.value) === null);
+    const timeLimitLabel = computed(() => (maxTrainingHours.value === null
+      ? 'Time limit in hours (optional)'
+      : `Time limit in hours (max ${maxTrainingHours.value})`));
+    const timeLimitHint = computed(() => (maxTrainingHours.value === null
+      ? 'Training stops after this long and keeps the best model so far'
+      : `Counted from when training starts, not time in the queue. Training stops after this long and keeps the best model so far; ${maxTrainingHours.value} hours if left empty`));
     const emailRules = [
       (val: string | null) => (!val || isValidEmail(val) || 'Enter a valid email address'),
     ];
@@ -164,6 +179,9 @@ export default defineComponent({
       monitorEmail,
       timeLimitHours,
       timeLimitRules,
+      timeLimitLabel,
+      timeLimitHint,
+      maxTrainingHours,
       emailRules,
       monitorEmailValid,
       timeLimitValid,
@@ -342,13 +360,14 @@ export default defineComponent({
                   :rules="timeLimitRules"
                   type="number"
                   min="0"
+                  :max="maxTrainingHours === null ? undefined : maxTrainingHours"
                   step="any"
                   prepend-icon="mdi-timer-outline"
                   outlined
                   dense
                   clearable
-                  label="Time limit in hours (optional)"
-                  hint="Training stops after this long and keeps the best model so far"
+                  :label="timeLimitLabel"
+                  :hint="timeLimitHint"
                   persistent-hint
                 />
               </v-col>

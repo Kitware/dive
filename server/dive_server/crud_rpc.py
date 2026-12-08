@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 import pymongo
 from typing_extensions import NotRequired
 
-from dive_server import crud, crud_annotation, crud_dataset
+from dive_server import crud, crud_annotation, crud_dataset, worker_capabilities
 from dive_tasks import tasks
 from dive_tasks.multicam_pipeline import (
     build_registration_pairs,
@@ -681,6 +681,27 @@ def training_output_folder(user: types.GirderUserModel) -> types.GirderModel:
     )
 
 
+def resolve_training_time_limit(
+    requested_hours: Optional[float], max_hours: Optional[float]
+) -> Optional[int]:
+    """
+    Seconds a training job may run once started, or None for no limit.
+
+    With a deployment maximum the job always gets a limit: the requested one,
+    which may not exceed the maximum, or the maximum itself.
+    """
+    requested = requested_hours if requested_hours and requested_hours > 0 else None
+    if max_hours is None:
+        return int(requested * 3600) if requested else None
+    if requested is None:
+        return int(max_hours * 3600)
+    if requested > max_hours:
+        raise RestException(
+            f'The training time limit cannot exceed {max_hours:g} hours on this server'
+        )
+    return int(requested * 3600)
+
+
 def run_training(
     user: types.GirderUserModel,
     token: types.GirderModel,
@@ -714,6 +735,10 @@ def run_training(
             'at least one must be available for training'
         )
 
+    timeout_seconds = resolve_training_time_limit(
+        bodyParams.timeLimitHours, worker_capabilities.get_max_training_hours()
+    )
+
     # Ensure the folder to upload results to exists
     results_folder = training_output_folder(user)
     if Folder().findOne({'parentId': results_folder['_id'], 'name': pipelineName}):
@@ -735,11 +760,7 @@ def run_training(
         'label_txt': bodyParams.labelText,
         'model': fineTuneModel,
         'monitor_email': bodyParams.monitorEmail or None,
-        'timeout_seconds': (
-            int(bodyParams.timeLimitHours * 3600)
-            if bodyParams.timeLimitHours and bodyParams.timeLimitHours > 0
-            else None
-        ),
+        'timeout_seconds': timeout_seconds,
         'user_id': user.get('_id', 'unknown'),
         'user_login': user.get('login', 'unknown'),
         'force_transcoded': force_transcoded,
