@@ -55,7 +55,6 @@ export default defineComponent({
             color="grey-lighten-1"
             class="info-source-icon mr-2"
             :aria-label="sourceLabel"
-
             v-bind="props"
           >
             mdi-information-outline

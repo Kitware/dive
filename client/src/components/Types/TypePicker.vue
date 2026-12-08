@@ -37,6 +37,7 @@ export default defineComponent({
     },
   },
 
+  emits: ['update:modelValue'],
   setup(props, { emit }) {
     const data = reactive({
       trackTypeValue: props.modelValue,

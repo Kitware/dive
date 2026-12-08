@@ -70,7 +70,6 @@ export default defineComponent({
     >
       <template #activator="{ props }">
         <v-btn
-
           color="primary"
           variant="flat"
           size="small"
@@ -99,7 +98,6 @@ export default defineComponent({
     >
       <template #activator="{ props }">
         <v-btn
-
           color="primary"
           variant="flat"
           size="small"
@@ -128,7 +126,6 @@ export default defineComponent({
     >
       <template #activator="{ props }">
         <v-btn
-
           color="error"
           variant="flat"
           size="small"

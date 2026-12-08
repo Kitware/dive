@@ -191,16 +191,6 @@ export default defineComponent({
       };
     };
     const getJobStatusColor = (status: string) => JobStatusMap[status]?.color || 'default';
-    const removeTypeChip = (item: string) => {
-      filterTypes.value.splice(filterTypes.value.indexOf(item), 1);
-      filterTypes.value = [...filterTypes.value];
-      getData();
-    };
-    const removeStatusChip = (item: string) => {
-      filterStatus.value.splice(filterStatus.value.indexOf(item), 1);
-      filterStatus.value = [...filterStatus.value];
-      getData();
-    };
 
     const modifyJob = async (state: 'Delete' | 'Cancel', jobId: string, title: string) => {
       const result = await prompt({
@@ -234,8 +224,6 @@ export default defineComponent({
       jobStatusList,
       filterTypes,
       filterStatus,
-      removeTypeChip,
-      removeStatusChip,
       getJobStatusColor,
       modifyJob,
       isJobCancelable,
@@ -262,20 +250,10 @@ export default defineComponent({
             label="Job Types"
             multiple
             variant="outlined"
-            @change="getData"
+            @update:model-value="getData"
           >
-            <template
-              #chip="{
-                attrs, item, select, selected,
-              }"
-            >
-              <v-chip
-                v-bind="attrs"
-                :model-value="selected"
-                closable
-                @click="select"
-                @click:close="removeTypeChip(item)"
-              >
+            <template #chip="{ props, item }">
+              <v-chip v-bind="props">
                 <strong>{{ item }}</strong>&nbsp;
               </v-chip>
             </template>
@@ -289,20 +267,12 @@ export default defineComponent({
             label="Job Statuses"
             multiple
             variant="outlined"
-            @change="getData"
+            @update:model-value="getData"
           >
-            <template
-              #chip="{
-                attrs, item, select, selected,
-              }"
-            >
+            <template #chip="{ props, item }">
               <v-chip
-                v-bind="attrs"
-                :model-value="selected"
+                v-bind="props"
                 :color="getJobStatusColor(item)"
-                closable
-                @click="select"
-                @click:close="removeStatusChip(item)"
               >
                 <strong>{{ item }}</strong>&nbsp;
               </v-chip>
@@ -328,7 +298,6 @@ export default defineComponent({
             >
               <template #activator="{ props }">
                 <v-btn
-
                   size="small"
                   variant="flat"
                   :to="`/user/${item.userDir}`"
@@ -357,7 +326,6 @@ export default defineComponent({
               >
                 <template #activator="{ props }">
                   <v-btn
-
                     size="x-small"
                     variant="flat"
                     color="info"
@@ -379,7 +347,6 @@ export default defineComponent({
               >
                 <template #activator="{ props }">
                   <v-btn
-
                     size="x-small"
                     variant="flat"
                     :to="{ name: 'viewer', params: { id: item.datasetId } }"
@@ -400,7 +367,6 @@ export default defineComponent({
             <v-tooltip location="bottom">
               <template #activator="{ props }">
                 <v-btn
-
                   size="x-small"
                   variant="flat"
                   :href="`/girder/#job/${item.actions}`"
@@ -421,7 +387,6 @@ export default defineComponent({
             >
               <template #activator="{ props }">
                 <v-btn
-
                   size="x-small"
                   variant="flat"
                   color="warning"
@@ -441,7 +406,6 @@ export default defineComponent({
             >
               <template #activator="{ props }">
                 <v-btn
-
                   size="x-small"
                   variant="flat"
                   color="error"
@@ -482,7 +446,6 @@ export default defineComponent({
               >
                 <template #activator="{ props }">
                   <v-btn
-
                     variant="flat"
                     size="small"
                     :to="{ name: 'viewer', params: { id: item[0] } }"

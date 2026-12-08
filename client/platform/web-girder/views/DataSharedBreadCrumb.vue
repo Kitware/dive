@@ -122,7 +122,6 @@ export default {
     >
       <template #divider>
         <span
-
           :disabled="readonly"
           class="subheading font-weight-bold"
         >/</span>

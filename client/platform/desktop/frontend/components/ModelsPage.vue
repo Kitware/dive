@@ -214,7 +214,6 @@ export default defineComponent({
               <template #activator="{ props }">
                 <span
                   class="d-inline-block"
-
                   v-bind="props"
                 >
                   <v-btn

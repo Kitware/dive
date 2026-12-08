@@ -275,7 +275,6 @@ export default defineComponent({
                 :variant="currentView === 'Detections' && !collapsed ? 'outlined' : 'flat'"
                 size="x-small"
                 tab-index="-1"
-
                 v-bind="props"
                 @click="toggleView('Detections')"
               >

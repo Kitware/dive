@@ -151,23 +151,6 @@ export default defineComponent({
       }
     }
 
-    const timeFilterBtnRef = ref<HTMLElement | null>(null);
-    const clickOutsideTimeFilter = {
-      handler() {
-        activeTimeFilter.value = false;
-      },
-      include() {
-        const els: HTMLElement[] = [];
-        if (timeFilterBtnRef.value) {
-          // Vue component ref: get the underlying DOM element
-          const el = (timeFilterBtnRef.value as unknown as { $el?: HTMLElement }).$el
-            ?? timeFilterBtnRef.value;
-          els.push(el);
-        }
-        return els;
-      },
-    };
-
     function updateTimeFilterMin(value: number) {
       const current = trackFilters.timeFilters.value;
       if (current) {
@@ -277,8 +260,6 @@ export default defineComponent({
       timeFilterMin,
       timeFilterMax,
       handleTimeFilterClick,
-      clickOutsideTimeFilter,
-      timeFilterBtnRef,
       updateTimeFilterMin,
       updateTimeFilterMax,
       isVideo,
@@ -404,7 +385,6 @@ export default defineComponent({
             location="bottom right"
             offset-y
             :nudge-bottom="8"
-
             content-class="time-filter-menu-content"
             :close-on-content-click="false"
             open-on-hover
@@ -413,13 +393,12 @@ export default defineComponent({
           >
             <template #activator="{ props }">
               <v-btn
-                ref="timeFilterBtnRef"
                 data-testid="controls-time-filter-btn"
                 icon
                 size="small"
                 :color="timeFilterActive ? 'primary' : 'default'"
+                variant="text"
                 title="Filter tracks by time range"
-
                 v-bind="props"
                 @click="handleTimeFilterClick"
               >
@@ -517,8 +496,7 @@ export default defineComponent({
           <v-menu
             v-model="activeLockedCamera"
             :nudge-left="28"
-            location="left top"
-
+            location="top end"
             :close-on-content-click="false"
             open-on-hover
             open-delay="750"
@@ -530,8 +508,8 @@ export default defineComponent({
                 icon
                 size="small"
                 :color="clientSettings.annotatorPreferences.lockedCamera.enabled ? 'primary' : 'default'"
+                variant="text"
                 title="center camera on selected track"
-
                 v-bind="props"
                 @click="clientSettings.annotatorPreferences.lockedCamera.enabled = !clientSettings.annotatorPreferences.lockedCamera.enabled"
               >
@@ -659,7 +637,7 @@ export default defineComponent({
             color="warning"
             dot
             overlap
-            location="bottom"
+            location="bottom end"
           >
             <v-btn
               data-testid="controls-image-adjust-btn"
@@ -676,6 +654,7 @@ export default defineComponent({
             icon
             size="small"
             :color="mediaController.cameraSync.value ? 'primary' : 'default'"
+            variant="text"
             title="Synchronize camera controls"
             @click="toggleRawSync"
           >
@@ -731,8 +710,7 @@ export default defineComponent({
               <v-menu
                 v-model="activeTimeFilter"
                 :nudge-left="28"
-                location="left top"
-
+                location="top end"
                 :close-on-content-click="false"
                 open-on-hover
                 open-delay="750"
@@ -744,6 +722,7 @@ export default defineComponent({
                     icon
                     size="small"
                     :color="timeFilterActive ? 'primary' : 'default'"
+                    variant="text"
                     title="Filter tracks by time range"
                     v-bind="props"
                     @click="handleTimeFilterClick"
@@ -842,8 +821,7 @@ export default defineComponent({
               <v-menu
                 v-model="activeLockedCamera"
                 :nudge-left="28"
-                location="left top"
-
+                location="top end"
                 :close-on-content-click="false"
                 open-on-hover
                 open-delay="750"
@@ -855,8 +833,8 @@ export default defineComponent({
                     icon
                     size="small"
                     :color="clientSettings.annotatorPreferences.lockedCamera.enabled ? 'primary' : 'default'"
+                    variant="text"
                     title="center camera on selected track"
-
                     v-bind="props"
                     @click="clientSettings.annotatorPreferences.lockedCamera.enabled = !clientSettings.annotatorPreferences.lockedCamera.enabled"
                   >
@@ -984,7 +962,7 @@ export default defineComponent({
                 color="warning"
                 dot
                 overlap
-                location="bottom"
+                location="bottom end"
               >
                 <v-btn
                   data-testid="controls-image-adjust-btn"
@@ -1001,6 +979,7 @@ export default defineComponent({
                 icon
                 size="small"
                 :color="mediaController.cameraSync.value ? 'primary' : 'default'"
+                variant="text"
                 title="Synchronize camera controls"
                 @click="toggleRawSync"
               >
@@ -1026,8 +1005,7 @@ export default defineComponent({
             <v-menu
               v-model="activeTimeFilter"
               :nudge-left="28"
-              location="left top"
-
+              location="top end"
               :close-on-content-click="false"
               open-on-hover
               open-delay="750"
@@ -1039,6 +1017,7 @@ export default defineComponent({
                   icon
                   size="small"
                   :color="timeFilterActive ? 'primary' : 'default'"
+                  variant="text"
                   title="Filter tracks by time range"
                   v-bind="props"
                   @click="handleTimeFilterClick"
@@ -1137,8 +1116,7 @@ export default defineComponent({
             <v-menu
               v-model="activeLockedCamera"
               :nudge-left="28"
-              location="left top"
-
+              location="top end"
               :close-on-content-click="false"
               open-on-hover
               open-delay="750"
@@ -1150,8 +1128,8 @@ export default defineComponent({
                   icon
                   size="small"
                   :color="clientSettings.annotatorPreferences.lockedCamera.enabled ? 'primary' : 'default'"
+                  variant="text"
                   title="center camera on selected track"
-
                   v-bind="props"
                   @click="clientSettings.annotatorPreferences.lockedCamera.enabled = !clientSettings.annotatorPreferences.lockedCamera.enabled"
                 >
@@ -1279,7 +1257,7 @@ export default defineComponent({
               color="warning"
               dot
               overlap
-              location="bottom"
+              location="bottom end"
             >
               <v-btn
                 data-testid="controls-image-adjust-btn"
@@ -1297,8 +1275,8 @@ export default defineComponent({
               icon
               size="small"
               :color="mediaController.cameraSync.value ? 'primary' : 'default'"
+              variant="text"
               title="Synchronize camera controls"
-
               @click="toggleRawSync"
             >
               <v-icon>

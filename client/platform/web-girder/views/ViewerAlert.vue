@@ -28,8 +28,8 @@ export default defineComponent({
         icon
         dark
         color="warning"
+        variant="text"
         data-testid="topbar-alert-btn"
-
         v-bind="props"
       >
         <v-icon

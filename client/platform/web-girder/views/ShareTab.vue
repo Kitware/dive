@@ -54,7 +54,6 @@ export default defineComponent({
         <template #activator="{ props }">
           <span
             class="d-inline-flex align-center"
-
             v-bind="props"
           >
             <v-icon class="tab-icon">

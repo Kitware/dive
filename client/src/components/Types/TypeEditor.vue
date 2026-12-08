@@ -248,6 +248,7 @@ export default defineComponent({
           icon
           size="small"
           color="white"
+          variant="text"
           @click="$emit('close')"
         >
           <v-icon

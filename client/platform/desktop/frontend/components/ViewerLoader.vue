@@ -2642,8 +2642,8 @@ export default defineComponent({
 <template>
   <div class="viewer-loader-wrapper">
     <Viewer
+      :id="id"
       ref="viewerRef"
-      v-model:id="id"
       :read-only-mode="readOnlyMode || runningPipelines.length > 0"
       :revision="revisionNum"
       :annotation-source-label="annotationSourceLabel"
@@ -2812,7 +2812,6 @@ export default defineComponent({
       :model-value="!!autoPopulateMessage"
       :timeout="-1"
       location="top right"
-
       @update:model-value="!$event && (autoPopulateMessage = '')"
     >
       {{ autoPopulateMessage }}

@@ -22,6 +22,7 @@ export default defineComponent({
       required: true,
     },
   },
+  emits: ['update:modelValue', 'update:source'],
   setup(props, { emit }) {
     const scoring = useScoring();
     const { openFromDisk } = useApi();

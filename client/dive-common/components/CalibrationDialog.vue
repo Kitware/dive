@@ -17,6 +17,7 @@ export default defineComponent({
     showDownload: { type: Boolean, default: true },
     showDelete: { type: Boolean, default: true },
   },
+  emits: ['delete', 'download', 'update:modelValue'],
   setup(props, { emit }) {
     const close = () => emit('update:modelValue', false);
     const confirmDeleteDialog = ref(false);

@@ -6,7 +6,7 @@ export default defineComponent({
   props: {
     modelValue: { type: Boolean, required: true },
   },
-  emits: ['input'],
+  emits: ['update:modelValue'],
 });
 </script>
 

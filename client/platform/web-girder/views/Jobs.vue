@@ -85,7 +85,6 @@ export default defineComponent({
         >
           <template #activator="{ props }">
             <v-btn
-
               size="x-small"
               variant="flat"
               :to="{ name: 'viewer', params: { id: item.dataset_id } }"
@@ -107,7 +106,6 @@ export default defineComponent({
         >
           <template #activator="{ props }">
             <v-btn
-
               size="x-small"
               variant="flat"
               :href="`/#/folder/${JSON.parse(item.kwargs).params.input_folder}`"
@@ -126,7 +124,6 @@ export default defineComponent({
         <v-tooltip location="bottom">
           <template #activator="{ props }">
             <v-btn
-
               size="x-small"
               variant="flat"
               :href="`/girder/#job/${item._id}`"

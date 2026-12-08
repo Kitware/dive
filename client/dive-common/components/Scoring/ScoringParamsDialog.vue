@@ -11,6 +11,7 @@ export default defineComponent({
       default: false,
     },
   },
+  emits: ['update:modelValue'],
   setup() {
     const scoring = useScoring();
     return {

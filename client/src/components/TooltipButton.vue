@@ -48,11 +48,11 @@ export default defineComponent({
   >
     <template #activator="{ props }">
       <v-btn
-
         :size="['small', 'x-small'].includes(size) ? size : undefined"
         icon
         :disabled="disabled"
         :color="color"
+        variant="text"
         :outlined="outlined"
         :tile="tile"
         class="ma-0"

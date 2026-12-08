@@ -188,7 +188,6 @@ export default defineComponent({
               <template #activator="{ props }">
                 <span
                   class="outlined"
-
                   v-bind="props"
                 >
                   {{ `>${confidenceFilterNum}` }}
@@ -207,7 +206,6 @@ export default defineComponent({
                   size="small"
                   class="ml-1 suppression-icon"
                   color="orange-darken-2"
-
                   v-bind="props"
                 >
                   mdi-eye-off

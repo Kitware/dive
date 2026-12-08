@@ -29,6 +29,7 @@ export default defineComponent({
         icon
         size="small"
         color="error"
+        variant="text"
         @click="$emit('delete')"
       >
         <v-icon>mdi-delete</v-icon>

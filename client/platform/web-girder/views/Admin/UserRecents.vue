@@ -69,7 +69,6 @@ export default defineComponent({
             >
               <template #activator="{ props }">
                 <v-btn
-
                   size="small"
                   variant="flat"
                   :to="`/user/${item.dir }`"

@@ -19,6 +19,7 @@ export default defineComponent({
     },
 
   },
+  emits: ['update:modelValue'],
   setup(props, { emit }) {
     const typeStylingRef = useTrackStyleManager().typeStyling;
     const trackFilterControls = useTrackFilters();

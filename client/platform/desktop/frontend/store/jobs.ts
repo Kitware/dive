@@ -52,11 +52,11 @@ const runningJobs = computed(() => recentHistory.value.filter((v) => v.job.endTi
 export function updateHistory(args: DesktopJobUpdate) {
   let existing = jobHistory.value[args.key];
   if (!existing) {
-    set<DesktopJobHistory>(jobHistory.value, args.key, {
+    jobHistory.value[args.key] = {
       job: args,
       truncatedLogs: [],
       totalLogLength: 0,
-    });
+    } as DesktopJobHistory;
     existing = jobHistory.value[args.key];
   }
   // If job is cancelled we should stop updating data
@@ -84,9 +84,9 @@ export function updateHistory(args: DesktopJobUpdate) {
     existing.job.exitCode = cancelledJobExitCode; // SIGTERM
   }
   // `endTime` (like `cancelledJob`) does not exist on the job object until a
-  // job finishes. Vue 2 cannot observe properties added by plain assignment,
-  // so these must go through set() or the `runningJobs` computed (and with it
-  // the job spinner and the dataset read-only lock) never re-evaluates.
+  // job finishes. Vue 3 tracks properties added by plain assignment, so the
+  // `runningJobs` computed (and with it the job spinner and the dataset
+  // read-only lock) re-evaluates when they appear.
   if (args.endTime !== undefined) {
     existing.job.endTime = args.endTime;
   }

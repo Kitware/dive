@@ -22,7 +22,6 @@ export default defineComponent({
         icon
         size="x-small"
         class="expand-toggle ml-1"
-
         v-bind="props"
         @click.stop="$emit('click', $event)"
       >

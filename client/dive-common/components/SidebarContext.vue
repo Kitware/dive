@@ -73,6 +73,7 @@ export default defineComponent({
           data-testid="sidebar-context-close-btn"
           icon
           color="white"
+          variant="text"
           class="shrink"
           @click="context.toggle(null)"
         >

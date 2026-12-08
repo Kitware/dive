@@ -446,7 +446,11 @@ export default defineComponent({
       viamePathValid,
       checkingMedia,
       clientSettings,
-      itemsPerPageOptions: [...itemsPerPageOptions, 1000, { value: -1, title: 'All' }],
+      // -1 is the table's "All"; Vuetify labels it from its own locale.
+      itemsPerPageOptions: [...itemsPerPageOptions, 1000, -1],
+      // A constant, not an inline array in the template: a new array on every
+      // render would reset the sort the user picked.
+      sortBy: [{ key: 'accessedAt', order: 'asc' as const }],
       queuedConversionDatasetIds,
     };
   },
@@ -830,7 +834,7 @@ export default defineComponent({
               v-bind="{ headers: headers, items: filteredRecents }"
               v-model:items-per-page="clientSettings.rowsPerPage"
               density="compact"
-              :sort-by="[{ key: 'accessedAt', order: 'asc' }]"
+              :sort-by="sortBy"
               item-value="id"
               :items-per-page-options="itemsPerPageOptions"
               no-data-text="No data loaded"
@@ -881,7 +885,6 @@ export default defineComponent({
                     <v-tooltip location="bottom">
                       <template #activator="{ props }">
                         <v-icon
-
                           color="error"
                           v-bind="props"
                         >

@@ -1,6 +1,7 @@
 <script lang="ts">
 import {
   defineComponent, watch, PropType, Ref, ref, computed, toRef, onMounted,
+  onBeforeUnmount, getCurrentInstance,
 } from 'vue';
 
 import { clientSettings } from 'dive-common/store/settings';
@@ -323,6 +324,9 @@ export default defineComponent({
     };
     updateAttributes();
     const uiLayer = new UILayer(annotator);
+    // The tooltip renders outside this component tree; give it the app's
+    // context so its Vuetify components find the theme, defaults and icons.
+    const appContext = getCurrentInstance()?.appContext ?? null;
     const hoverOvered: Ref<ToolTipWidgetData[]> = ref([]);
     const toolTipWidgetProps = {
       color: typeStylingRef.value.color,
@@ -334,8 +338,9 @@ export default defineComponent({
     // current component scope. Later watches then survive a dataset reload
     // and redraw the old, destroyed map. Finish setup before mounting it.
     onMounted(() => {
-      uiLayer.addDOMWidget('customToolTip', ToolTipWidget, toolTipWidgetProps, { x: 10, y: 10 });
+      uiLayer.addDOMWidget('customToolTip', ToolTipWidget, toolTipWidgetProps, { x: 10, y: 10 }, appContext);
     });
+    onBeforeUnmount(() => uiLayer.unmountWidgets());
 
     useSegmentationPointsLayer({
       camera: props.camera,

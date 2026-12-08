@@ -79,7 +79,6 @@ export default defineComponent({
           icon
           size="small"
           class="mx-0"
-
           v-bind="props"
         >
           <v-icon

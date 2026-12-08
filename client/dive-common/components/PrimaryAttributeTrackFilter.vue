@@ -64,7 +64,7 @@ export default defineComponent({
         <v-badge
           overlap
           :model-value="count"
-          location="bottom"
+          location="bottom end"
           color="primary"
           :content="count"
           offset-x="12"
