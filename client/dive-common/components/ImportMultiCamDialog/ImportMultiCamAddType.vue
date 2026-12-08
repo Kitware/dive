@@ -64,9 +64,9 @@ export default defineComponent({
         :rules="nameRules"
         label="name"
         placeholder="Choose a Camera Name"
-        outlined
+        variant="outlined"
         persistent-hint
-        dense
+        density="compact"
         hide-details="auto"
       />
       <v-btn

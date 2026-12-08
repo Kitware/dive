@@ -352,9 +352,9 @@ export default defineComponent({
           dense
           hide-details
           :disabled="disabled"
-          :input-value="inputValue"
+          :model-value="inputValue"
           :color="color"
-          @change="trackFilters.updateCheckedId(track.trackId, $event)"
+          @update:model-value="trackFilters.updateCheckedId(track.trackId, $event)"
         />
       </div>
     </div>

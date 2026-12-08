@@ -266,7 +266,7 @@ export default defineComponent({
                 <div v-if="resolvingFolders" role="status">
                   Loading sequences…
                 </div>
-                <v-alert v-else-if="folderSelectionError" type="error" dense>
+                <v-alert v-else-if="folderSelectionError" type="error" density="compact">
                   {{ folderSelectionError }}
                 </v-alert>
                 <div v-else-if="includesContainerFolders" role="status">
@@ -361,7 +361,7 @@ export default defineComponent({
           data-testid="girder-home-browser-col"
         >
           <v-toolbar
-            dense
+            density="compact"
             class="mb-4"
             rounded
             data-testid="girder-share-toolbar"

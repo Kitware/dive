@@ -59,8 +59,8 @@ export default defineComponent({
           v-model="value.type"
           :items="['range', 'top']"
           label="Type"
-          outlined
-          @change="typeChange"
+          variant="outlined"
+          @update:model-value="typeChange"
         />
       </v-row>
       <v-row>
@@ -72,8 +72,8 @@ export default defineComponent({
           multiple
           hint="Select Attributes this filter applies to"
           persistent-hint
-          outlined
-          deletable-chips
+          variant="outlined"
+          closable-chips
           class="mb-2"
         />
       </v-row>
@@ -85,15 +85,15 @@ export default defineComponent({
             label="Comparison"
             :hint="`Show values that are ${value.comp} the filter value`"
             persistent-hint
-            outlined
+            variant="outlined"
           />
         </v-row>
         <v-row class="pt-2">
           <v-text-field
             v-model.number="value.range[0]"
             hide-details
-            dense
-            outlined
+            density="compact"
+            variant="outlined"
             :step="value.range[0] > 1 ? 1 : 0.01"
             type="number"
             label="Lower"
@@ -103,8 +103,8 @@ export default defineComponent({
           />
           <v-text-field
             v-model.number="value.range[1]"
-            dense
-            outlined
+            density="compact"
+            variant="outlined"
             :step="value.range[1] > 1 ? 1 : 0.01"
             type="number"
             label="Upper"
@@ -117,8 +117,8 @@ export default defineComponent({
       <div v-else-if="value.type === 'top'">
         <v-text-field
           v-model.number="value.value"
-          outlined
-          dense
+          variant="outlined"
+          density="compact"
           :step="1"
           type="number"
           label="Top X items"

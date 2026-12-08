@@ -27,7 +27,7 @@ export default defineComponent({
         v-if="showDelete"
         class="mx-3"
         icon
-        small
+        size="small"
         color="error"
         @click="$emit('delete')"
       >

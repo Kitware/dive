@@ -86,7 +86,7 @@ export default defineComponent({
             <v-progress-linear
               :color="job.job.exitCode === 0 ? 'success' : 'primary'"
               :indeterminate="job.job.exitCode === null"
-              :value="100"
+              :model-value="100"
             />
             <v-row
               no-gutters
@@ -168,7 +168,7 @@ export default defineComponent({
                         >
                           <span class="text-decoration-underline">show in file manager</span>
                           <v-icon
-                            small
+                            size="small"
                             class="mx-2"
                           >
                             mdi-folder-open
@@ -204,14 +204,14 @@ export default defineComponent({
                 </div>
                 <div v-if="job.job.exitCode === null">
                   <v-btn
-                    text
-                    small
+                    variant="text"
+                    size="small"
                     class="mb-2 text-error-lighten-3 text-decoration-none"
                     :disabled="job.job.pid <= 0"
                     @click="cancelInProgressJob(job.job)"
                   >
                     <v-icon
-                      color="error lighten-3"
+                      color="error-lighten-3"
                       class="pr-2"
                     >
                       mdi-cancel
@@ -220,13 +220,13 @@ export default defineComponent({
                   </v-btn>
                 </div>
                 <v-btn
-                  text
-                  small
+                  variant="text"
+                  size="small"
                   class="mb-2 text-primary-lighten-3 text-decoration-none"
                   @click="toggleVisibleOutput(job.job)"
                 >
                   <v-icon
-                    color="primary lighten-3"
+                    color="primary-lighten-3"
                     class="pr-2"
                   >
                     mdi-console

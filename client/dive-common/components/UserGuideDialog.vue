@@ -133,7 +133,7 @@ export default defineComponent({
       v-for="category in categories"
       id="helpdialog"
       :key="category.name"
-      outlined
+      border
       flat
       width="360"
       class="my-3"
@@ -143,7 +143,7 @@ export default defineComponent({
         v-for="(item, index) in category.data"
         :key="`${item.name}_${index}`"
         color="red"
-        top
+        location="top"
       >
         <template #activator="{ on }">
           <v-row

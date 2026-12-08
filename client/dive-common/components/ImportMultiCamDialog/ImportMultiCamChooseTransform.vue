@@ -26,10 +26,10 @@ export default defineComponent({
       :placeholder="`Transform mapping the first camera to ${cameraName}`"
       hint="Optional: DIVE registration .json"
       persistent-hint
-      outlined
-      dense
+      variant="outlined"
+      density="compact"
       clearable
-      :value="transformFile"
+      :model-value="transformFile"
       class="mr-3"
       @click:clear="$emit('clear')"
     />

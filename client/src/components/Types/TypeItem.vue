@@ -142,7 +142,7 @@ export default defineComponent({
           :aria-expanded="expanded"
           @click="$emit('toggleExpanded')"
         >
-          <v-icon small>
+          <v-icon size="small">
             {{ expanded ? 'mdi-chevron-down' : 'mdi-chevron-right' }}
           </v-icon>
         </button>
@@ -153,7 +153,7 @@ export default defineComponent({
         />
       </div>
       <v-checkbox
-        :input-value="checked || indeterminate"
+        :model-value="checked || indeterminate"
         :indeterminate="indeterminate"
         :color="color"
         :disabled="disabled"
@@ -161,13 +161,13 @@ export default defineComponent({
         shrink
         hide-details
         :class="['my-1', { 'pl-2': !tree }]"
-        @change="$emit('setCheckedTypes', $event)"
+        @update:model-value="$emit('setCheckedTypes', $event)"
       >
         <template #label>
           <div class="text-body-medium text-grey-lighten-1 d-flex flex-row nowrap">
             <v-tooltip
               open-delay="200"
-              bottom
+              location="bottom"
             >
               <template #activator="{ on }">
                 <span
@@ -182,7 +182,7 @@ export default defineComponent({
             <v-tooltip
               v-if="confidenceFilterNum"
               open-delay="200"
-              bottom
+              location="bottom"
               class="align-self-end"
             >
               <template #activator="{ on, attrs }">
@@ -199,14 +199,14 @@ export default defineComponent({
             <v-tooltip
               v-if="isSuppressionType"
               open-delay="200"
-              bottom
+              location="bottom"
               max-width="280"
             >
               <template #activator="{ on, attrs }">
                 <v-icon
-                  small
+                  size="small"
                   class="ml-1 suppression-icon"
-                  color="orange darken-2"
+                  color="orange-darken-2"
                   v-bind="attrs"
                   v-on="on"
                 >
@@ -228,18 +228,18 @@ export default defineComponent({
       <v-tooltip
         v-if="displayMaxButton"
         open-delay="100"
-        bottom
+        location="bottom"
       >
         <template #activator="{ on }">
           <v-btn
             icon
             class="hover-show-child"
-            small
+            size="small"
             v-on="on"
             @click="goToFrame()"
           >
             <v-icon
-              small
+              size="small"
             >
               mdi-counter
             </v-icon>
@@ -250,18 +250,18 @@ export default defineComponent({
 
       <v-tooltip
         open-delay="100"
-        bottom
+        location="bottom"
       >
         <template #activator="{ on }">
           <v-btn
             class="hover-show-child"
             icon
-            small
+            size="small"
             v-on="on"
             @click="$emit('clickEdit', type)"
           >
             <v-icon
-              small
+              size="small"
             >
               mdi-pencil
             </v-icon>

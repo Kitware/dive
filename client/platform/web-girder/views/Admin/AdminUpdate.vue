@@ -119,7 +119,7 @@ export default defineComponent({
           :placeholder="DEFAULT_JOBS_DISABLED_MESSAGE"
           rows="2"
           auto-grow
-          outlined
+          variant="outlined"
           clearable
           hint="Shown as a tooltip on disabled Run Pipeline and Run Training buttons"
           persistent-hint
@@ -127,7 +127,7 @@ export default defineComponent({
         <v-alert
           v-if="jobsDisabledSaved"
           type="success"
-          dense
+          density="compact"
           class="mt-4"
         >
           Job disable settings saved.

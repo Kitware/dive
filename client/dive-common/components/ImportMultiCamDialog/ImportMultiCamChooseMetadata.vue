@@ -24,10 +24,10 @@ export default defineComponent({
         rows in a TXT/CSV that match this camera's media are shown per frame."
       persistent-hint
       readonly
-      outlined
-      dense
+      variant="outlined"
+      density="compact"
       clearable
-      :value="metadataFile"
+      :model-value="metadataFile"
       class="mr-3"
       @click:clear="$emit('clear')"
     />

@@ -186,7 +186,7 @@ export default defineComponent({
 <template>
   <div class="calibration-menu-inline">
     <v-tooltip
-      bottom
+      location="bottom"
       :z-index="20"
     >
       <template #activator="{ on }">

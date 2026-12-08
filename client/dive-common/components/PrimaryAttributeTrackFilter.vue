@@ -48,12 +48,12 @@ export default defineComponent({
       class="mb-2"
     >
       <v-row
-        dense
+        density="compact"
         class="mx-2 my-0.5"
       >
         <v-btn
           icon
-          x-small
+          size="x-small"
           class="mx-1"
           @click="expanded = !expanded"
         >
@@ -63,8 +63,8 @@ export default defineComponent({
         <b>Track Attribute Filters</b>
         <v-badge
           overlap
-          :value="count"
-          bottom
+          :model-value="count"
+          location="bottom"
           color="primary"
           :content="count"
           offset-x="12"
@@ -72,7 +72,7 @@ export default defineComponent({
         >
           <v-tooltip
             open-delay="50"
-            bottom
+            location="bottom"
             max-width="200"
           >
             <template #activator="{ on }">
@@ -89,7 +89,7 @@ export default defineComponent({
         <v-spacer />
         <v-btn
           icon
-          x-small
+          size="x-small"
           @click="toggle('AttributeTrackFilters')"
         >
           <v-icon>mdi-cog</v-icon>

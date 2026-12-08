@@ -49,7 +49,7 @@ export default defineComponent({
           clearable
           hint="Select Attributes this filter displays"
           persistent-hint
-          deletable-chips
+          closable-chips
         />
       </v-row>
     </v-card-text>

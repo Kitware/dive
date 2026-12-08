@@ -47,7 +47,7 @@ export default defineComponent({
     <v-icon
       v-if="showEditBadge"
       class="annotator-image-cursor__badge"
-      small
+      size="small"
     >
       mdi-pencil
     </v-icon>

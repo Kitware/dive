@@ -610,7 +610,7 @@ export default defineComponent({
               :loading="!!activeEditButton?.loading"
               :color="activeEditButton?.active ? editingHeader.color : ''"
               class="mx-1 mode-button toolbar-group-activator tool-button"
-              small
+              size="small"
               v-on="on"
             >
               <pre
@@ -621,7 +621,7 @@ export default defineComponent({
                 <v-icon :class="{ 'edit-btn-unavailable': toolsDisabled }">
                   {{ activeEditButton?.icon }}
                 </v-icon>
-                <v-icon v-if="creatingAnnotation" x-small class="creation-indicator">
+                <v-icon v-if="creatingAnnotation" size="x-small" class="creation-indicator">
                   mdi-plus
                 </v-icon>
               </span>
@@ -631,14 +631,14 @@ export default defineComponent({
               />
             </v-btn>
           </template>
-          <v-list data-testid="editbar-edit-buttons-menu" dense>
+          <v-list data-testid="editbar-edit-buttons-menu" density="compact">
             <v-list-item
               v-for="button in editButtons"
               :key="`${button.id}-menu`"
             >
               <v-list-item-icon>
                 <v-tooltip
-                  bottom
+                  location="bottom"
                   :disabled="!button.unavailable"
                 >
                   <template #activator="{ on: tooltipOn, attrs: tooltipAttrs }">
@@ -650,11 +650,11 @@ export default defineComponent({
                         :disabled="toolsDisabled || !!button.loading"
                         :title="toolTitle(button)"
                         :loading="!!button.loading"
-                        :outlined="!button.active"
+                        :variant="!button.active ? 'outlined' : undefined"
                         :color="button.active ? editingHeader.color : ''"
                         :class="{ 'edit-btn-unavailable': button.unavailable && !button.loading }"
                         class="mx-1 tool-button"
-                        small
+                        size="small"
                         @click="button.click"
                       >
                         <pre v-if="button.mousetrap">{{ button.mousetrap[0].bind }}:</pre>
@@ -662,7 +662,7 @@ export default defineComponent({
                           <v-icon>
                             {{ button.icon }}
                           </v-icon>
-                          <v-icon v-if="creatingAnnotation" x-small class="creation-indicator">
+                          <v-icon v-if="creatingAnnotation" size="x-small" class="creation-indicator">
                             mdi-plus
                           </v-icon>
                         </span>
@@ -672,9 +672,9 @@ export default defineComponent({
                   <span>{{ button.unavailableTooltip }}</span>
                 </v-tooltip>
               </v-list-item-icon>
-              <v-list-item-content>
-                <v-list-item-title>{{ button.id }}</v-list-item-title>
-              </v-list-item-content>
+
+              <v-list-item-title>{{ button.id }}</v-list-item-title>
+
             </v-list-item>
           </v-list>
         </v-menu>
@@ -684,7 +684,7 @@ export default defineComponent({
           <template #legend>
             <span class="d-inline-flex align-center">
               <v-icon
-                small
+                size="small"
                 class="pr-1"
               >
                 mdi-pencil
@@ -699,7 +699,7 @@ export default defineComponent({
           <v-tooltip
             v-for="(button, index) in editButtons"
             :key="button.id + 'view'"
-            bottom
+            location="bottom"
             :disabled="!button.unavailable"
           >
             <template #activator="{ on: tooltipOn, attrs: tooltipAttrs }">
@@ -713,11 +713,11 @@ export default defineComponent({
                   :disabled="toolsDisabled || !!button.loading"
                   :title="toolTitle(button)"
                   :loading="!!button.loading"
-                  :outlined="!button.active"
+                  :variant="!button.active ? 'outlined' : undefined"
                   :color="button.active ? editingHeader.color : ''"
                   :class="{ 'edit-btn-unavailable': button.unavailable && !button.loading }"
                   class="mx-1 tool-button"
-                  small
+                  size="small"
                   @click="button.click"
                 >
                   <pre v-if="button.mousetrap">{{ button.mousetrap[0].bind }}:</pre>
@@ -725,7 +725,7 @@ export default defineComponent({
                     <v-icon>
                       {{ button.icon }}
                     </v-icon>
-                    <v-icon v-if="creatingAnnotation" x-small class="creation-indicator">
+                    <v-icon v-if="creatingAnnotation" size="x-small" class="creation-indicator">
                       mdi-plus
                     </v-icon>
                   </span>
@@ -741,7 +741,7 @@ export default defineComponent({
         <v-btn
           :color="segmentationCancelWarning ? 'warning' : 'error'"
           class="mx-1"
-          small
+          size="small"
           :disabled="!segmentationPredicting
             && !activeSegmentationRecipe.hasPoints()
             && !activeSegmentationRecipe.hasPendingPrediction()"
@@ -752,7 +752,7 @@ export default defineComponent({
             : 'Clear points (Esc)'"
           @click="activeSegmentationRecipe.resetPoints()"
         >
-          <v-icon left>
+          <v-icon start>
             {{ segmentationCancelWarning ? 'mdi-cancel' : 'mdi-close' }}
           </v-icon>
           {{ segmentationCancelWarning ? 'Cancel' : 'Reset' }}
@@ -767,13 +767,13 @@ export default defineComponent({
         <v-btn
           :color="autoPopulateCancelWarning ? 'warning' : 'error'"
           class="mx-1"
-          small
+          size="small"
           :title="autoPopulateCancelWarning
             ? 'Cancel the in-progress auto-populate'
             : 'Cancel (Esc)'"
           @click="cancelAutoPopulate"
         >
-          <v-icon left>
+          <v-icon start>
             {{ autoPopulateCancelWarning ? 'mdi-cancel' : 'mdi-close' }}
           </v-icon>
           Cancel
@@ -813,7 +813,7 @@ export default defineComponent({
     >
       <v-card data-testid="dialog-text-query">
         <v-card-title class="text-title-large">
-          <v-icon left>
+          <v-icon start>
             mdi-text-search
           </v-icon>
           Text Query
@@ -857,8 +857,8 @@ export default defineComponent({
               v-model="textQueryInput"
               label="Object description"
               placeholder="e.g., fish swimming near coral"
-              outlined
-              dense
+              variant="outlined"
+              density="compact"
               autofocus
               :disabled="textQueryLoading"
               @keyup.enter="submitTextQuery"
@@ -894,7 +894,7 @@ export default defineComponent({
         <v-card-actions>
           <v-spacer />
           <v-btn
-            text
+            variant="text"
             :disabled="textQueryLoading"
             @click="closeTextQueryDialog"
           >
@@ -921,7 +921,7 @@ export default defineComponent({
     >
       <v-card data-testid="dialog-sam3-info">
         <v-card-title class="text-title-large">
-          <v-icon left>
+          <v-icon start>
             mdi-package-down
           </v-icon>
           SAM3 Add-On Required
@@ -938,7 +938,7 @@ export default defineComponent({
         <v-card-actions>
           <v-spacer />
           <v-btn
-            text
+            variant="text"
             @click="closeSam3InfoDialog"
           >
             Close

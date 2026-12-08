@@ -68,7 +68,7 @@ export default defineComponent({
           v-for="dataset in item.datasets"
           :key="`${dataset.id}-${item._id}`"
           class="ma-1 float-left"
-          small
+          size="small"
           :color="dataset.color"
           text-color="#000000"
           depressed

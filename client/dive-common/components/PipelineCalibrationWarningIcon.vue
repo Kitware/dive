@@ -26,7 +26,7 @@ export default defineComponent({
 
 <template>
   <v-tooltip
-    top
+    location="top"
     :open-delay="250"
     max-width="300"
     content-class="pipeline-calibration-warning-tooltip"
@@ -45,7 +45,7 @@ export default defineComponent({
     </template>
     <div class="pipeline-calibration-warning-tooltip__body">
       <v-icon
-        small
+        size="small"
         class="pipeline-calibration-warning-tooltip__icon"
       >
         mdi-alert

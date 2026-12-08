@@ -82,13 +82,13 @@ export default defineComponent({
         class="my-0 ml-0 pt-0"
         dense
         hide-details
-        :input-value="inputValue"
+        :model-value="inputValue"
         :color="color"
-        @change="groupFilters.updateCheckedId(group.id, $event)"
+        @update:model-value="groupFilters.updateCheckedId(group.id, $event)"
       />
       <v-tooltip
         open-delay="200"
-        bottom
+        location="bottom"
         max-width="200"
         :disabled="group.id.toString().length < 8"
       >

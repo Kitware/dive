@@ -203,18 +203,18 @@ export default defineComponent({
             <template #header-trailing>
               <v-tooltip
                 open-delay="100"
-                bottom
+                location="bottom"
               >
                 <template #activator="{ on }">
                   <v-btn
                     v-mousetrap="mouseTrap"
                     data-testid="sidebar-swap-btn"
                     icon
-                    small
+                    size="small"
                     v-on="on"
                     @click="swapTabs"
                   >
-                    <v-icon small>
+                    <v-icon size="small">
                       mdi-swap-horizontal
                     </v-icon>
                   </v-btn>
@@ -235,7 +235,7 @@ export default defineComponent({
             :disabled="disableAnnotationFilters"
             @track-seek="$emit('track-seek', $event)"
           >
-            <template slot="settings">
+            <template #settings>
               <TrackSettingsPanel
                 :all-types="allTypesRef"
                 :is-stereo-dataset="isStereoDataset"
@@ -259,18 +259,18 @@ export default defineComponent({
           <template #header-trailing>
             <v-tooltip
               open-delay="100"
-              bottom
+              location="bottom"
             >
               <template #activator="{ on }">
                 <v-btn
                   v-mousetrap="mouseTrap"
                   data-testid="sidebar-swap-btn"
                   icon
-                  small
+                  size="small"
                   v-on="on"
                   @click="swapTabs"
                 >
-                  <v-icon small>
+                  <v-icon size="small">
                     mdi-swap-horizontal
                   </v-icon>
                 </v-btn>
@@ -322,24 +322,24 @@ export default defineComponent({
           :disabled="disableAnnotationFilters"
           @track-seek="$emit('track-seek', $event)"
         >
-          <template slot="settings">
+          <template #settings>
             <TrackSettingsPanel
               :all-types="allTypesRef"
               :is-stereo-dataset="isStereoDataset"
             />
           </template>
           <template #header-trailing>
-            <v-tooltip bottom>
+            <v-tooltip location="bottom">
               <template #activator="{ on }">
                 <v-btn
                   data-testid="sidebar-horizontal-tab-btn"
                   icon
-                  x-small
+                  size="x-small"
                   class="ml-1"
                   v-on="on"
                   @click="cycleHorizontalTabs"
                 >
-                  <v-icon x-small>
+                  <v-icon size="x-small">
                     {{ horizontalTabIcon }}
                   </v-icon>
                 </v-btn>
@@ -370,16 +370,16 @@ export default defineComponent({
         @delete-selected-tracks="handleDeleteSelectedTracks"
       >
         <template #header-trailing>
-          <v-tooltip bottom>
+          <v-tooltip location="bottom">
             <template #activator="{ on }">
               <v-btn
                 data-testid="sidebar-horizontal-tab-btn"
                 icon
-                x-small
+                size="x-small"
                 v-on="on"
                 @click="cycleHorizontalTabs"
               >
-                <v-icon x-small>
+                <v-icon size="x-small">
                   {{ horizontalTabIcon }}
                 </v-icon>
               </v-btn>
@@ -411,16 +411,16 @@ export default defineComponent({
           />
         </template>
         <template #header-trailing>
-          <v-tooltip bottom>
+          <v-tooltip location="bottom">
             <template #activator="{ on }">
               <v-btn
                 data-testid="sidebar-horizontal-tab-btn"
                 icon
-                small
+                size="small"
                 v-on="on"
                 @click="cycleHorizontalTabs"
               >
-                <v-icon small>
+                <v-icon size="small">
                   {{ horizontalTabIcon }}
                 </v-icon>
               </v-btn>

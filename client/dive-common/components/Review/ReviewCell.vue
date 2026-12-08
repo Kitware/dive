@@ -317,7 +317,7 @@ export default defineComponent({
       >
         <!-- vue3: $scopedSlots → $slots (actions is a scoped slot, so 2.7 $slots lacks it) -->
         <template
-          v-if="$scopedSlots.actions"
+          v-if="$slots.actions"
           #actions="scope"
         >
           <slot

@@ -45,10 +45,10 @@ export default defineComponent({
           chips
           labels="Apply To"
           multiple
-          outlined
+          variant="outlined"
           hint="Select Attributes this filter applies to"
           persistent-hint
-          deletable-chips
+          closable-chips
           clearable
         />
       </v-row>
@@ -58,7 +58,7 @@ export default defineComponent({
             v-model="value.comp"
             :items="['=', '≠', 'contains', 'starts']"
             label="Comparison"
-            outlined
+            variant="outlined"
           />
         </v-row>
         <v-row>
@@ -68,7 +68,7 @@ export default defineComponent({
             labels="Values"
             multiple
             solor
-            deletable-chips
+            closable-chips
             hint="List of  the filter will match"
             persistent-hint
             clearable

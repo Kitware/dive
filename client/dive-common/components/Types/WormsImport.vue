@@ -152,18 +152,18 @@ export default defineComponent({
       :disabled="busy"
       @keydown.enter.prevent="search"
     />
-    <v-btn small :disabled="busy || query.trim().length < 2" @click="search">
+    <v-btn size="small" :disabled="busy || query.trim().length < 2" @click="search">
       Search
     </v-btn>
     <div v-if="currentParent" class="mt-3">
-      <v-btn small text :disabled="busy" @click="back">
+      <v-btn size="small" variant="text" :disabled="busy" @click="back">
         Back
       </v-btn>
       Children of {{ currentParent.scientificname }}
     </div>
-    <v-alert v-if="error" type="error" dense class="mt-3">
+    <v-alert v-if="error" type="error" density="compact" class="mt-3">
       {{ error }}
-      <v-btn v-if="!busy" small text @click="loadPage(offset)">
+      <v-btn v-if="!busy" size="small" variant="text" @click="loadPage(offset)">
         Retry search
       </v-btn>
     </v-alert>
@@ -171,7 +171,7 @@ export default defineComponent({
     <div v-if="preparing" class="mt-2">
       Preparing {{ completed }} / {{ selected.length }} selected taxa…
     </div>
-    <v-btn v-if="busy" small text @click="cancel">
+    <v-btn v-if="busy" size="small" variant="text" @click="cancel">
       Cancel request
     </v-btn>
     <div v-if="searched && !busy && !error && !results.length" class="mt-3">
@@ -180,13 +180,13 @@ export default defineComponent({
     <div v-if="results.length" class="worms-results mt-3">
       <div v-for="taxon in results" :key="taxon.AphiaID" class="worms-row">
         <v-checkbox
-          :input-value="selectedIds.has(taxon.AphiaID)"
+          :model-value="selectedIds.has(taxon.AphiaID)"
           :disabled="busy || (taxon.status !== 'accepted' && !taxon.valid_AphiaID)"
           :label="taxon.scientificname"
           dense
           hide-details
           class="mt-0"
-          @change="toggle(taxon)"
+          @update:model-value="toggle(taxon)"
         />
         <div class="ml-8 text-body-small">
           {{ taxon.rank }} · {{ taxon.authority }} · {{ taxon.status }}
@@ -194,38 +194,38 @@ export default defineComponent({
             → {{ taxon.valid_name }}
           </span>
           <a :href="wormsLink(taxon.AphiaID)" target="_blank" rel="noopener noreferrer">WoRMS {{ taxon.AphiaID }}</a>
-          <v-btn small text :disabled="busy" @click="browse(taxon)">
+          <v-btn size="small" variant="text" :disabled="busy" @click="browse(taxon)">
             Browse children
           </v-btn>
         </div>
       </div>
     </div>
     <div v-if="searched" class="my-3">
-      <v-btn small :disabled="busy || offset === 1" @click="loadPage(offset - pageSize)">
+      <v-btn size="small" :disabled="busy || offset === 1" @click="loadPage(offset - pageSize)">
         Previous
       </v-btn>
       <span class="mx-2">Page {{ Math.ceil(offset / pageSize) }}</span>
-      <v-btn small :disabled="busy || results.length < pageSize" @click="loadPage(offset + pageSize)">
+      <v-btn size="small" :disabled="busy || results.length < pageSize" @click="loadPage(offset + pageSize)">
         Next
       </v-btn>
-      <v-btn small text :disabled="busy || !results.length" @click="selectPage">
+      <v-btn size="small" variant="text" :disabled="busy || !results.length" @click="selectPage">
         Select page
       </v-btn>
     </div>
     <p class="mt-3">
       {{ selected.length }} taxa selected across pages.
-      <v-btn small text :disabled="busy || !selected.length" @click="clearSelection">
+      <v-btn size="small" variant="text" :disabled="busy || !selected.length" @click="clearSelection">
         Clear selection
       </v-btn>
     </p>
     <div v-if="selected.length" class="worms-selection">
-      <v-chip v-for="taxon in selected.slice(0, 100)" :key="taxon.AphiaID" small close :disabled="busy" @click:close="toggle(taxon)">
+      <v-chip v-for="taxon in selected.slice(0, 100)" :key="taxon.AphiaID" size="small" closable :disabled="busy" @click:close="toggle(taxon)">
         {{ taxon.scientificname }}
       </v-chip>
       <span v-if="selected.length > 100">Showing the first 100 selected taxa.</span>
     </div>
-    <v-checkbox v-model="includeParents" :disabled="busy" label="Include taxonomic parent categories" @change="invalidate" />
-    <v-btn small color="primary" :disabled="disabled || busy || !selected.length" @click="prepare">
+    <v-checkbox v-model="includeParents" :disabled="busy" label="Include taxonomic parent categories" @update:model-value="invalidate" />
+    <v-btn size="small" color="primary" :disabled="disabled || busy || !selected.length" @click="prepare">
       Add
     </v-btn>
     <p class="mt-3 text-body-small">

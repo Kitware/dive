@@ -765,7 +765,7 @@ export default defineComponent({
       class="cell-image cell-placeholder d-flex flex-column align-center justify-center"
       :title="failure"
     >
-      <v-icon color="grey darken-1">
+      <v-icon color="grey-darken-1">
         mdi-image-off-outline
       </v-icon>
       <span class="text-body-small text-grey text-truncate px-2 failure-text">{{ failure }}</span>
@@ -908,7 +908,7 @@ export default defineComponent({
         title="Previous frame (pauses cycling)"
         @click="step(-1)"
       >
-        <v-icon x-small>
+        <v-icon size="x-small">
           mdi-chevron-left
         </v-icon>
       </button>
@@ -918,7 +918,7 @@ export default defineComponent({
         :title="paused ? 'Resume cycling' : 'Pause cycling'"
         @click="togglePaused"
       >
-        <v-icon x-small>
+        <v-icon size="x-small">
           {{ paused ? 'mdi-play' : 'mdi-pause' }}
         </v-icon>
       </button>
@@ -929,7 +929,7 @@ export default defineComponent({
         title="Next frame (pauses cycling)"
         @click="step(1)"
       >
-        <v-icon x-small>
+        <v-icon size="x-small">
           mdi-chevron-right
         </v-icon>
       </button>
@@ -940,8 +940,8 @@ export default defineComponent({
       title="Loading track frames"
     >
       <v-icon
-        x-small
-        color="grey lighten-1"
+        size="x-small"
+        color="grey-lighten-1"
       >
         mdi-filmstrip
       </v-icon>
@@ -952,7 +952,7 @@ export default defineComponent({
       title="Changed; not saved yet"
     >
       <v-icon
-        x-small
+        size="x-small"
         color="amber"
       >
         mdi-pencil
@@ -968,8 +968,8 @@ export default defineComponent({
         Frame {{ currentFrame ? currentFrame.frame : '' }}: drag to adjust, wheel to zoom, middle drag to pan, right click to keep
       </span>
       <v-btn
-        x-small
-        depressed
+        size="x-small"
+        variant="flat"
         color="primary"
         class="ml-1"
         title="Apply (Enter)"
@@ -978,8 +978,8 @@ export default defineComponent({
         Apply
       </v-btn>
       <v-btn
-        x-small
-        text
+        size="x-small"
+        variant="text"
         class="ml-1"
         title="Cancel (Esc)"
         @click="cancelEdit"
@@ -989,7 +989,7 @@ export default defineComponent({
     </div>
     <!-- vue3: $scopedSlots → $slots (actions is a scoped slot, so 2.7 $slots lacks it) -->
     <div
-      v-if="!editing && (entryActions || !$scopedSlots.actions)"
+      v-if="!editing && (entryActions || !$slots.actions)"
       class="cell-actions"
       @click.stop
     >
@@ -1000,13 +1000,13 @@ export default defineComponent({
       >
         <v-tooltip
           v-if="entryActions"
-          bottom
+          location="bottom"
           open-delay="600"
         >
           <template #activator="{ on }">
             <v-btn
               icon
-              small
+              size="small"
               class="cell-action"
               :disabled="!editable || !type"
               v-on="on"
@@ -1023,19 +1023,19 @@ export default defineComponent({
         </v-tooltip>
         <v-tooltip
           v-if="entryActions && deletable"
-          bottom
+          location="bottom"
           open-delay="600"
         >
           <template #activator="{ on }">
             <v-btn
               icon
-              small
+              size="small"
               class="cell-action"
               :disabled="!editable"
               v-on="on"
               @click.stop="$emit('delete')"
             >
-              <v-icon color="red lighten-1">
+              <v-icon color="red-lighten-1">
                 mdi-close-circle-outline
               </v-icon>
             </v-btn>
@@ -1044,19 +1044,19 @@ export default defineComponent({
         </v-tooltip>
         <v-tooltip
           v-if="missing"
-          bottom
+          location="bottom"
           open-delay="600"
         >
           <template #activator="{ on }">
             <v-btn
               icon
-              small
+              size="small"
               class="cell-action"
               :disabled="!editable"
               v-on="on"
               @click.stop="addBox"
             >
-              <v-icon color="grey lighten-1">
+              <v-icon color="grey-lighten-1">
                 mdi-vector-square-plus
               </v-icon>
             </v-btn>
@@ -1065,19 +1065,19 @@ export default defineComponent({
         </v-tooltip>
         <v-tooltip
           v-else
-          bottom
+          location="bottom"
           open-delay="600"
         >
           <template #activator="{ on }">
             <v-btn
               icon
-              small
+              size="small"
               class="cell-action"
               :disabled="!editable"
               v-on="on"
               @click.stop="beginEdit($event)"
             >
-              <v-icon color="grey lighten-1">
+              <v-icon color="grey-lighten-1">
                 mdi-vector-square-edit
               </v-icon>
             </v-btn>
@@ -1086,18 +1086,18 @@ export default defineComponent({
         </v-tooltip>
         <v-tooltip
           v-if="entryActions"
-          bottom
+          location="bottom"
           open-delay="600"
         >
           <template #activator="{ on }">
             <v-btn
               icon
-              small
+              size="small"
               class="cell-action"
               v-on="on"
               @click.stop="$emit('open', currentFrame ? currentFrame.frame : undefined)"
             >
-              <v-icon color="grey lighten-1">
+              <v-icon color="grey-lighten-1">
                 mdi-open-in-new
               </v-icon>
             </v-btn>

@@ -147,13 +147,13 @@ export default defineComponent({
         dense
         hide-details
         :disabled="disabled"
-        :input-value="inputValue"
+        :model-value="inputValue"
         :color="color"
-        @change="trackFilters.updateCheckedId(track.trackId, $event)"
+        @update:model-value="trackFilters.updateCheckedId(track.trackId, $event)"
       />
       <v-tooltip
         open-delay="200"
-        bottom
+        location="bottom"
         max-width="200"
         :disabled="track.trackId.toString().length < 8"
       >
@@ -170,8 +170,8 @@ export default defineComponent({
       </v-tooltip>
       <v-chip
         v-if="track.set"
-        outlined
-        x-small
+        variant="outlined"
+        size="x-small"
         :color="typeStyling.annotationSetColor(track.set)"
       >
         {{ track.set }}
@@ -179,14 +179,14 @@ export default defineComponent({
       <v-spacer />
       <v-tooltip
         open-delay="200"
-        bottom
+        location="bottom"
         max-width="360"
         content-class="sidebar-notes-tooltip"
       >
         <template #activator="{ on, attrs }">
           <v-btn
             v-bind="attrs"
-            small
+            size="small"
             icon
             class="ma-0"
             :color="hasNotes ? 'white' : 'grey darken-1'"
@@ -314,8 +314,8 @@ export default defineComponent({
             autofocus
             auto-grow
             rows="3"
-            outlined
-            dense
+            variant="outlined"
+            density="compact"
             hide-details
             :readonly="readOnlyMode"
             :placeholder="readOnlyMode ? 'No note' : 'Add a note...'"
@@ -325,7 +325,7 @@ export default defineComponent({
         <v-card-actions>
           <v-btn
             v-if="!readOnlyMode"
-            text
+            variant="text"
             :disabled="!editNotesValue"
             @click="clearNotes"
           >
@@ -333,7 +333,7 @@ export default defineComponent({
           </v-btn>
           <v-spacer />
           <v-btn
-            text
+            variant="text"
             @click="cancelNotes"
           >
             {{ readOnlyMode ? 'Close' : 'Cancel' }}

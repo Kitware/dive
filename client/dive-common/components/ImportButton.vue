@@ -79,7 +79,7 @@ export default defineComponent({
       <template #activator="{ on }">
         <v-tooltip
           v-if="tooltip"
-          bottom
+          location="bottom"
           max-width="360"
           open-delay="50"
         >
@@ -87,7 +87,7 @@ export default defineComponent({
             <v-btn
               :data-testid="'import-btn-' + openType"
               v-bind="{ ...buttonAttrs, ...attrs }"
-              :large="!small"
+              :size="!small ? 'large' : undefined"
               :small="small"
               class="px-0 import-button"
               v-on="tooltipOn"
@@ -114,7 +114,7 @@ export default defineComponent({
           v-else
           :data-testid="'import-btn-' + openType"
           v-bind="buttonAttrs"
-          :large="!small"
+          :size="!small ? 'large' : undefined"
           :small="small"
           class="px-0"
           @click="$emit('open', openType)"
@@ -134,10 +134,10 @@ export default defineComponent({
           </v-icon>
         </v-btn>
       </template>
-      <v-card :data-testid="'import-menu-' + openType" outlined>
+      <v-card :data-testid="'import-menu-' + openType" border>
         <v-list
           v-if="bulkImport"
-          dense
+          density="compact"
         >
           <v-list-item
             style="align-items':'center"
@@ -146,9 +146,8 @@ export default defineComponent({
             <v-list-item-icon>
               <v-icon>mdi-folder-multiple</v-icon>
             </v-list-item-icon>
-            <v-list-item-content>
-              <v-list-item-title>Single Camera</v-list-item-title>
-            </v-list-item-content>
+
+            <v-list-item-title>Single Camera</v-list-item-title>
           </v-list-item>
           <v-list-item
             v-if="stereoBatchImport"
@@ -158,9 +157,8 @@ export default defineComponent({
             <v-list-item-icon>
               <v-icon>mdi-binoculars</v-icon>
             </v-list-item-icon>
-            <v-list-item-content>
-              <v-list-item-title>Stereo</v-list-item-title>
-            </v-list-item-content>
+
+            <v-list-item-title>Stereo</v-list-item-title>
           </v-list-item>
           <v-list-item
             style="align-items':'center"
@@ -169,14 +167,13 @@ export default defineComponent({
             <v-list-item-icon>
               <v-icon>mdi-folder-multiple-image</v-icon>
             </v-list-item-icon>
-            <v-list-item-content>
-              <v-list-item-title>Multi Camera</v-list-item-title>
-            </v-list-item-content>
+
+            <v-list-item-title>Multi Camera</v-list-item-title>
           </v-list-item>
         </v-list>
         <v-list
           v-else
-          dense
+          density="compact"
         >
           <v-list-item
             v-if="['image-sequence', 'large-image'].includes(openType)"
@@ -186,9 +183,8 @@ export default defineComponent({
             <v-list-item-icon>
               <v-icon>mdi-folder-open</v-icon>
             </v-list-item-icon>
-            <v-list-item-content>
-              <v-list-item-title>Directory</v-list-item-title>
-            </v-list-item-content>
+
+            <v-list-item-title>Directory</v-list-item-title>
           </v-list-item>
           <v-list-item
             v-else-if="openType === 'video'"
@@ -198,9 +194,8 @@ export default defineComponent({
             <v-list-item-icon>
               <v-icon>mdi-file-video</v-icon>
             </v-list-item-icon>
-            <v-list-item-content>
-              <v-list-item-title>Single File</v-list-item-title>
-            </v-list-item-content>
+
+            <v-list-item-title>Single File</v-list-item-title>
           </v-list-item>
           <v-list-item
             v-if="['image-sequence', 'large-image'].includes(openType)"
@@ -210,13 +205,12 @@ export default defineComponent({
             <v-list-item-icon>
               <v-icon>mdi-view-list-outline</v-icon>
             </v-list-item-icon>
-            <v-list-item-content>
-              <v-list-item-title>Image List</v-list-item-title>
-            </v-list-item-content>
+
+            <v-list-item-title>Image List</v-list-item-title>
           </v-list-item>
           <v-tooltip
             v-if="largeImageImport"
-            right
+            location="right"
             max-width="360"
             open-delay="50"
           >
@@ -229,9 +223,8 @@ export default defineComponent({
                 <v-list-item-icon>
                   <v-icon>mdi-map</v-icon>
                 </v-list-item-icon>
-                <v-list-item-content>
-                  <v-list-item-title>Tiled GeoTIFF / TIFF</v-list-item-title>
-                </v-list-item-content>
+
+                <v-list-item-title>Tiled GeoTIFF / TIFF</v-list-item-title>
               </v-list-item>
             </template>
             <span>
@@ -247,9 +240,8 @@ export default defineComponent({
             <v-list-item-icon>
               <v-icon>mdi-binoculars</v-icon>
             </v-list-item-icon>
-            <v-list-item-content>
-              <v-list-item-title>Stereo</v-list-item-title>
-            </v-list-item-content>
+
+            <v-list-item-title>Stereo</v-list-item-title>
           </v-list-item>
           <v-list-item
             style="align-items':'center"
@@ -258,9 +250,8 @@ export default defineComponent({
             <v-list-item-icon>
               <v-icon>mdi-camera-burst</v-icon>
             </v-list-item-icon>
-            <v-list-item-content>
-              <v-list-item-title>Multi Camera</v-list-item-title>
-            </v-list-item-content>
+
+            <v-list-item-title>Multi Camera</v-list-item-title>
           </v-list-item>
           <v-list-item
             v-if="batchMultiCamImport"
@@ -270,9 +261,8 @@ export default defineComponent({
             <v-list-item-icon>
               <v-icon>mdi-folder-multiple-image</v-icon>
             </v-list-item-icon>
-            <v-list-item-content>
-              <v-list-item-title>Multi Camera Batch</v-list-item-title>
-            </v-list-item-content>
+
+            <v-list-item-title>Multi Camera Batch</v-list-item-title>
           </v-list-item>
         </v-list>
       </v-card>

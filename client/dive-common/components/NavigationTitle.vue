@@ -19,7 +19,7 @@ export default {
   <v-toolbar-title class="my-title mx-5">
     <v-tooltip
       open-delay="200"
-      bottom
+      location="bottom"
     >
       <template #activator="{ on }">
         <span v-on="on">

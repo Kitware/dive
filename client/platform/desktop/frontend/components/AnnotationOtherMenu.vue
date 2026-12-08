@@ -25,7 +25,7 @@ const items = computed(() => props.destinations || desktopDestinations.filter((i
         </v-icon>
       </button>
     </template>
-    <v-list dense data-testid="topbar-other-menu">
+    <v-list density="compact" data-testid="topbar-other-menu">
       <v-list-item v-for="item in items" :key="item.name" :to="{ name: item.name, params: item.params }" :title="item.title">
         <v-list-item-icon><v-icon>{{ item.icon }}</v-icon></v-list-item-icon>
         <v-list-item-title>{{ item.label }}</v-list-item-title>

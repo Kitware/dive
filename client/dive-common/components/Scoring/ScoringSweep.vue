@@ -192,8 +192,8 @@ export default defineComponent({
         <v-select
           v-model="curveName"
           :items="curveNames"
-          dense
-          outlined
+          density="compact"
+          variant="outlined"
           hide-details
           label="Curve"
           class="curve-select"
@@ -201,12 +201,12 @@ export default defineComponent({
         <v-select
           v-model="selectedMetrics"
           :items="metricItems"
-          dense
-          outlined
+          density="compact"
+          variant="outlined"
           hide-details
           multiple
           small-chips
-          deletable-chips
+          closable-chips
           label="Metrics"
           class="metric-select"
         />
@@ -249,7 +249,7 @@ export default defineComponent({
             <v-select
               v-model="estimator"
               :items="estimatorItems"
-              dense
+              density="compact"
               hide-details
               class="estimator-select"
             />
@@ -283,8 +283,8 @@ export default defineComponent({
             </tbody>
           </table>
           <v-btn
-            x-small
-            outlined
+            size="x-small"
+            variant="outlined"
             class="mt-2"
             :color="applied ? 'success' : 'primary'"
             :disabled="recommended.length === 0"

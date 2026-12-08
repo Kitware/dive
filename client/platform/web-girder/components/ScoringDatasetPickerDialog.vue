@@ -131,10 +131,10 @@ export default defineComponent({
 
 <template>
   <v-dialog
-    :value="scoringDatasetPickerState.open"
+    :model-value="scoringDatasetPickerState.open"
     max-width="800"
     :overlay-opacity="0.95"
-    @input="onDialogInput"
+    @update:model-value="onDialogInput"
   >
     <v-card v-if="location">
       <v-card-title>
@@ -149,7 +149,7 @@ export default defineComponent({
           are not listed as scorable sequences.
         </template>
         <v-card
-          outlined
+          border
           flat
           class="mt-3"
         >
@@ -164,8 +164,8 @@ export default defineComponent({
               <v-chip
                 v-if="(item.meta && item.meta.annotate)"
                 color="white"
-                x-small
-                outlined
+                size="x-small"
+                variant="outlined"
                 class="mx-3"
               >
                 dataset
@@ -190,7 +190,7 @@ export default defineComponent({
       <v-card-actions>
         <v-spacer />
         <v-btn
-          text
+          variant="text"
           @click="cancel"
         >
           Cancel

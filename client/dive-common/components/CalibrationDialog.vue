@@ -123,21 +123,21 @@ export default defineComponent({
 
 <template>
   <v-dialog
-    :value="value"
+    :model-value="value"
     max-width="600px"
     scrollable
-    @input="$emit('input', $event)"
+    @update:model-value="$emit('input', $event)"
   >
     <v-card data-testid="dialog-calibration" class="rounded-lg">
-      <v-toolbar flat color="primary" dark dense>
-        <v-icon left>
+      <v-toolbar flat color="primary" dark density="compact">
+        <v-icon start>
           mdi-checkerboard
         </v-icon>
         <v-toolbar-title class="text-title-large">
           Camera Calibration Information
         </v-toolbar-title>
         <v-spacer />
-        <v-btn icon small @click="close">
+        <v-btn icon size="small" @click="close">
           <v-icon>mdi-close</v-icon>
         </v-btn>
       </v-toolbar>
@@ -157,7 +157,7 @@ export default defineComponent({
           <div class="text-title-medium font-weight-bold mb-2">
             General
           </div>
-          <v-simple-table dense class="mb-4 elevation-1">
+          <v-table density="compact" class="mb-4 elevation-1">
             <template #default>
               <thead>
                 <tr>
@@ -176,12 +176,12 @@ export default defineComponent({
                 <tr><td>Stereo RMS Error</td><td>{{ formatOptional(calibration.rmsError) }}</td></tr>
               </tbody>
             </template>
-          </v-simple-table>
+          </v-table>
 
           <div class="text-title-medium font-weight-bold mb-2">
             Intrinsics
           </div>
-          <v-simple-table dense class="mb-4 elevation-1">
+          <v-table density="compact" class="mb-4 elevation-1">
             <template #default>
               <thead>
                 <tr>
@@ -226,14 +226,14 @@ export default defineComponent({
                 </tr>
               </tbody>
             </template>
-          </v-simple-table>
+          </v-table>
 
           <div class="text-title-medium font-weight-bold mb-2">
             Extrinsics
           </div>
           <v-row>
             <v-col cols="12" md="6">
-              <v-card outlined class="pa-2 text-body-small font-mono">
+              <v-card border class="pa-2 text-body-small font-mono">
                 <div class="font-weight-bold mb-1">
                   Translation T (mm):
                 </div>
@@ -243,7 +243,7 @@ export default defineComponent({
               </v-card>
             </v-col>
             <v-col cols="12" md="6">
-              <v-card outlined class="pa-2 text-body-small font-mono">
+              <v-card border class="pa-2 text-body-small font-mono">
                 <div class="font-weight-bold mb-1">
                   Rotation R:
                 </div>
@@ -287,18 +287,18 @@ export default defineComponent({
       <v-divider />
 
       <v-card-actions class="pa-4">
-        <v-btn text color="grey darken-1" @click="close">
+        <v-btn variant="text" color="grey-darken-1" @click="close">
           Cancel
         </v-btn>
         <v-spacer />
-        <v-btn v-if="(sourceFileName || jsonFileName) && showDelete" color="red" outlined @click="openDeleteConfirmation">
-          <v-icon left>
+        <v-btn v-if="(sourceFileName || jsonFileName) && showDelete" color="red" variant="outlined" @click="openDeleteConfirmation">
+          <v-icon start>
             mdi-delete-outline
           </v-icon>
           Delete
         </v-btn>
         <v-btn v-if="(sourceFileName || jsonFileName) && showDownload" color="primary" @click="downloadCalibration">
-          <v-icon left>
+          <v-icon start>
             mdi-download
           </v-icon>
           Download
@@ -308,8 +308,8 @@ export default defineComponent({
 
     <v-dialog v-model="confirmDeleteDialog" max-width="400px" persistent>
       <v-card data-testid="dialog-calibration-confirm-delete">
-        <v-toolbar flat color="error" dark dense>
-          <v-icon left>
+        <v-toolbar flat color="error" dark density="compact">
+          <v-icon start>
             mdi-alert
           </v-icon>
           <v-toolbar-title class="text-title-large">
@@ -323,7 +323,7 @@ export default defineComponent({
         </v-card-text>
         <v-card-actions>
           <v-spacer />
-          <v-btn text color="grey darken-1" @click="confirmDeleteDialog = false">
+          <v-btn variant="text" color="grey-darken-1" @click="confirmDeleteDialog = false">
             Cancel
           </v-btn>
           <v-btn color="error" @click="confirmDelete">

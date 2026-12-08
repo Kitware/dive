@@ -250,11 +250,11 @@ onBeforeMount(async () => {
             <v-select
               v-model="selectedPipelineType"
               :items="pipelineTypes"
-              item-text="text"
+              item-title="text"
               item-value="value"
-              outlined
+              variant="outlined"
               persistent-hint
-              dense
+              density="compact"
               label="Pipeline Type"
               hint="Select which type of pipeline to run"
             />
@@ -265,16 +265,16 @@ onBeforeMount(async () => {
               :items="pipesForSelectedType"
               :disabled="!selectedPipelineType"
               return-object
-              item-text="name"
-              outlined
+              item-title="name"
+              variant="outlined"
               persistent-hint
-              dense
+              density="compact"
               label="Pipeline"
               hint="Select the pipeline to run"
             >
               <template #item="{ item, on, attrs }">
                 <v-tooltip
-                  left
+                  location="left"
                   :open-delay="250"
                   :disabled="!item.metadata?.description"
                   max-width="300"
@@ -285,17 +285,15 @@ onBeforeMount(async () => {
                       v-bind="{ ...attrs, ...tooltipAttrs }"
                       v-on="{ ...on, ...tooltipOn }"
                     >
-                      <v-list-item-content>
-                        <v-list-item-title>
-                          {{ item.name }}
-                          <span
-                            v-if="isPipelineItemDisabledForCalibration(item)"
-                            class="ml-2"
-                          >
-                            <PipelineCalibrationWarningIcon small />
-                          </span>
-                        </v-list-item-title>
-                      </v-list-item-content>
+                      <v-list-item-title>
+                        {{ item.name }}
+                        <span
+                          v-if="isPipelineItemDisabledForCalibration(item)"
+                          class="ml-2"
+                        >
+                          <PipelineCalibrationWarningIcon small />
+                        </span>
+                      </v-list-item-title>
                     </v-list-item>
                   </template>
                   <span>{{ item.metadata?.description }}</span>
@@ -329,7 +327,7 @@ onBeforeMount(async () => {
         Selected datasets
       </v-card-title>
       <v-data-table
-        dense
+        density="compact"
         v-bind="{
           headers: selectedPipeline && pipelineCreatesNewDataset(selectedPipeline)
             ? createNewDatasetHeaders : stagedDatasetHeaders,
@@ -343,7 +341,7 @@ onBeforeMount(async () => {
         <template #[`item.remove`]="{ item }">
           <v-btn
             color="error"
-            x-small
+            size="x-small"
             @click="toggleStaged(item)"
           >
             <v-icon>mdi-minus</v-icon>

@@ -257,7 +257,7 @@ export default defineComponent({
             ref="form"
             v-model="areSettingsValid"
           >
-            <v-row dense>
+            <v-row density="compact">
               <v-text-field
                 v-model="editing.name"
                 label="Filter Name"
@@ -265,19 +265,19 @@ export default defineComponent({
                 required
               />
             </v-row>
-            <v-row dense>
+            <v-row density="compact">
               <v-select
                 v-model="editing.typeFilter"
                 :items="types"
                 multiple
                 clearable
-                deletable-chips
+                closable-chips
                 chips
                 label="Track Types"
               >
                 <template #selection="{ item }">
                   <v-chip
-                    close
+                    closable
                     :color="typeStylingRef.color(item)"
                     text-color="#555555"
                     @click:close="deleteChip(item)"
@@ -288,7 +288,7 @@ export default defineComponent({
               </v-select>
               <v-tooltip
                 open-delay="100"
-                bottom
+                location="bottom"
               >
                 <template #activator="{ on }">
                   <v-icon v-on="on">
@@ -302,7 +302,7 @@ export default defineComponent({
                 </span>
               </v-tooltip>
             </v-row>
-            <v-row dense>
+            <v-row density="compact">
               <v-select
                 v-model="editing.atrType"
                 :items="dropdowns.atrTypeList"
@@ -319,7 +319,7 @@ export default defineComponent({
                 class="mx-2"
               />
             </v-row>
-            <v-row dense>
+            <v-row density="compact">
               <v-switch
                 v-model="editing.filterEnabled"
                 label="Enabled"
@@ -327,7 +327,7 @@ export default defineComponent({
               />
               <v-tooltip
                 open-delay="100"
-                bottom
+                location="bottom"
               >
                 <template #activator="{ on }">
                   <v-icon v-on="on">
@@ -348,7 +348,7 @@ export default defineComponent({
               />
               <v-tooltip
                 open-delay="100"
-                bottom
+                location="bottom"
               >
                 <template #activator="{ on }">
                   <v-icon v-on="on">
@@ -369,7 +369,7 @@ export default defineComponent({
               />
               <v-tooltip
                 open-delay="100"
-                bottom
+                location="bottom"
               >
                 <template #activator="{ on }">
                   <v-icon v-on="on">
@@ -383,17 +383,17 @@ export default defineComponent({
                 </span>
               </v-tooltip>
             </v-row>
-            <v-row dense>
+            <v-row density="compact">
               <v-select
                 v-model="editing.atrOp"
                 :items="editingOps"
                 label="Operator"
                 :rules="operatorRules"
                 required
-                @change="changeAttributeType"
+                @update:model-value="changeAttributeType"
               />
             </v-row>
-            <v-row dense>
+            <v-row density="compact">
               <v-text-field
                 v-if="!['range', 'in'].includes(editing.atrOp)"
                 v-model="editing.atrVal"
@@ -409,8 +409,8 @@ export default defineComponent({
                 <v-combobox
                   v-model="editing.atrVal"
                   chips
-                  dense
-                  deletable-chips
+                  density="compact"
+                  closable-chips
                   multiple
                   :type="attributeTypes[editing.atrKey] === 'text' ? 'text' : 'number'"
                 />
@@ -431,7 +431,7 @@ export default defineComponent({
               </div>
               <v-row
                 v-if="'rangeFilter' === editing.atrOp"
-                dense
+                density="compact"
               >
                 <v-text-field
                   v-model="editing.range[0]"

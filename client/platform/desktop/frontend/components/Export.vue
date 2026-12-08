@@ -216,7 +216,7 @@ export default defineComponent({
     max-width="280"
   >
     <template #activator="{ on: menuOn }">
-      <v-tooltip bottom>
+      <v-tooltip location="bottom">
         <template #activator="{ on: tooltipOn }">
           <v-btn
             class="ma-0"
@@ -253,11 +253,11 @@ export default defineComponent({
           <v-dialog
             max-width="600"
             persistent
-            :value="data.err"
+            :model-value="data.err"
             :overlay-opacity="0.95"
           >
             <v-card
-              outlined
+              border
               data-testid="dialog-desktop-export-error"
             >
               <v-card-text class="pa-3">
@@ -288,7 +288,7 @@ export default defineComponent({
           />
           <v-alert
             v-if="data.outPath"
-            dense
+            density="compact"
             class="text-body-small"
             type="success"
           >
@@ -297,7 +297,7 @@ export default defineComponent({
           <v-alert
             v-if="isMulticamDataset && activeCameraName"
             type="info"
-            outlined
+            variant="outlined"
             class="mb-2 active-camera-alert"
           >
             <div class="active-camera-label">
@@ -350,7 +350,7 @@ export default defineComponent({
           <v-row>
             <v-col>
               <v-btn
-                depressed
+                variant="flat"
                 block
                 class="my-1"
                 data-testid="desktop-export-csv-btn"
@@ -359,7 +359,7 @@ export default defineComponent({
                 <span>VIAME CSV</span>
               </v-btn>
               <v-btn
-                depressed
+                variant="flat"
                 block
                 class="my-1"
                 data-testid="desktop-export-coco-btn"
@@ -368,7 +368,7 @@ export default defineComponent({
                 <span>COCO JSON</span>
               </v-btn>
               <v-btn
-                depressed
+                variant="flat"
                 block
                 class="my-1"
                 data-testid="desktop-export-json-btn"
@@ -386,7 +386,7 @@ export default defineComponent({
         <v-card-actions>
           <v-spacer />
           <v-btn
-            depressed
+            variant="flat"
             block
             data-testid="desktop-export-configuration-btn"
             @click="doExport({ type: 'configuration' })"
@@ -402,7 +402,7 @@ export default defineComponent({
           <v-card-actions>
             <v-spacer />
             <v-btn
-              depressed
+              variant="flat"
               block
               @click="exportCameraFile"
             >
@@ -420,7 +420,7 @@ export default defineComponent({
                 <v-btn
                   v-for="file in registrationFiles"
                   :key="file.camera"
-                  depressed
+                  variant="flat"
                   block
                   class="my-1"
                   :title="`Registration: ${file.camera}${file.destination ? ` → ${file.destination}` : ''}`"
@@ -441,7 +441,7 @@ export default defineComponent({
           <v-card-actions>
             <v-spacer />
             <v-btn
-              depressed
+              variant="flat"
               block
               @click="doExport({ type: 'everything' })"
             >

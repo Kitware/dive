@@ -65,7 +65,7 @@ export default defineComponent({
           :readonly="readonly"
           auto-grow
           rows="6"
-          outlined
+          variant="outlined"
           hide-details
           autofocus
         />
@@ -74,14 +74,14 @@ export default defineComponent({
         <v-spacer />
         <template v-if="!readonly">
           <v-btn
-            text
+            variant="text"
             @click="isOpen = false"
           >
             Cancel
           </v-btn>
           <v-btn
             color="primary"
-            text
+            variant="text"
             @click="save"
           >
             Save
@@ -89,7 +89,7 @@ export default defineComponent({
         </template>
         <v-btn
           v-else
-          text
+          variant="text"
           @click="isOpen = false"
         >
           Close

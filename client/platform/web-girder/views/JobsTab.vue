@@ -18,13 +18,13 @@ export default defineComponent({
   >
     Jobs
     <v-badge
-      :value="runningJobIds"
+      :model-value="runningJobIds"
       overlap
-      bottom
+      location="bottom"
       offset-x="-6"
       offset-y="16"
     >
-      <template slot="badge">
+      <template #badge>
         <v-icon
           dark
         >

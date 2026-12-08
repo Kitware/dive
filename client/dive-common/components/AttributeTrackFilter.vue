@@ -106,11 +106,11 @@ export default defineComponent({
   <div v-if="baseFilter">
     <v-row
       v-if="editable"
-      dense
+      density="compact"
     >
       <v-spacer />
       <v-icon
-        small
+        size="small"
         class="mx-2"
         @click="$emit('edit', filterIndex)"
       >
@@ -118,7 +118,7 @@ export default defineComponent({
       </v-icon>
       <v-icon
         color="error"
-        small
+        size="small"
         @click="$emit('delete', filterIndex)"
       >
         mdi-delete
@@ -128,27 +128,27 @@ export default defineComponent({
       class="text-body-medium text-grey-lighten-1 d-flex flex-row py-0"
     >
       <v-checkbox
-        :input-value="enabled"
+        :model-value="enabled"
         dense
         shrink
         hide-details
         class="ma-0 pa-0"
-        @change="setEnabled($event)"
+        @update:model-value="setEnabled($event)"
       />
       <span> {{ baseFilter.name }}</span>
 
       <v-spacer />
       <v-tooltip
-        right
+        location="right"
         max-width="200"
       >
         <template #activator="{ on }">
           <v-btn
-            small
+            size="small"
             icon
             v-on="on"
           >
-            <v-icon small>
+            <v-icon size="small">
               mdi-information
             </v-icon>
           </v-btn>
@@ -254,15 +254,15 @@ export default defineComponent({
     </div>
     <div v-else-if="baseFilter.filter.op === 'in'">
       <div>Value in </div>
-      <v-row dense>
+      <v-row density="compact">
         <v-combobox
           if="baseFilter.filter.op === 'in' && attrType === 'text'"
           multiple
           chips
-          deletable-chips
+          closable-chips
           clearable
-          dense
-          :value="userDefinedValue"
+          density="compact"
+          :model-value="userDefinedValue"
           :disabled="!enabled"
           class="input-box"
           @change="updateCombo"

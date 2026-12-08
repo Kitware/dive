@@ -53,20 +53,20 @@ export default defineComponent({
       data-testid="sidebar-context"
       :width="width"
       tile
-      outlined
+      border
       class="d-flex flex-column context-sidebar-panel"
       :style="sidebarStyle(appTopOffset)"
     >
       <div data-testid="sidebar-context-header" class="d-flex align-center mx-1">
         <v-select
           :items="options"
-          :value="context.state.active"
-          dense
-          solo
+          :model-value="context.state.active"
+          density="compact"
+          variant="solo"
           flat
           hide-details
           style="max-width: 240px;"
-          @change="context.toggle($event)"
+          @update:model-value="context.toggle($event)"
         />
         <v-spacer />
         <v-btn

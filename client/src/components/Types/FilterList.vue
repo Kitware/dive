@@ -727,7 +727,7 @@ export default defineComponent({
           class="d-flex flex-row align-center py-0 pr-2"
         >
           <v-checkbox
-            :input-value="headCheckState !== -1 ? headCheckState : false"
+            :model-value="headCheckState !== -1 ? headCheckState : false"
             :indeterminate="headCheckState === -1"
             :disabled="disableAnnotationFilters || visibleTypes.length === 0"
             dense
@@ -735,15 +735,15 @@ export default defineComponent({
             hide-details
             color="white"
             class="my-1 type-checkbox mt-0"
-            @change="headCheckClicked"
+            @update:model-value="headCheckClicked"
           />
           <v-tooltip
             open-delay="100"
-            bottom
+            location="bottom"
           >
             <template #activator="{ on }">
               <v-icon
-                small
+                size="small"
                 class="mr-1 hover-show-child"
                 :color="disableAnnotationFilters ? 'primary' : ''"
                 v-on="on"
@@ -756,7 +756,7 @@ export default defineComponent({
           </v-tooltip>
           <v-tooltip
             open-delay="100"
-            bottom
+            location="bottom"
           >
             <template #activator="{ on }">
               <b v-on="on">Type Filter</b>
@@ -772,7 +772,7 @@ export default defineComponent({
             <slot name="settings" />
             <v-tooltip
               open-delay="100"
-              bottom
+              location="bottom"
             >
               <template #activator="{ on }">
                 <v-btn
@@ -780,12 +780,12 @@ export default defineComponent({
                   class="hover-show-child"
                   :disabled="deletableTypes.length === 0 || readOnlyMode"
                   icon
-                  small
+                  size="small"
                   v-on="on"
                   @click="clickDelete()"
                 >
                   <v-icon
-                    small
+                    size="small"
                     color="error"
                   >
                     mdi-delete
@@ -820,8 +820,8 @@ export default defineComponent({
         :title="sharedLineageText"
       ><span class="shared-lineage-text-inner">{{ sharedLineageText }}</span></span>
       <v-btn
-        text
-        small
+        variant="text"
+        size="small"
         class="shared-lineage-action ml-auto flex-shrink-0"
         :aria-label="compactSharedLineage ? 'Expand parents' : 'Compact parents'"
         @click="toggleSharedLineage"
@@ -872,10 +872,10 @@ export default defineComponent({
             :disabled="disableAnnotationFilters"
             :is-suppression-type="item.isSuppressionType"
             :suppression-threshold="item.suppressionThreshold"
-            @setCheckedTypes="updateCheckedType(item.type)"
-            @toggleExpanded="toggleExpanded(item.type)"
-            @goToMaxFrame="goToPeakTrackFrame($event)"
-            @clickEdit="clickEdit"
+            @set-checked-types="updateCheckedType(item.type)"
+            @toggle-expanded="toggleExpanded(item.type)"
+            @go-to-max-frame="goToPeakTrackFrame($event)"
+            @click-edit="clickEdit"
           />
         </template>
       </v-virtual-scroll>
@@ -914,7 +914,7 @@ export default defineComponent({
           <v-alert
             v-if="deleteDialog.notice"
             type="warning"
-            dense
+            density="compact"
           >
             {{ deleteDialog.notice }}
           </v-alert>
@@ -927,7 +927,7 @@ export default defineComponent({
           </p>
           <v-radio-group
             v-model="deleteDialog.visibleAction"
-            dense
+            density="compact"
             hide-details
             class="mt-0 mb-3"
           >
@@ -985,7 +985,7 @@ export default defineComponent({
               </p>
               <v-radio-group
                 v-model="deleteDialog.keptAction"
-                dense
+                density="compact"
                 hide-details
                 class="mt-0"
               >
@@ -1015,7 +1015,7 @@ export default defineComponent({
           <v-alert
             v-if="deleteDialog.error"
             type="error"
-            dense
+            density="compact"
             class="mt-2 mb-0"
           >
             {{ deleteDialog.error }}
@@ -1024,7 +1024,7 @@ export default defineComponent({
         <v-card-actions>
           <v-spacer />
           <v-btn
-            text
+            variant="text"
             @click="deleteDialog.open = false"
           >
             Cancel

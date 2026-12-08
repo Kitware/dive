@@ -40,9 +40,9 @@ export default defineComponent({
 
 <template>
   <v-dialog
-    :value="value"
+    :model-value="value"
     max-width="560"
-    @input="$emit('input', $event)"
+    @update:model-value="$emit('input', $event)"
   >
     <v-card data-testid="dialog-user-settings">
       <v-card-title>User Settings</v-card-title>
@@ -70,8 +70,8 @@ export default defineComponent({
             label="Chip playback (frames per second)"
             hint="0 = real-time from each dataset's frame rate and the spacing between sampled keyframes."
             persistent-hint
-            dense
-            outlined
+            density="compact"
+            variant="outlined"
           />
           <v-divider class="my-4" />
         </template>
@@ -91,8 +91,8 @@ export default defineComponent({
               + 'Per dataset: colors are saved only with the dataset they were set on. '
               + 'Applies when a dataset is opened.'"
           persistent-hint
-          dense
-          outlined
+          density="compact"
+          variant="outlined"
         />
 
         <v-divider class="my-4" />
@@ -137,7 +137,7 @@ export default defineComponent({
       <v-card-actions>
         <v-spacer />
         <v-btn
-          text
+          variant="text"
           color="primary"
           @click="$emit('input', false)"
         >

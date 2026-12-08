@@ -71,19 +71,19 @@ export default defineComponent({
           <template #activator="{ on: menuOn, attrs }">
             <v-tooltip
               open-delay="100"
-              bottom
+              location="bottom"
             >
               <template #activator="{ on: tooltipOn }">
                 <v-btn
                   data-testid="tracklist-column-settings-btn"
                   icon
-                  small
+                  size="small"
                   class="mr-2"
                   v-bind="attrs"
                   v-on="{ ...menuOn, ...tooltipOn }"
                 >
                   <v-icon
-                    small
+                    size="small"
                     :color="data.columnSettingsActive ? 'accent' : 'default'"
                   >
                     mdi-view-column
@@ -101,18 +101,18 @@ export default defineComponent({
         <TrackSettingsDialog v-model="data.settingsActive">
           <slot name="settings" />
         </TrackSettingsDialog>
-        <v-tooltip open-delay="100" bottom>
+        <v-tooltip open-delay="100" location="bottom">
           <template #activator="{ on }">
             <v-btn
               data-testid="tracklist-delete-btn"
               :disabled="filteredTracks.length === 0 || readOnlyMode"
               icon
-              small
+              size="small"
               class="mr-2"
               v-on="on"
               @click="multiDelete()"
             >
-              <v-icon small color="error">
+              <v-icon size="small" color="error">
                 mdi-delete
               </v-icon>
             </v-btn>
@@ -122,20 +122,20 @@ export default defineComponent({
         <slot name="header-trailing" />
         <v-tooltip
           open-delay="200"
-          bottom
+          location="bottom"
           max-width="200"
         >
           <template #activator="{ on }">
             <v-btn
               data-testid="tracklist-add-btn"
               :disabled="readOnlyMode"
-              outlined
-              x-small
+              variant="outlined"
+              size="x-small"
               :color="newTrackColor"
               v-on="on"
               @click="trackAdd()"
             >
-              <v-icon x-small>
+              <v-icon size="x-small">
                 mdi-plus
               </v-icon>
             </v-btn>
@@ -154,7 +154,7 @@ export default defineComponent({
           ID
           <v-icon
             v-if="sortIcon('id')"
-            x-small
+            size="x-small"
           >{{ sortIcon('id') }}</v-icon>
         </span>
         <span
@@ -167,7 +167,7 @@ export default defineComponent({
           Type
           <v-icon
             v-if="sortIcon('type')"
-            x-small
+            size="x-small"
           >{{ sortIcon('type') }}</v-icon>
         </span>
         <span
@@ -180,7 +180,7 @@ export default defineComponent({
           Conf
           <v-icon
             v-if="sortIcon('confidence')"
-            x-small
+            size="x-small"
           >{{ sortIcon('confidence') }}</v-icon>
         </span>
         <span
@@ -193,7 +193,7 @@ export default defineComponent({
           Start
           <v-icon
             v-if="sortIcon('start')"
-            x-small
+            size="x-small"
           >{{ sortIcon('start') }}</v-icon>
         </span>
         <span
@@ -206,7 +206,7 @@ export default defineComponent({
           End
           <v-icon
             v-if="sortIcon('end')"
-            x-small
+            size="x-small"
           >{{ sortIcon('end') }}</v-icon>
         </span>
         <span
@@ -219,7 +219,7 @@ export default defineComponent({
           Start Time
           <v-icon
             v-if="sortIcon('startTime')"
-            x-small
+            size="x-small"
           >{{ sortIcon('startTime') }}</v-icon>
         </span>
         <span
@@ -232,7 +232,7 @@ export default defineComponent({
           End Time
           <v-icon
             v-if="sortIcon('endTime')"
-            x-small
+            size="x-small"
           >{{ sortIcon('endTime') }}</v-icon>
         </span>
         <span
@@ -246,7 +246,7 @@ export default defineComponent({
           {{ attrKey.split('_').pop() }}
           <v-icon
             v-if="sortIcon(attrKey)"
-            x-small
+            size="x-small"
           >{{ sortIcon(attrKey) }}</v-icon>
         </span>
         <span
@@ -259,7 +259,7 @@ export default defineComponent({
           Notes
           <v-icon
             v-if="sortIcon('notes')"
-            x-small
+            size="x-small"
           >{{ sortIcon('notes') }}</v-icon>
         </span>
         <v-spacer />

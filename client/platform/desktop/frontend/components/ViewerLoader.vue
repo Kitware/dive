@@ -2672,7 +2672,7 @@ export default defineComponent({
       </template>
       <template #title>
         <v-tabs
-          icons-and-text
+          stacked
           hide-slider
           class="desktop-nav-tabs"
           style="flex-basis:0; flex-grow:0;"
@@ -2741,7 +2741,7 @@ export default defineComponent({
       </template>
     </Viewer>
     <v-dialog
-      :value="textQueryRunning"
+      :model-value="textQueryRunning"
       persistent
       max-width="420"
     >
@@ -2761,7 +2761,7 @@ export default defineComponent({
       </v-card>
     </v-dialog>
     <v-dialog
-      :value="stereoLoadingDialog"
+      :model-value="stereoLoadingDialog"
       persistent
       max-width="560"
     >
@@ -2782,7 +2782,7 @@ export default defineComponent({
           <v-alert
             v-else
             :type="stereoErrorSeverity"
-            dense
+            density="compact"
             class="stereo-loading-error"
           >
             {{ stereoLoadingError }}
@@ -2791,7 +2791,7 @@ export default defineComponent({
         <v-card-actions v-if="stereoLoadingError">
           <v-spacer />
           <v-btn
-            text
+            variant="text"
             @click="closeStereoLoadingDialog"
           >
             Close
@@ -2800,24 +2800,23 @@ export default defineComponent({
       </v-card>
     </v-dialog>
     <v-snackbar
-      :value="autoPopulateActive > 0"
+      :model-value="autoPopulateActive > 0"
       :timeout="-1"
-      bottom
-      left
+      location="bottom left"
     >
       <v-progress-circular indeterminate size="18" width="2" class="mr-2" />
       Auto-populating {{ autoPopulateActive }} annotation(s)…
     </v-snackbar>
     <v-snackbar
-      :value="!!autoPopulateMessage"
+      :model-value="!!autoPopulateMessage"
       :timeout="-1"
-      top
-      right
-      @input="!$event && (autoPopulateMessage = '')"
+      location="top right"
+
+      @update:model-value="!$event && (autoPopulateMessage = '')"
     >
       {{ autoPopulateMessage }}
       <template #action="{ attrs }">
-        <v-btn text v-bind="attrs" @click="autoPopulateMessage = ''">
+        <v-btn variant="text" v-bind="attrs" @click="autoPopulateMessage = ''">
           Close
         </v-btn>
       </template>
@@ -2826,8 +2825,7 @@ export default defineComponent({
       v-model="stereoLengthSnackbar"
       :timeout="stereoLengthWarning ? 10000 : 4000"
       :color="stereoLengthWarning ? 'warning' : undefined"
-      bottom
-      right
+      location="bottom right"
     >
       {{ stereoLengthMessage }}
       <div v-if="stereoLengthWarning">

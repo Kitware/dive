@@ -95,9 +95,9 @@ export default defineComponent({
         class="align-center"
       >
         <v-checkbox
-          :input-value="attributeFilter.active"
+          :model-value="attributeFilter.active"
           label="enabled"
-          @change="setActive"
+          @update:model-value="setActive"
         />
         <span class="pl-1"> {{ attributeFilter.appliedTo.join(',') }} </span>
         <b> {{ attributeFilter.comp }} </b>
@@ -109,12 +109,12 @@ export default defineComponent({
         class="align-content-center"
       >
         <v-slider
-          :value="attributeFilter.value"
+          :model-value="attributeFilter.value"
           :min="attributeFilter.range[0]"
           :max="attributeFilter.range[1]"
           :step="attributeFilter.range[1] > 1 ? 1 : .01"
           :label="attributeFilter.value.toString()"
-          @input="setValue"
+          @update:model-value="setValue"
         />
       </v-row>
     </div>
@@ -123,7 +123,7 @@ export default defineComponent({
         <v-checkbox
           :value="attributeFilter.active"
           label="enabled"
-          @change="setActive"
+          @update:model-value="setActive"
         />
         <span class="pl-1"> Show {{ attributeFilter.value }} top items </span>
       </v-row>
@@ -132,12 +132,12 @@ export default defineComponent({
         class="align-content-center"
       >
         <v-slider
-          :value="attributeFilter.value"
+          :model-value="attributeFilter.value"
           :min="attributeFilter.range[0]"
           :max="attributeFilter.range[1]"
           :step="1"
           :label="attributeFilter.value.toString()"
-          @input="setValue"
+          @update:model-value="setValue"
         />
       </v-row>
     </div>
@@ -156,8 +156,7 @@ export default defineComponent({
           <v-card-actions>
             <v-spacer />
             <v-btn
-              depressed
-              text
+              variant="text"
               @click="settingsDialog = false"
             >
               Cancel

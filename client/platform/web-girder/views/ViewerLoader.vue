@@ -672,7 +672,7 @@ export default defineComponent({
         <ViewerAlert />
         <NavigationTitle :name="brandData.name" />
         <v-tabs
-          icons-and-text
+          stacked
           hide-slider
           class="mx-2"
           style="flex-basis:0; flex-grow:0;"
@@ -759,7 +759,7 @@ export default defineComponent({
       </template>
     </Viewer>
     <v-dialog
-      :value="!!stereoBusyMessage || !!stereoError"
+      :model-value="!!stereoBusyMessage || !!stereoError"
       persistent
       max-width="560"
     >
@@ -778,7 +778,7 @@ export default defineComponent({
             </div>
             <template v-if="stereoDownloadProgress">
               <v-progress-linear
-                :value="stereoDownloadPercent"
+                :model-value="stereoDownloadPercent"
                 color="primary"
                 height="8"
                 rounded
@@ -792,7 +792,7 @@ export default defineComponent({
           <v-alert
             v-else
             type="warning"
-            dense
+            density="compact"
             class="stereo-loading-error"
           >
             {{ stereoError }}
@@ -801,7 +801,7 @@ export default defineComponent({
         <v-card-actions v-if="stereoError">
           <v-spacer />
           <v-btn
-            text
+            variant="text"
             @click="closeStereoError"
           >
             Close
@@ -810,7 +810,7 @@ export default defineComponent({
       </v-card>
     </v-dialog>
     <v-dialog
-      :value="segmentationLoadActive"
+      :model-value="segmentationLoadActive"
       persistent
       max-width="560"
     >
@@ -820,7 +820,7 @@ export default defineComponent({
           <v-alert
             v-if="segmentationOnCpu"
             type="warning"
-            dense
+            density="compact"
             text
             class="mb-3"
           >
@@ -835,7 +835,7 @@ export default defineComponent({
             </div>
             <v-progress-linear
               aria-label="Segmentation model download progress"
-              :value="segmentationDownloadPercent"
+              :model-value="segmentationDownloadPercent"
               :indeterminate="false"
               color="primary"
               height="8"
@@ -847,7 +847,7 @@ export default defineComponent({
             <div>Prepare</div>
             <v-progress-linear
               aria-label="Segmentation model prepare progress"
-              :value="0"
+              :model-value="0"
               :indeterminate="segmentationPreparing"
               color="primary"
               height="8"
@@ -858,15 +858,14 @@ export default defineComponent({
         </v-card-text>
       </v-card>
     </v-dialog>
-    <v-snackbar :value="segmentationEncoding" :timeout="-1" bottom left>
+    <v-snackbar :model-value="segmentationEncoding" :timeout="-1" location="bottom left">
       <v-progress-circular indeterminate size="18" width="2" class="mr-2" />
       {{ segmentationStatus }}
     </v-snackbar>
     <v-snackbar
       v-model="stereoLengthSnackbar"
       :timeout="4000"
-      bottom
-      right
+      location="bottom right"
     >
       {{ stereoLengthMessage }}
     </v-snackbar>

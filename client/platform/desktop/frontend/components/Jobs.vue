@@ -30,7 +30,7 @@ export default defineComponent({
     <navigation-bar />
     <v-tabs
       v-model="tab"
-      centered
+      align-tabs="center"
       data-testid="desktop-jobs-tabs"
     >
       <v-tab

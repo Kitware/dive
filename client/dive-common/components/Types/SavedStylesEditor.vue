@@ -443,10 +443,10 @@ export default defineComponent({
     <v-expansion-panels
       v-model="expanded"
       flat
-      accordion
+      variant="accordion"
     >
       <v-expansion-panel>
-        <v-expansion-panel-header class="px-0">
+        <v-expansion-panel-title class="px-0">
           <div class="d-flex align-center pr-2">
             <span class="text-title-medium">
               Saved Styles
@@ -462,8 +462,8 @@ export default defineComponent({
               class="ml-2"
             />
           </div>
-        </v-expansion-panel-header>
-        <v-expansion-panel-content class="px-0">
+        </v-expansion-panel-title>
+        <v-expansion-panel-text class="px-0">
           <div
             v-if="hint"
             class="text-body-small text-grey mb-2"
@@ -472,7 +472,7 @@ export default defineComponent({
           </div>
           <v-alert
             v-if="error"
-            dense
+            density="compact"
             text
             type="error"
             class="mb-2"
@@ -483,8 +483,8 @@ export default defineComponent({
           <div class="d-flex align-center mb-2">
             <v-text-field
               v-model="search"
-              dense
-              outlined
+              density="compact"
+              variant="outlined"
               hide-details
               clearable
               prepend-inner-icon="mdi-magnify"
@@ -492,15 +492,15 @@ export default defineComponent({
               class="flex-grow-1 mr-2"
             />
             <v-btn
-              small
-              text
+              size="small"
+              variant="text"
               color="primary"
               :disabled="loading"
               @click="openAdd(tab === 1 ? 'group' : 'type')"
             >
               <v-icon
-                left
-                small
+                start
+                size="small"
               >
                 mdi-plus
               </v-icon>
@@ -512,22 +512,22 @@ export default defineComponent({
             <v-select
               v-model="datasetFilter"
               :items="datasetFilterItems"
-              dense
-              outlined
+              density="compact"
+              variant="outlined"
               hide-details
               label="Dataset"
               class="flex-grow-1 mr-2"
             />
             <v-btn
-              small
-              text
+              size="small"
+              variant="text"
               color="error"
               :disabled="loading || selectedVisibleCount === 0"
               @click="deleteSelected"
             >
               <v-icon
-                left
-                small
+                start
+                size="small"
               >
                 mdi-delete
               </v-icon>
@@ -538,7 +538,7 @@ export default defineComponent({
           <v-tabs
             v-model="tab"
             grow
-            background-color="transparent"
+            bg-color="transparent"
             height="36"
           >
             <v-tab class="text-body-small">
@@ -550,7 +550,7 @@ export default defineComponent({
           </v-tabs>
 
           <div class="d-flex align-center px-1 py-1">
-            <v-simple-checkbox
+            <v-checkbox-btn
               :value="allVisibleSelected"
               :indeterminate="selectedVisibleCount > 0 && !allVisibleSelected"
               :ripple="false"
@@ -569,7 +569,7 @@ export default defineComponent({
           >
             <v-tab-item>
               <v-list
-                dense
+                density="compact"
                 class="py-0 style-list"
               >
                 <v-list-item
@@ -578,7 +578,7 @@ export default defineComponent({
                   class="px-0 style-list-item"
                 >
                   <v-list-item-action class="mr-1 style-list-action">
-                    <v-simple-checkbox
+                    <v-checkbox-btn
                       :value="isSelected(item)"
                       :ripple="false"
                       @input="toggleSelected(item)"
@@ -591,31 +591,31 @@ export default defineComponent({
                       :title="styleSourceLabel(item)"
                     />
                   </v-list-item-icon>
-                  <v-list-item-content>
-                    <v-list-item-title class="text-body-medium">
-                      {{ item.name }}
-                    </v-list-item-title>
-                    <v-list-item-subtitle class="text-body-small">
-                      {{ styleSourceLabel(item) }}
-                    </v-list-item-subtitle>
-                  </v-list-item-content>
+
+                  <v-list-item-title class="text-body-medium">
+                    {{ item.name }}
+                  </v-list-item-title>
+                  <v-list-item-subtitle class="text-body-small">
+                    {{ styleSourceLabel(item) }}
+                  </v-list-item-subtitle>
+
                   <v-list-item-action class="style-list-action style-list-buttons">
                     <v-btn
                       icon
-                      small
+                      size="small"
                       @click="openEdit(item)"
                     >
-                      <v-icon small>
+                      <v-icon size="small">
                         mdi-pencil
                       </v-icon>
                     </v-btn>
                     <v-btn
                       icon
-                      small
+                      size="small"
                       color="error"
                       @click="deleteStyle(item)"
                     >
-                      <v-icon small>
+                      <v-icon size="small">
                         mdi-delete
                       </v-icon>
                     </v-btn>
@@ -633,7 +633,7 @@ export default defineComponent({
             </v-tab-item>
             <v-tab-item>
               <v-list
-                dense
+                density="compact"
                 class="py-0 style-list"
               >
                 <v-list-item
@@ -642,7 +642,7 @@ export default defineComponent({
                   class="px-0 style-list-item"
                 >
                   <v-list-item-action class="mr-1 style-list-action">
-                    <v-simple-checkbox
+                    <v-checkbox-btn
                       :value="isSelected(item)"
                       :ripple="false"
                       @input="toggleSelected(item)"
@@ -655,31 +655,31 @@ export default defineComponent({
                       :title="styleSourceLabel(item)"
                     />
                   </v-list-item-icon>
-                  <v-list-item-content>
-                    <v-list-item-title class="text-body-medium">
-                      {{ item.name }}
-                    </v-list-item-title>
-                    <v-list-item-subtitle class="text-body-small">
-                      {{ styleSourceLabel(item) }}
-                    </v-list-item-subtitle>
-                  </v-list-item-content>
+
+                  <v-list-item-title class="text-body-medium">
+                    {{ item.name }}
+                  </v-list-item-title>
+                  <v-list-item-subtitle class="text-body-small">
+                    {{ styleSourceLabel(item) }}
+                  </v-list-item-subtitle>
+
                   <v-list-item-action class="style-list-action style-list-buttons">
                     <v-btn
                       icon
-                      small
+                      size="small"
                       @click="openEdit(item)"
                     >
-                      <v-icon small>
+                      <v-icon size="small">
                         mdi-pencil
                       </v-icon>
                     </v-btn>
                     <v-btn
                       icon
-                      small
+                      size="small"
                       color="error"
                       @click="deleteStyle(item)"
                     >
-                      <v-icon small>
+                      <v-icon size="small">
                         mdi-delete
                       </v-icon>
                     </v-btn>
@@ -696,7 +696,7 @@ export default defineComponent({
               </v-list>
             </v-tab-item>
           </v-tabs-items>
-        </v-expansion-panel-content>
+        </v-expansion-panel-text>
       </v-expansion-panel>
     </v-expansion-panels>
 
@@ -720,14 +720,14 @@ export default defineComponent({
         <v-card-actions>
           <v-spacer />
           <v-btn
-            text
+            variant="text"
             @click="showAdd = false"
           >
             Cancel
           </v-btn>
           <v-btn
             color="primary"
-            depressed
+            variant="flat"
             :disabled="!addName.trim()"
             @click="confirmAdd"
           >

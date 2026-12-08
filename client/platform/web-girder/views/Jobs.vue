@@ -81,19 +81,19 @@ export default defineComponent({
       <template #jobwidget="{ item }">
         <v-tooltip
           v-if="item.dataset_id"
-          bottom
+          location="bottom"
         >
           <template #activator="{ on, attrs }">
             <v-btn
               v-bind="attrs"
-              x-small
-              depressed
+              size="x-small"
+              variant="flat"
               :to="{ name: 'viewer', params: { id: item.dataset_id } }"
               color="info"
               class="mr-2"
               v-on="on"
             >
-              <v-icon small>
+              <v-icon size="small">
                 mdi-eye
               </v-icon>
             </v-btn>
@@ -103,19 +103,19 @@ export default defineComponent({
 
         <v-tooltip
           v-if="item.type == 'export' && item.statusText == 'Success'"
-          bottom
+          location="bottom"
         >
           <template #activator="{ on, attrs }">
             <v-btn
               v-bind="attrs"
-              x-small
-              depressed
+              size="x-small"
+              variant="flat"
               :href="`/#/folder/${JSON.parse(item.kwargs).params.input_folder}`"
               color="info"
               class="mr-2"
               v-on="on"
             >
-              <v-icon small>
+              <v-icon size="small">
                 mdi-folder
               </v-icon>
             </v-btn>
@@ -123,18 +123,18 @@ export default defineComponent({
           <span>Navigate to exported file</span>
         </v-tooltip>
 
-        <v-tooltip bottom>
+        <v-tooltip location="bottom">
           <template #activator="{ on, attrs }">
             <v-btn
               v-bind="attrs"
-              x-small
-              depressed
+              size="x-small"
+              variant="flat"
               :href="`/girder/#job/${item._id}`"
               color="info"
               class="mr-2"
               v-on="on"
             >
-              <v-icon small>
+              <v-icon size="small">
                 mdi-text-box-outline
               </v-icon>
             </v-btn>
@@ -149,7 +149,7 @@ export default defineComponent({
       data-testid="girder-jobs-runner-info"
     >
       <v-card
-        outlined
+        border
         class="mb-6"
         data-testid="girder-jobs-shared-runner"
       >
@@ -166,7 +166,7 @@ export default defineComponent({
       </v-card>
       <v-card
         v-if="distributedWorkerEnabled"
-        outlined
+        border
         data-testid="girder-jobs-private-runner"
       >
         <v-card-title>
@@ -179,18 +179,18 @@ export default defineComponent({
             Google Cloud. You'll need a local installation of VIAME.
           </p>
           <v-switch
-            :input-value="privateQueueEnabled"
+            :model-value="privateQueueEnabled"
             :loading="loading"
             :disabled="loading"
             label="Enable private runner queue"
             hide-details
-            @change="setPrivateQueueEnabled"
+            @update:model-value="setPrivateQueueEnabled"
           />
           <v-alert
             v-if="privateQueueEnabled"
             type="warning"
             class="my-5"
-            outlined
+            variant="outlined"
           >
             You have enabled the private queue. Jobs created by your user
             account must be processed by a private runner, and will remain
@@ -202,14 +202,14 @@ export default defineComponent({
         </v-card-title>
         <v-card-text>
           <v-btn
-            depressed
+            variant="flat"
             class="mr-3"
             href="https://kitware.github.io/dive/Deployment-Overview/"
           >
             Deployment documentation
           </v-btn>
           <v-btn
-            depressed
+            variant="flat"
             href="https://kitware.github.io/dive/Deployment-Docker-Compose/"
           >
             Docker docs

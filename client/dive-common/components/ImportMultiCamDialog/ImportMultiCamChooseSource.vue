@@ -42,11 +42,11 @@ export default defineComponent({
         ? 'Choose folder or image list' : 'Choose Video'
       "
       disabled
-      outlined
-      dense
+      variant="outlined"
+      density="compact"
       hide-details
       class="mr-3"
-      :value="value"
+      :model-value="value"
     />
     <v-btn
       v-if="!hideActions"

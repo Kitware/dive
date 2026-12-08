@@ -72,11 +72,11 @@ export default defineComponent({
 
 <template>
   <span class="dataset-source-info">
-    <v-tooltip bottom>
+    <v-tooltip location="bottom">
       <template #activator="{ on, attrs }">
         <v-btn
           icon
-          small
+          size="small"
           v-bind="attrs"
           class="dataset-source-info-btn"
           aria-label="Dataset source locations"
@@ -84,8 +84,8 @@ export default defineComponent({
           @click.stop="openDialog"
         >
           <v-icon
-            small
-            color="grey lighten-1"
+            size="small"
+            color="grey-lighten-1"
           >
             mdi-information-outline
           </v-icon>
@@ -98,7 +98,7 @@ export default defineComponent({
       v-model="dialog"
       max-width="720"
     >
-      <v-card outlined>
+      <v-card border>
         <v-card-title class="text-title-large">
           Dataset Locations
           <span
@@ -121,7 +121,7 @@ export default defineComponent({
           <v-alert
             v-else-if="error"
             type="error"
-            dense
+            density="compact"
             text
           >
             {{ error }}
@@ -129,7 +129,7 @@ export default defineComponent({
           <v-alert
             v-if="openPathError"
             type="warning"
-            dense
+            density="compact"
             text
             class="mb-2"
           >
@@ -149,7 +149,7 @@ export default defineComponent({
                 >
                   <span class="text-decoration-underline">show in file manager</span>
                   <v-icon
-                    small
+                    size="small"
                     class="mx-1"
                   >
                     mdi-folder-open
@@ -167,7 +167,7 @@ export default defineComponent({
                 >
                   <span class="text-decoration-underline">show in file manager</span>
                   <v-icon
-                    small
+                    size="small"
                     class="mx-1"
                   >
                     mdi-folder-open
@@ -185,7 +185,7 @@ export default defineComponent({
                 >
                   <span class="text-decoration-underline">show in file manager</span>
                   <v-icon
-                    small
+                    size="small"
                     class="mx-1"
                   >
                     mdi-folder-open
@@ -206,7 +206,7 @@ export default defineComponent({
                 >
                   <span class="text-decoration-underline">show in file manager</span>
                   <v-icon
-                    small
+                    size="small"
                     class="mx-1"
                   >
                     mdi-folder-open
@@ -224,7 +224,7 @@ export default defineComponent({
                 >
                   <span class="text-decoration-underline">show in file manager</span>
                   <v-icon
-                    small
+                    size="small"
                     class="mx-1"
                   >
                     mdi-folder-open
@@ -237,7 +237,7 @@ export default defineComponent({
         <v-card-actions>
           <v-spacer />
           <v-btn
-            text
+            variant="text"
             @click="dialog = false"
           >
             Close

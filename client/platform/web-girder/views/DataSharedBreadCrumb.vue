@@ -120,11 +120,13 @@ export default {
       class="font-weight-bold pa-0"
       data-testid="girder-breadcrumb-items"
     >
-      <span
-        slot="divider"
-        :disabled="readonly"
-        class="subheading font-weight-bold"
-      >/</span>
+      <template #divider>
+        <span
+
+          :disabled="readonly"
+          class="subheading font-weight-bold"
+        >/</span>
+      </template>
       <template #item="{ item }">
         <v-breadcrumbs-item
           :disabled="(readonly || breadcrumb.indexOf(item) == breadcrumb.length - 1)"

@@ -327,7 +327,7 @@ export default defineComponent({
     max-width="280"
   >
     <template #activator="{ on: menuOn }">
-      <v-tooltip bottom>
+      <v-tooltip location="bottom">
         <template #activator="{ on: tooltipOn }">
           <v-btn
             class="ma-0"
@@ -363,7 +363,7 @@ export default defineComponent({
         @save="doExport({ forceSave: true })"
       />
       <v-card
-        outlined
+        border
         class="downloadMenu"
         data-testid="girder-download-menu"
       >
@@ -395,7 +395,7 @@ export default defineComponent({
             </v-card-text>
             <v-card-actions>
               <v-btn
-                depressed
+                variant="flat"
                 block
                 target="_blank"
                 rel="noopener"
@@ -449,7 +449,7 @@ export default defineComponent({
             <v-row>
               <v-col>
                 <v-btn
-                  depressed
+                  variant="flat"
                   block
                   :disabled="!exportUrls.exportDetectionsUrl"
                   @click="doExport({ url: exportUrls && exportUrls.exportDetectionsUrl })"
@@ -462,7 +462,7 @@ export default defineComponent({
                   >detections unavailable</span>
                 </v-btn>
                 <v-btn
-                  depressed
+                  variant="flat"
                   block
                   class="mt-2"
                   :disabled="!exportUrls.exportDetectionsUrl"
@@ -479,7 +479,7 @@ export default defineComponent({
                   >detections unavailable</span>
                 </v-btn>
                 <v-btn
-                  depressed
+                  variant="flat"
                   block
                   class="mt-2"
                   :disabled="!exportUrls.exportDetectionsUrl"
@@ -515,7 +515,7 @@ export default defineComponent({
           <v-card-actions>
             <v-spacer />
             <v-btn
-              depressed
+              variant="flat"
               block
               @click="doExport({ url: exportUrls && exportUrls.exportConfigurationUrl })"
             >
@@ -531,7 +531,7 @@ export default defineComponent({
             <v-card-actions>
               <v-spacer />
               <v-btn
-                depressed
+                variant="flat"
                 block
                 @click="exportCameraFile"
               >
@@ -550,7 +550,7 @@ export default defineComponent({
                   <v-btn
                     v-for="file in registrationFiles"
                     :key="file.camera"
-                    depressed
+                    variant="flat"
                     block
                     class="my-1"
                     :title="`Registration: ${file.camera}${file.destination ? ` → ${file.destination}` : ''}`"
@@ -576,7 +576,7 @@ export default defineComponent({
           <v-card-actions>
             <v-spacer />
             <v-btn
-              depressed
+              variant="flat"
               block
               @click="doExport({ url: exportUrls && exportUrls.exportAllUrl })"
             >
@@ -591,7 +591,7 @@ export default defineComponent({
           <v-card-actions>
             <v-spacer />
             <v-btn
-              depressed
+              variant="flat"
               block
               @click="doExport({ url: exportUrls && exportUrls.exportAllUrl })"
             >
@@ -611,7 +611,7 @@ export default defineComponent({
           <v-card-actions>
             <v-spacer />
             <v-btn
-              depressed
+              variant="flat"
               block
               @click="doExport({ url: exportUrls && exportUrls.exportAllUrlDetections })"
             >

@@ -16,9 +16,9 @@ export default defineComponent({
 
 <template>
   <v-dialog
-    :value="value"
+    :model-value="value"
     width="480"
-    @input="$emit('input', $event)"
+    @update:model-value="$emit('input', $event)"
   >
     <v-card data-testid="dialog-delete-all-scope">
       <v-card-title>Delete all tracks?</v-card-title>
@@ -27,10 +27,10 @@ export default defineComponent({
           {{ lead }}
         </p>
         <v-radio-group
-          :value="scope"
+          :model-value="scope"
           class="mt-0"
           hide-details
-          @change="$emit('update:scope', $event)"
+          @update:model-value="$emit('update:scope', $event)"
         >
           <v-radio
             label="All tracks, regardless of threshold"
@@ -49,14 +49,14 @@ export default defineComponent({
       <v-card-actions>
         <v-spacer />
         <v-btn
-          text
+          variant="text"
           @click="$emit('input', false)"
         >
           Cancel
         </v-btn>
         <v-btn
           color="error"
-          text
+          variant="text"
           @click="$emit('confirm')"
         >
           Delete

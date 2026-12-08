@@ -92,21 +92,21 @@ export default defineComponent({
 
 <template>
   <v-dialog
-    :value="value"
+    :model-value="value"
     max-width="600px"
     scrollable
-    @input="$emit('input', $event)"
+    @update:model-value="$emit('input', $event)"
   >
     <v-card v-if="pipeline" data-testid="dialog-pipeline-params" class="rounded-lg">
-      <v-toolbar flat color="primary" dark dense>
-        <v-icon left>
+      <v-toolbar flat color="primary" dark density="compact">
+        <v-icon start>
           mdi-cog
         </v-icon>
         <v-toolbar-title class="text-title-large">
           Pipeline Configuration
         </v-toolbar-title>
         <v-spacer />
-        <v-btn icon small @click="close">
+        <v-btn icon size="small" @click="close">
           <v-icon>mdi-close</v-icon>
         </v-btn>
       </v-toolbar>
@@ -130,7 +130,7 @@ export default defineComponent({
             class="mb-3"
           >
             <div class="d-flex align-center">
-              <v-icon small class="mr-2 text-medium-emphasis">
+              <v-icon size="small" class="mr-2 text-medium-emphasis">
                 {{ getIcon(param.type) }}
               </v-icon>
               <label
@@ -160,8 +160,8 @@ export default defineComponent({
                 :id="`input-${param.key}`"
                 v-model.number="localParams[param.key]"
                 type="number"
-                outlined
-                dense
+                variant="outlined"
+                density="compact"
                 hide-details="auto"
                 class="mt-1"
                 :min="param.type === 'int' ? 'none' : 0"
@@ -174,8 +174,8 @@ export default defineComponent({
                 :id="`input-${param.key}`"
                 v-model.number="localParams[param.key]"
                 type="number"
-                outlined
-                dense
+                variant="outlined"
+                density="compact"
                 hide-details="auto"
                 class="mt-1"
                 :min="param.type === 'float' ? 'none' : 0"
@@ -195,14 +195,14 @@ export default defineComponent({
                   <template #append>
                     <v-text-field
                       v-model="localParams[param.key]"
-                      dense
+                      density="compact"
                       style="width: 100px; margin-top: -6px"
                       type="number"
                       :min="param.type_props?.at(0) || 0"
                       :max="param.type_props?.at(1) || 100"
                       :step="param.type_props?.at(2) || 1"
                       :rules="getRules(param.type, param.required)"
-                      outlined
+                      variant="outlined"
                       hide-details
                     />
                   </template>
@@ -215,8 +215,8 @@ export default defineComponent({
                 :id="`input-${param.key}`"
                 v-model="localParams[param.key]"
                 :items="param.type_props || []"
-                outlined
-                dense
+                variant="outlined"
+                density="compact"
                 hide-details="auto"
                 class="mt-1"
                 :rules="getRules(param.type, param.required)"
@@ -228,8 +228,8 @@ export default defineComponent({
               :id="`input-${param.key}`"
               v-model="localParams[param.key]"
               type="text"
-              outlined
-              dense
+              variant="outlined"
+              density="compact"
               hide-details="auto"
               class="mt-1"
               :rules="getRules(param.type, param.required)"
@@ -241,12 +241,12 @@ export default defineComponent({
       <v-divider />
 
       <v-card-actions class="pa-4">
-        <v-btn text color="grey darken-1" @click="close">
+        <v-btn variant="text" color="grey-darken-1" @click="close">
           Cancel
         </v-btn>
         <v-spacer />
         <v-btn color="primary" :disabled="!isFormValid" @click="confirm">
-          <v-icon left>
+          <v-icon start>
             mdi-play
           </v-icon>
           Run Pipeline

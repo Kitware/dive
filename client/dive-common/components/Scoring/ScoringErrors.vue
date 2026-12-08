@@ -162,16 +162,16 @@ export default defineComponent({
         <v-select
           v-model="status"
           :items="statusItems"
-          dense
-          outlined
+          density="compact"
+          variant="outlined"
           hide-details
           class="status-select"
         />
         <v-select
           v-model="klass"
           :items="[{ value: '', text: 'All classes' }, ...classes.map((c) => ({ value: c, text: c }))]"
-          dense
-          outlined
+          density="compact"
+          variant="outlined"
           hide-details
           class="class-select"
         />
@@ -179,8 +179,8 @@ export default defineComponent({
           v-if="sequenceItems.length > 1"
           v-model="sequence"
           :items="sequenceItems"
-          dense
-          outlined
+          density="compact"
+          variant="outlined"
           hide-details
           label="Chart sequence"
           class="class-select"
@@ -214,7 +214,7 @@ export default defineComponent({
       <v-data-table
         :headers="headers"
         :items="filtered"
-        dense
+        density="compact"
         :items-per-page="10"
         :footer-props="{ 'items-per-page-options': [10, 25, 100] }"
         class="error-table"
@@ -238,15 +238,15 @@ export default defineComponent({
           {{ item.status === 'tp' ? item.iou.toFixed(3) : '—' }}
         </template>
         <template #[`item.open`]="{ item }">
-          <v-tooltip bottom>
+          <v-tooltip location="bottom">
             <template #activator="{ on }">
               <v-btn
                 icon
-                x-small
+                size="x-small"
                 v-on="on"
                 @click="openSource(item)"
               >
-                <v-icon small>
+                <v-icon size="small">
                   mdi-open-in-new
                 </v-icon>
               </v-btn>

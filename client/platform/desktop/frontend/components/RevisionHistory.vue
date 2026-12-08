@@ -147,32 +147,32 @@ export default defineComponent({
       Return to newest, <b>restore</b> this revision, or <b>clone</b> it to edit a copy.
       <div class="mt-2">
         <v-btn
-          x-small
-          depressed
+          size="x-small"
+          variant="flat"
           class="mr-1"
           @click="checkout(undefined)"
         >
           Return to newest revision
         </v-btn>
         <v-btn
-          x-small
-          depressed
+          size="x-small"
+          variant="flat"
           class="mr-1"
           :disabled="busy"
           @click="restore"
         >
-          <v-icon x-small left>
+          <v-icon size="x-small" start>
             mdi-backup-restore
           </v-icon>
           Restore
         </v-btn>
         <v-btn
-          x-small
-          depressed
+          size="x-small"
+          variant="flat"
           :disabled="busy"
           @click="openClone"
         >
-          <v-icon x-small left>
+          <v-icon size="x-small" start>
             mdi-content-copy
           </v-icon>
           Clone
@@ -181,7 +181,7 @@ export default defineComponent({
     </v-alert>
     <v-alert
       v-else
-      color="grey darken-3"
+      color="grey-darken-3"
       tile
     >
       Choose a previous revision to inspect in read-only mode.
@@ -195,7 +195,7 @@ export default defineComponent({
     </v-alert>
     <v-list
       v-if="revisions.length"
-      two-line
+      lines="two"
     >
       <v-list-item
         v-for="revision in revisions"
@@ -203,23 +203,22 @@ export default defineComponent({
         :input-value="revisionId ? revision.revision === revisionId : revision.current"
         @click="checkout(revision)"
       >
-        <v-list-item-content>
-          <v-list-item-title>
-            {{ (new Date(revision.created)).toLocaleString() }}
-          </v-list-item-title>
-          <v-list-item-subtitle>
-            <v-chip
-              v-if="revision.current"
-              x-small
-              outlined
-              color="green"
-              class="mr-1"
-            >
-              newest
-            </v-chip>
-            {{ revision.fileName }}
-          </v-list-item-subtitle>
-        </v-list-item-content>
+        <v-list-item-title>
+          {{ (new Date(revision.created)).toLocaleString() }}
+        </v-list-item-title>
+        <v-list-item-subtitle>
+          <v-chip
+            v-if="revision.current"
+            size="x-small"
+            variant="outlined"
+            color="green"
+            class="mr-1"
+          >
+            newest
+          </v-chip>
+          {{ revision.fileName }}
+        </v-list-item-subtitle>
+
         <v-list-item-action>
           <v-list-item-action-text v-text="formatSize(revision.size)" />
         </v-list-item-action>
@@ -252,14 +251,14 @@ export default defineComponent({
         <v-card-actions>
           <v-spacer />
           <v-btn
-            text
+            variant="text"
             @click="cloneOpen = false"
           >
             Cancel
           </v-btn>
           <v-btn
             color="primary"
-            depressed
+            variant="flat"
             :disabled="busy || !cloneName.trim()"
             @click="clone"
           >

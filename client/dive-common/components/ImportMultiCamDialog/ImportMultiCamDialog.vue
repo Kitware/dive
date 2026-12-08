@@ -82,7 +82,7 @@ export default defineComponent({
 <template>
   <v-card
     data-testid="dialog-import-multicam"
-    outlined
+    border
     class="import-card px-3"
   >
     <v-card-title class="text-headline-small">
@@ -138,8 +138,8 @@ export default defineComponent({
         <v-alert
           v-if="errorMessage"
           type="error"
-          outlined
-          dense
+          variant="outlined"
+          density="compact"
         >
           {{ errorMessage }}
         </v-alert>
@@ -148,8 +148,8 @@ export default defineComponent({
       <div v-if="showFinalizeStep">
         <v-alert
           type="info"
-          outlined
-          dense
+          variant="outlined"
+          density="compact"
         >
           Visualization currently doesn't support multi views so please choose
           a list of images or video to display by default when viewing
@@ -183,8 +183,7 @@ export default defineComponent({
         />
         <v-spacer />
         <v-btn
-          text
-          outlined
+          variant="outlined"
           class="mr-3"
           @click="$emit('abort')"
         >

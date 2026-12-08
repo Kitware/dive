@@ -98,7 +98,7 @@ export default defineComponent({
         </v-btn>
       </slot>
     </template>
-    <v-list dense>
+    <v-list density="compact">
       <v-list-item
         v-for="option in options"
         :key="option.value"
@@ -109,19 +109,17 @@ export default defineComponent({
             mdi-circle
           </v-icon>
         </v-list-item-icon>
-        <v-list-item-content>
-          <v-list-item-title>{{ option.text }}</v-list-item-title>
-          <v-list-item-subtitle>{{ option.hint }}</v-list-item-subtitle>
-        </v-list-item-content>
+
+        <v-list-item-title>{{ option.text }}</v-list-item-title>
+        <v-list-item-subtitle>{{ option.hint }}</v-list-item-subtitle>
       </v-list-item>
       <v-divider />
       <v-list-item @click="apply(null)">
         <v-list-item-icon class="mr-2">
           <v-icon>mdi-close-circle-outline</v-icon>
         </v-list-item-icon>
-        <v-list-item-content>
-          <v-list-item-title>Clear split</v-list-item-title>
-        </v-list-item-content>
+
+        <v-list-item-title>Clear split</v-list-item-title>
       </v-list-item>
     </v-list>
   </v-menu>

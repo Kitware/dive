@@ -74,7 +74,7 @@ export default defineComponent({
     <v-btn
       data-testid="typelist-threshold-reset-btn"
       block
-      depressed
+      variant="flat"
       class="my-3"
       color="warning"
       @click="resetThresholds"

@@ -50,8 +50,8 @@ export default defineComponent({
       placeholder="Parent folder name in Girder"
       hint="A new folder with this name will contain all cameras"
       persistent-hint
-      outlined
-      dense
+      variant="outlined"
+      density="compact"
       class="mb-4"
       :class="{ 'mt-2': showDefaultDisplayInfo }"
       :rules="datasetNameRules"
@@ -59,8 +59,8 @@ export default defineComponent({
     <v-alert
       v-if="showDefaultDisplayInfo"
       type="info"
-      outlined
-      dense
+      variant="outlined"
+      density="compact"
       class="mb-3"
     >
       Choose which camera to use as the reference camera for image registration.

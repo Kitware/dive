@@ -76,7 +76,7 @@ export default defineComponent({
       <div class="confusion-side">
         <v-switch
           v-model="normalized"
-          dense
+          density="compact"
           hide-details
           label="Normalize rows"
           class="mt-0"
