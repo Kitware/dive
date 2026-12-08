@@ -107,7 +107,6 @@ export default defineComponent({
     v-model:page="page"
     v-model:items-per-page="clientSettings.rowsPerPage"
     v-model:sort-by="sortBy"
-    :selectable="!locationIsViameFolder"
     :headers="headers"
     :items-length="total || 0"
     :items="dataList"
