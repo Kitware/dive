@@ -65,6 +65,7 @@ function remainingStagedNames(
 export default defineComponent({
   name: 'CategoryImportDialog',
   components: { WormsImport },
+  emits: ['close'],
   setup(props, { emit }) {
     const filters = useTrackFilters();
     const readOnlyMode = useReadOnlyMode();
@@ -112,7 +113,8 @@ export default defineComponent({
     let readVersion = 0;
     onBeforeUnmount(() => { readVersion += 1; });
 
-    async function selectFile(selected: File | null) {
+    async function selectFile(value: File | File[] | null | undefined) {
+      const selected = (Array.isArray(value) ? value[0] : value) ?? null;
       readVersion += 1;
       const version = readVersion;
       wormsImport.value = null;
@@ -264,7 +266,7 @@ export default defineComponent({
 
 <template>
   <v-card data-testid="typelist-import-dialog">
-    <v-card-title>
+    <v-card-title class="d-flex align-center">
       Import Types
       <v-spacer />
       <v-btn icon size="small" aria-label="Close import" @click="$emit('close')">
@@ -275,10 +277,10 @@ export default defineComponent({
     </v-card-title>
     <v-card-text>
       <v-tabs v-model="source" class="mb-4">
-        <v-tab href="#file">
+        <v-tab value="file">
           File or pasted list
         </v-tab>
-        <v-tab href="#worms">
+        <v-tab value="worms">
           WoRMS
         </v-tab>
       </v-tabs>
@@ -291,7 +293,7 @@ export default defineComponent({
           label="Category file (.txt, .csv, .json)"
           :loading="loading"
           clearable
-          @change="selectFile"
+          @update:model-value="selectFile"
         />
         <v-textarea
           v-if="!file"

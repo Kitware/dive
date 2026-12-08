@@ -28,6 +28,7 @@ export default defineComponent({
       default: false,
     },
   },
+  emits: ['set-type'],
   setup() {
     const typeStylingRef = useTrackStyleManager().typeStyling;
     // TODO:  Adding, Deleting, Editing Confidence Levels in this interface
@@ -95,7 +96,7 @@ export default defineComponent({
             <v-spacer />
             <v-col
               cols="2"
-              class="type-score shrink mr-1"
+              class="type-score flex-grow-0 mr-1"
             >
               {{ pair[1].toFixed(4) }}
             </v-col>
@@ -119,7 +120,7 @@ export default defineComponent({
             </v-col>
             <v-col
               v-if="pair[1] !== 1 && !disabled"
-              class="shrink"
+              class="flex-grow-0"
               cols="1"
             >
               <v-tooltip

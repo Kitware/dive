@@ -9,6 +9,7 @@ import {
 export default defineComponent({
   name: 'WormsImport',
   props: { disabled: { type: Boolean, default: false } },
+  emits: ['prepared'],
   setup(props, { emit }) {
     const client = new WormsClient();
     const query = ref('');
@@ -183,7 +184,7 @@ export default defineComponent({
           :model-value="selectedIds.has(taxon.AphiaID)"
           :disabled="busy || (taxon.status !== 'accepted' && !taxon.valid_AphiaID)"
           :label="taxon.scientificname"
-          dense
+          density="compact"
           hide-details
           class="mt-0"
           @update:model-value="toggle(taxon)"
