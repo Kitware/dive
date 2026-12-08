@@ -548,7 +548,6 @@ export default defineComponent({
               label="Annotation Set Name"
               variant="outlined"
               density="default"
-              small
               hide-details
             >
               <template #chip="{ props, item }">
