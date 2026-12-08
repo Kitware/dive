@@ -363,7 +363,9 @@ export default defineComponent({
                   <v-list-item
                     v-bind="mergeProps(itemProps, tooltipProps)"
                   >
-                    <v-list-item-title>{{ simplifyTrainingName(item.name) }}</v-list-item-title>
+                    <template #title>
+                      {{ simplifyTrainingName(item.name) }}
+                    </template>
                   </v-list-item>
                 </template>
                 <span>{{ item.description }}</span>
@@ -399,7 +401,7 @@ export default defineComponent({
         <v-checkbox
           v-model="data.annotatedFramesOnly"
           label="Use annotated frames only"
-          dense
+          density="compact"
           hint="Train only on frames with groundtruth and ignore frames without annotations"
           persistent-hint
           class="py-0 my-0"

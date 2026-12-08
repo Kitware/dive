@@ -121,7 +121,7 @@ export default defineComponent({
             v-else-if="error"
             type="error"
             density="compact"
-            text
+            variant="tonal"
           >
             {{ error }}
           </v-alert>
@@ -129,7 +129,7 @@ export default defineComponent({
             v-if="openPathError"
             type="warning"
             density="compact"
-            text
+            variant="tonal"
             class="mb-2"
           >
             {{ openPathError }}
@@ -268,7 +268,7 @@ export default defineComponent({
 }
 
 .open-link {
-  color: var(--v-primary-lighten3);
+  color: rgb(var(--v-theme-primary-lighten-3));
   cursor: pointer;
   display: inline-flex;
   align-items: center;

@@ -7,11 +7,11 @@ import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 import type { QueryPageState } from 'platform/desktop/frontend/useQueryPage';
 import DatasetPicker from 'dive-common/components/DatasetPicker.vue';
 
-const IndexMethodItems: { text: string; value: VideoSearchIndexMethod }[] = [
-  { text: 'Around generic detections', value: 'detections' },
-  { text: 'Detection and tracking', value: 'tracking' },
-  { text: 'Around existing annotations', value: 'existing' },
-  { text: 'Whole frames', value: 'frames' },
+const IndexMethodItems: { title: string; value: VideoSearchIndexMethod }[] = [
+  { title: 'Around generic detections', value: 'detections' },
+  { title: 'Detection and tracking', value: 'tracking' },
+  { title: 'Around existing annotations', value: 'existing' },
+  { title: 'Whole frames', value: 'frames' },
 ];
 
 const IndexMethodLabels: Record<VideoSearchIndexMethod, string> = {
@@ -35,6 +35,7 @@ export default defineComponent({
       required: true,
     },
   },
+  emits: ['open-dataset'],
   setup(props, { emit }) {
     const { prompt } = usePrompt();
     const method = ref<VideoSearchIndexMethod>('detections');

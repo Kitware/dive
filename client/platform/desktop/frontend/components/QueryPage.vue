@@ -108,7 +108,7 @@ export default defineComponent({
       videoFrameUrl.value = path ? await getMediaUrl(path) : '';
     }, { immediate: true });
 
-    const datasetChoices = computed(() => page.datasets.value.map((d) => ({ value: d.id, text: d.name })));
+    const datasetChoices = computed(() => page.datasets.value.map((d) => ({ value: d.id, title: d.name })));
     /** The controls-and-results layout is up; its left column then carries the view and mode toggles. */
     const showLayout = computed(() => view.value === 'query' && page.installed.value !== false
       && (page.indexedIds.value.length > 0 || page.mode.value === 'text'));
@@ -614,7 +614,7 @@ export default defineComponent({
                     variant="outlined"
                     hide-details
                     class="frame-field mr-2"
-                    @change="page.video.frame = Math.max(0, Number($event) || 0); page.videoFramePath.value = ''; page.videoFrameBox.value = null"
+                    @change="page.video.frame = Math.max(0, Number(($event.target as HTMLInputElement).value) || 0); page.videoFramePath.value = ''; page.videoFrameBox.value = null"
                   />
                   <v-btn
                     size="small"
@@ -666,7 +666,7 @@ export default defineComponent({
                 <v-alert
                   v-if="page.sam3Installed.value === false"
                   density="compact"
-                  text
+                  variant="tonal"
                   type="warning"
                   class="mb-2"
                 >
@@ -979,7 +979,8 @@ export default defineComponent({
 <style lang="scss" scoped>
 .query-page {
   position: absolute;
-  inset: 0;
+  /* v2 positioned this inside .v-main__wrap, below the app bar; v4 has no wrap. */
+  inset: var(--v-layout-top) var(--v-layout-right) var(--v-layout-bottom) var(--v-layout-left);
   display: flex;
   flex-direction: column;
   min-height: 0;
