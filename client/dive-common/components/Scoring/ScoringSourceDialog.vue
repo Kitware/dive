@@ -158,6 +158,7 @@ export default defineComponent({
         <v-autocomplete
           v-model="datasetId"
           :items="datasetItems"
+          item-title="text"
           label="Dataset"
           density="compact"
           variant="outlined"
@@ -171,6 +172,7 @@ export default defineComponent({
         <v-select
           v-model="kind"
           :items="kinds"
+          item-title="text"
           label="Annotations"
           density="compact"
           variant="outlined"
@@ -192,6 +194,7 @@ export default defineComponent({
           v-if="kind === 'revision'"
           v-model="revision"
           :items="revisionItems"
+          item-title="text"
           label="Revision"
           density="compact"
           variant="outlined"
@@ -203,6 +206,7 @@ export default defineComponent({
             v-if="fileItems.length"
             v-model="file"
             :items="fileItems"
+            item-title="text"
             label="Earlier annotations of this dataset"
             density="compact"
             variant="outlined"

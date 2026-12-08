@@ -1013,7 +1013,7 @@ export default defineComponent({
               @click.stop="$emit('accept')"
             >
               <v-icon
-                :color="confidence !== null && confidence >= 1 ? 'success' : 'grey lighten-1'"
+                :color="confidence !== null && confidence >= 1 ? 'success' : 'grey-lighten-1'"
               >
                 mdi-check-circle-outline
               </v-icon>

@@ -75,6 +75,7 @@ export default defineComponent({
             <v-select
               v-model="params.matchMode"
               :items="matchModes"
+              item-title="text"
               label="Match on"
               hint="Polygon matching scores segmentations; boxes are used for any pair without polygons"
               persistent-hint
@@ -191,6 +192,7 @@ export default defineComponent({
             <v-select
               v-model="params.filterEstimator"
               :items="FILTER_ESTIMATORS"
+              item-title="text"
               label="Recommended filter from the sweep"
               density="compact"
               variant="outlined"

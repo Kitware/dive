@@ -77,6 +77,7 @@ export default defineComponent({
         v-else
         v-model="toAdd"
         :items="addable"
+        item-title="text"
         label="Add a sequence"
         density="compact"
         variant="outlined"
