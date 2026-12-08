@@ -461,7 +461,7 @@ export default defineComponent({
   <v-main>
     <v-dialog
       persistent
-      overlay-opacity="0.95"
+      opacity="0.95"
       max-width="80%"
       width="800"
       :model-value="checkingMedia || importMultiCamDialog"
@@ -489,7 +489,7 @@ export default defineComponent({
     <v-dialog
       :model-value="importMultiCamBatchDialog"
       persistent
-      overlay-opacity="0.95"
+      opacity="0.95"
       max-width="80%"
       width="1000"
     >
@@ -501,7 +501,7 @@ export default defineComponent({
     <v-dialog
       :model-value="importStereoBatchDialog"
       persistent
-      overlay-opacity="0.95"
+      opacity="0.95"
       max-width="80%"
       width="1000"
     >
@@ -514,7 +514,7 @@ export default defineComponent({
       :model-value="pendingImportPayload !== null"
       persistent
       :width="bulkImport ? '1400' : '800'"
-      overlay-opacity="0.95"
+      opacity="0.95"
       max-width="80%"
     >
       <template v-if="pendingImportPayload !== null">
@@ -811,10 +811,10 @@ export default defineComponent({
                 clearable
                 hide-details
                 placeholder="search"
-                class="shrink ml-4"
+                class="recent-search flex-grow-0 ml-4"
                 color="grey-darken-1"
               >
-                <template #append>
+                <template #append-inner>
                   <v-icon
                     color="grey-darken-1"
                   >
@@ -1000,6 +1000,10 @@ export default defineComponent({
 </template>
 
 <style lang="scss">
+/* v2's `shrink` field kept the input's intrinsic width (~240px). */
+.recent-search {
+  flex-basis: 240px;
+}
 .icon-col {
   max-width: 40px;
 }

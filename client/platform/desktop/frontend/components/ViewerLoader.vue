@@ -91,15 +91,14 @@ context.register({
   component: RevisionHistory,
 });
 
+// v2 `outlined` + `text` + `depressed` was a transparent button with a border.
 const buttonOptions = {
-  outlined: true,
-  color: 'grey lighten-1',
-  depressed: true,
-  text: true,
+  variant: 'outlined',
+  color: 'grey-lighten-1',
   class: ['mx-1'],
 };
 const menuOptions = {
-  offsetY: true,
+  location: 'bottom',
 };
 export default defineComponent({
   components: {

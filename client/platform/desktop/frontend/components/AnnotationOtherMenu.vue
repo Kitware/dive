@@ -16,9 +16,9 @@ const items = computed(() => props.destinations || desktopDestinations.filter((i
 </script>
 
 <template>
-  <v-menu offset-y>
-    <template #activator="{ props }">
-      <button v-ripple type="button" class="v-tab annotation-other-menu" data-testid="topbar-other-menu-btn" v-bind="props">
+  <v-menu location="bottom">
+    <template #activator="{ props: activatorProps }">
+      <button v-ripple type="button" class="v-tab annotation-other-menu" data-testid="topbar-other-menu-btn" v-bind="activatorProps">
         Other
         <v-icon size="28">
           mdi-chevron-double-down
@@ -26,9 +26,10 @@ const items = computed(() => props.destinations || desktopDestinations.filter((i
       </button>
     </template>
     <v-list density="compact" data-testid="topbar-other-menu">
-      <v-list-item v-for="item in items" :key="item.name" :to="{ name: item.name, params: item.params }" :title="item.title">
-        <v-list-item-icon><v-icon>{{ item.icon }}</v-icon></v-list-item-icon>
-        <v-list-item-title>{{ item.label }}</v-list-item-title>
+      <v-list-item v-for="item in items" :key="item.name" :to="{ name: item.name, params: item.params }" :prepend-icon="item.icon">
+        <v-list-item-title :title="item.title">
+          {{ item.label }}
+        </v-list-item-title>
       </v-list-item>
     </v-list>
   </v-menu>

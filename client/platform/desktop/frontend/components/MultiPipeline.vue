@@ -285,7 +285,7 @@ onBeforeMount(async () => {
                     <v-list-item
                       v-bind="mergeProps(itemProps, tooltipProps)"
                     >
-                      <v-list-item-title>
+                      <template #title>
                         {{ item.name }}
                         <span
                           v-if="isPipelineItemDisabledForCalibration(item)"
@@ -293,7 +293,7 @@ onBeforeMount(async () => {
                         >
                           <PipelineCalibrationWarningIcon small />
                         </span>
-                      </v-list-item-title>
+                      </template>
                     </v-list-item>
                   </template>
                   <span>{{ item.metadata?.description }}</span>

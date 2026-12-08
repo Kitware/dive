@@ -29,8 +29,8 @@ export default defineComponent({
 
     const indexes = ref<VideoSearchIndexInfo[]>([]);
     const indexChoices = computed(() => [
-      { text: 'All indexed sequences', value: '' },
-      ...indexes.value.map((index) => ({ text: index.name, value: index.streamName })),
+      { title: 'All indexed sequences', value: '' },
+      ...indexes.value.map((index) => ({ title: index.name, value: index.streamName })),
     ]);
     const buildLocation = computed(() => ({
       name: 'query', query: { datasetIds: search?.datasetId || '', view: 'datasets' },
@@ -149,12 +149,12 @@ export default defineComponent({
 <template>
   <div class="video-search-context pa-2">
     <div v-if="!search || !state">
-      <v-alert type="info" density="compact" text>
+      <v-alert type="info" density="compact" variant="tonal">
         Video search is unavailable for this dataset.
       </v-alert>
     </div>
     <div v-else-if="state.installed === false">
-      <v-alert type="warning" density="compact" text>
+      <v-alert type="warning" density="compact" variant="tonal">
         This VIAME install does not include the video search components
         (query pipeline and database tools).
       </v-alert>
@@ -230,7 +230,7 @@ export default defineComponent({
         v-if="state.error"
         type="error"
         density="compact"
-        text
+        variant="tonal"
         class="text-body-small"
       >
         {{ state.error }}
