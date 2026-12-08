@@ -13,6 +13,7 @@ import moment from 'moment';
 import { isObject } from 'lodash';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 import girderRest from 'platform/web-girder/plugins/girder';
+import { stopTraining } from 'platform/web-girder/api';
 import { useJobs } from 'platform/web-girder/store/useJobs';
 
 const JobStatus = all();
@@ -153,6 +154,9 @@ export default defineComponent({
           status: item.status,
           params,
           datasetId,
+          // Set by the server once the trainer can stop early and keep its model
+          stopSupported: !!(item as GirderJob & { dive_stop_supported?: boolean }).dive_stop_supported,
+          stopRequested: !!(item as GirderJob & { dive_stop_training?: boolean }).dive_stop_training,
           actions: item._id,
         };
       },
@@ -219,6 +223,22 @@ export default defineComponent({
       await getData();
     };
 
+    const stopTrainingJob = async (jobId: string, title: string) => {
+      const result = await prompt({
+        title: 'Stop Training and Keep Model',
+        text: [
+          'Stop this training job after its current step and keep the best model so far?',
+          title,
+        ],
+        confirm: true,
+      });
+      if (!result) {
+        return;
+      }
+      await stopTraining(jobId);
+      await getData();
+    };
+
     const viewTrainingList = (inputList: [string, number][]) => {
       trainingInputList.value = inputList;
       trainingListDialog.value = true;
@@ -238,7 +258,9 @@ export default defineComponent({
       removeStatusChip,
       getJobStatusColor,
       modifyJob,
+      stopTrainingJob,
       isJobCancelable,
+      runningStatus: JobStatus.RUNNING.value,
       // View Training Datasets
       viewTrainingList,
       trainingInputList,
@@ -413,6 +435,31 @@ export default defineComponent({
                 </v-btn>
               </template>
               <span>View job logs and manage job</span>
+            </v-tooltip>
+            <v-tooltip
+              v-if="item.status === runningStatus && item.stopSupported"
+              bottom
+            >
+              <template #activator="{ on, attrs }">
+                <v-btn
+                  v-bind="attrs"
+                  x-small
+                  depressed
+                  :disabled="item.stopRequested"
+                  color="warning"
+                  class="ma-2"
+                  v-on="on"
+                  @click="stopTrainingJob(item.actions, item.title)"
+                >
+                  <v-icon small>
+                    mdi-content-save-check-outline
+                  </v-icon>
+                </v-btn>
+              </template>
+              <span v-if="item.stopRequested">
+                Stop requested; the model is saved once the current step ends
+              </span>
+              <span v-else>Stop training now and keep the best model so far</span>
             </v-tooltip>
             <v-tooltip
               v-if="isJobCancelable(item.status)"

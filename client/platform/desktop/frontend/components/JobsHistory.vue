@@ -8,7 +8,9 @@ import {
 } from 'vue';
 
 import { DesktopJob } from 'platform/desktop/constants';
-import { cancelJob, readJobLog, stopTrainingJob } from 'platform/desktop/frontend/api';
+import {
+  cancelJob, readJobLog, stopTrainingJob, trainingStopSupported,
+} from 'platform/desktop/frontend/api';
 
 import BrowserLink from './BrowserLink.vue';
 import NavigationBar from './NavigationBar.vue';
@@ -85,6 +87,21 @@ export default defineComponent({
     }
 
     const stopRequestedKeys = ref<string[]>([]);
+    const stopSupportedKeys = ref<string[]>([]);
+
+    /* The button only appears once the job's trainer reports it can stop early */
+    async function refreshStopSupport() {
+      const pending = recentHistory.value.filter(({ job }) => job.jobType === 'training'
+        && job.exitCode === null && job.pid > 0 && !stopSupportedKeys.value.includes(job.key));
+      const supported = await Promise.all(pending.map(({ job }) => trainingStopSupported(job)));
+      const found = pending.filter((_, i) => supported[i]).map(({ job }) => job.key);
+      if (found.length) {
+        stopSupportedKeys.value = [...stopSupportedKeys.value, ...found];
+      }
+    }
+    refreshStopSupport();
+    const stopSupportInterval = setInterval(refreshStopSupport, 5000);
+    onBeforeUnmount(() => clearInterval(stopSupportInterval));
 
     async function stopAndKeepModel(job: DesktopJob): Promise<void> {
       if (job.pid > 0 && job.exitCode === null && !job.cancelledJob) {
@@ -117,6 +134,7 @@ export default defineComponent({
       toggleVisibleOutput,
       cancelInProgressJob,
       stopRequestedKeys,
+      stopSupportedKeys,
       stopAndKeepModel,
     };
   },
@@ -257,7 +275,7 @@ export default defineComponent({
                     }}
                   </span>
                 </div>
-                <div v-if="job.job.exitCode === null && job.job.jobType === 'training'">
+                <div v-if="job.job.exitCode === null && stopSupportedKeys.includes(job.job.key)">
                   <v-btn
                     text
                     small

@@ -63,6 +63,9 @@ class GirderPlugin(plugin.GirderPlugin):
         # Expose Job dataset association and params (login, input_folder, etc.)
         Job().exposeFields(AccessType.READ, constants.JOBCONST_DATASET_ID)
         Job().exposeFields(AccessType.READ, constants.JOBCONST_PARAMS)
+        # The job lists show the stop-and-keep-model button from these
+        Job().exposeFields(AccessType.READ, constants.JOBCONST_STOP_SUPPORTED)
+        Job().exposeFields(AccessType.READ, constants.JOBCONST_STOP_TRAINING)
 
         DIVE_MAIL_TEMPLATES = Path(os.path.realpath(__file__)).parent / 'mail_templates'
         mail_utils.addTemplateDirectory(str(DIVE_MAIL_TEMPLATES))
