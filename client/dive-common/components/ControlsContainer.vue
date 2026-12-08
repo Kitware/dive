@@ -419,7 +419,7 @@ export default defineComponent({
                     max="1.0"
                     step="0.05"
                     direction="vertical"
-                    @end="setVolume"
+                    @update:model-value="setVolume"
                   />
                   <v-row density="compact" class="align-center">
                     <b class="ma-auto">{{ volume * 100 }}%</b>

@@ -438,7 +438,7 @@ export default defineComponent({
                         density="compact"
                         hide-details
                         thumb-label="always"
-                        @end="updateTimeFilterMin"
+                        @update:model-value="updateTimeFilterMin"
                       >
                         <template v-if="isVideo" #append>
                           <v-text-field
@@ -468,7 +468,7 @@ export default defineComponent({
                         density="compact"
                         hide-details
                         thumb-label="always"
-                        @end="updateTimeFilterMax"
+                        @update:model-value="updateTimeFilterMax"
                       >
                         <template v-if="isVideo" #append>
                           <v-text-field
@@ -568,7 +568,7 @@ export default defineComponent({
                       density="compact"
                       hide-details
                       thumb-label="always"
-                      @end="clientSettings.annotatorPreferences.lockedCamera.transition = $event"
+                      @update:model-value="clientSettings.annotatorPreferences.lockedCamera.transition = $event"
                     />
                   </v-col>
                 </v-row>
@@ -613,7 +613,7 @@ export default defineComponent({
                       density="compact"
                       hide-details
                       thumb-label="always"
-                      @end="clientSettings.annotatorPreferences.lockedCamera.multiBounds = $event"
+                      @update:model-value="clientSettings.annotatorPreferences.lockedCamera.multiBounds = $event"
                     />
                   </v-col>
                 </v-row>
@@ -758,7 +758,7 @@ export default defineComponent({
                             density="compact"
                             hide-details
                             thumb-label="always"
-                            @end="updateTimeFilterMin"
+                            @update:model-value="updateTimeFilterMin"
                           >
                             <template v-if="isVideo" #append>
                               <v-text-field
@@ -788,7 +788,7 @@ export default defineComponent({
                             density="compact"
                             hide-details
                             thumb-label="always"
-                            @end="updateTimeFilterMax"
+                            @update:model-value="updateTimeFilterMax"
                           >
                             <template v-if="isVideo" #append>
                               <v-text-field
@@ -888,7 +888,7 @@ export default defineComponent({
                           density="compact"
                           hide-details
                           thumb-label="always"
-                          @end="clientSettings.annotatorPreferences.lockedCamera.transition = $event"
+                          @update:model-value="clientSettings.annotatorPreferences.lockedCamera.transition = $event"
                         />
                       </v-col>
                     </v-row>
@@ -933,7 +933,7 @@ export default defineComponent({
                           density="compact"
                           hide-details
                           thumb-label="always"
-                          @end="clientSettings.annotatorPreferences.lockedCamera.multiBounds = $event"
+                          @update:model-value="clientSettings.annotatorPreferences.lockedCamera.multiBounds = $event"
                         />
                       </v-col>
                     </v-row>
@@ -1048,7 +1048,7 @@ export default defineComponent({
                           density="compact"
                           hide-details
                           thumb-label="always"
-                          @end="updateTimeFilterMin"
+                          @update:model-value="updateTimeFilterMin"
                         >
                           <template v-if="isVideo" #append>
                             <v-text-field
@@ -1078,7 +1078,7 @@ export default defineComponent({
                           density="compact"
                           hide-details
                           thumb-label="always"
-                          @end="updateTimeFilterMax"
+                          @update:model-value="updateTimeFilterMax"
                         >
                           <template v-if="isVideo" #append>
                             <v-text-field
@@ -1178,7 +1178,7 @@ export default defineComponent({
                         density="compact"
                         hide-details
                         thumb-label="always"
-                        @end="clientSettings.annotatorPreferences.lockedCamera.transition = $event"
+                        @update:model-value="clientSettings.annotatorPreferences.lockedCamera.transition = $event"
                       />
                     </v-col>
                   </v-row>
@@ -1223,7 +1223,7 @@ export default defineComponent({
                         density="compact"
                         hide-details
                         thumb-label="always"
-                        @end="clientSettings.annotatorPreferences.lockedCamera.multiBounds = $event"
+                        @update:model-value="clientSettings.annotatorPreferences.lockedCamera.multiBounds = $event"
                       />
                     </v-col>
                   </v-row>
