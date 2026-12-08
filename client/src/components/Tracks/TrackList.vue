@@ -1,7 +1,7 @@
 <script lang="ts">
-import Vue, {
+import {
   defineComponent, reactive, computed, ref,
-  watch,
+  watch, type ComponentPublicInstance,
 } from 'vue';
 
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
@@ -340,7 +340,7 @@ export default defineComponent({
     });
 
     /** Template refs cannot be passed as props (Vue unwraps them to null). */
-    function setVirtualListRef(instance: Vue | null): void {
+    function setVirtualListRef(instance: ComponentPublicInstance | null): void {
       virtualScroll.virtualList.value = instance;
     }
 

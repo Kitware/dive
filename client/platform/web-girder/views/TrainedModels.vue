@@ -7,7 +7,7 @@ import { isAxiosError } from 'axios';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 import { Pipelines, useApi, Pipe } from 'dive-common/apispec';
 import { DataTableHeader } from 'vuetify';
-import { useRouter } from 'vue-router/composables';
+import { useRouter } from 'vue-router';
 import { getUri, importModelPack } from 'platform/web-girder/api';
 import { useConfig } from 'platform/web-girder/store/useConfig';
 

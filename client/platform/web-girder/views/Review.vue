@@ -1,6 +1,6 @@
 <script lang="ts">
 import { computed, defineComponent } from 'vue';
-import { useRoute, useRouter } from 'vue-router/composables';
+import { useRoute, useRouter } from 'vue-router';
 import { useGirderRest } from 'platform/web-girder/plugins/girder';
 import ReviewPage from 'dive-common/components/Review/ReviewPage.vue';
 import { reviewViewerLocation, ViewerFocus } from 'dive-common/review/viewerNavigation';

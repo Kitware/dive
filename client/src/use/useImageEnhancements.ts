@@ -1,6 +1,6 @@
 import {
   computed,
-  ref, Ref, set as VueSet,
+  ref, Ref,
 } from 'vue';
 
 export interface PercentileStretch {
@@ -244,16 +244,14 @@ export default function useImageEnhancements() {
     sharpen: number;
     percentileStretch?: PercentileStretch | null;
   }) => {
-    VueSet(imageEnhancements.value, 'brightness', brightness);
-    VueSet(imageEnhancements.value, 'contrast', contrast);
-    VueSet(imageEnhancements.value, 'saturation', saturation);
-    VueSet(imageEnhancements.value, 'sharpen', sharpen);
+    imageEnhancements.value.brightness = brightness;
+    imageEnhancements.value.contrast = contrast;
+    imageEnhancements.value.saturation = saturation;
+    imageEnhancements.value.sharpen = sharpen;
     if (percentileStretch !== undefined) {
-      VueSet(
-        imageEnhancements.value,
-        'percentileStretch',
-        percentileStretch ? { ...percentileStretch } : undefined,
-      );
+      imageEnhancements.value.percentileStretch = percentileStretch
+        ? { ...percentileStretch }
+        : undefined;
     }
   };
 

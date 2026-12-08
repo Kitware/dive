@@ -5,7 +5,7 @@ import {
 import {
   useDatasetId, usePendingSaveCount, useProgress, useRevisionId,
 } from 'vue-media-annotator/provides';
-import { useRouter } from 'vue-router/composables';
+import { useRouter } from 'vue-router';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 import type { DesktopRevision } from 'platform/desktop/constants';
 import { listRevisions, restoreRevision, cloneRevision } from 'platform/desktop/frontend/api';

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { useRoute, useRouter } from 'vue-router/composables';
+import { useRoute, useRouter } from 'vue-router';
 import SharedScoringPage from 'dive-common/components/Scoring/ScoringPage.vue';
 import type { ScoringSource } from 'dive-common/scoring/types';
 import { desktopViewerLocation } from 'dive-common/scoring/viewerNavigation';

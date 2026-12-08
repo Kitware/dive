@@ -1,7 +1,6 @@
 import type { GirderModel } from '@girder/components/src';
 import { computed, ref } from 'vue';
-import type { Route } from 'vue-router';
-import type VueRouter from 'vue-router';
+import type { RouteLocationNormalized, Router } from 'vue-router';
 
 import girderRest from 'platform/web-girder/plugins/girder';
 import { getLocationFromRoute, getRouteFromLocation } from 'platform/web-girder/utils';
@@ -10,14 +9,14 @@ import { getFolder } from 'platform/web-girder/api';
 import { isGirderModel } from './types';
 import type { LocationType } from './types';
 
-let boundRouter: VueRouter | null = null;
+let boundRouter: Router | null = null;
 
 /** Call once from main.ts with the app router (avoids circular imports: router → views → useLocation). */
-export function bindWebGirderRouter(router: VueRouter): void {
+export function bindWebGirderRouter(router: Router): void {
   boundRouter = router;
 }
 
-function getRouter(): VueRouter {
+function getRouter(): Router {
   if (!boundRouter) {
     throw new Error('bindWebGirderRouter must be called before using location navigation');
   }
@@ -89,7 +88,7 @@ export function useLocation() {
     }
   }
 
-  async function setLocationFromRoute(route: Route): Promise<void> {
+  async function setLocationFromRoute(route: RouteLocationNormalized): Promise<void> {
     const newLocation = getLocationFromRoute(route) || getLocationFromRoute(defaultRoute.value);
     if (newLocation === null) {
       throw new Error('Unexpected null default route');

@@ -1,7 +1,7 @@
-import Vue from 'vue';
+import { createApp } from 'vue';
 import VueGtag from 'vue-gtag';
-import { init as SentryInit } from '@sentry/browser';
-import { Vue as SentryVue } from '@sentry/integrations';
+import * as Sentry from '@sentry/vue';
+import Girder from '@girder/components/src';
 
 import registerNotifications from 'vue-media-annotator/notificatonBus';
 import promptService from 'dive-common/vue-utilities/prompt-service';
@@ -20,23 +20,23 @@ import { reportHandledPromiseRejection } from './reportHandledPromiseRejection';
 
 bindWebGirderRouter(router);
 
-Vue.config.productionTip = false;
-Vue.use(vMousetrap);
+const app = createApp(App);
+app.use(router);
+app.use(vMousetrap);
 
 if (
   process.env.NODE_ENV === 'production'
   && window.location.hostname !== 'localhost'
 ) {
-  SentryInit({
+  Sentry.init({
+    app,
     dsn: process.env.VUE_APP_SENTRY_DSN,
-    integrations: [
-      new SentryVue({ Vue, logErrors: true }),
-    ],
+    logErrors: true,
     release: process.env.VUE_APP_GIT_HASH,
     environment: (window.location.hostname === 'viame.kitware.com')
       ? 'production' : 'development',
   });
-  Vue.use(VueGtag, {
+  app.use(VueGtag, {
     config: { id: process.env.VUE_APP_GTAG },
   }, router);
 }
@@ -56,18 +56,15 @@ Promise.all([
     status: user.status,
   } : null);
   const vuetify = getVuetify(useBrand().getBrandData()?.vuetify);
-  Vue.use(promptService(vuetify));
-  new Vue({
-    router,
-    vuetify,
-    provide: {
-      girderRest,
-      notificationBus: girderRest, // gwc.JobList expects this
-      vuetify,
-    },
-    render: (h) => h(App),
-  })
-    .$mount('#app')
+  app
+    .use(vuetify)
+    .use(promptService(vuetify))
+    // girder_web_components is still the Vue 2 build until Phase 3 (P3-1).
+    .use(Girder)
+    .provide('girderRest', girderRest)
+    .provide('notificationBus', girderRest) // gwc.JobList expects this
+    .provide('vuetify', vuetify)
+    .mount('#app')
     .$promptAttach();
 
   /** Start notification stream if everything else succeeds */

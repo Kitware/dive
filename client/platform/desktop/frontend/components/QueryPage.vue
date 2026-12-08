@@ -2,7 +2,7 @@
 import {
   computed, defineComponent, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch,
 } from 'vue';
-import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router/composables';
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
 import { useApi } from 'dive-common/apispec';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 import { createReviewService, provideReview } from 'dive-common/use/useReview';

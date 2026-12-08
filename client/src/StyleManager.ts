@@ -1,7 +1,7 @@
 import type { ThemeInstance } from 'vuetify';
 
 import {
-  ref, Ref, computed, set as VueSet, del as VueDel,
+  ref, Ref, computed,
 } from 'vue';
 import * as d3 from 'd3';
 import { noop, merge } from 'lodash';
@@ -273,7 +273,7 @@ export default class StyleManager {
   }) {
     const { type, value } = args;
     const oldValue = this.customStyles.value[type] || {};
-    VueSet(this.customStyles.value, type, merge(oldValue, value));
+    this.customStyles.value[type] = merge(oldValue, value);
     this.revisionCounter.value += 1;
     this.markChangesPending();
     if (this.onStyleEdit) {
@@ -289,7 +289,7 @@ export default class StyleManager {
     if (!(type in this.customStyles.value)) {
       return;
     }
-    VueDel(this.customStyles.value, type);
+    delete this.customStyles.value[type];
     this.revisionCounter.value += 1;
     this.markChangesPending();
     if (this.onStyleEdit) {
@@ -309,8 +309,8 @@ export default class StyleManager {
     if (!value) {
       return;
     }
-    VueSet(this.customStyles.value, newType, { ...value });
-    VueDel(this.customStyles.value, oldType);
+    this.customStyles.value[newType] = { ...value };
+    delete this.customStyles.value[oldType];
     this.revisionCounter.value += 1;
     this.markChangesPending();
     if (this.onStyleEdit) {
