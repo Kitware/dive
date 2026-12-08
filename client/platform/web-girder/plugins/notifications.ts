@@ -15,7 +15,7 @@ class DiveNotificationBus extends NotificationBus {
    * it from `apiRoot`, which only works for an absolute one: DIVE's is relative
    * (`api/v1`), which GWC turns into `ws://hostapi/v1/...`.
    */
-  // eslint-disable-next-line no-underscore-dangle, class-methods-use-this
+  // eslint-disable-next-line class-methods-use-this
   _getWebSocketUrl(): string {
     const { token } = girderRest;
     if (!token) {
