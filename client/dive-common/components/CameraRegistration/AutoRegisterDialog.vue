@@ -15,7 +15,7 @@ import type { AutoRegisterRunOptions } from 'dive-common/use/useAutoRegisterJob'
 export default defineComponent({
   name: 'AutoRegisterDialog',
   props: {
-    value: {
+    modelValue: {
       type: Boolean,
       default: false,
     },
@@ -46,7 +46,7 @@ export default defineComponent({
     });
 
     function close() {
-      emit('input', false);
+      emit('update:modelValue', false);
     }
     function run() {
       const options: AutoRegisterRunOptions = {
@@ -80,9 +80,9 @@ export default defineComponent({
 
 <template>
   <v-dialog
-    :model-value="value"
+    :model-value="modelValue"
     max-width="420"
-    @update:model-value="$emit('input', $event)"
+    @update:model-value="$emit('update:modelValue', $event)"
   >
     <v-card data-testid="dialog-auto-register">
       <v-card-title>Auto Register Frames</v-card-title>

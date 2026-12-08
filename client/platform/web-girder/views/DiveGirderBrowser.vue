@@ -26,7 +26,7 @@ export default defineComponent({
   inject: ['girderRest'],
 
   props: {
-    value: {
+    modelValue: {
       type: Array,
       default: () => [],
     },
@@ -199,15 +199,15 @@ export default defineComponent({
   >
     <girder-data-browser
       ref="girderBrowser"
-      :location.sync="internalLocation"
+      v-model:location="internalLocation"
       :selectable="selectable"
       :draggable="dragEnabled"
       :root-location-disabled="rootLocationDisabled"
-      :value="value"
+      :value="modelValue"
       :items-per-page="itemsPerPage"
       :items-per-page-options="itemsPerPageOptions"
       @update:items-per-page="$emit('update:itemsPerPage', $event)"
-      @input="$emit('input', $event)"
+      @input="$emit('update:modelValue', $event)"
       @selection-changed="$emit('selection-changed', $event)"
       @rowclick="$emit('rowclick', $event)"
       @row-right-click="rowRightClick"
@@ -323,9 +323,9 @@ export default defineComponent({
     >
       <girder-access-control
         v-if="actOnItem"
+        v-model:has-permission="hasAccessPermission"
         data-testid="dialog-access-control"
         :model="actOnItem"
-        :has-permission.sync="hasAccessPermission"
         @close="showAccessControlDialog = false"
         @model-access-changed="$refs.girderBrowser.refresh()"
       />

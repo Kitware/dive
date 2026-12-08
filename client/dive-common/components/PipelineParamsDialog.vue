@@ -12,7 +12,7 @@ type ValidationRule = (value: string | number) => boolean | string;
 export default defineComponent({
   name: 'PipelineParamsDialog',
   props: {
-    value: { type: Boolean, required: true },
+    modelValue: { type: Boolean, required: true },
     pipeline: { type: Object as PropType<Pipe | null>, default: null },
     params: {
       type: Object as PropType<Record<string, string>>,
@@ -43,7 +43,7 @@ export default defineComponent({
       localParams.value = { ...newParams };
     }, { deep: true });
 
-    const close = () => emit('input', false);
+    const close = () => emit('update:modelValue', false);
 
     const confirm = () => {
       emit('confirm', { ...localParams.value });
@@ -92,10 +92,10 @@ export default defineComponent({
 
 <template>
   <v-dialog
-    :model-value="value"
+    :model-value="modelValue"
     max-width="600px"
     scrollable
-    @update:model-value="$emit('input', $event)"
+    @update:model-value="$emit('update:modelValue', $event)"
   >
     <v-card v-if="pipeline" data-testid="dialog-pipeline-params" class="rounded-lg">
       <v-toolbar flat color="primary" dark density="compact">

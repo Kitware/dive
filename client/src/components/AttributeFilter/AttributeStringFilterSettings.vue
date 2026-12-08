@@ -12,7 +12,7 @@ export default defineComponent({
   components: { TooltipBtn },
 
   props: {
-    value: {
+    modelValue: {
       type: Object as PropType<AttributeStringFilter>,
       required: true,
     },
@@ -24,7 +24,7 @@ export default defineComponent({
 
   setup(props, { emit }) {
     const updateField = (key: string, val: number | string) => {
-      emit('input', { ...props.value, [key]: val });
+      emit('update:modelValue', { ...props.modelValue, [key]: val });
     };
     return {
       /* methods */
@@ -40,7 +40,7 @@ export default defineComponent({
     <v-card-text>
       <v-row>
         <v-combobox
-          v-model="value.appliedTo"
+          v-model="modelValue.appliedTo"
           :items="filterNames"
           chips
           labels="Apply To"
@@ -55,7 +55,7 @@ export default defineComponent({
       <div>
         <v-row>
           <v-select
-            v-model="value.comp"
+            v-model="modelValue.comp"
             :items="['=', '≠', 'contains', 'starts']"
             label="Comparison"
             variant="outlined"
@@ -63,7 +63,7 @@ export default defineComponent({
         </v-row>
         <v-row>
           <v-combobox
-            v-model="value.value"
+            v-model="modelValue.value"
             chips
             labels="Values"
             multiple

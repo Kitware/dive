@@ -6,7 +6,7 @@ import { FILTER_ESTIMATORS } from 'dive-common/scoring/metrics';
 export default defineComponent({
   name: 'ScoringParamsDialog',
   props: {
-    value: {
+    modelValue: {
       type: Boolean,
       default: false,
     },
@@ -28,10 +28,10 @@ export default defineComponent({
 
 <template>
   <v-dialog
-    :model-value="value"
+    :model-value="modelValue"
     max-width="720"
     scrollable
-    @update:model-value="$emit('input', $event)"
+    @update:model-value="$emit('update:modelValue', $event)"
   >
     <v-card data-testid="dialog-scoring-params" border>
       <v-card-title class="text-title-large">
@@ -209,7 +209,7 @@ export default defineComponent({
         <v-spacer />
         <v-btn
           color="primary"
-          @click="$emit('input', false)"
+          @click="$emit('update:modelValue', false)"
         >
           Done
         </v-btn>

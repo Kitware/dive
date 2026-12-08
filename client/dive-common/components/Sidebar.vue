@@ -300,7 +300,7 @@ export default defineComponent({
       <!-- Mini confidence slider at top -->
       <div data-testid="sidebar-horizontal-confidence" class="confidence-row px-2 py-1">
         <ConfidenceFilter
-          :confidence.sync="confidenceFilters.default"
+          v-model:confidence="confidenceFilters.default"
           :disabled="disableAnnotationFilters"
           text="Confidence"
           @end="$emit('save-threshold')"

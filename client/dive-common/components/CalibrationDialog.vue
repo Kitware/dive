@@ -9,7 +9,7 @@ import {
 export default defineComponent({
   name: 'CalibrationDialog',
   props: {
-    value: { type: Boolean, required: true },
+    modelValue: { type: Boolean, required: true },
     calibration: { type: Object as PropType<DatasetStereoCalibration | undefined>, default: undefined },
     sourceFileName: { type: String as PropType<string | undefined>, default: undefined },
     jsonFileName: { type: String as PropType<string | undefined>, default: undefined },
@@ -18,7 +18,7 @@ export default defineComponent({
     showDelete: { type: Boolean, default: true },
   },
   setup(props, { emit }) {
-    const close = () => emit('input', false);
+    const close = () => emit('update:modelValue', false);
     const confirmDeleteDialog = ref(false);
 
     const formatOptional = (value: number | undefined) => (
@@ -123,10 +123,10 @@ export default defineComponent({
 
 <template>
   <v-dialog
-    :model-value="value"
+    :model-value="modelValue"
     max-width="600px"
     scrollable
-    @update:model-value="$emit('input', $event)"
+    @update:model-value="$emit('update:modelValue', $event)"
   >
     <v-card data-testid="dialog-calibration" class="rounded-lg">
       <v-toolbar flat color="primary" dark density="compact">

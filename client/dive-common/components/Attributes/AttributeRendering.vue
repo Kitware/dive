@@ -9,7 +9,7 @@ import { Attribute, AttributeRendering } from 'vue-media-annotator/use/Attribute
 export default defineComponent({
   name: 'AttributeRendering',
   props: {
-    value: {
+    modelValue: {
       type: Object as PropType<AttributeRendering>,
       required: true,
     },
@@ -25,10 +25,10 @@ export default defineComponent({
     const types = computed(() => ['all', ...trackFilterControls.allTypes.value]);
 
     const mainSettings = reactive({
-      selected: props.value.selected || false,
-      hideEmpty: props.value.hideEmpty ?? true,
-      typeFilter: props.value.typeFilter || ['all'],
-      order: props.value.order,
+      selected: props.modelValue.selected || false,
+      hideEmpty: props.modelValue.hideEmpty ?? true,
+      typeFilter: props.modelValue.typeFilter || ['all'],
+      order: props.modelValue.order,
     });
 
     const deleteChip = (item: string) => {
@@ -36,39 +36,39 @@ export default defineComponent({
     };
 
     const layoutSettings = reactive({
-      layout: props.value.layout,
-      corner: props.value.corner,
-      location: props.value.location,
+      layout: props.modelValue.layout,
+      corner: props.modelValue.corner,
+      location: props.modelValue.location,
     });
 
     const displayNameSettings = reactive({
-      displayName: props.value.displayName,
-      displayTextSize: props.value.displayTextSize,
-      displayColor: props.value.displayColor,
-      displayColorAuto: props.value.displayColor === 'auto',
+      displayName: props.modelValue.displayName,
+      displayTextSize: props.modelValue.displayTextSize,
+      displayColor: props.modelValue.displayColor,
+      displayColorAuto: props.modelValue.displayColor === 'auto',
     });
 
     const valueSettings = reactive({
-      valueTextSize: props.value.valueTextSize,
-      valueColor: props.value.valueColor,
-      valueColorAuto: props.value.valueColor === 'auto',
+      valueTextSize: props.modelValue.valueTextSize,
+      valueColor: props.modelValue.valueColor,
+      valueColorAuto: props.modelValue.valueColor === 'auto',
     });
 
     const verticalDimensions = reactive({
-      displayWidthType: props.value.displayWidth.type,
-      displayWidthVal: props.value.displayWidth.val,
-      displayHeightType: props.value.displayHeight.type,
-      displayHeightVal: props.value.displayHeight.val,
+      displayWidthType: props.modelValue.displayWidth.type,
+      displayWidthVal: props.modelValue.displayWidth.val,
+      displayHeightType: props.modelValue.displayHeight.type,
+      displayHeightVal: props.modelValue.displayHeight.val,
     });
 
     const boxSettings = reactive({
-      box: props.value.box,
-      boxColor: props.value.boxColor,
-      boxColorAuto: props.value.boxColor === 'auto',
-      boxThickness: props.value.boxThickness,
-      boxBackground: props.value.boxBackground,
-      boxBackgroundSwitch: !!props.value.boxBackground,
-      boxOpacity: props.value.boxOpacity,
+      box: props.modelValue.box,
+      boxColor: props.modelValue.boxColor,
+      boxColorAuto: props.modelValue.boxColor === 'auto',
+      boxThickness: props.modelValue.boxThickness,
+      boxBackground: props.modelValue.boxBackground,
+      boxBackgroundSwitch: !!props.modelValue.boxBackground,
+      boxOpacity: props.modelValue.boxOpacity,
     });
 
     const dropdownOptions = reactive({
@@ -102,7 +102,7 @@ export default defineComponent({
     });
 
     const updateSettings = () => {
-      emit('input', {
+      emit('update:modelValue', {
         selected: mainSettings.selected,
         hideEmpty: mainSettings.hideEmpty,
         typeFilter: mainSettings.typeFilter,

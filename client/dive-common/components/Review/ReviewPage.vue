@@ -851,9 +851,9 @@ export default defineComponent({
     </div>
 
     <UserSettingsDialog
-      :value="showSettings"
+      :model-value="showSettings"
       :review-settings="review.settings"
-      @input="showSettings = $event"
+      @update:model-value="showSettings = $event"
     />
 
     <v-dialog

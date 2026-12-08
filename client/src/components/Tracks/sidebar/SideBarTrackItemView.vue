@@ -201,11 +201,11 @@ export default defineComponent({
         <span>{{ notesTooltip }}</span>
       </v-tooltip>
       <TypePicker
-        :value="trackType"
+        :model-value="trackType"
         v-bind="{
           lockTypes, readOnlyMode, allTypes, selected,
         }"
-        @input="setTrackType($event)"
+        @update:model-value="setTrackType($event)"
       />
     </v-row>
     <v-row

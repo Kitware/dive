@@ -105,11 +105,11 @@ export default defineComponent({
       </v-tooltip>
       <v-spacer />
       <TypePicker
-        :value="group.getType()[0]"
+        :model-value="group.getType()[0]"
         :all-types="groupFilters.allTypes.value"
         :read-only-mode="readOnlyMode"
         data-list-source="allGroupTypesOptions"
-        @input="group.setType($event)"
+        @update:model-value="group.setType($event)"
       />
     </v-row>
     <v-row

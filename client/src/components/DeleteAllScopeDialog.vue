@@ -7,7 +7,7 @@ import type { ThresholdScope } from '../BaseFilterControls';
 export default defineComponent({
   name: 'DeleteAllScopeDialog',
   props: {
-    value: { type: Boolean, required: true },
+    modelValue: { type: Boolean, required: true },
     scope: { type: String as PropType<ThresholdScope>, required: true },
     lead: { type: String, required: true },
   },
@@ -16,9 +16,9 @@ export default defineComponent({
 
 <template>
   <v-dialog
-    :model-value="value"
+    :model-value="modelValue"
     width="480"
-    @update:model-value="$emit('input', $event)"
+    @update:model-value="$emit('update:modelValue', $event)"
   >
     <v-card data-testid="dialog-delete-all-scope">
       <v-card-title>Delete all tracks?</v-card-title>
@@ -50,7 +50,7 @@ export default defineComponent({
         <v-spacer />
         <v-btn
           variant="text"
-          @click="$emit('input', false)"
+          @click="$emit('update:modelValue', false)"
         >
           Cancel
         </v-btn>

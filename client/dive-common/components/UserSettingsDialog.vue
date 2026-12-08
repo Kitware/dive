@@ -10,7 +10,7 @@ export default defineComponent({
   name: 'UserSettingsDialog',
   components: { SavedStylesEditor },
   props: {
-    value: {
+    modelValue: {
       type: Boolean,
       required: true,
     },
@@ -40,9 +40,9 @@ export default defineComponent({
 
 <template>
   <v-dialog
-    :model-value="value"
+    :model-value="modelValue"
     max-width="560"
-    @update:model-value="$emit('input', $event)"
+    @update:model-value="$emit('update:modelValue', $event)"
   >
     <v-card data-testid="dialog-user-settings">
       <v-card-title>User Settings</v-card-title>
@@ -98,7 +98,7 @@ export default defineComponent({
         <v-divider class="my-4" />
 
         <SavedStylesEditor
-          :active="value"
+          :active="modelValue"
           @change="onStylesChange"
         />
 
@@ -139,7 +139,7 @@ export default defineComponent({
         <v-btn
           variant="text"
           color="primary"
-          @click="$emit('input', false)"
+          @click="$emit('update:modelValue', false)"
         >
           Close
         </v-btn>

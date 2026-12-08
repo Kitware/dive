@@ -119,12 +119,12 @@ export default defineComponent({
   <DiveGirderBrowser
     ref="fileManager"
     v-model="selected"
+    v-model:items-per-page="clientSettings.rowsPerPage"
     :selectable="!locationIsViameFolder"
     :new-folder-enabled="
       !selected.length && !locationIsViameFolder
     "
     :location="location"
-    :items-per-page.sync="clientSettings.rowsPerPage"
     :items-per-page-options="itemsPerPageOptions"
     @update:location="setLocation($event)"
   >

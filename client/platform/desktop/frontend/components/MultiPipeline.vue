@@ -327,13 +327,13 @@ onBeforeMount(async () => {
         Selected datasets
       </v-card-title>
       <v-data-table
-        density="compact"
         v-bind="{
           headers: selectedPipeline && pipelineCreatesNewDataset(selectedPipeline)
             ? createNewDatasetHeaders : stagedDatasetHeaders,
           items: stagedDatasets,
         }"
-        :items-per-page.sync="clientSettings.rowsPerPage"
+        v-model:items-per-page="clientSettings.rowsPerPage"
+        density="compact"
         hide-default-footer
         :hide-default-header="stagedDatasets.length === 0"
         no-data-text="Add datasets from the list above."

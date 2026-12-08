@@ -300,7 +300,7 @@ export default defineComponent({
     </v-virtual-scroll>
     <DeleteAllScopeDialog
       v-model="data.showDeleteAll"
-      :scope.sync="data.deleteAllScope"
+      v-model:scope="data.deleteAllScope"
       lead="Every listed track is selected. Delete tracks that are:"
       @confirm="confirmDeleteAll()"
     />

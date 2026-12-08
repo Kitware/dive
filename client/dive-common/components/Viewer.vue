@@ -2850,8 +2850,6 @@ export default defineComponent({
 
         <EditorMenu
           ref="editorMenuRef"
-          :has-selected-track="selectedTrackId !== null"
-          :disabled="readonlyState || linkingState || !progress.loaded"
           v-bind="{
             editingMode,
             visibleModes,
@@ -2868,10 +2866,12 @@ export default defineComponent({
             autoPopulateBusy,
             autoPopulateStatus,
           }"
-          :tail-settings.sync="clientSettings.annotatorPreferences.trackTails"
-          :show-user-created-icon.sync="clientSettings.annotatorPreferences.showUserCreatedIcon"
-          :show-suppressed-tags.sync="clientSettings.annotatorPreferences.showSuppressedTags"
-          :suppression-display.sync="clientSettings.annotatorPreferences.suppressionDisplay"
+          v-model:tail-settings="clientSettings.annotatorPreferences.trackTails"
+          v-model:show-user-created-icon="clientSettings.annotatorPreferences.showUserCreatedIcon"
+          v-model:show-suppressed-tags="clientSettings.annotatorPreferences.showSuppressedTags"
+          v-model:suppression-display="clientSettings.annotatorPreferences.suppressionDisplay"
+          :has-selected-track="selectedTrackId !== null"
+          :disabled="readonlyState || linkingState || !progress.loaded"
           @set-annotation-state="handler.setAnnotationState"
           @exit-edit="handler.trackAbort"
           @cancel-auto-populate="$emit('cancel-auto-populate')"
@@ -3005,8 +3005,8 @@ export default defineComponent({
       </v-tooltip>
     </v-app-bar>
     <UserSettingsDialog
-      :value="showUserSettingsDialog"
-      @input="showUserSettingsDialog = $event"
+      :model-value="showUserSettingsDialog"
+      @update:model-value="showUserSettingsDialog = $event"
       @styles-change="onGlobalStylesChange"
     />
 
@@ -3030,8 +3030,8 @@ export default defineComponent({
           />
           <ConfidenceFilter
             v-if="context.state.active !== 'TypeThreshold'"
+            v-model:confidence="confidenceFilters.default"
             class="ma-2 mb-0"
-            :confidence.sync="confidenceFilters.default"
             :disabled="disableAnnotationFilters"
             @end="saveThreshold"
           >
@@ -3108,7 +3108,7 @@ export default defineComponent({
           </div>
           <ControlsContainer
             ref="controlsRef"
-            :collapsed.sync="controlsCollapsed"
+            v-model:collapsed="controlsCollapsed"
             v-bind="{
               lineChartData, eventChartData, groupChartData, datasetType, isDefaultImage: isCameraDefault(selectedCamera),
             }"
@@ -3212,10 +3212,10 @@ export default defineComponent({
             </div>
           </div>
           <BottomPanel
+            v-model:controls-collapsed="controlsCollapsed"
             :sidebar-mode="sidebarMode"
             :is-stereo-dataset="subType === 'stereo'"
             :controls-ref="controlsRef"
-            :controls-collapsed.sync="controlsCollapsed"
             :line-chart-data="lineChartData"
             :event-chart-data="eventChartData"
             :group-chart-data="groupChartData"

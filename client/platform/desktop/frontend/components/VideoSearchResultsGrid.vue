@@ -35,7 +35,7 @@ export default defineComponent({
   name: 'VideoSearchResultsGrid',
   components: { ReviewGrid, ReviewGridControls, ReviewCell },
   props: {
-    value: {
+    modelValue: {
       type: Boolean,
       default: false,
     },
@@ -71,7 +71,7 @@ export default defineComponent({
     const gridSettings = usePersistentGridSettings();
     const reviewSettings = usePersistentReviewSettings();
     const hoveredEntryKeys = ref(new Set<string>());
-    const open = computed(() => props.inline || props.value);
+    const open = computed(() => props.inline || props.modelValue);
 
     const state = computed(() => search?.state ?? null);
     const results = computed(() => state.value?.results ?? []);
@@ -164,7 +164,7 @@ export default defineComponent({
     });
 
     function close() {
-      emit('input', false);
+      emit('update:modelValue', false);
     }
 
     function onKeydown(event: KeyboardEvent) {
@@ -273,10 +273,10 @@ export default defineComponent({
   <component
     :is="inline ? 'div' : 'v-dialog'"
     v-bind="inline ? {} : {
-      value, fullscreen: true, hideOverlay: true, transition: 'dialog-bottom-transition',
+      modelValue, fullscreen: true, hideOverlay: true, transition: 'dialog-bottom-transition',
     }"
     :class="{ 'results-grid-inline': inline }"
-    @input="inline ? undefined : $emit('input', $event)"
+    @input="inline ? undefined : $emit('update:modelValue', $event)"
   >
     <v-card
       v-if="search && state"

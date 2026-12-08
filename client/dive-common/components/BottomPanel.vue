@@ -109,9 +109,9 @@ export default defineComponent({
     >
       <ControlsContainer
         :ref="controlsRef"
+        v-model:collapsed="controlsCollapsed"
         bottom-layout
         :wrap-bottom-controls="sidebarMode === 'bottom'"
-        :collapsed.sync="controlsCollapsed"
         v-bind="{
           lineChartData, eventChartData, groupChartData, datasetType, isDefaultImage,
         }"
@@ -202,7 +202,7 @@ export default defineComponent({
         </div>
         <div data-testid="bottompanel-confidence" class="confidence-row-bottom px-2 py-1">
           <ConfidenceFilter
-            :confidence.sync="confidenceFilters.default"
+            v-model:confidence="confidenceFilters.default"
             :disabled="disableAnnotationFilters"
             text="Confidence"
             @end="saveThreshold()"
