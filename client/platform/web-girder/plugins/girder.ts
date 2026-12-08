@@ -14,7 +14,6 @@ import { RestClient } from '@girder/components';
  */
 class DiveRestClient extends RestClient {
   getUri(config?: AxiosRequestConfig): string {
-    // eslint-disable-next-line no-underscore-dangle
     return this._axios.getUri(config);
   }
 }
