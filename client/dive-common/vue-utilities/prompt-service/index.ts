@@ -1,4 +1,4 @@
-import { createApp, type App } from 'vue';
+import { createApp, type App, type ComponentPublicInstance } from 'vue';
 import type { createVuetify } from 'vuetify';
 import vMousetrap from 'dive-common/vue-utilities/v-mousetrap';
 import Prompt from './Prompt.vue';
@@ -102,10 +102,10 @@ export default function promptServicePlugin(vuetify: VuetifyInstance) {
 
       // eslint-disable-next-line no-param-reassign
       app.config.globalProperties.$promptAttach = function promptAttach(
-        this: { $el: HTMLElement },
+        this: ComponentPublicInstance,
       ) {
         if (promptService) {
-          promptService.mount(this.$el);
+          promptService.mount(this.$el as HTMLElement);
         }
         return this;
       };
