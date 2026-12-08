@@ -741,12 +741,12 @@ export default defineComponent({
             open-delay="100"
             location="bottom"
           >
-            <template #activator="{ on }">
+            <template #activator="{ props }">
               <v-icon
                 size="small"
                 class="mr-1 hover-show-child"
                 :color="disableAnnotationFilters ? 'primary' : ''"
-                v-on="on"
+                v-bind="props"
                 @click="disableAnnotationFilters = !disableAnnotationFilters"
               >
                 mdi-filter-off-outline
@@ -758,8 +758,8 @@ export default defineComponent({
             open-delay="100"
             location="bottom"
           >
-            <template #activator="{ on }">
-              <b v-on="on">Type Filter</b>
+            <template #activator="{ props }">
+              <b v-bind="props">Type Filter</b>
             </template>
             <span>{{ headerTooltip }}</span>
           </v-tooltip>
@@ -774,14 +774,14 @@ export default defineComponent({
               open-delay="100"
               location="bottom"
             >
-              <template #activator="{ on }">
+              <template #activator="{ props }">
                 <v-btn
                   :data-testid="`${group ? 'typelist-group' : 'typelist'}-delete-btn`"
                   class="hover-show-child"
                   :disabled="deletableTypes.length === 0 || readOnlyMode"
                   icon
                   size="small"
-                  v-on="on"
+                  v-bind="props"
                   @click="clickDelete()"
                 >
                   <v-icon

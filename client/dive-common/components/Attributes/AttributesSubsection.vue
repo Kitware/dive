@@ -234,12 +234,12 @@ export default defineComponent({
           location="bottom"
           max-width="200"
         >
-          <template #activator="{ on }">
+          <template #activator="{ props }">
             <v-btn
               size="small"
               icon
               :disabled="readOnlyMode"
-              v-on="on"
+              v-bind="props"
               @click="addAttribute"
             >
               <v-icon size="small">
@@ -254,13 +254,13 @@ export default defineComponent({
           location="bottom"
           max-width="200"
         >
-          <template #activator="{ on }">
+          <template #activator="{ props }">
             <v-btn
               size="small"
               icon
               class="ml-2"
               :color="activeSettings ? 'accent' : ''"
-              v-on="on"
+              v-bind="props"
               @click="toggleActiveSettings()"
             >
               <v-icon size="small">

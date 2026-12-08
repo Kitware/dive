@@ -8,7 +8,7 @@ import {
   onBeforeMount,
   onMounted,
   onBeforeUnmount,
-  watch,
+  watch, mergeProps,
 } from 'vue';
 import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
 import {
@@ -504,6 +504,7 @@ export default defineComponent({
     }
 
     return {
+      mergeProps,
       mdAndDown,
       associationCamera,
       associationUnavailable,
@@ -556,24 +557,23 @@ export default defineComponent({
       :close-on-content-click="false"
       :disabled="jobsDisabled"
     >
-      <template #activator="{ on: menuOn }">
+      <template #activator="{ props: menuProps }">
         <v-tooltip
           location="bottom"
           :disabled="menuOptions.offsetX && !jobsDisabled"
         >
-          <template #activator="{ on: tooltipOn }">
+          <template #activator="{ props: tooltipProps }">
             <!-- Wrapper keeps tooltip working when the button is disabled -->
             <span
               class="d-inline-block"
               style="width: 100%"
-              v-on="tooltipOn"
+              v-bind="tooltipProps"
             >
               <v-btn
                 data-testid="topbar-run-pipeline-btn"
-                v-bind="buttonOptions"
+                v-bind="mergeProps(buttonOptions, jobsDisabled ? {} : menuProps)"
                 :disabled="pipelinesNotRunnable || buttonOptions.disabled"
                 :color="pipelinesCurrentlyRunning ? 'warning' : buttonOptions.color"
-                v-on="jobsDisabled ? {} : menuOn"
               >
                 <v-icon> mdi-pipe </v-icon>
                 <span
@@ -669,12 +669,12 @@ export default defineComponent({
                   max-height="none"
                   content-class="pipeline-menu-content"
                 >
-                  <template #activator="{ on }">
+                  <template #activator="{ props }">
                     <v-btn
                       :data-testid="'topbar-run-pipeline-category-' + categoryIndex"
                       variant="flat"
                       block
-                      v-on="on"
+                      v-bind="props"
                     >
                       {{ pipeTypeDisplay(pipeType) }}
                       <v-icon
@@ -702,11 +702,10 @@ export default defineComponent({
                       max-width="400"
                       content-class="pipeline-description-tooltip"
                     >
-                      <template #activator="{ on, attrs }">
+                      <template #activator="{ props }">
                         <v-list-item
-                          v-bind="attrs"
+                          v-bind="props"
                           :class="{ 'pipeline-item--unavailable': isPipelineDisabledForCalibration(pipeline) }"
-                          v-on="on"
                           @click="runPipelineOnSelectedItem(pipeline)"
                         >
                           <v-list-item-title class="font-weight-regular pipeline-item-title">

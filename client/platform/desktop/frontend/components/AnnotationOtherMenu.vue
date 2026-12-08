@@ -17,8 +17,8 @@ const items = computed(() => props.destinations || desktopDestinations.filter((i
 
 <template>
   <v-menu offset-y>
-    <template #activator="{ on, attrs }">
-      <button v-ripple type="button" class="v-tab annotation-other-menu" data-testid="topbar-other-menu-btn" v-bind="attrs" v-on="on">
+    <template #activator="{ props }">
+      <button v-ripple type="button" class="v-tab annotation-other-menu" data-testid="topbar-other-menu-btn" v-bind="props">
         Other
         <v-icon size="28">
           mdi-chevron-double-down

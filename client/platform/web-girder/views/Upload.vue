@@ -1237,10 +1237,10 @@ export default defineComponent({
                 location="right"
                 max-width="200"
               >
-                <template #activator="{ on }">
+                <template #activator="{ props }">
                   <v-icon
                     size="small"
-                    v-on="on"
+                    v-bind="props"
                   >
                     mdi-help
                   </v-icon>

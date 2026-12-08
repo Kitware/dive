@@ -411,7 +411,7 @@ export default defineComponent({
             open-delay="750"
             close-delay="500"
           >
-            <template #activator="{ on, attrs }">
+            <template #activator="{ props }">
               <v-btn
                 ref="timeFilterBtnRef"
                 data-testid="controls-time-filter-btn"
@@ -419,8 +419,8 @@ export default defineComponent({
                 size="small"
                 :color="timeFilterActive ? 'primary' : 'default'"
                 title="Filter tracks by time range"
-                v-bind="attrs"
-                v-on="on"
+
+                v-bind="props"
                 @click="handleTimeFilterClick"
               >
                 <v-icon>
@@ -524,15 +524,15 @@ export default defineComponent({
             open-delay="750"
             close-delay="500"
           >
-            <template #activator="{ on, attrs }">
+            <template #activator="{ props }">
               <v-btn
                 data-testid="controls-lock-camera-btn"
                 icon
                 size="small"
                 :color="clientSettings.annotatorPreferences.lockedCamera.enabled ? 'primary' : 'default'"
                 title="center camera on selected track"
-                v-bind="attrs"
-                v-on="on"
+
+                v-bind="props"
                 @click="clientSettings.annotatorPreferences.lockedCamera.enabled = !clientSettings.annotatorPreferences.lockedCamera.enabled"
               >
                 <v-icon>
@@ -568,10 +568,10 @@ export default defineComponent({
                       open-delay="200"
                       location="bottom"
                     >
-                      <template #activator="{ on }">
+                      <template #activator="{ props }">
                         <v-icon
                           size="small"
-                          v-on="on"
+                          v-bind="props"
                         >
                           mdi-help
                         </v-icon>
@@ -614,10 +614,10 @@ export default defineComponent({
                       open-delay="200"
                       location="bottom"
                     >
-                      <template #activator="{ on }">
+                      <template #activator="{ props }">
                         <v-icon
                           size="small"
-                          v-on="on"
+                          v-bind="props"
                         >
                           mdi-help
                         </v-icon>
@@ -738,18 +738,17 @@ export default defineComponent({
                 open-delay="750"
                 close-delay="500"
               >
-                <template #activator="{ on, attrs }">
+                <template #activator="{ props }">
                   <v-btn
                     data-testid="controls-time-filter-btn"
                     icon
                     size="small"
                     :color="timeFilterActive ? 'primary' : 'default'"
                     title="Filter tracks by time range"
-                    v-bind="attrs"
-                    v-on="on"
+                    v-bind="props"
                     @click="handleTimeFilterClick"
                   >
-                    <v-icon v-bind="attrs" v-on="on">
+                    <v-icon>
                       {{ timeFilterActive ? 'mdi-filter' : 'mdi-filter-outline' }}
                     </v-icon>
                   </v-btn>
@@ -850,15 +849,15 @@ export default defineComponent({
                 open-delay="750"
                 close-delay="500"
               >
-                <template #activator="{ on, attrs }">
+                <template #activator="{ props }">
                   <v-btn
                     data-testid="controls-lock-camera-btn"
                     icon
                     size="small"
                     :color="clientSettings.annotatorPreferences.lockedCamera.enabled ? 'primary' : 'default'"
                     title="center camera on selected track"
-                    v-bind="attrs"
-                    v-on="on"
+
+                    v-bind="props"
                     @click="clientSettings.annotatorPreferences.lockedCamera.enabled = !clientSettings.annotatorPreferences.lockedCamera.enabled"
                   >
                     <v-icon>
@@ -894,10 +893,10 @@ export default defineComponent({
                           open-delay="200"
                           location="bottom"
                         >
-                          <template #activator="{ on }">
+                          <template #activator="{ props }">
                             <v-icon
                               size="small"
-                              v-on="on"
+                              v-bind="props"
                             >
                               mdi-help
                             </v-icon>
@@ -940,10 +939,10 @@ export default defineComponent({
                           open-delay="200"
                           location="bottom"
                         >
-                          <template #activator="{ on }">
+                          <template #activator="{ props }">
                             <v-icon
                               size="small"
-                              v-on="on"
+                              v-bind="props"
                             >
                               mdi-help
                             </v-icon>
@@ -1034,18 +1033,17 @@ export default defineComponent({
               open-delay="750"
               close-delay="500"
             >
-              <template #activator="{ on, attrs }">
+              <template #activator="{ props }">
                 <v-btn
                   data-testid="controls-time-filter-btn"
                   icon
                   size="small"
                   :color="timeFilterActive ? 'primary' : 'default'"
                   title="Filter tracks by time range"
-                  v-bind="attrs"
-                  v-on="on"
+                  v-bind="props"
                   @click="handleTimeFilterClick"
                 >
-                  <v-icon v-bind="attrs" v-on="on">
+                  <v-icon>
                     {{ timeFilterActive ? 'mdi-filter' : 'mdi-filter-outline' }}
                   </v-icon>
                 </v-btn>
@@ -1146,15 +1144,15 @@ export default defineComponent({
               open-delay="750"
               close-delay="500"
             >
-              <template #activator="{ on, attrs }">
+              <template #activator="{ props }">
                 <v-btn
                   data-testid="controls-lock-camera-btn"
                   icon
                   size="small"
                   :color="clientSettings.annotatorPreferences.lockedCamera.enabled ? 'primary' : 'default'"
                   title="center camera on selected track"
-                  v-bind="attrs"
-                  v-on="on"
+
+                  v-bind="props"
                   @click="clientSettings.annotatorPreferences.lockedCamera.enabled = !clientSettings.annotatorPreferences.lockedCamera.enabled"
                 >
                   <v-icon>
@@ -1190,10 +1188,10 @@ export default defineComponent({
                         open-delay="200"
                         location="bottom"
                       >
-                        <template #activator="{ on }">
+                        <template #activator="{ props }">
                           <v-icon
                             size="small"
-                            v-on="on"
+                            v-bind="props"
                           >
                             mdi-help
                           </v-icon>
@@ -1236,10 +1234,10 @@ export default defineComponent({
                         open-delay="200"
                         location="bottom"
                       >
-                        <template #activator="{ on }">
+                        <template #activator="{ props }">
                           <v-icon
                             size="small"
-                            v-on="on"
+                            v-bind="props"
                           >
                             mdi-help
                           </v-icon>

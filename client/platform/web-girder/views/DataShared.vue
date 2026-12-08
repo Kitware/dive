@@ -131,12 +131,12 @@ export default defineComponent({
           v-if="multiCamSubType(item)"
           location="bottom"
         >
-          <template #activator="{ on, attrs }">
+          <template #activator="{ props }">
             <v-icon
               size="small"
               class="mr-1"
-              v-bind="attrs"
-              v-on="on"
+
+              v-bind="props"
             >
               {{ multiCamIcon(item) }}
             </v-icon>

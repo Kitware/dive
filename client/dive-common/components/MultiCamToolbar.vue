@@ -3,7 +3,7 @@ import {
   computed,
   defineComponent,
   ref,
-  watch,
+  watch, mergeProps,
 } from 'vue';
 import {
   useCameraStore,
@@ -286,6 +286,7 @@ export default defineComponent({
     ];
 
     return {
+      mergeProps,
       mousetrap,
       selectedTrackId,
       selectedCamera,
@@ -332,13 +333,12 @@ export default defineComponent({
       offset-y
       :close-on-content-click="false"
     >
-      <template #activator="{ on, attrs }">
+      <template #activator="{ props }">
         <v-btn
           data-testid="multicam-toolbar-activator"
-          v-bind="attrs"
+          v-bind="props"
           class="mx-1 mode-button toolbar-group-activator"
           size="small"
-          v-on="on"
         >
           <v-icon>mdi-image-multiple</v-icon>
           <toolbar-expand-toggle
@@ -367,12 +367,11 @@ export default defineComponent({
               v-else
               offset-y
             >
-              <template #activator="{ on: menuOn, attrs: menuAttrs }">
+              <template #activator="{ props: menuProps }">
                 <v-btn
-                  v-bind="menuAttrs"
+                  v-bind="menuProps"
                   class="mx-1 mode-button"
                   size="small"
-                  v-on="menuOn"
                 >
                   <v-icon>{{ button.icon }}</v-icon>
                 </v-btn>
@@ -416,11 +415,11 @@ export default defineComponent({
       </template>
       <!-- Edit/Add detection on opposite camera -->
       <v-tooltip location="bottom">
-        <template #activator="{ on }">
+        <template #activator="{ props }">
           <v-btn
             size="small"
             class="mx-1 mode-button"
-            v-on="on"
+            v-bind="props"
             @click="editOnOppositeCamera"
           >
             <v-icon>mdi-pencil-plus</v-icon>
@@ -435,14 +434,13 @@ export default defineComponent({
         v-if="useLinkMenu"
         offset-y
       >
-        <template #activator="{ on, attrs }">
+        <template #activator="{ props }">
           <v-tooltip location="bottom">
-            <template #activator="{ on: tooltipOn }">
+            <template #activator="{ props: tooltipProps }">
               <v-btn
-                v-bind="attrs"
+                v-bind="mergeProps(props, tooltipProps)"
                 size="small"
                 class="mx-1 mode-button"
-                v-on="{ ...on, ...tooltipOn }"
               >
                 <v-icon>mdi-link-variant-plus</v-icon>
               </v-btn>
@@ -466,11 +464,11 @@ export default defineComponent({
         v-else-if="canLink"
         location="bottom"
       >
-        <template #activator="{ on }">
+        <template #activator="{ props }">
           <v-btn
             size="small"
             class="mx-1 mode-button"
-            v-on="on"
+            v-bind="props"
             @click="linkToAvailableCamera"
           >
             <v-icon>mdi-link-variant-plus</v-icon>
@@ -483,13 +481,13 @@ export default defineComponent({
         v-else
         location="bottom"
       >
-        <template #activator="{ on }">
+        <template #activator="{ props }">
           <v-btn
             size="small"
             class="mx-1 mode-button"
             :color="canUnlink ? 'warning' : undefined"
             :disabled="!canUnlink"
-            v-on="on"
+            v-bind="props"
             @click="unlinkCurrentCamera"
           >
             <v-icon>mdi-link-variant-minus</v-icon>
@@ -503,12 +501,12 @@ export default defineComponent({
         v-if="!currentCameraIsDetection"
         location="bottom"
       >
-        <template #activator="{ on }">
+        <template #activator="{ props }">
           <v-btn
             size="small"
             class="mx-1 mode-button"
             :disabled="!currentCameraHasDetection"
-            v-on="on"
+            v-bind="props"
             @click="deleteDetection"
           >
             <v-icon>mdi-star-minus</v-icon>
@@ -519,13 +517,13 @@ export default defineComponent({
 
       <!-- Delete track from current camera -->
       <v-tooltip location="bottom">
-        <template #activator="{ on }">
+        <template #activator="{ props }">
           <v-btn
             size="small"
             class="mx-1 mode-button"
             :color="currentCameraHasTrack ? 'error' : undefined"
             :disabled="!currentCameraHasTrack"
-            v-on="on"
+            v-bind="props"
             @click="deleteTrackFromCamera"
           >
             <v-icon>mdi-delete</v-icon>

@@ -246,11 +246,11 @@ export default defineComponent({
             open-delay="200"
             location="bottom"
           >
-            <template #activator="{ on }">
+            <template #activator="{ props }">
               <v-icon
                 data-testid="timeline-collapse-toggle"
                 size="small"
-                v-on="on"
+                v-bind="props"
                 @click="$emit('update:collapsed', !collapsed)"
               >
                 {{ collapsed ? 'mdi-chevron-up-box' : 'mdi-chevron-down-box' }}
@@ -268,15 +268,15 @@ export default defineComponent({
             open-delay="750"
             close-delay="500"
           >
-            <template #activator="{ on, attrs }">
+            <template #activator="{ props }">
               <v-btn
                 class="ml-1"
                 :class="{ 'timeline-button': currentView !== 'Detections' || collapsed }"
                 :variant="currentView === 'Detections' && !collapsed ? 'outlined' : 'flat'"
                 size="x-small"
                 tab-index="-1"
-                v-bind="attrs"
-                v-on="on"
+
+                v-bind="props"
                 @click="toggleView('Detections')"
               >
                 <span class="mr-1"># of</span>{{ countView }}
@@ -308,10 +308,10 @@ export default defineComponent({
                       open-delay="200"
                       location="bottom"
                     >
-                      <template #activator="{ on }">
+                      <template #activator="{ props }">
                         <v-icon
                           size="small"
-                          v-on="on"
+                          v-bind="props"
                         >
                           mdi-help
                         </v-icon>
@@ -339,10 +339,10 @@ export default defineComponent({
                       open-delay="200"
                       location="bottom"
                     >
-                      <template #activator="{ on }">
+                      <template #activator="{ props }">
                         <v-icon
                           size="small"
-                          v-on="on"
+                          v-bind="props"
                         >
                           mdi-help
                         </v-icon>
@@ -407,10 +407,10 @@ export default defineComponent({
                 close-delay="500"
                 open-delay="250"
               >
-                <template #activator="{ on }">
+                <template #activator="{ props }">
                   <v-icon
+                    v-bind="props"
                     @click="(!volume && setVolume(1)) || (volume && setVolume(0))"
-                    v-on="on"
                   >
                     {{ volume === 0 ? 'mdi-volume-off' : 'mdi-volume-medium' }}
                   </v-icon>
@@ -441,7 +441,7 @@ export default defineComponent({
                 open-delay="250"
                 rounded="lg"
               >
-                <template #activator="{ on }">
+                <template #activator="{ props }">
                   <v-badge
                     :model-value="speed != 1.0"
                     color="#0277bd88"
@@ -450,7 +450,7 @@ export default defineComponent({
                     overlap
                   >
                     <v-icon
-                      v-on="on"
+                      v-bind="props"
                       @click="setSpeed(1)"
                     >
                       mdi-speedometer
@@ -486,11 +486,11 @@ export default defineComponent({
             open-delay="200"
             location="bottom"
           >
-            <template #activator="{ on }">
+            <template #activator="{ props }">
               <v-icon
                 size="small"
                 class="mx-2"
-                v-on="on"
+                v-bind="props"
               >
                 mdi-information
               </v-icon>

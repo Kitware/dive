@@ -378,8 +378,8 @@ export default defineComponent({
           location="bottom"
           :color="(!isStyleOnly && deleteBlocked) ? 'error' : ''"
         >
-          <template #activator="{ on }">
-            <div v-on="on">
+          <template #activator="{ props }">
+            <div v-bind="props">
               <v-btn
                 class="hover-show-child"
                 :disabled="!isStyleOnly && deleteBlocked"

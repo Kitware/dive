@@ -236,11 +236,11 @@ export default defineComponent({
           close-delay="250"
           :nudge-bottom="4"
         >
-          <template #activator="{ on, attrs }">
+          <template #activator="{ props }">
             <span
               class="type-header-label"
-              v-bind="attrs"
-              v-on="on"
+
+              v-bind="props"
             >
               {{ header.text }}
               <v-icon

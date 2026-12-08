@@ -46,7 +46,7 @@ export default {
       v-model="dialog"
       width="800"
     >
-      <template #activator="{ on }">
+      <template #activator="{ props }">
         <v-btn
           data-testid="topbar-help-btn"
           dense
@@ -54,7 +54,7 @@ export default {
           target="_blank"
           color="secondary-darken-2"
           class="mx-1"
-          v-on="on"
+          v-bind="props"
         >
           <v-icon>
             mdi-help-circle

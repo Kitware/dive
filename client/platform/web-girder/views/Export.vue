@@ -1,7 +1,7 @@
 <!-- eslint-disable vue/no-ref-as-operand -->
 <script lang="ts">
 import {
-  computed, defineComponent, ref, shallowRef, toRef, watch, PropType, Ref,
+  computed, defineComponent, ref, shallowRef, toRef, watch, PropType, Ref, mergeProps,
 } from 'vue';
 import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
 import {
@@ -290,6 +290,7 @@ export default defineComponent({
     }
 
     return {
+      mergeProps,
       mdAndDown,
       error,
       dataset,
@@ -326,15 +327,14 @@ export default defineComponent({
     v-bind="menuOptions"
     max-width="280"
   >
-    <template #activator="{ on: menuOn }">
+    <template #activator="{ props: menuProps }">
       <v-tooltip location="bottom">
-        <template #activator="{ on: tooltipOn }">
+        <template #activator="{ props: tooltipProps }">
           <v-btn
             class="ma-0"
-            v-bind="buttonOptions"
+            v-bind="mergeProps(buttonOptions, tooltipProps, menuProps)"
             :disabled="!isDownloadButtonDisplayed"
             data-testid="girder-download-btn"
-            v-on="{ ...tooltipOn, ...menuOn }"
 
             @click="prepareExport()"
           >

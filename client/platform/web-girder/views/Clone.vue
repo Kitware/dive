@@ -1,6 +1,6 @@
 <script lang="ts">
 import {
-  computed, defineComponent, Ref, ref, PropType,
+  computed, defineComponent, Ref, ref, PropType, mergeProps,
 } from 'vue';
 import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
 import { GirderFileManager, GirderModelType } from '@girder/components/src';
@@ -80,6 +80,7 @@ export default defineComponent({
     });
 
     return {
+      mergeProps,
       mdAndDown,
       cloneError,
       cloneLoading,
@@ -103,19 +104,17 @@ export default defineComponent({
     :max-width="800"
     :overlay-opacity="0.95"
   >
-    <template #activator="{ attrs, on }">
+    <template #activator="{ props }">
       <v-tooltip
-        v-bind="attrs"
+        v-bind="props"
         location="bottom"
         open-delay="400"
-        v-on="on"
       >
-        <template #activator="{ on: ton, attrs: tattrs }">
+        <template #activator="{ props: tonProps }">
           <v-btn
-            v-bind="{ ...tattrs, ...buttonOptions }"
+            v-bind="mergeProps(tonProps, buttonOptions, { onClick: click })"
             :disabled="datasetId === null"
             data-testid="girder-clone-btn"
-            v-on="{ ...ton, click }"
           >
             <v-icon>
               mdi-content-copy

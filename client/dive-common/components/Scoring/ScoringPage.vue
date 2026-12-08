@@ -336,13 +336,13 @@ export default defineComponent({
               location="bottom"
               open-delay="400"
             >
-              <template #activator="{ on }">
+              <template #activator="{ props }">
                 <v-list-item
                   :data-testid="'scoring-run-row-' + index"
                   :input-value="scoring.selectedResultId.value === item.id"
                   color="primary"
                   class="result-item"
-                  v-on="on"
+                  v-bind="props"
                   @click="selectRun(item.id)"
                 >
                   <v-list-item-title>{{ item.title }}</v-list-item-title>
@@ -418,12 +418,12 @@ export default defineComponent({
               </div>
               <v-spacer />
               <v-menu offset-y>
-                <template #activator="{ on }">
+                <template #activator="{ props }">
                   <v-btn
                     size="small"
                     variant="text"
                     :loading="exporting"
-                    v-on="on"
+                    v-bind="props"
                   >
                     <v-icon
                       size="small"
@@ -447,11 +447,11 @@ export default defineComponent({
                 </v-list>
               </v-menu>
               <v-tooltip location="bottom">
-                <template #activator="{ on }">
+                <template #activator="{ props }">
                   <v-btn
                     size="small"
                     variant="text"
-                    v-on="on"
+                    v-bind="props"
                     @click="reuseSetup"
                   >
                     <v-icon

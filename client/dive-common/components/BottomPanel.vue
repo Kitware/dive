@@ -163,12 +163,12 @@ export default defineComponent({
         </span>
         <v-spacer />
         <v-tooltip location="bottom">
-          <template #activator="{ on }">
+          <template #activator="{ props }">
             <v-btn
               data-testid="bottompanel-right-swap-btn"
               icon
               size="x-small"
-              v-on="on"
+              v-bind="props"
               @click="toggleBottomRightPanel()"
             >
               <v-icon size="small">

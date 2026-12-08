@@ -663,14 +663,14 @@ export default defineComponent({
               <v-spacer />
               <template v-if="selectedRecents.length > 0">
                 <v-tooltip location="bottom">
-                  <template #activator="{ on }">
+                  <template #activator="{ props }">
                     <v-btn
                       class="align-self-center"
                       color="primary"
                       variant="outlined"
                       size="small"
                       data-testid="desktop-recent-run-pipeline-btn"
-                      v-on="on"
+                      v-bind="props"
                       @click="runPipelineOnSelected"
                     >
                       <v-icon
@@ -685,14 +685,14 @@ export default defineComponent({
                   <span>Run a pipeline on the selected datasets</span>
                 </v-tooltip>
                 <v-tooltip location="bottom">
-                  <template #activator="{ on }">
+                  <template #activator="{ props }">
                     <v-btn
                       class="ml-2 align-self-center"
                       color="primary"
                       variant="outlined"
                       size="small"
                       data-testid="desktop-recent-training-btn"
-                      v-on="on"
+                      v-bind="props"
                       @click="runTrainingOnSelected"
                     >
                       <v-icon
@@ -707,14 +707,14 @@ export default defineComponent({
                   <span>Train a model on the selected datasets</span>
                 </v-tooltip>
                 <v-tooltip location="bottom">
-                  <template #activator="{ on }">
+                  <template #activator="{ props }">
                     <v-btn
                       class="ml-2 align-self-center"
                       color="primary"
                       variant="outlined"
                       size="small"
                       data-testid="desktop-recent-index-btn"
-                      v-on="on"
+                      v-bind="props"
                       @click="indexSelected"
                     >
                       <v-icon
@@ -729,14 +729,14 @@ export default defineComponent({
                   <span>Build search indexes for the selected datasets</span>
                 </v-tooltip>
                 <v-tooltip location="bottom">
-                  <template #activator="{ on }">
+                  <template #activator="{ props }">
                     <v-btn
                       class="ml-2 align-self-center"
                       color="primary"
                       variant="outlined"
                       size="small"
                       data-testid="desktop-recent-review-btn"
-                      v-on="on"
+                      v-bind="props"
                       @click="reviewSelected"
                     >
                       <v-icon
@@ -751,14 +751,14 @@ export default defineComponent({
                   <span>Review the selected datasets' annotations as a grid</span>
                 </v-tooltip>
                 <v-tooltip location="bottom">
-                  <template #activator="{ on }">
+                  <template #activator="{ props }">
                     <v-btn
                       class="ml-2 align-self-center"
                       color="primary"
                       variant="outlined"
                       size="small"
                       data-testid="desktop-recent-score-btn"
-                      v-on="on"
+                      v-bind="props"
                       @click="scoreSelected"
                     >
                       <v-icon
@@ -773,14 +773,14 @@ export default defineComponent({
                   <span>Score the selected datasets against ground truth</span>
                 </v-tooltip>
                 <v-tooltip location="bottom">
-                  <template #activator="{ on }">
+                  <template #activator="{ props }">
                     <v-btn
                       class="ml-2 align-self-center"
                       color="error"
                       variant="outlined"
                       size="small"
                       data-testid="desktop-recent-delete-btn"
-                      v-on="on"
+                      v-bind="props"
                       @click="confirmDeleteSelected"
                     >
                       <v-icon
@@ -874,11 +874,11 @@ export default defineComponent({
                       {{ item.name }}
                     </span>
                     <v-tooltip location="bottom">
-                      <template #activator="{ on, attrs }">
+                      <template #activator="{ props }">
                         <v-icon
-                          v-bind="attrs"
+
                           color="error"
-                          v-on="on"
+                          v-bind="props"
                         >
                           mdi-alert-circle
                         </v-icon>
@@ -934,13 +934,13 @@ export default defineComponent({
                   :dataset-ids="splitTargetIds(item)"
                   @saved="splitSaved"
                 >
-                  <template #activator="{ on, saving }">
+                  <template #activator="{ props, saving }">
                     <v-btn
                       variant="text"
                       size="x-small"
                       class="px-1"
                       :loading="saving"
-                      v-on="on"
+                      v-bind="props"
                     >
                       <TrainingSplitChip
                         v-if="item.trainingSplit"
@@ -979,10 +979,9 @@ export default defineComponent({
       color="error"
     >
       {{ error }}
-      <template #action="{ attrs }">
+      <template #actions>
         <v-btn
           variant="text"
-          v-bind="attrs"
           @click="resetError"
         >
           Close

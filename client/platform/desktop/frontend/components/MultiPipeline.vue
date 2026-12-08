@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   computed,
+  mergeProps,
   onBeforeMount,
   ref,
   Ref,
@@ -272,7 +273,7 @@ onBeforeMount(async () => {
               label="Pipeline"
               hint="Select the pipeline to run"
             >
-              <template #item="{ item, on, attrs }">
+              <template #item="{ item, props: itemProps }">
                 <v-tooltip
                   location="left"
                   :open-delay="250"
@@ -280,10 +281,9 @@ onBeforeMount(async () => {
                   max-width="300"
                   content-class="pipeline-description-tooltip"
                 >
-                  <template #activator="{ on: tooltipOn, attrs: tooltipAttrs }">
+                  <template #activator="{ props: tooltipProps }">
                     <v-list-item
-                      v-bind="{ ...attrs, ...tooltipAttrs }"
-                      v-on="{ ...on, ...tooltipOn }"
+                      v-bind="mergeProps(itemProps, tooltipProps)"
                     >
                       <v-list-item-title>
                         {{ item.name }}

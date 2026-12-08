@@ -73,14 +73,14 @@ export default defineComponent({
 <template>
   <span class="dataset-source-info">
     <v-tooltip location="bottom">
-      <template #activator="{ on, attrs }">
+      <template #activator="{ props }">
         <v-btn
           icon
           size="small"
-          v-bind="attrs"
+
           class="dataset-source-info-btn"
           aria-label="Dataset source locations"
-          v-on="on"
+          v-bind="props"
           @click.stop="openDialog"
         >
           <v-icon

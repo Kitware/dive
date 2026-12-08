@@ -31,13 +31,13 @@ export default defineComponent({
     max-width="300"
     content-class="pipeline-calibration-warning-tooltip"
   >
-    <template #activator="{ on, attrs }">
+    <template #activator="{ props }">
       <v-icon
-        v-bind="attrs"
+
         :small="small"
         color="warning"
         class="pipeline-calibration-warning-icon"
-        v-on="on"
+        v-bind="props"
         @click.stop
       >
         mdi-alert

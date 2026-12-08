@@ -392,11 +392,11 @@ export default defineComponent({
 
         <template #[`item.export`]="{ item }">
           <v-tooltip location="bottom" max-width="280">
-            <template #activator="{ on, attrs }">
+            <template #activator="{ props }">
               <span
                 class="d-inline-block"
-                v-bind="attrs"
-                v-on="on"
+
+                v-bind="props"
               >
                 <v-btn
                   :key="item.name"

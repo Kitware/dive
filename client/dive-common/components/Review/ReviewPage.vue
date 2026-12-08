@@ -618,7 +618,7 @@ export default defineComponent({
         <v-icon>mdi-cog</v-icon>
       </v-btn>
       <v-tooltip location="bottom">
-        <template #activator="{ on }">
+        <template #activator="{ props }">
           <v-badge
             overlap
             location="bottom"
@@ -633,7 +633,7 @@ export default defineComponent({
               color="primary"
               :disabled="review.pendingCount.value === 0"
               :loading="review.saving.value"
-              v-on="on"
+              v-bind="props"
               @click="review.save()"
             >
               <v-icon
@@ -684,12 +684,12 @@ export default defineComponent({
         offset-y
         :close-on-content-click="false"
       >
-        <template #activator="{ on }">
+        <template #activator="{ props }">
           <v-btn
             size="small"
             variant="text"
             :disabled="grid.pageItems.value.length === 0"
-            v-on="on"
+            v-bind="props"
           >
             <v-icon
               size="small"

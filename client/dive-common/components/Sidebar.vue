@@ -205,13 +205,13 @@ export default defineComponent({
                 open-delay="100"
                 location="bottom"
               >
-                <template #activator="{ on }">
+                <template #activator="{ props }">
                   <v-btn
                     v-mousetrap="mouseTrap"
                     data-testid="sidebar-swap-btn"
                     icon
                     size="small"
-                    v-on="on"
+                    v-bind="props"
                     @click="swapTabs"
                   >
                     <v-icon size="small">
@@ -261,13 +261,13 @@ export default defineComponent({
               open-delay="100"
               location="bottom"
             >
-              <template #activator="{ on }">
+              <template #activator="{ props }">
                 <v-btn
                   v-mousetrap="mouseTrap"
                   data-testid="sidebar-swap-btn"
                   icon
                   size="small"
-                  v-on="on"
+                  v-bind="props"
                   @click="swapTabs"
                 >
                   <v-icon size="small">
@@ -330,13 +330,13 @@ export default defineComponent({
           </template>
           <template #header-trailing>
             <v-tooltip location="bottom">
-              <template #activator="{ on }">
+              <template #activator="{ props }">
                 <v-btn
                   data-testid="sidebar-horizontal-tab-btn"
                   icon
                   size="x-small"
                   class="ml-1"
-                  v-on="on"
+                  v-bind="props"
                   @click="cycleHorizontalTabs"
                 >
                   <v-icon size="x-small">
@@ -371,12 +371,12 @@ export default defineComponent({
       >
         <template #header-trailing>
           <v-tooltip location="bottom">
-            <template #activator="{ on }">
+            <template #activator="{ props }">
               <v-btn
                 data-testid="sidebar-horizontal-tab-btn"
                 icon
                 size="x-small"
-                v-on="on"
+                v-bind="props"
                 @click="cycleHorizontalTabs"
               >
                 <v-icon size="x-small">
@@ -412,12 +412,12 @@ export default defineComponent({
         </template>
         <template #header-trailing>
           <v-tooltip location="bottom">
-            <template #activator="{ on }">
+            <template #activator="{ props }">
               <v-btn
                 data-testid="sidebar-horizontal-tab-btn"
                 icon
                 size="small"
-                v-on="on"
+                v-bind="props"
                 @click="cycleHorizontalTabs"
               >
                 <v-icon size="small">

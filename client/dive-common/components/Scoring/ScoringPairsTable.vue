@@ -127,11 +127,11 @@ export default defineComponent({
           </td>
           <td class="px-0">
             <v-tooltip location="bottom">
-              <template #activator="{ on }">
+              <template #activator="{ props }">
                 <v-btn
                   icon
                   size="x-small"
-                  v-on="on"
+                  v-bind="props"
                   @click="scoring.swapPair(i)"
                 >
                   <v-icon size="small">

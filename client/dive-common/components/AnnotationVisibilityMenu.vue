@@ -4,7 +4,7 @@ import {
   defineComponent,
   PropType,
   ref,
-  watch,
+  watch, mergeProps,
 } from 'vue';
 
 import { VisibleAnnotationTypes } from 'vue-media-annotator/layers';
@@ -190,6 +190,7 @@ export default defineComponent({
     };
 
     return {
+      mergeProps,
       isExpanded,
       layoutKey,
       viewButtons,
@@ -223,13 +224,12 @@ export default defineComponent({
       :close-on-content-click="false"
       min-width="300"
     >
-      <template #activator="{ on, attrs }">
+      <template #activator="{ props }">
         <v-btn
           data-testid="visibility-buttons-activator"
-          v-bind="attrs"
+          v-bind="props"
           class="mx-1 mode-button toolbar-group-activator"
           size="small"
-          v-on="on"
         >
           <v-icon>mdi-eye</v-icon>
           <toolbar-expand-toggle
@@ -466,14 +466,13 @@ export default defineComponent({
           offset-y
           :close-on-content-click="false"
         >
-          <template #activator="{ on, attrs }">
+          <template #activator="{ props }">
             <v-btn
               :data-testid="'visibility-btn-' + index"
-              v-bind="attrs"
+              v-bind="props"
               :color="button.active ? 'grey darken-2' : ''"
               class="mx-1 mode-button"
               size="small"
-              v-on="on"
               @click="button.click"
             >
               <v-icon>{{ button.icon }}</v-icon>
@@ -542,16 +541,15 @@ export default defineComponent({
         :close-on-content-click="false"
         min-width="280"
       >
-        <template #activator="{ on: menuOn, attrs: menuAttrs }">
+        <template #activator="{ props: menuProps }">
           <v-tooltip location="bottom">
-            <template #activator="{ on: tooltipOn, attrs: tooltipAttrs }">
+            <template #activator="{ props: tooltipProps }">
               <v-btn
                 data-testid="visibility-advanced-btn"
-                v-bind="{ ...menuAttrs, ...tooltipAttrs }"
+                v-bind="mergeProps(menuProps, tooltipProps)"
                 :color="advancedVisibilityActive ? 'grey darken-2' : ''"
                 class="mx-1 mode-button"
                 size="small"
-                v-on="{ ...menuOn, ...tooltipOn }"
               >
                 <v-icon>mdi-tune</v-icon>
               </v-btn>
@@ -627,11 +625,11 @@ export default defineComponent({
               location="bottom"
               max-width="280"
             >
-              <template #activator="{ on }">
+              <template #activator="{ props }">
                 <v-icon
                   size="small"
                   class="ml-1"
-                  v-on="on"
+                  v-bind="props"
                 >
                   mdi-help
                 </v-icon>
