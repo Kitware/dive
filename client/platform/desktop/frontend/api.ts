@@ -550,6 +550,11 @@ async function stopTrainingJob(job: DesktopJob): Promise<void> {
   return invoke<void>('stop-training-job', job);
 }
 
+/** Whether a running training job's trainer can stop early and keep its model. */
+async function trainingStopSupported(job: DesktopJob): Promise<boolean> {
+  return invoke<boolean>('training-stop-supported', job);
+}
+
 /**
  * Interactive Segmentation API
  */
@@ -1209,6 +1214,7 @@ export {
   nvidiaSmi,
   cancelJob,
   stopTrainingJob,
+  trainingStopSupported,
   getLastCalibration,
   saveCalibration,
   loadGlobalStyleSettings,

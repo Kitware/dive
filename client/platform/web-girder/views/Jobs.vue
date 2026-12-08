@@ -36,17 +36,13 @@ export default defineComponent({
 
     const stopRequestedJobIds = ref<string[]>([]);
 
-    /** Running training jobs can be stopped early; kwargs holds the job params. */
-    function isRunningTraining(item: { status: number; kwargs?: string }) {
-      if (item.status !== 2) {
-        return false;
-      }
-      try {
-        const { params } = JSON.parse(item.kwargs || '{}');
-        return !!(params && params.pipeline_name && params.results_folder_id);
-      } catch (err) {
-        return false;
-      }
+    /** A running training job whose trainer can stop early and keep its model. */
+    function canStopTraining(item: { status: number; dive_stop_supported?: boolean }) {
+      return item.status === 2 && !!item.dive_stop_supported;
+    }
+
+    function isStopRequested(item: { _id: string; dive_stop_training?: boolean }) {
+      return !!item.dive_stop_training || stopRequestedJobIds.value.includes(item._id);
     }
 
     async function stopTrainingJob(jobId: string) {
@@ -77,9 +73,9 @@ export default defineComponent({
       loading,
       outstandingJobs,
       jobList,
-      stopRequestedJobIds,
       /* methods */
-      isRunningTraining,
+      canStopTraining,
+      isStopRequested,
       stopTrainingJob,
       setPrivateQueueEnabled,
     };
@@ -145,14 +141,14 @@ export default defineComponent({
         </v-tooltip>
 
         <v-tooltip
-          v-if="isRunningTraining(item)"
+          v-if="canStopTraining(item)"
           location="bottom"
         >
           <template #activator="{ props }">
             <v-btn
               size="x-small"
               variant="flat"
-              :disabled="stopRequestedJobIds.includes(item._id)"
+              :disabled="isStopRequested(item)"
               color="warning"
               class="mr-2"
               v-bind="props"
@@ -163,7 +159,7 @@ export default defineComponent({
               </v-icon>
             </v-btn>
           </template>
-          <span v-if="stopRequestedJobIds.includes(item._id)">
+          <span v-if="isStopRequested(item)">
             Stop requested; the model is saved once the current step ends
           </span>
           <span v-else>Stop training now and keep the best model so far</span>
