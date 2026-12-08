@@ -2675,7 +2675,7 @@ export default defineComponent({
           stacked
           hide-slider
           class="desktop-nav-tabs"
-          style="flex-basis:0; flex-grow:0;"
+          style="flex: 0 0 auto;"
           data-testid="topbar-nav-tabs"
         >
           <v-tab
