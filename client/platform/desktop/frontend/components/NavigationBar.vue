@@ -39,7 +39,7 @@ export default defineComponent({
       if (!container.value) return;
       // v-tabs renders a fragment, so `$el` can be its leading text anchor.
       const root: Node = container.value.$el;
-      const el = root instanceof Element ? root : root.nextElementSibling;
+      const el = root instanceof Element ? root : (root as CharacterData).nextElementSibling;
       if (!el) return;
       width.value = el.clientWidth;
       observer = new ResizeObserver(([entry]) => { width.value = entry.contentRect.width; });
@@ -52,7 +52,7 @@ export default defineComponent({
 </script>
 
 <template>
-  <v-app-bar app data-testid="topbar-app-bar">
+  <v-app-bar data-testid="topbar-app-bar">
     <!-- Vuetify applies toolbar height and background styles to direct-child tabs. -->
     <v-tabs ref="container" stacked show-arrows="never" class="desktop-nav-tabs desktop-navigation" color="accent" :style="{ '--desktop-tab-width': tabWidth }" data-testid="topbar-nav-tabs">
       <template v-for="item in navigation.visible">
