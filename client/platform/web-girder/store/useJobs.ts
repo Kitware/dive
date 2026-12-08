@@ -4,6 +4,7 @@ import { all, type GirderJob } from 'platform/web-girder/components/job/status';
 import { deleteRecordKey, setRecordKey } from 'dive-common/utils/recordRef';
 import eventBus from 'platform/web-girder/eventBus';
 import girderRest from 'platform/web-girder/plugins/girder';
+import notificationBus from 'platform/web-girder/plugins/notifications';
 
 const JobStatus = all();
 const NonRunningStates = [
@@ -287,11 +288,12 @@ function syncJobsInBackground() {
 }
 
 export async function initJobs(): Promise<void> {
-  girderRest.on('message:job_status', ({ data: job }: { data: GirderJob }) => {
+  notificationBus.on('message:job_status', ({ data: job }: { data: GirderJob }) => {
     updateJobFromMessage(job);
     eventBus.$emit('refresh-data-browser');
   });
-  girderRest.on('notifications:connected', syncJobsInBackground);
+  // The socket (re)opened: notifications aren't replayed, so catch up from the job list.
+  notificationBus.on('start', syncJobsInBackground);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
       syncJobsInBackground();

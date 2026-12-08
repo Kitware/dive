@@ -42,9 +42,8 @@ export function provideGirder(app: App) {
     token: toRef(girderRest, 'token'),
     apiRoot: toRef(girderRest, 'apiRoot'),
   });
-  // DIVE's own components and the local job list.
+  // DIVE's own components.
   app.provide('girderRest', girderRest);
-  app.provide('notificationBus', girderRest);
 }
 
 export default girderRest;

@@ -14,6 +14,7 @@ import { MultiType, VideoType } from '../../../dive-common/constants';
 import * as api from '../api';
 import * as configurationService from '../api/configuration.service';
 import girderRest from '../plugins/girder';
+import notificationBus from '../plugins/notifications';
 
 import { bindWebGirderRouter, useLocation } from './useLocation';
 import { BrandCacheKey, useBrand } from './useBrand';
@@ -558,16 +559,16 @@ describe('web-girder store composables', () => {
         title: 'P',
       };
       vi.spyOn(girderRest, 'get').mockResolvedValue({ data: [job] } as never);
-      vi.spyOn(girderRest, 'on').mockImplementation(() => undefined);
+      vi.spyOn(notificationBus, 'on').mockImplementation(() => undefined);
       await initJobs();
       expect(girderRest.get).toHaveBeenCalled();
-      expect(girderRest.on).toHaveBeenCalledWith('message:job_status', expect.any(Function));
+      expect(notificationBus.on).toHaveBeenCalledWith('message:job_status', expect.any(Function));
       expect(useJobs().getJobIds().job1).toBe(2);
     });
 
     it('asks for every non-terminal status, including worker and canceling states', async () => {
       vi.spyOn(girderRest, 'get').mockResolvedValue({ data: [] } as never);
-      vi.spyOn(girderRest, 'on').mockImplementation(() => undefined);
+      vi.spyOn(notificationBus, 'on').mockImplementation(() => undefined);
       await initJobs();
       const { statuses } = (vi.mocked(girderRest.get).mock.calls[0][1] as { params: { statuses: string } }).params;
       expect(JSON.parse(statuses).sort()).toEqual([0, 1, 2, 820, 821, 822, 823, 824]);

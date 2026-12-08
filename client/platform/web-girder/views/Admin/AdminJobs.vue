@@ -14,7 +14,7 @@ import {
 import moment from 'moment';
 import { isObject } from 'lodash';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
-import girderRest from 'platform/web-girder/plugins/girder';
+import notificationBus from 'platform/web-girder/plugins/notifications';
 import { useJobs } from 'platform/web-girder/store/useJobs';
 
 const JobStatus = all();
@@ -163,14 +163,14 @@ export default defineComponent({
     onMounted(async () => {
       pollTimer = window.setInterval(refreshInBackground, AdminJobPollMs);
       document.addEventListener('visibilitychange', refreshInBackground);
-      girderRest.on('notifications:connected', refreshInBackground);
+      notificationBus.on('start', refreshInBackground);
       await initTypes();
       await getData();
     });
     onBeforeUnmount(() => {
       window.clearInterval(pollTimer);
       document.removeEventListener('visibilitychange', refreshInBackground);
-      girderRest.off('notifications:connected', refreshInBackground);
+      notificationBus.off('start', refreshInBackground);
     });
 
     watch(() => jobs.runningJobIds.value, async (current: boolean, prev: boolean) => {

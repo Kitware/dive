@@ -16,4 +16,13 @@ declare module '@girder/components' {
     off(event: string, handler: (payload?: any) => void): void;
     emit(event: string, payload?: unknown): void;
   }
+
+  interface NotificationBus {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    on(event: string, handler: (payload?: any) => void): void;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    off(event: string, handler: (payload?: any) => void): void;
+    emit(event: string, payload?: unknown): void;
+    _getWebSocketUrl(): string;
+  }
 }
