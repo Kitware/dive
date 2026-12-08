@@ -47,6 +47,7 @@ export default defineComponent({
       required: true,
     },
   },
+  emits: ['abort', 'finalize-import'],
   setup(props, ctx) {
     // Map imports to include generated "id" field, used in rendering.
     const imports = ref(props.importData.map((im) => {
@@ -117,7 +118,7 @@ export default defineComponent({
 
 <template>
   <v-card border class="import-card" style="overflow-x: hidden;" data-testid="dialog-desktop-bulk-import">
-    <v-card-title class="text-headline-small">
+    <v-card-title class="text-headline-small pt-4 px-6 pb-2">
       Bulk Import (Selecting {{ selectedImports.length }} of {{ imports.length }})
     </v-card-title>
 
