@@ -220,12 +220,13 @@ export default defineComponent({
     <v-menu
       v-if="!isExpanded"
       :key="`visibility-${layoutKey}`"
-      offset-y
+      location="bottom"
       :close-on-content-click="false"
       min-width="300"
     >
       <template #activator="{ props }">
         <v-btn
+          variant="elevated"
           data-testid="visibility-buttons-activator"
           v-bind="props"
           class="mx-1 mode-button toolbar-group-activator"
@@ -244,9 +245,10 @@ export default defineComponent({
           :key="`${button.id}-menu`"
           @click="button.click"
         >
-          <v-list-item-icon>
+          <template #prepend>
             <v-btn
-              :color="button.active ? 'grey darken-2' : ''"
+              variant="elevated"
+              :color="button.active ? 'grey-darken-2' : ''"
               class="mx-1 mode-button"
               size="small"
               @click.stop
@@ -254,13 +256,13 @@ export default defineComponent({
             >
               <v-icon>{{ button.icon }}</v-icon>
             </v-btn>
-          </v-list-item-icon>
+          </template>
 
           <v-list-item-title>{{ button.description }}</v-list-item-title>
           <v-checkbox
             v-if="button.id === 'text'"
             :model-value="showUserCreatedIcon"
-            dense
+            density="compact"
             hide-details
             class="mt-0"
             @click.stop
@@ -281,7 +283,7 @@ export default defineComponent({
           <v-checkbox
             v-if="button.id === 'text'"
             :model-value="showSuppressedTags"
-            dense
+            density="compact"
             hide-details
             class="mt-0"
             @click.stop
@@ -303,31 +305,33 @@ export default defineComponent({
 
         </v-list-item>
         <v-list-item>
-          <v-list-item-icon>
+          <template #prepend>
             <v-btn
-              :color="isVisible('TrackTail') ? 'grey darken-2' : ''"
+              variant="elevated"
+              :color="isVisible('TrackTail') ? 'grey-darken-2' : ''"
               class="mx-1 mode-button"
               size="small"
               @click="toggleVisible('TrackTail')"
             >
               <v-icon>mdi-navigation</v-icon>
             </v-btn>
-          </v-list-item-icon>
+          </template>
 
           <v-list-item-title>Track Trails</v-list-item-title>
 
         </v-list-item>
         <v-list-item>
-          <v-list-item-icon>
+          <template #prepend>
             <v-btn
-              :color="suppressionDisplay.enabled ? 'grey darken-2' : ''"
+              variant="elevated"
+              :color="suppressionDisplay.enabled ? 'grey-darken-2' : ''"
               class="mx-1 mode-button"
               size="small"
               @click="toggleSuppressionDisplay"
             >
               <v-icon>mdi-eye-off</v-icon>
             </v-btn>
-          </v-list-item-icon>
+          </template>
 
           <v-list-item-title>Suppression</v-list-item-title>
 
@@ -379,7 +383,7 @@ export default defineComponent({
             <v-checkbox
               :model-value="suppressionDisplay.dashed"
               label="Dashed outline"
-              dense
+              density="compact"
               hide-details
               class="mt-0"
               @click.stop
@@ -457,20 +461,20 @@ export default defineComponent({
       </template>
       <template
         v-for="(button, index) in primaryViewButtons"
+        :key="`${button.id}-view`"
       >
         <v-menu
           v-if="button.id === 'text'"
-          :key="`${button.id}-view`"
           open-on-hover
           location="bottom"
-          offset-y
           :close-on-content-click="false"
         >
           <template #activator="{ props }">
             <v-btn
+              variant="elevated"
               :data-testid="'visibility-btn-' + index"
               v-bind="props"
-              :color="button.active ? 'grey darken-2' : ''"
+              :color="button.active ? 'grey-darken-2' : ''"
               class="mx-1 mode-button"
               size="small"
               @click="button.click"
@@ -485,7 +489,7 @@ export default defineComponent({
           >
             <v-checkbox
               :model-value="showUserCreatedIcon"
-              dense
+              density="compact"
               hide-details
               @update:model-value="toggleShowUserCreatedIcon"
             >
@@ -503,7 +507,7 @@ export default defineComponent({
             </v-checkbox>
             <v-checkbox
               :model-value="showSuppressedTags"
-              dense
+              density="compact"
               hide-details
               class="mt-2"
               @update:model-value="toggleShowSuppressedTags"
@@ -525,9 +529,9 @@ export default defineComponent({
         </v-menu>
         <v-btn
           v-else
-          :key="`${button.id}-view-button`"
+          variant="elevated"
           :data-testid="'visibility-btn-' + index"
-          :color="button.active ? 'grey darken-2' : ''"
+          :color="button.active ? 'grey-darken-2' : ''"
           class="mx-1 mode-button"
           size="small"
           @click="button.click"
@@ -537,7 +541,7 @@ export default defineComponent({
       </template>
       <v-menu
         key="visibility-advanced"
-        offset-y
+        location="bottom"
         :close-on-content-click="false"
         min-width="280"
       >
@@ -545,9 +549,10 @@ export default defineComponent({
           <v-tooltip location="bottom">
             <template #activator="{ props: tooltipProps }">
               <v-btn
+                variant="elevated"
                 data-testid="visibility-advanced-btn"
                 v-bind="mergeProps(menuProps, tooltipProps)"
-                :color="advancedVisibilityActive ? 'grey darken-2' : ''"
+                :color="advancedVisibilityActive ? 'grey-darken-2' : ''"
                 class="mx-1 mode-button"
                 size="small"
               >
@@ -564,7 +569,8 @@ export default defineComponent({
         >
           <div class="d-flex align-center advanced-menu-row">
             <v-btn
-              :color="isVisible('tooltip') ? 'grey darken-2' : ''"
+              variant="elevated"
+              :color="isVisible('tooltip') ? 'grey-darken-2' : ''"
               class="mode-button"
               size="small"
               @click="toggleVisible('tooltip')"
@@ -575,7 +581,8 @@ export default defineComponent({
           </div>
           <div class="d-flex align-center advanced-menu-row">
             <v-btn
-              :color="isVisible('TrackTail') ? 'grey darken-2' : ''"
+              variant="elevated"
+              :color="isVisible('TrackTail') ? 'grey-darken-2' : ''"
               class="mode-button"
               size="small"
               @click="toggleVisible('TrackTail')"
@@ -612,7 +619,8 @@ export default defineComponent({
           </template>
           <div class="d-flex align-center advanced-menu-row">
             <v-btn
-              :color="suppressionDisplay.enabled ? 'grey darken-2' : ''"
+              variant="elevated"
+              :color="suppressionDisplay.enabled ? 'grey-darken-2' : ''"
               class="mode-button"
               size="small"
               @click="toggleSuppressionDisplay"
@@ -647,7 +655,7 @@ export default defineComponent({
             <v-checkbox
               :model-value="suppressionDisplay.dashed"
               label="Dashed outline"
-              dense
+              density="compact"
               hide-details
               class="mt-0"
               @update:model-value="patchSuppressionDisplay({ dashed: !suppressionDisplay.dashed })"
