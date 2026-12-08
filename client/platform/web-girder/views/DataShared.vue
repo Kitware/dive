@@ -36,8 +36,6 @@ export default defineComponent({
       { title: 'Shared By', key: 'ownerLogin' },
     ];
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-
     const updateOptions = async () => {
       const { sortBy, page } = tableOptions;
       const limit = clientSettings.rowsPerPage;
