@@ -64,6 +64,7 @@ export default defineComponent({
       default: false,
     },
   },
+  emits: ['back', 'track-seek', 'toggle-merge', 'create-group', 'commit-merge', 'delete-selected-tracks'],
   setup(props) {
     const readOnlyMode = useReadOnlyMode();
     const attributes = useAttributes();
@@ -338,7 +339,7 @@ export default defineComponent({
     class="d-flex flex-column fill-height overflow-hidden"
     @click="resetEditIndividual"
   >
-    <v-subheader data-testid="trackdetails-header" class="pl-2 d-flex align-center">
+    <v-list-subheader data-testid="trackdetails-header" class="pl-2 d-flex align-center">
       <span>{{
         multiSelectInProgress
           ? (editingGroupIdRef !== null ? 'Editing Group' : 'Merge Candidates')
@@ -346,7 +347,7 @@ export default defineComponent({
       }}</span>
       <v-spacer />
       <slot name="header-trailing" />
-    </v-subheader>
+    </v-list-subheader>
     <div
       v-if="!selectedTrackList.length"
       data-testid="trackdetails-empty"
@@ -434,9 +435,9 @@ export default defineComponent({
           <v-spacer />
           Cancel (esc)
         </v-btn>
-        <v-subheader class="pl-0">
+        <v-list-subheader class="pl-0">
           Group Members:
-        </v-subheader>
+        </v-list-subheader>
       </div>
       <datalist id="allTypesOptions">
         <option

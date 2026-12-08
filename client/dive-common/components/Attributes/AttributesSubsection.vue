@@ -43,6 +43,7 @@ export default defineComponent({
       default: '',
     },
   },
+  emits: ['edit-attribute', 'set-edit-individual', 'add-attribute'],
   setup(props, { emit }) {
     const readOnlyMode = useReadOnlyMode();
     const { frame: frameRef } = useTime();
@@ -219,11 +220,10 @@ export default defineComponent({
         class="align-center"
         no-gutters
       >
-        <v-col dense>
+        <v-col>
           <b class="attribute-header">{{ mode }} Attributes</b>
           <div
             v-if="mode === 'Detection'"
-            no-gutters
             class="text-body-small"
           >
             {{ `Frame: ${frameRef}` }}

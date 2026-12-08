@@ -42,6 +42,7 @@ export default defineComponent({
       default: null,
     },
   },
+  emits: ['change'],
   setup(props, { emit }) {
     attributeInputUidCounter += 1;
     const uid = attributeInputUidCounter;
@@ -181,7 +182,7 @@ export default defineComponent({
         {{ value }}
       </div>
       <v-slider
-        :model-value="value"
+        :model-value="numberValue"
         :step="sliderConfig.steps"
         :min="sliderConfig.range[0]"
         :max="sliderConfig.range[1]"

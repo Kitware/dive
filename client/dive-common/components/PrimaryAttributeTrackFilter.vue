@@ -62,8 +62,7 @@ export default defineComponent({
 
         <b>Track Attribute Filters</b>
         <v-badge
-          overlap
-          :model-value="count"
+          :model-value="count > 0"
           location="bottom end"
           color="primary"
           :content="count"

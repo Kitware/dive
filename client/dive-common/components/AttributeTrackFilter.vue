@@ -15,6 +15,7 @@ export default defineComponent({
       default: false,
     },
   },
+  emits: ['edit', 'delete'],
   setup(props) {
     const typeStylingRef = useTrackStyleManager().typeStyling;
 
@@ -79,8 +80,8 @@ export default defineComponent({
       }
     }
 
-    function updateCombo(event: string[]) {
-      trackFilters.setUserDefinedValue(props.filterIndex, event);
+    function updateCombo(event: readonly string[]) {
+      trackFilters.setUserDefinedValue(props.filterIndex, [...event]);
     }
     const updateValue = throttle(_updateValue, 100);
 
@@ -129,11 +130,10 @@ export default defineComponent({
     >
       <v-checkbox
         :model-value="enabled"
-        dense
-        shrink
+        density="compact"
         hide-details
-        class="ma-0 pa-0"
-        @update:model-value="setEnabled($event)"
+        class="ma-0 pa-0 flex-grow-0"
+        @update:model-value="setEnabled(!!$event)"
       />
       <span> {{ baseFilter.name }}</span>
 
@@ -175,7 +175,8 @@ export default defineComponent({
               >
                 <v-chip
                   :color="typeStylingRef.color(trackType)"
-                  text-color="#555555"
+                  variant="flat"
+                  :style="{ color: '#555555' }"
                 >
                   {{ trackType }}
                 </v-chip>
@@ -265,7 +266,7 @@ export default defineComponent({
           :model-value="userDefinedValue"
           :disabled="!enabled"
           class="input-box"
-          @change="updateCombo"
+          @update:model-value="updateCombo"
         />
       </v-row>
     </div>
