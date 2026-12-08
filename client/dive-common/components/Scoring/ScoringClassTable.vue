@@ -1,5 +1,6 @@
 <script lang="ts">
 import { computed, defineComponent } from 'vue';
+import type { DataTableHeader } from 'vuetify';
 import { useScoring } from 'dive-common/use/useScoring';
 import { formatMetric } from 'dive-common/scoring/metrics';
 
@@ -23,10 +24,10 @@ export default defineComponent({
   setup() {
     const scoring = useScoring();
 
-    const headers = computed(() => [
-      { text: 'Class', value: 'name', sortable: true },
-      ...COLUMNS.map((c) => ({
-        text: c.text, value: c.key, sortable: true, align: 'end',
+    const headers = computed<DataTableHeader[]>(() => [
+      { title: 'Class', key: 'name', sortable: true },
+      ...COLUMNS.map((c): DataTableHeader => ({
+        title: c.text, key: c.key, sortable: true, align: 'end',
       })),
     ]);
 
@@ -39,7 +40,8 @@ export default defineComponent({
       }));
     });
 
-    function display(value: unknown, key: string) {
+    function display(row: Record<string, unknown>, key: string) {
+      const value = row[key];
       const col = COLUMNS.find((c) => c.key === key);
       return formatMetric(typeof value === 'number' ? value : null, col?.format || 'ratio');
     }
@@ -70,10 +72,9 @@ export default defineComponent({
         :headers="headers"
         :items="rows"
         density="compact"
-        disable-pagination
+        :items-per-page="-1"
         hide-default-footer
-        sort-by="f1_score"
-        sort-desc
+        :sort-by="[{ key: 'f1_score', order: 'desc' }]"
         class="class-table"
       >
         <template #[`item.name`]="{ item }">
@@ -88,7 +89,7 @@ export default defineComponent({
           :key="col.key"
           #[`item.${col.key}`]="{ item }"
         >
-          <span class="tabular">{{ display(item[col.key], col.key) }}</span>
+          <span class="tabular">{{ display(item, col.key) }}</span>
         </template>
       </v-data-table>
     </div>

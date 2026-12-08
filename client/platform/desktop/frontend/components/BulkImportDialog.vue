@@ -3,35 +3,36 @@ import {
   defineComponent, ref, PropType,
   computed,
 } from 'vue';
+import type { DataTableHeader } from 'vuetify';
 import { DesktopMediaImportResponse } from 'platform/desktop/constants';
 import { clone, cloneDeep } from 'lodash';
 import ImportDialog from './ImportDialog.vue';
 
-const headers = [
+const headers: DataTableHeader[] = [
   {
-    text: 'Dataset Name',
+    title: 'Dataset Name',
     align: 'start',
     sortable: false,
-    value: 'name',
+    key: 'name',
   },
   {
-    text: 'Path',
+    title: 'Path',
     align: 'start',
     sortable: false,
-    value: 'path',
+    key: 'path',
   },
   {
-    text: 'Dataset Type',
+    title: 'Dataset Type',
     align: 'start',
     sortable: false,
-    value: 'jsonConfig.type',
+    key: 'jsonConfig.type',
     width: '150',
   },
   {
-    text: 'Config',
+    title: 'Config',
     align: 'end',
     sortable: false,
-    value: 'config',
+    key: 'config',
   },
 ];
 
@@ -61,8 +62,10 @@ export default defineComponent({
     // Selected state and selected imports maintain the ordering of `imports`
     const selectedState = ref(imports.value.map(() => true));
     const selectedImports = computed(() => imports.value.filter((_, index) => selectedState.value[index]));
-    function updateSelected(val: DesktopMediaImportResponse[]) {
-      selectedState.value = imports.value.map((im) => val.includes(im));
+    /** The table's selection holds row keys (`jsonConfig.id`), not the rows. */
+    const selectedIds = computed(() => selectedImports.value.map((im) => im.jsonConfig.id));
+    function updateSelected(ids: string[]) {
+      selectedState.value = imports.value.map((im) => ids.includes(im.jsonConfig.id));
     }
 
     function stripId(item: DesktopMediaImportResponse) {
@@ -104,6 +107,7 @@ export default defineComponent({
       imports,
       headers,
       selectedImports,
+      selectedIds,
       currentImport,
       finalizeImport,
     };
@@ -128,28 +132,29 @@ export default defineComponent({
     </v-dialog>
 
     <v-data-table
-      :value="selectedImports"
+      :model-value="selectedIds"
       :items="imports"
-      item-key="jsonConfig.id"
+      item-value="jsonConfig.id"
       :headers="headers"
       show-select
+      select-strategy="all"
       disable-sort
       data-testid="desktop-bulk-import-table"
-      @input="updateSelected"
+      @update:model-value="updateSelected"
     >
-      <template #item.name="{ item }">
+      <template #[`item.name`]="{ item }">
         <div class="text-wrap" style="word-break: break-word;">
           {{ item.jsonConfig.name }}
         </div>
       </template>
 
-      <template #item.path="{ item }">
+      <template #[`item.path`]="{ item }">
         <div class="text-wrap" style="word-break: break-word;">
           {{ formatPath(item) }}
         </div>
       </template>
 
-      <template #item.config="{ item }">
+      <template #[`item.config`]="{ item }">
         <v-btn
           icon
           :disabled="!selectedImports.includes(item)"
@@ -185,8 +190,4 @@ export default defineComponent({
 
 <style lang="scss">
 @import 'dive-common/components/styles/KeyValueTable.scss';
-
-.v-data-table__selected {
-  background: unset !important;
-}
 </style>

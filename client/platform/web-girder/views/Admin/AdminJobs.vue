@@ -6,6 +6,7 @@ import {
 import {
   cancelJob, deleteJob, getJobTypesStatus, getRecentJobs,
 } from 'platform/web-girder/api/admin.service';
+import type { DataTableHeader } from 'vuetify';
 import type { GirderJob } from '@girder/components/src';
 import JobProgress from '@girder/components/src/components/Job/JobProgress.vue';
 import { all, getByValue, Status } from '@girder/components/src/components/Job/status';
@@ -68,16 +69,16 @@ export default defineComponent({
     const filterTypes: Ref<string[]> = ref(jobTypes.value);
     const trainingInputList: Ref<[string, number][]> = ref([]);
     const trainingListDialog = ref(false);
-    const headers: Ref<{text: string; value: string}[]> = ref([
-      { text: 'Title', value: 'title' },
-      { text: 'Type', value: 'type' },
-      { text: 'Login', value: 'login' },
-      { text: 'User Dir', value: 'userDir' },
-      { text: 'Created', value: 'created' },
-      { text: 'Updated', value: 'modified' },
-      { text: 'Status', value: 'status' },
-      { text: 'Info', value: 'params' },
-      { text: 'Actions', value: 'actions' },
+    const headers: Ref<DataTableHeader[]> = ref([
+      { title: 'Title', key: 'title' },
+      { title: 'Type', key: 'type' },
+      { title: 'Login', key: 'login' },
+      { title: 'User Dir', key: 'userDir' },
+      { title: 'Created', key: 'created' },
+      { title: 'Updated', key: 'modified' },
+      { title: 'Status', key: 'status' },
+      { title: 'Info', key: 'params' },
+      { title: 'Actions', key: 'actions' },
     ]);
     const initTypes = async () => {
       const typesAndStatus = (await getJobTypesStatus());
@@ -282,13 +283,12 @@ export default defineComponent({
         <v-data-table
           :headers="headers"
           :items="data"
-          item-key="Title"
           :items-per-page="-1"
           hide-default-footer
           data-testid="girder-admin-jobs-table"
           class="elevation-1"
         >
-          <template #item.userDir="{ item }">
+          <template #[`item.userDir`]="{ item }">
             <div v-if="item.userDir === 'Unknown'">
               Unknown
             </div>
@@ -313,13 +313,13 @@ export default defineComponent({
               <span>Launch User Directory</span>
             </v-tooltip>
           </template>
-          <template #item.type="{ item }">
+          <template #[`item.type`]="{ item }">
             {{ item.type }}
           </template>
-          <template #item.status="{ item }">
+          <template #[`item.status`]="{ item }">
             <JobProgress :formatted-job="formatStatus(item.status, item.updated)" />
           </template>
-          <template #item.params="{ item }">
+          <template #[`item.params`]="{ item }">
             <div v-if="item.type === 'training' && item.params.dataset_input_list">
               <v-tooltip
                 location="bottom"
@@ -363,7 +363,7 @@ export default defineComponent({
               </v-tooltip>
             </div>
           </template>
-          <template #item.actions="{ item }">
+          <template #[`item.actions`]="{ item }">
             <v-tooltip location="bottom">
               <template #activator="{ props }">
                 <v-btn
