@@ -219,6 +219,7 @@ class TrainingJob(TypedDict):
     label_txt: Optional[str]  # Contents of a labels.txt to include in training
     model: Optional[TrainingModelTuneArgs]  # Model for fine-tune training
     monitor_email: Optional[str]  # Address for progress reports from viame monitor
+    timeout_seconds: NotRequired[Optional[int]]  # Stop and keep the best model after this long
     user_id: str  # user id who started the job
     user_login: str  # login of user who started the kjob
     force_transcoded: Optional[bool]  # Force using the transcoded version

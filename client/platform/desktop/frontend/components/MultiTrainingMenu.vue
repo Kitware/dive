@@ -137,6 +137,7 @@ export default defineComponent({
       } as TrainingConfigs,
       annotatedFramesOnly: false,
       monitorEmail: '' as string | null,
+      timeLimitHours: '' as string | null,
     });
 
     const headersTmpl: DataTableHeader[] = [
@@ -230,6 +231,7 @@ export default defineComponent({
           labelText.value || undefined,
           foundTrainingModel,
           (data.monitorEmail || '').trim() || undefined,
+          Number(data.timeLimitHours) > 0 ? Number(data.timeLimitHours) : undefined,
         );
         router.push({ name: 'jobs' });
       } catch (err) {
@@ -419,6 +421,21 @@ export default defineComponent({
             clearable
             label="Email progress reports to (optional)"
             hint="Sends training progress, error and completion reports; requires mail to be configured for VIAME"
+            persistent-hint
+          />
+        </v-col>
+        <v-col cols="12" sm="6">
+          <v-text-field
+            v-model="data.timeLimitHours"
+            type="number"
+            min="0"
+            step="any"
+            prepend-icon="mdi-timer-outline"
+            outlined
+            dense
+            clearable
+            label="Time limit in hours (optional)"
+            hint="Training stops after this long and keeps the best model so far"
             persistent-hint
           />
         </v-col>

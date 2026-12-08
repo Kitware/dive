@@ -37,6 +37,11 @@ async function runPipeline(itemId: string, pipeline: Pipe, pipelineParams?: Pipe
   return girderRest.post('dive_rpc/pipeline', null, { params });
 }
 
+/** Ask a running training job to stop and keep the best model it has. */
+function stopTraining(jobId: string) {
+  return girderRest.put(`dive_rpc/train/${jobId}/stop`);
+}
+
 function runTraining(
   folderIds: string[],
   pipelineName: string,
@@ -50,9 +55,10 @@ function runTraining(
     folderId?: string;
   },
   monitorEmail?: string,
+  timeLimitHours?: number,
 ) {
   return girderRest.post('dive_rpc/train', {
-    folderIds, labelText, fineTuneModel, monitorEmail,
+    folderIds, labelText, fineTuneModel, monitorEmail, timeLimitHours,
   }, {
     params: {
       pipelineName, config, annotatedFramesOnly,
@@ -99,6 +105,7 @@ export {
   postProcess,
   runPipeline,
   runTraining,
+  stopTraining,
   deleteTrainedPipeline,
   exportTrainedPipeline,
   importModelPack,

@@ -3,7 +3,7 @@ import {
   defineComponent, onBeforeUnmount, ref, watch,
 } from 'vue';
 import { GirderJobList } from '@girder/components/src';
-import { setUsePrivateQueue } from 'platform/web-girder/api';
+import { setUsePrivateQueue, stopTraining } from 'platform/web-girder/api';
 import eventBus from 'platform/web-girder/eventBus';
 import { useGirderRest } from 'platform/web-girder/plugins/girder';
 import { useConfig } from '../store/useConfig';
@@ -32,6 +32,26 @@ export default defineComponent({
       });
     });
 
+    const stopRequestedJobIds = ref<string[]>([]);
+
+    /** Running training jobs can be stopped early; kwargs holds the job params. */
+    function isRunningTraining(item: { status: number; kwargs?: string }) {
+      if (item.status !== 2) {
+        return false;
+      }
+      try {
+        const { params } = JSON.parse(item.kwargs || '{}');
+        return !!(params && params.pipeline_name && params.results_folder_id);
+      } catch (err) {
+        return false;
+      }
+    }
+
+    async function stopTrainingJob(jobId: string) {
+      await stopTraining(jobId);
+      stopRequestedJobIds.value = [...stopRequestedJobIds.value, jobId];
+    }
+
     async function setPrivateQueueEnabled(value: boolean) {
       loading.value = true;
       const resp = await setUsePrivateQueue(restClient.user._id, value);
@@ -54,7 +74,10 @@ export default defineComponent({
       loading,
       outstandingJobs,
       jobList,
+      stopRequestedJobIds,
       /* methods */
+      isRunningTraining,
+      stopTrainingJob,
       setPrivateQueueEnabled,
     };
   },
@@ -114,6 +137,32 @@ export default defineComponent({
             </v-btn>
           </template>
           <span>Navigate to exported file</span>
+        </v-tooltip>
+
+        <v-tooltip
+          v-if="isRunningTraining(item)"
+          bottom
+        >
+          <template #activator="{ on, attrs }">
+            <v-btn
+              v-bind="attrs"
+              x-small
+              depressed
+              :disabled="stopRequestedJobIds.includes(item._id)"
+              color="warning"
+              class="mr-2"
+              v-on="on"
+              @click="stopTrainingJob(item._id)"
+            >
+              <v-icon small>
+                mdi-content-save-check-outline
+              </v-icon>
+            </v-btn>
+          </template>
+          <span v-if="stopRequestedJobIds.includes(item._id)">
+            Stop requested; the model is saved once the current step ends
+          </span>
+          <span v-else>Stop training now and keep the best model so far</span>
         </v-tooltip>
 
         <v-tooltip bottom>

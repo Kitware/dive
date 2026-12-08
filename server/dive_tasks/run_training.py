@@ -229,6 +229,28 @@ def train_pipeline(self: Task, params: TrainingJob):
                 command.append("--init-weights")
                 command.append(shlex.quote(str(model_path)))
 
+        timeout_seconds = params.get('timeout_seconds')
+        if timeout_seconds:
+            command.append("--timeout")
+            command.append(str(int(timeout_seconds)))
+
+        # The job URL ends in the job id. A stop request is passed on as the
+        # stop file that VIAME trainers watch for in their training directory.
+        job_id = str(manager.url).rstrip('/').rsplit('/', 1)[-1]
+        stop_file = output_path / constants.TrainingDirectoryName / constants.TrainingStopFileName
+
+        def relay_stop_request():
+            if stop_file.exists():
+                return
+            if gc.get(f'dive_rpc/train/{job_id}/stop').get('stopRequested'):
+                stop_file.parent.mkdir(parents=True, exist_ok=True)
+                stop_file.touch()
+                manager.write(
+                    "Stop requested: training will end after its current step "
+                    "and keep the best model so far.\n",
+                    forceFlush=True,
+                )
+
         popen_kwargs = {
             'args': " ".join(command),
             'shell': True,
@@ -250,6 +272,7 @@ def train_pipeline(self: Task, params: TrainingJob):
                 popen_kwargs,
                 abort_event=lease_lost,
                 abort_message=LEASE_LOST_MESSAGE,
+                poll_callback=relay_stop_request,
             )
 
         # Current VIAME packs the whole output into one zip; older releases and

@@ -256,6 +256,8 @@ export interface RunTraining extends JobArgs {
   resumeWorkingDir?: string;
   // address that receives progress and completion reports from the run
   monitorEmail?: string;
+  // hours after which the run stops and keeps its best model so far
+  timeLimitHours?: number;
 }
 
 export interface RunScoring extends JobArgs, ScoringJobArgs {
