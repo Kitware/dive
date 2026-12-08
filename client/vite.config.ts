@@ -1,9 +1,10 @@
 import { execSync } from 'node:child_process';
 import { resolve } from 'node:path';
 
-import vue from '@vitejs/plugin-vue2';
+import vue from '@vitejs/plugin-vue';
 import type { UserConfig } from 'vite';
 import { loadEnv } from 'vite';
+import vuetify from 'vite-plugin-vuetify';
 import { defineConfig } from 'vitest/config';
 
 import packageJson from './package.json';
@@ -49,13 +50,10 @@ export default defineConfig(({ mode }) => {
 
   const sharedConfig: UserConfig = {
     css: cssConfig,
-    plugins: [vue()],
+    plugins: [vue(), vuetify({ autoImport: true })],
     resolve: {
       dedupe: ['axios', 'vue', 'vuetify'],
       alias: {
-        // Force a single Vue build; production Rollup can otherwise bundle both
-        // vue.runtime.esm.js (from vuetify/lib) and vue.runtime.common.prod.js (from vuetify dist).
-        vue: resolve(__dirname, 'node_modules/vue/dist/vue.runtime.esm.js'),
         'dive-common': resolve(__dirname, 'dive-common'),
         'vue-media-annotator': resolve(__dirname, 'src'),
         platform: resolve(__dirname, 'platform'),
@@ -94,7 +92,13 @@ export default defineConfig(({ mode }) => {
         'markdown-it',
         'js-cookie',
         'vue',
-        'vuetify',
+        // Vuetify 4 in dev: prebundle the overlay components together, or overlays opened
+        // inside a dialog stack behind it (each chunk would get its own z-index stack).
+        'vuetify/components/VOverlay',
+        'vuetify/components/VDialog',
+        'vuetify/components/VMenu',
+        'vuetify/components/VSelect',
+        'vuetify/components/VTooltip',
         '@girder/components/src',
       ],
       // onnxruntime locates its .wasm relative to its own module URL. Pre-bundled

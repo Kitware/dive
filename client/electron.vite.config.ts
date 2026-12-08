@@ -1,9 +1,10 @@
 import { execSync } from 'node:child_process';
 import { resolve } from 'node:path';
 
-import vue from '@vitejs/plugin-vue2';
+import vue from '@vitejs/plugin-vue';
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite';
 import { loadEnv } from 'vite';
+import vuetify from 'vite-plugin-vuetify';
 
 import packageJson from './package.json';
 import { cssConfig } from './vite.css';
@@ -69,11 +70,10 @@ export default defineConfig(({ mode }) => {
     renderer: {
       root: resolve(__dirname, '.'),
       css: cssConfig,
-      plugins: [vue()],
+      plugins: [vue(), vuetify({ autoImport: true })],
       resolve: {
         dedupe: ['axios', 'vue', 'vuetify'],
         alias: {
-          vue: resolve(__dirname, 'node_modules/vue/dist/vue.runtime.esm.js'),
           'dive-common': resolve(__dirname, 'dive-common'),
           'vue-media-annotator': resolve(__dirname, 'src'),
           platform: resolve(__dirname, 'platform'),
@@ -111,7 +111,13 @@ export default defineConfig(({ mode }) => {
           'markdown-it',
           'js-cookie',
           'vue',
-          'vuetify',
+          // Vuetify 4 in dev: prebundle the overlay components together, or overlays opened
+          // inside a dialog stack behind it (each chunk would get its own z-index stack).
+          'vuetify/components/VOverlay',
+          'vuetify/components/VDialog',
+          'vuetify/components/VMenu',
+          'vuetify/components/VSelect',
+          'vuetify/components/VTooltip',
           '@girder/components/src',
         ],
       },
