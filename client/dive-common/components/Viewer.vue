@@ -2977,8 +2977,9 @@ export default defineComponent({
       >
         <template #activator="{ props }">
           <v-badge
+            floating
             location="bottom end"
-            :color="readonlyState ? 'warning' : undefined"
+            :color="readonlyState ? 'warning' : 'primary'"
             :icon="readonlyState ? 'mdi-exclamation-thick' : undefined"
             :content="!readonlyState ? pendingSaveCount : undefined"
             :model-value="readonlyState || pendingSaveCount > 0"
