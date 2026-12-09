@@ -1100,6 +1100,8 @@ export default defineComponent({
                 <v-select
                   v-model="pendingUpload.fps"
                   :items="FPSOptions"
+                  item-title="text"
+                  item-value="value"
                   :disabled="pendingUpload.uploading"
                   type="number"
                   required

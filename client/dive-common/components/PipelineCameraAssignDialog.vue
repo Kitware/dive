@@ -190,6 +190,8 @@ export default defineComponent({
           :key="slot + index"
           v-model="selection[index]"
           :items="request.cameras.map((camera) => ({ text: cameraLabel(camera), value: camera }))"
+          item-title="text"
+          item-value="value"
           :label="slotLabel(index)"
           :hint="rowRegistrationHint(index) || undefined"
           :persistent-hint="!!rowRegistrationHint(index)"
