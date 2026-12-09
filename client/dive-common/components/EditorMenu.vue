@@ -341,8 +341,9 @@ export default defineComponent({
       if (props.autoPopulateBusy && !activeSegmentationRecipe.value) {
         return {
           text: 'Auto-populating',
-          icon: 'mdi-loading mdi-spin',
+          icon: 'mdi-loading',
           color: 'warning',
+          spin: true,
         };
       }
       if (activeSegmentationRecipe.value) {
@@ -553,7 +554,10 @@ export default defineComponent({
         class="pa-1 d-flex"
         style="width: 280px;"
       >
-        <v-icon class="pr-1">
+        <v-icon
+          class="pr-1"
+          :class="{ 'mdi-spin': editingHeader.spin }"
+        >
           {{ editingHeader.icon }}
         </v-icon>
         <div>

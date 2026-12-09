@@ -609,7 +609,9 @@ export default defineComponent({
       <v-tooltip location="bottom">
         <template #activator="{ props }">
           <v-badge
+            floating
             location="bottom end"
+            color="primary"
             :content="review.pendingCount.value"
             :model-value="review.pendingCount.value > 0"
             offset-x="14"

@@ -870,8 +870,8 @@ export default defineComponent({
                     </span>
                     <span class="pl-4">
                       Converting
-                      <v-icon>
-                        mdi-spin mdi-autorenew
+                      <v-icon class="mdi-spin">
+                        mdi-autorenew
                       </v-icon>
                     </span>
                   </div>
@@ -900,8 +900,11 @@ export default defineComponent({
                     </span>
                     <v-chip size="small">
                       Awaiting Conversion
-                      <v-icon end>
-                        mdi-spin mdi-autorenew
+                      <v-icon
+                        end
+                        class="mdi-spin"
+                      >
+                        mdi-autorenew
                       </v-icon>
                     </v-chip>
                   </div>
