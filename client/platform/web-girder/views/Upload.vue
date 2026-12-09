@@ -1121,6 +1121,7 @@ export default defineComponent({
                 <v-btn
                   icon
                   variant="outlined"
+                  rounded="circle"
                   :disabled="pendingUpload.uploading"
                   @click="remove(pendingUpload)"
                 >

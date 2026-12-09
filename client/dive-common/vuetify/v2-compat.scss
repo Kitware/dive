@@ -78,13 +78,21 @@
     cursor: pointer;
   }
 
-  // G-2: v2 icon buttons were transparent squares sized by the button height;
-  // v4 draws an elevated circle (50% radius + surface fill).
+  // G-2: v2 toolbar icon buttons were transparent squares sized by the button
+  // height; v4 draws an elevated circle (50% radius + surface fill). Keep the
+  // square hit target for flat/text icons, but outlined (and tonal) icon
+  // buttons showed a circular ring in v2 — preserve that when a border is drawn.
+  // A `rounded-*` class (utilities layer) still wins.
   .v-btn.v-btn--icon {
     width: var(--v-btn-height);
     height: var(--v-btn-height);
     min-width: 0;
     border-radius: 0;
+
+    &.v-btn--variant-outlined,
+    &.v-btn--variant-tonal {
+      border-radius: 50%;
+    }
 
     &.v-btn--variant-elevated,
     &.v-btn--variant-flat {
