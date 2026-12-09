@@ -22,6 +22,7 @@ export default {
       default: false,
     },
   },
+  emits: ['crumbclick'],
   data() {
     return {
       loading: false,
@@ -122,7 +123,7 @@ export default {
       color="accent"
       @click="$emit('crumbclick', girderRest.user)"
     >
-      $vuetify.icons.userHome
+      $userHome
     </v-icon>
     <v-breadcrumbs
       :items="breadcrumb"
@@ -145,18 +146,27 @@ export default {
             <span class="text-accent">{{ item.name }}</span>
           </template>
           <template v-else-if="item.type === 'users'">
-            <v-icon class="mdi-18px text-accent">
-              $vuetify.icons.user
+            <v-icon
+              size="18"
+              class="text-accent"
+            >
+              $user
             </v-icon>
           </template>
           <template v-else-if="item.type === 'collections'">
-            <v-icon class="mdi-18px text-accent">
-              $vuetify.icons.collection
+            <v-icon
+              size="18"
+              class="text-accent"
+            >
+              $collection
             </v-icon>
           </template>
           <template v-else-if="item.type === 'root'">
-            <v-icon class="mdi-18px text-accent">
-              $vuetify.icons.globe
+            <v-icon
+              size="18"
+              class="text-accent"
+            >
+              $globe
             </v-icon>
           </template>
           <span v-else>{{ item }}</span>
@@ -171,11 +181,11 @@ export default {
   display: flex;
 
   .v-breadcrumbs {
-    .v-breadcrumbs__divider {
+    .v-breadcrumbs-divider {
       padding: 0 7px;
     }
 
-    .v-breadcrumbs__item--disabled {
+    .v-breadcrumbs-item--disabled {
       > * {
         color: inherit !important;
       }

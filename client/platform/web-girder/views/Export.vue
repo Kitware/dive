@@ -323,7 +323,6 @@ export default defineComponent({
     v-model="menuOpen"
     :close-on-content-click="false"
     :open-on-click="false"
-    :nudge-width="120"
     v-bind="menuOptions"
     max-width="280"
   >
@@ -356,7 +355,7 @@ export default defineComponent({
         <span v-else-if="isFilesDownload">Download selected files</span>
       </v-tooltip>
     </template>
-    <template>
+    <template #default>
       <AutosavePrompt
         v-model="savePrompt"
         @save="doExport({ forceSave: true })"
@@ -372,7 +371,7 @@ export default defineComponent({
         <v-alert
           v-if="revisionId"
           type="info"
-          tile
+          rounded="0"
         >
           Revision {{ revisionId }} selected
         </v-alert>
@@ -417,7 +416,7 @@ export default defineComponent({
               <v-checkbox
                 v-model="excludeBelowThreshold"
                 label="exclude tracks below confidence threshold"
-                dense
+                density="compact"
                 hide-details
               />
               <div class="pt-2">
@@ -436,7 +435,7 @@ export default defineComponent({
               <v-checkbox
                 v-model="excludeUncheckedTypes"
                 label="export checked types only"
-                dense
+                density="compact"
                 hint="Export only stored confidence pairs whose raw type names are checked; other pairs are removed from exported tracks"
                 persistent-hint
                 class="pt-0"
@@ -603,7 +602,7 @@ export default defineComponent({
           <v-checkbox
             v-model="excludeBelowThreshold"
             label="exclude tracks below confidence threshold"
-            dense
+            density="compact"
             hide-details
           />
 

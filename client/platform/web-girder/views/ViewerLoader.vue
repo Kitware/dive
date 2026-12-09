@@ -44,17 +44,15 @@ import ViewerAlert from './ViewerAlert.vue';
 import RevisionHistory from './RevisionHistory.vue';
 import AnnotationSets from './AnnotationSets.vue';
 
+// v2 `outlined` + `text` + `depressed` was a transparent button with a border.
 const buttonOptions = {
-  text: true,
-  color: 'grey lighten-1',
-  outlined: true,
-  depressed: true,
+  variant: 'outlined',
+  color: 'grey-lighten-1',
   class: ['mx-1'],
 };
 
 const menuOptions = {
-  offsetY: true,
-  bottom: true,
+  location: 'bottom',
 };
 
 context.register({
@@ -821,7 +819,7 @@ export default defineComponent({
             v-if="segmentationOnCpu"
             type="warning"
             density="compact"
-            text
+            variant="tonal"
             class="mb-3"
           >
             Running on CPU. Embedding each new frame and auto-populating

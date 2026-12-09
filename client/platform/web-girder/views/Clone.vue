@@ -102,7 +102,7 @@ export default defineComponent({
   <v-dialog
     v-model="open"
     :max-width="800"
-    :overlay-opacity="0.95"
+    :opacity="0.95"
   >
     <!-- click() loads the clone data and then opens the dialog, so the
          dialog's activator props are not bound to the button. -->

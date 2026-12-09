@@ -97,8 +97,21 @@ export default defineComponent({
     },
   },
 
+  emits: [
+    'update:modelValue',
+    'update:location',
+    'update:itemsPerPage',
+    'rowclick',
+    'drag',
+    'dragstart',
+    'dragend',
+    'drop',
+  ],
+
   data() {
     return {
+      // GWC's DataBrowser takes v-data-table options, not an items-per-page prop.
+      tableOptions: { itemsPerPage: this.itemsPerPage, page: 1 },
       uploaderDialog: false,
       newFolderDialog: false,
       lazyLocation: null,
@@ -114,6 +127,10 @@ export default defineComponent({
   },
 
   computed: {
+    // A copy: GWC's DataTable pushes into the `selected` array it was given.
+    internalSelected() {
+      return [...this.modelValue];
+    },
     internalLocation: {
       get() {
         const { location, lazyLocation } = this;
@@ -140,6 +157,14 @@ export default defineComponent({
         && !isRootLocation(this.internalLocation)
         && this.girderRest.user
         && this.uploadDest;
+    },
+  },
+
+  watch: {
+    itemsPerPage(itemsPerPage) {
+      if (itemsPerPage !== this.tableOptions.itemsPerPage) {
+        this.tableOptions = { ...this.tableOptions, itemsPerPage, page: 1 };
+      }
     },
   },
 
@@ -172,7 +197,16 @@ export default defineComponent({
         this.postUpsert(),
       ]);
     },
-    rowRightClick(row, e) {
+    updateOptions(options) {
+      const { itemsPerPage, page } = this.tableOptions;
+      if (options.itemsPerPage !== itemsPerPage || options.page !== page) {
+        this.tableOptions = { itemsPerPage: options.itemsPerPage, page: options.page };
+      }
+      if (options.itemsPerPage !== this.itemsPerPage) {
+        this.$emit('update:itemsPerPage', options.itemsPerPage);
+      }
+    },
+    rowRightClick({ row, event: e }) {
       // currently there is only one item on the menu. so when no access control, there is no menu.
       if (this.noAccessControl) {
         return;
@@ -203,17 +237,16 @@ export default defineComponent({
       :selectable="selectable"
       :draggable="dragEnabled"
       :root-location-disabled="rootLocationDisabled"
-      :value="modelValue"
-      :items-per-page="itemsPerPage"
+      :selected="internalSelected"
+      :options="tableOptions"
       :items-per-page-options="itemsPerPageOptions"
-      @update:items-per-page="$emit('update:itemsPerPage', $event)"
-      @input="$emit('update:modelValue', $event)"
-      @selection-changed="$emit('selection-changed', $event)"
-      @rowclick="$emit('rowclick', $event)"
+      @update:options="updateOptions"
+      @update:selected="$emit('update:modelValue', [...$event])"
+      @row-click="$emit('rowclick', $event)"
       @row-right-click="rowRightClick"
       @drag="$emit('drag', $event)"
-      @dragstart="$emit('dragstart', $event)"
-      @dragend="$emit('dragend', $event)"
+      @drag-start="$emit('dragstart', $event)"
+      @drag-end="$emit('dragend', $event)"
       @drop="$emit('drop', $event)"
     >
       <template #breadcrumb="props">
@@ -222,7 +255,8 @@ export default defineComponent({
           :root-location-disabled="props.rootLocationDisabled"
           @crumbclick="props.changeLocation($event)"
         />
-      </template><template #headerwidget>
+      </template>
+      <template #headerwidget>
         <slot name="headerwidget" />
         <v-dialog
           v-if="shouldShowUpload"
@@ -232,16 +266,15 @@ export default defineComponent({
           <template #activator="{ props }">
             <v-btn
               class="ma-0"
-              text="text"
-              small="small"
+              variant="text"
+              size="small"
               v-bind="props"
             >
               <v-icon
-                class="mdi-24px mr-1"
-                start="left"
+                class="mr-1"
                 color="accent"
               >
-                $vuetify.icons.fileNew
+                $fileNew
               </v-icon>
               <span class="hidden-xs">Upload</span>
             </v-btn>
@@ -263,16 +296,15 @@ export default defineComponent({
           <template #activator="{ props }">
             <v-btn
               class="ma-0"
-              text="text"
-              small="small"
+              variant="text"
+              size="small"
               v-bind="props"
             >
               <v-icon
-                class="mdi-24px mr-1"
-                start="left"
+                class="mr-1"
                 color="accent"
               >
-                $vuetify.icons.folderNew
+                $folderNew
               </v-icon>
               <span class="hidden-xs">New Folder</span>
             </v-btn>
@@ -296,11 +328,8 @@ export default defineComponent({
     </girder-data-browser>
     <v-menu
       v-model="collectionAndFolderMenu.show"
-      :position-x="collectionAndFolderMenu.x"
-      :position-y="collectionAndFolderMenu.y"
-      absolute="absolute"
-      offset-y="offset-y"
-      dark="dark"
+      :target="[collectionAndFolderMenu.x, collectionAndFolderMenu.y]"
+      location="bottom start"
     >
       <v-list
         density="compact"
@@ -317,9 +346,9 @@ export default defineComponent({
     <v-dialog
       v-model="showAccessControlDialog"
       max-width="700px"
-      persistent="persistent"
-      eager="eager"
-      scrollable="scrollable"
+      persistent
+      eager
+      scrollable
     >
       <girder-access-control
         v-if="actOnItem"
@@ -332,3 +361,39 @@ export default defineComponent({
     </v-dialog>
   </v-card>
 </template>
+
+<style lang="scss" scoped>
+/*
+ * girder_web_components' own (scoped) DataTable styles ship only in its
+ * components.css, which DIVE does not load. This restores the header bar,
+ * in Vuetify 2 GWC's look: 48px, secondary darken-2, bold 12px breadcrumb.
+ */
+.girder-data-browser-snippet :deep(.data-table-header) {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  height: 48px;
+  padding: 0 16px;
+  background-color: rgb(var(--v-theme-secondary-darken-2));
+  font-size: 12px;
+  font-weight: 700;
+
+  > .v-divider {
+    margin: 12px 26px 12px 14px;
+  }
+}
+
+/* Vuetify 2's dark data-table row hover (#616161); v4 lays a faint overlay instead. */
+.girder-data-browser-snippet :deep(.v-table.v-theme--dark tbody > tr:hover) {
+  background-color: #616161;
+
+  > td::after {
+    background: none;
+  }
+}
+
+/* Vuetify 2 data-table rows were 48px (v4: 52px). */
+.girder-data-browser-snippet :deep(.v-table) {
+  --v-table-row-height: 48px;
+}
+</style>

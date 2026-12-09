@@ -24,7 +24,7 @@ export default {
 
   data() {
     return {
-      currentTab: null,
+      currentTab: 0,
     };
   },
 };
@@ -36,59 +36,89 @@ export default {
       class="mt-4"
       data-testid="girder-admin-card"
     >
-      <v-card-title class="text-title-large">
+      <v-card-title class="text-title-large pa-4">
         <v-tabs
           v-model="currentTab"
+          color="primary"
+          class="admin-tabs"
           data-testid="girder-admin-tabs"
         >
-          <v-tab data-testid="girder-admin-tab-recents">
+          <v-tab
+            :value="0"
+            data-testid="girder-admin-tab-recents"
+          >
             Recents
           </v-tab>
-          <v-tab data-testid="girder-admin-tab-users">
+          <v-tab
+            :value="1"
+            data-testid="girder-admin-tab-users"
+          >
             Users
           </v-tab>
-          <v-tab data-testid="girder-admin-tab-jobs">
+          <v-tab
+            :value="2"
+            data-testid="girder-admin-tab-jobs"
+          >
             Jobs
           </v-tab>
-          <v-tab data-testid="girder-admin-tab-addons">
+          <v-tab
+            :value="3"
+            data-testid="girder-admin-tab-addons"
+          >
             Addons
           </v-tab>
-          <v-tab data-testid="girder-admin-tab-branding">
+          <v-tab
+            :value="4"
+            data-testid="girder-admin-tab-branding"
+          >
             Branding
           </v-tab>
-          <v-tab data-testid="girder-admin-tab-stats">
+          <v-tab
+            :value="5"
+            data-testid="girder-admin-tab-stats"
+          >
             Stats
           </v-tab>
-          <v-tab data-testid="girder-admin-tab-update">
+          <v-tab
+            :value="6"
+            data-testid="girder-admin-tab-update"
+          >
             Update
           </v-tab>
         </v-tabs>
       </v-card-title>
-      <v-tabs-items v-model="currentTab">
-        <v-tab-item>
+      <v-tabs-window v-model="currentTab">
+        <v-tabs-window-item :value="0">
           <AdminRecents />
-        </v-tab-item>
-        <v-tab-item>
+        </v-tabs-window-item>
+        <v-tabs-window-item :value="1">
           <UserRecents />
-        </v-tab-item>
-        <v-tab-item>
+        </v-tabs-window-item>
+        <v-tabs-window-item :value="2">
           <AdminJobs />
-        </v-tab-item>
-        <v-tab-item>
+        </v-tabs-window-item>
+        <v-tabs-window-item :value="3">
           <AddOns @addon-job-run="currentTab = 2" />
-        </v-tab-item>
-        <v-tab-item>
+        </v-tabs-window-item>
+        <v-tabs-window-item :value="4">
           <AdminBranding />
-        </v-tab-item>
-        <v-tab-item>
+        </v-tabs-window-item>
+        <v-tabs-window-item :value="5">
           <AdminStats />
-        </v-tab-item>
-        <v-tab-item>
+        </v-tabs-window-item>
+        <v-tabs-window-item :value="6">
           <AdminUpdate />
-        </v-tab-item>
-      </v-tabs-items>
+        </v-tabs-window-item>
+      </v-tabs-window>
 
       <v-card-text />
     </v-card>
   </v-container>
 </template>
+
+<style scoped>
+/* v2 drew unselected tabs at 60% of the text color. */
+.admin-tabs :deep(.v-tab:not(.v-tab--selected)) {
+  color: rgba(var(--v-theme-on-surface), 0.6);
+}
+</style>

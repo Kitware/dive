@@ -50,12 +50,13 @@ export default defineComponent({
       :model-value="userDialog"
       persistent
       max-width="400px"
+      content-class="dive-login-dialog"
     >
       <v-alert
         border="start"
+        border-color="primary"
+        color="surface"
         elevation="2"
-        colored-border
-        color="primary"
         class="pl-8"
         data-testid="dialog-login"
       >
@@ -77,10 +78,16 @@ export default defineComponent({
         </v-alert>
         <div>
           If you need help, check the
-          <a href="https://kitware.github.io/dive/">
+          <a
+            class="text-primary"
+            href="https://kitware.github.io/dive/"
+          >
             User Documentation
           </a>
-          or email <a href="mailto:viame-web@kitware.com">viame-web@kitware.com</a>
+          or email <a
+            class="text-primary"
+            href="mailto:viame-web@kitware.com"
+          >viame-web@kitware.com</a>
         </div>
       </v-alert>
       <GirderAuthentication
@@ -91,3 +98,30 @@ export default defineComponent({
     </v-dialog>
   </v-container>
 </template>
+
+<style lang="scss">
+/*
+ * GirderAuthentication's own scoped styles ship only in GWC's components.css,
+ * which DIVE does not load: no padding around the tab bar. The bar itself is
+ * primary, as in Vuetify 2 GWC (the Vue 3 build passes the v2-only
+ * `background-color` prop).
+ */
+/* v2 `colored-border` drew the border at full strength. */
+.dive-login-dialog .v-alert__border {
+  opacity: 1;
+}
+
+.dive-login-dialog .authentication {
+  > .v-card-item {
+    padding: 0;
+  }
+
+  > .v-card-text {
+    padding: 0;
+  }
+
+  .v-tabs {
+    background-color: rgb(var(--v-theme-primary));
+  }
+}
+</style>
