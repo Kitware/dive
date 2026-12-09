@@ -229,6 +229,16 @@
   .v-card > .v-card-title {
     padding: 16px;
   }
+
+  // G-28: v2 uncolored contained/depressed buttons used a grey fill distinct
+  // from the card (`surface-light`: #424242 dark, #EEEEEE light). v4 paints
+  // them `surface`, so they disappear on cards (Download, Run pipeline menus).
+  // Skip icon buttons (G-2 keeps those transparent) and any button with a
+  // `bg-*` color utility. A `color` prop (utilities layer) still wins.
+  .v-btn.v-btn--variant-elevated:not([class*='bg-']):not(.v-btn--icon),
+  .v-btn.v-btn--variant-flat:not([class*='bg-']):not(.v-btn--icon) {
+    background: rgb(var(--v-theme-surface-light));
+  }
 }
 
 // G-25: v2 coloured links with the theme's `anchor` (= primary). In the base
