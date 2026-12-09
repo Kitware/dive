@@ -16,7 +16,7 @@ export default {
 </script>
 
 <template>
-  <v-toolbar-title class="my-title mx-5">
+  <v-toolbar-title class="my-title">
     <v-tooltip
       open-delay="200"
       location="bottom"
@@ -32,8 +32,11 @@ export default {
 </template>
 
 <style lang="scss" scoped>
+/* v4's toolbar title defaults to flex-grow, which opens a gap before the tabs. */
 .my-title {
+  flex: 0 0 auto;
   overflow: unset;
+  margin-inline: 12px 8px;
 
   /* v4 moved v2's title clipping (overflow/ellipsis) onto an inner placeholder. */
   :deep(.v-toolbar-title__placeholder) {

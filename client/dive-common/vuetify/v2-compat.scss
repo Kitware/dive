@@ -137,6 +137,23 @@
     min-width: fit-content;
   }
 
+  /*
+   * Vuetify 2 `icons-and-text` on Vuetify 4 `stacked` tabs: templates put the
+   * label before the icon, so reverse the stack to keep the icon on top with
+   * v2's 6px gap, and center both on the cross axis.
+   */
+  .viewer-nav-tabs .v-tab > .v-btn__content,
+  .web-nav-tabs .v-tab > .v-btn__content {
+    flex-direction: column-reverse;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .viewer-nav-tabs .v-tab > .v-btn__content .v-icon,
+  .web-nav-tabs .v-tab > .v-btn__content .v-icon {
+    margin-inline: 0;
+  }
+
   .v-toolbar__content > .dive-nav-brand:first-child {
     margin-inline-start: 12px;
   }

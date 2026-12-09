@@ -668,30 +668,31 @@ export default defineComponent({
     >
       <template #title>
         <ViewerAlert />
-        <NavigationTitle :name="brandData.name" />
-        <v-tabs
-          stacked
-          hide-slider
-          class="mx-2"
-          style="flex: 0 0 auto;"
-          data-testid="topbar-nav-tabs"
-        >
-          <v-tab
-            :to="locationRoute"
-            data-testid="topbar-data-tab"
+        <div class="dive-nav-brand">
+          <NavigationTitle :name="brandData.name" />
+          <v-tabs
+            stacked
+            hide-slider
+            class="viewer-nav-tabs"
+            data-testid="topbar-nav-tabs"
           >
-            Data
-            <v-icon>mdi-database</v-icon>
-          </v-tab>
-          <JobsTab />
-          <v-tab
-            :to="{ name: 'review', query: { fromDataset: id } }"
-            data-testid="topbar-review-tab"
-          >
-            Review
-            <v-icon>mdi-view-grid-outline</v-icon>
-          </v-tab>
-        </v-tabs>
+            <v-tab
+              :to="locationRoute"
+              data-testid="topbar-data-tab"
+            >
+              Data
+              <v-icon>mdi-database</v-icon>
+            </v-tab>
+            <JobsTab />
+            <v-tab
+              :to="{ name: 'review', query: { fromDataset: id } }"
+              data-testid="topbar-review-tab"
+            >
+              Review
+              <v-icon>mdi-view-grid-outline</v-icon>
+            </v-tab>
+          </v-tabs>
+        </div>
       </template>
       <template #title-right>
         <RunPipelineMenu

@@ -163,16 +163,11 @@ export default defineComponent({
 }
 
 /*
- * Vuetify 2 `icons-and-text`: icon above the label (the templates put the label
- * first). Unselected tab dimming is a global default (v2-compat.scss).
+ * Stacked icon/label layout lives in v2-compat.scss (shared with the annotator
+ * viewer-nav-tabs). Unselected tab dimming is also a global default there.
  */
 .web-nav-tabs :deep(.v-tab) {
   min-width: 90px;
-}
-
-.web-nav-tabs :deep(.v-tab > .v-btn__content) {
-  flex-direction: column-reverse;
-  gap: 6px;
 }
 
 /*
