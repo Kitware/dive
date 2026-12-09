@@ -3,6 +3,7 @@ import {
 } from 'vue-router';
 
 import girderRest from './plugins/girder';
+import { defaultHomeRoute } from './defaultHomeRoute';
 import Home from './views/Home.vue';
 import Jobs from './views/Jobs.vue';
 import TrainedModels from './views/TrainedModels.vue';
@@ -16,13 +17,15 @@ import DataShared from './views/DataShared.vue';
 import DataBrowser from './views/DataBrowser.vue';
 import Summary from './views/Summary.vue';
 
+export { defaultHomeRoute } from './defaultHomeRoute';
+
 function beforeEnter(
   to: RouteLocationNormalized,
   from: RouteLocationNormalized,
   next: NavigationGuardNext,
 ) {
   if (!girderRest.user) {
-    next('/login');
+    next({ name: 'login' });
   } else {
     next();
   }
@@ -34,7 +37,7 @@ function adminGuard(
   next: NavigationGuardNext,
 ) {
   if (!girderRest.user.admin) {
-    next('/');
+    next(defaultHomeRoute());
   } else {
     next();
   }
@@ -123,6 +126,10 @@ const router = createRouter({
           component: Home,
           children: [
             {
+              path: '',
+              redirect: defaultHomeRoute,
+            },
+            {
               path: 'shared',
               name: 'shared',
               component: DataShared,
@@ -135,7 +142,8 @@ const router = createRouter({
               beforeEnter,
             },
             {
-              path: ':routeType?/:routeId?',
+              // routeType is required: bare `/` is handled by the redirect above.
+              path: ':routeType/:routeId?',
               name: 'home',
               component: DataBrowser,
               beforeEnter,

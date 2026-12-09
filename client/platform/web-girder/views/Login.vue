@@ -7,6 +7,7 @@ import { GirderAuthentication } from '@girder/components';
 import { useGirderRest } from 'platform/web-girder/plugins/girder';
 import { useRouter } from 'vue-router';
 import { useBrand } from 'platform/web-girder/store/useBrand';
+import { defaultHomeRoute } from 'platform/web-girder/defaultHomeRoute';
 
 export default defineComponent({
   name: 'Login',
@@ -25,14 +26,14 @@ export default defineComponent({
       if (girderRest.token) {
         window.localStorage.setItem('girderToken', girderRest.token);
       }
-      router.push('/');
+      router.push(defaultHomeRoute());
     }
     girderRest.on('userLoggedIn', onLogin);
     onBeforeUnmount(() => girderRest.off('userLoggedIn', onLogin));
 
     /** Redirect if user already logged in */
     if (girderRest.user) {
-      router.replace('/');
+      router.replace(defaultHomeRoute());
       data.userDialog = false;
     }
 
