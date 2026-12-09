@@ -34,8 +34,8 @@ export default defineComponent({
 
   emits: ['search-valid', 'update:modelValue'],
   setup(props, { emit }) {
-    const search = ref(props.modelValue);
-    watch(toRef(props, 'modelValue'), (value) => { search.value = value; });
+    const search = ref<string | undefined>(props.modelValue ?? undefined);
+    watch(toRef(props, 'modelValue'), (value) => { search.value = value ?? undefined; });
 
     const query = computed(() => {
       const text = search.value ?? '';

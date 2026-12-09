@@ -225,7 +225,7 @@ export default defineComponent({
         </v-tooltip>
       </template>
 
-      <template>
+      <template #default>
         <v-card
           v-if="trainingConfigurations"
           border
@@ -257,6 +257,7 @@ export default defineComponent({
             <v-text-field
               v-model="trainingOutputName"
               variant="outlined"
+              density="default"
               class="my-4"
               label="New Model Name"
               hint="Choose a name for the newly trained model"
@@ -266,12 +267,13 @@ export default defineComponent({
               v-if="(trainingConfigurations.training.configs || []).length > 0"
               v-model="selectedTrainingConfig"
               variant="outlined"
+              density="default"
               class="my-4"
               label="Configuration File"
               :items="trainingConfigurations.training.configs || []"
               item-title="name"
               item-value="name"
-              :hint="selectedTrainingConfig"
+              :hint="selectedTrainingConfig ?? undefined"
               persistent-hint
             >
               <template #item="{ item, props: itemProps }">
@@ -286,14 +288,14 @@ export default defineComponent({
                     <v-list-item
                       v-bind="mergeProps(itemProps, tooltipProps)"
                     >
-                      <v-list-item-title>{{ simplifyTrainingName(item.name || item) }}</v-list-item-title>
+                      <v-list-item-title>{{ simplifyTrainingName(item.name || String(item)) }}</v-list-item-title>
                     </v-list-item>
                   </template>
                   <span>{{ item.description }}</span>
                 </v-tooltip>
               </template>
               <template #selection="{ item }">
-                {{ simplifyTrainingName(item.name || item) }}
+                {{ simplifyTrainingName(item.name || String(item)) }}
               </template>
             </v-select>
             <v-file-input
@@ -323,6 +325,7 @@ export default defineComponent({
               v-if="fineTuning"
               v-model="selectedFineTune"
               variant="outlined"
+              density="default"
               class="my-4"
               label="Fine Tune Model"
               :items="fineTuneModelList"
@@ -376,5 +379,10 @@ export default defineComponent({
 .training-menu {
   max-height: 90vh;
   overflow-y: auto;
+}
+
+/* Vuetify 2 alerts were 16px, not the card text's 14px. */
+.training-menu .v-alert {
+  font-size: 1rem;
 }
 </style>

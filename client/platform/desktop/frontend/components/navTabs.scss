@@ -12,7 +12,12 @@
  */
 .desktop-nav-tabs .v-tab > .v-btn__content {
   flex-direction: column-reverse;
+  align-items: center;
   gap: 6px;
+}
+
+.desktop-nav-tabs .v-tab > .v-btn__content .v-icon {
+  margin-inline: 0;
 }
 
 /* v2 dimmed unselected tabs to 60% instead of the full text colour. */

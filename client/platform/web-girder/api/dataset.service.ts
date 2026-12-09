@@ -1,4 +1,4 @@
-import type { GirderModel } from '@girder/components/src';
+import type { GirderModel } from '@girder/components';
 
 import CameraRegistrationStore from 'vue-media-annotator/alignedView/CameraRegistrationStore';
 import {

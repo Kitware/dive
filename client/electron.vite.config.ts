@@ -79,7 +79,7 @@ export default defineConfig(({ mode }) => {
         dedupe: ['axios', 'vue', 'vuetify'],
         alias: {
           // Desktop doesn't use Girder; keep girder_web_components out of the bundle.
-          '@girder/components/src': resolve(__dirname, 'platform/desktop/girderComponentsStub.ts'),
+          '@girder/components': resolve(__dirname, 'platform/desktop/girderComponentsStub.ts'),
           'dive-common': resolve(__dirname, 'dive-common'),
           'vue-media-annotator': resolve(__dirname, 'src'),
           platform: resolve(__dirname, 'platform'),

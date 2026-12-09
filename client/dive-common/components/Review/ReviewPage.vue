@@ -65,6 +65,7 @@ export default defineComponent({
       default: () => [],
     },
   },
+  emits: ['open-viewer'],
   setup(props, { emit }) {
     const api = useApi();
     // Coming back to the page resumes where it was left, unless the library
@@ -609,7 +610,9 @@ export default defineComponent({
       <v-tooltip location="bottom">
         <template #activator="{ props }">
           <v-badge
+            floating
             location="bottom end"
+            color="primary"
             :content="review.pendingCount.value"
             :model-value="review.pendingCount.value > 0"
             offset-x="14"

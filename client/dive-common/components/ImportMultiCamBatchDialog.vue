@@ -39,7 +39,6 @@ const headers: DataTableHeader[] = [
 
 export default defineComponent({
   name: 'ImportMultiCamBatchDialog',
-
   props: {
     chooseAndScan: {
       type: Function as PropType<() => Promise<MultiCamBatchScanResult | null>>,
@@ -71,6 +70,8 @@ export default defineComponent({
       ),
     },
   },
+
+  emits: ['abort'],
 
   setup(props) {
     const scan: Ref<MultiCamBatchScanResult | null> = ref(null);

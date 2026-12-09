@@ -73,8 +73,7 @@ export default defineComponent({
     v-model="menuOpen"
     open-on-hover
     location="bottom"
-    offset-y
-    :nudge-bottom="4"
+    :offset="4"
     :close-on-content-click="false"
     open-delay="250"
     close-delay="300"

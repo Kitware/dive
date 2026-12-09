@@ -67,6 +67,7 @@ export default defineComponent({
       default: false,
     },
   },
+  emits: ['add', 'add-many', 'pick', 'remove', 'remove-many'],
   setup(props, { emit }) {
     /** Null when the field's clear button is used. */
     const search = ref<string | null>('');

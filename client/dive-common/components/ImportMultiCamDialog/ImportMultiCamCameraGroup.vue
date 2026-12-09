@@ -7,6 +7,7 @@ export default defineComponent({
     cameraName: String,
     showDelete: Boolean,
   },
+  emits: ['delete'],
 });
 </script>
 

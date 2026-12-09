@@ -13,6 +13,7 @@ export default defineComponent({
     transformFile: String,
     cameraName: String,
   },
+  emits: ['clear', 'open'],
 });
 </script>
 

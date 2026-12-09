@@ -216,14 +216,18 @@ export default defineComponent({
     <v-expansion-panels>
       <v-expansion-panel>
         <v-expansion-panel-title>
-          <h3>
+          <h3 class="d-inline-flex align-center">
             Main Settings
             <v-tooltip
               open-delay="100"
               location="bottom"
             >
               <template #activator="{ props }">
-                <v-icon v-bind="props">
+                <v-icon
+                  size="small"
+                  class="ml-1"
+                  v-bind="props"
+                >
                   mdi-information
                 </v-icon>
               </template>
@@ -291,14 +295,18 @@ export default defineComponent({
       </v-expansion-panel>
       <v-expansion-panel>
         <v-expansion-panel-title>
-          <h3>
+          <h3 class="d-inline-flex align-center">
             Layout
             <v-tooltip
               open-delay="100"
               location="bottom"
             >
               <template #activator="{ props }">
-                <v-icon v-bind="props">
+                <v-icon
+                  size="small"
+                  class="ml-1"
+                  v-bind="props"
+                >
                   mdi-information
                 </v-icon>
               </template>
@@ -341,14 +349,18 @@ export default defineComponent({
 
       <v-expansion-panel>
         <v-expansion-panel-title>
-          <h3>
+          <h3 class="d-inline-flex align-center">
             Display Name
             <v-tooltip
               open-delay="100"
               location="bottom"
             >
               <template #activator="{ props }">
-                <v-icon v-bind="props">
+                <v-icon
+                  size="small"
+                  class="ml-1"
+                  v-bind="props"
+                >
                   mdi-information
                 </v-icon>
               </template>
@@ -394,14 +406,18 @@ export default defineComponent({
       </v-expansion-panel>
       <v-expansion-panel>
         <v-expansion-panel-title>
-          <h3>
+          <h3 class="d-inline-flex align-center">
             Value
             <v-tooltip
               open-delay="100"
               location="bottom"
             >
               <template #activator="{ props }">
-                <v-icon v-bind="props">
+                <v-icon
+                  size="small"
+                  class="ml-1"
+                  v-bind="props"
+                >
                   mdi-information
                 </v-icon>
               </template>
@@ -441,14 +457,18 @@ export default defineComponent({
       </v-expansion-panel>
       <v-expansion-panel v-if="layoutSettings.layout === 'vertical'">
         <v-expansion-panel-title>
-          <h3>
+          <h3 class="d-inline-flex align-center">
             Dimensions
             <v-tooltip
               open-delay="100"
               location="bottom"
             >
               <template #activator="{ props }">
-                <v-icon v-bind="props">
+                <v-icon
+                  size="small"
+                  class="ml-1"
+                  v-bind="props"
+                >
                   mdi-information
                 </v-icon>
               </template>
@@ -500,14 +520,18 @@ export default defineComponent({
       </v-expansion-panel>
       <v-expansion-panel v-if="layoutSettings.layout === 'vertical'">
         <v-expansion-panel-title>
-          <h3>
+          <h3 class="d-inline-flex align-center">
             Box
             <v-tooltip
               open-delay="100"
               location="bottom"
             >
               <template #activator="{ props }">
-                <v-icon v-bind="props">
+                <v-icon
+                  size="small"
+                  class="ml-1"
+                  v-bind="props"
+                >
                   mdi-information
                 </v-icon>
               </template>

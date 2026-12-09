@@ -6,6 +6,7 @@ import ScoringHeatmap from './charts/ScoringHeatmap.vue';
 export default defineComponent({
   name: 'ScoringConfusion',
   components: { ScoringHeatmap },
+  emits: ['filter'],
   setup(_, { emit }) {
     const scoring = useScoring();
     const normalized = ref(false);

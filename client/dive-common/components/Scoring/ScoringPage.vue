@@ -53,6 +53,7 @@ export default defineComponent({
       default: () => [],
     },
   },
+  emits: ['open-viewer'],
   setup(props, { emit }) {
     const api = useApi();
     const scoring = createScoringService({ api });

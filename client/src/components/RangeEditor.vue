@@ -35,6 +35,7 @@ export default defineComponent({
       default: false,
     },
   },
+  emits: ['click:add-range', 'click:begin', 'click:end', 'click:remove-range', 'update:begin', 'update:end'],
   setup(props, { emit }) {
     function updateBegin(input: string) {
       const num = parseInt(input, 10);
@@ -90,7 +91,7 @@ export default defineComponent({
       >
         <template
           v-if="!disabled"
-          #append-outer
+          #append
         >
           <tooltip-btn
             icon="mdi-map-marker"
@@ -119,7 +120,7 @@ export default defineComponent({
       >
         <template
           v-if="!disabled"
-          #append-outer
+          #append
         >
           <tooltip-btn
             icon="mdi-map-marker"

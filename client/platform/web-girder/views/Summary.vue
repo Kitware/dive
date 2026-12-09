@@ -72,8 +72,8 @@ export default defineComponent({
             class="ma-1 float-left"
             size="small"
             :color="dataset.color"
-            text-color="#000000"
-            depressed
+            variant="flat"
+            :style="{ color: '#000000' }"
             :to="{ name: 'viewer', params: { id: dataset.id } }"
           >
             {{

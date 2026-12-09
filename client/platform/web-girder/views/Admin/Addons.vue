@@ -8,6 +8,7 @@ import { getAddons, postAddons } from 'platform/web-girder/api/configuration.ser
 
 export default defineComponent({
   name: 'AddOns',
+  emits: ['addon-job-run'],
   setup(props, { emit }) {
     const table: Ref<[string, string, string, boolean][]> = ref([]);
     const forceDownload = ref(false);

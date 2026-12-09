@@ -68,6 +68,7 @@ export default defineComponent({
       default: undefined,
     },
   },
+  emits: ['abort', 'begin-multicam-import'],
 
   setup(props, { emit }) {
     const ctx = useImportMultiCamDialog(props, emit);

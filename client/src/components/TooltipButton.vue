@@ -3,7 +3,6 @@ import { defineComponent, PropType } from 'vue';
 
 export default defineComponent({
   name: 'TooltipButton',
-
   props: {
     icon: {
       type: String as PropType<string>,
@@ -38,6 +37,8 @@ export default defineComponent({
       default: false,
     },
   },
+
+  emits: ['click'],
 });
 </script>
 

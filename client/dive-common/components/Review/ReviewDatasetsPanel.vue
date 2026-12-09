@@ -12,6 +12,7 @@ import DatasetPicker from 'dive-common/components/DatasetPicker.vue';
 export default defineComponent({
   name: 'ReviewDatasetsPanel',
   components: { DatasetPicker },
+  emits: ['open-dataset'],
   setup() {
     const api = useApi();
     const review = useReview();

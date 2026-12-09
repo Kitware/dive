@@ -341,8 +341,9 @@ export default defineComponent({
       if (props.autoPopulateBusy && !activeSegmentationRecipe.value) {
         return {
           text: 'Auto-populating',
-          icon: 'mdi-loading mdi-spin',
+          icon: 'mdi-loading',
           color: 'warning',
+          spin: true,
         };
       }
       if (activeSegmentationRecipe.value) {
@@ -544,16 +545,19 @@ export default defineComponent({
   <v-row
     v-mousetrap="mousetrap"
     data-testid="editbar"
-    class="pa-0 ma-0 grow"
+    class="pa-0 ma-0 flex-grow-1 flex-shrink-0"
     no-gutters
   >
-    <div class="d-flex align-center grow">
+    <div class="d-flex align-center flex-grow-1 flex-shrink-0">
       <div
         data-testid="editbar-mode-header"
         class="pa-1 d-flex"
         style="width: 280px;"
       >
-        <v-icon class="pr-1">
+        <v-icon
+          class="pr-1"
+          :class="{ 'mdi-spin': editingHeader.spin }"
+        >
           {{ editingHeader.icon }}
         </v-icon>
         <div>

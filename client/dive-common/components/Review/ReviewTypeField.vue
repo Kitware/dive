@@ -26,6 +26,7 @@ export default defineComponent({
       default: false,
     },
   },
+  emits: ['commit'],
   setup(props, { emit }) {
     const text = ref(props.value);
     const open = ref(false);

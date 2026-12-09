@@ -96,8 +96,9 @@ export default defineComponent({
                 <div class="mt-2 d-flex flex-row justify-center">
                   <v-icon
                     v-if="job.job.exitCode === null"
+                    class="mdi-spin"
                   >
-                    mdi-spin mdi-autorenew
+                    mdi-autorenew
                   </v-icon>
                   <v-icon
                     v-else-if="job.job.exitCode === 0"

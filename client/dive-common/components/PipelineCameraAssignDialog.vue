@@ -190,6 +190,8 @@ export default defineComponent({
           :key="slot + index"
           v-model="selection[index]"
           :items="request.cameras.map((camera) => ({ text: cameraLabel(camera), value: camera }))"
+          item-title="text"
+          item-value="value"
           :label="slotLabel(index)"
           :hint="rowRegistrationHint(index) || undefined"
           :persistent-hint="!!rowRegistrationHint(index)"
@@ -201,7 +203,7 @@ export default defineComponent({
         <v-checkbox
           v-if="anyRoleSlots"
           v-model="remember"
-          dense
+          density="compact"
           hide-details
           class="mt-1"
           label="Save these as the dataset's camera roles"
@@ -240,7 +242,7 @@ export default defineComponent({
           v-if="problems.length"
           type="warning"
           density="compact"
-          text
+          variant="tonal"
           class="mt-3 mb-0"
         >
           <div
@@ -254,7 +256,7 @@ export default defineComponent({
           v-if="missingMessages.length"
           type="error"
           density="compact"
-          text
+          variant="tonal"
           class="mt-3 mb-0"
         >
           <div

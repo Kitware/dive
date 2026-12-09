@@ -23,7 +23,7 @@ import { parentDatasetId } from 'dive-common/compositeDatasetId';
 import { getMultiCamCameraCount } from 'dive-common/pipelineMenuFilters';
 import { webExcludedPipelineTerms } from 'dive-common/constants';
 import { convertLargeImage } from 'platform/web-girder/api/rpc.service';
-import type { RawLocation } from 'vue-router';
+import type { RouteLocationRaw } from 'vue-router';
 import { useRouter, useRoute } from 'vue-router';
 import { ANNOTATION_SOURCE_QUERY } from 'dive-common/scoring/viewerNavigation';
 import { parseViewerFocus } from 'dive-common/review/viewerNavigation';
@@ -44,17 +44,15 @@ import ViewerAlert from './ViewerAlert.vue';
 import RevisionHistory from './RevisionHistory.vue';
 import AnnotationSets from './AnnotationSets.vue';
 
+// v2 `outlined` + `text` + `depressed` was a transparent button with a border.
 const buttonOptions = {
-  text: true,
-  color: 'grey lighten-1',
-  outlined: true,
-  depressed: true,
+  variant: 'outlined',
+  color: 'grey-lighten-1',
   class: ['mx-1'],
 };
 
 const menuOptions = {
-  offsetY: true,
-  bottom: true,
+  location: 'bottom',
 };
 
 context.register({
@@ -315,7 +313,7 @@ export default defineComponent({
     const jobs = useJobs();
     const { locationRoute } = useLocation();
     const revisionNum = computed(() => {
-      const parsed = Number.parseInt(props.revision, 10);
+      const parsed = Number.parseInt(props.revision ?? '', 10);
       if (Number.isNaN(parsed)) return undefined;
       return parsed;
     });
@@ -560,7 +558,7 @@ export default defineComponent({
           positiveButton: 'Okay',
         });
       }
-      router.push(locationRoute.value as RawLocation);
+      router.push(locationRoute.value as RouteLocationRaw);
     }
 
     const annotationSourceLabel = computed(() => {
@@ -670,30 +668,31 @@ export default defineComponent({
     >
       <template #title>
         <ViewerAlert />
-        <NavigationTitle :name="brandData.name" />
-        <v-tabs
-          stacked
-          hide-slider
-          class="mx-2"
-          style="flex: 0 0 auto;"
-          data-testid="topbar-nav-tabs"
-        >
-          <v-tab
-            :to="locationRoute"
-            data-testid="topbar-data-tab"
+        <div class="dive-nav-brand">
+          <NavigationTitle :name="brandData.name" />
+          <v-tabs
+            stacked
+            hide-slider
+            class="viewer-nav-tabs"
+            data-testid="topbar-nav-tabs"
           >
-            Data
-            <v-icon>mdi-database</v-icon>
-          </v-tab>
-          <JobsTab />
-          <v-tab
-            :to="{ name: 'review', query: { fromDataset: id } }"
-            data-testid="topbar-review-tab"
-          >
-            Review
-            <v-icon>mdi-view-grid-outline</v-icon>
-          </v-tab>
-        </v-tabs>
+            <v-tab
+              :to="locationRoute"
+              data-testid="topbar-data-tab"
+            >
+              Data
+              <v-icon>mdi-database</v-icon>
+            </v-tab>
+            <JobsTab />
+            <v-tab
+              :to="{ name: 'review', query: { fromDataset: id } }"
+              data-testid="topbar-review-tab"
+            >
+              Review
+              <v-icon>mdi-view-grid-outline</v-icon>
+            </v-tab>
+          </v-tabs>
+        </div>
       </template>
       <template #title-right>
         <RunPipelineMenu
@@ -821,7 +820,7 @@ export default defineComponent({
             v-if="segmentationOnCpu"
             type="warning"
             density="compact"
-            text
+            variant="tonal"
             class="mb-3"
           >
             Running on CPU. Embedding each new frame and auto-populating

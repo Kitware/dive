@@ -219,6 +219,7 @@ export default defineComponent({
             v-model="argCopy.jsonConfig.fps"
             :items="sortedFpsOptions"
             item-title="text"
+            item-value="value"
             type="number"
             required
             variant="outlined"

@@ -157,7 +157,7 @@ export default class StyleManager {
     };
     const selected: Style = {
       ...standard,
-      color: vuetify?.theme.themes.value.dark?.colors.accent || 'cyan',
+      color: String(vuetify?.theme.themes.value.dark?.colors.accent || 'cyan'),
       strokeWidth: 5,
       opacity: 1.0,
       fill: false,

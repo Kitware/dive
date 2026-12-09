@@ -54,6 +54,7 @@ export default defineComponent({
       default: false,
     },
   },
+  emits: ['save-threshold', 'track-seek'],
 
   setup() {
     const allTypesRef = useTrackFilters().allTypes;

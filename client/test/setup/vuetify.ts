@@ -33,3 +33,16 @@ if (typeof window !== 'undefined') {
 }
 
 config.global.plugins.push(createDiveVuetify());
+
+// P4-2: the suite is free of `[Vue warn]` output, so keep it that way: any Vue
+// warning raised while mounting fails the test instead of scrolling past.
+config.global.config = {
+  ...config.global.config,
+  warnHandler: (msg, _instance, trace) => {
+    // shallowMount renders stubs as custom elements, and jsdom refuses to set
+    // props like `prefix` / `attributes` that clash with read-only DOM
+    // properties. That is a stubbing artifact, not an app warning.
+    if (/^Failed setting prop ".+" on <[\w-]+-stub>/.test(msg)) return;
+    throw new Error(`[Vue warn]: ${msg}${trace}`);
+  },
+};

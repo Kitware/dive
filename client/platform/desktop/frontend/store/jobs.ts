@@ -72,7 +72,7 @@ export function updateHistory(args: DesktopJobUpdate) {
   // Preparation registers a job before its process and working directory exist.
   ['pid', 'command', 'title', 'workingDir', 'datasetIds'].forEach((field) => {
     const key = field as 'pid' | 'command' | 'title' | 'workingDir' | 'datasetIds';
-    if (args[key] !== undefined) existing.job[key] = args[key];
+    if (args[key] !== undefined) (existing.job as unknown as Record<string, unknown>)[key] = args[key];
   });
   // Only update exitCode if explicitly set
   if (args.exitCode !== undefined) {

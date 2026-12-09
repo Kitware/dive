@@ -80,8 +80,8 @@ export default defineComponent({
       }
     }
 
-    function updateCombo(event: readonly string[]) {
-      trackFilters.setUserDefinedValue(props.filterIndex, [...event]);
+    function updateCombo(event: readonly (string | number)[]) {
+      trackFilters.setUserDefinedValue(props.filterIndex, [...event] as string[] | number[]);
     }
     const updateValue = throttle(_updateValue, 100);
 
@@ -126,7 +126,7 @@ export default defineComponent({
       </v-icon>
     </v-row>
     <div
-      class="text-body-medium text-grey-lighten-1 d-flex flex-row py-0"
+      class="text-body-medium text-grey-lighten-1 d-flex flex-row align-center py-0"
     >
       <v-checkbox
         :model-value="enabled"
@@ -263,7 +263,7 @@ export default defineComponent({
           closable-chips
           clearable
           density="compact"
-          :model-value="userDefinedValue"
+          :model-value="Array.isArray(userDefinedValue) ? userDefinedValue : []"
           :disabled="!enabled"
           class="input-box"
           @update:model-value="updateCombo"

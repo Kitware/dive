@@ -40,6 +40,7 @@ export default defineComponent({
       default: 'Annotation source',
     },
   },
+  emits: ['update:source'],
   setup(props, { emit }) {
     const scoring = useScoring();
     const { openFromDisk } = useApi();

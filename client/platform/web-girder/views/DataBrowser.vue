@@ -4,7 +4,7 @@ import {
 } from 'vue';
 import {
   getLocationType, GirderModel,
-} from '@girder/components/src';
+} from '@girder/components';
 import { itemsPerPageOptions } from 'dive-common/constants';
 import {
   getMultiCamIcon,
@@ -204,6 +204,7 @@ export default defineComponent({
           color="primary"
           variant="flat"
           :to="{ name: 'viewer', params: { id: item._id } }"
+          @click.stop
         >
           Launch Annotator
         </v-btn>

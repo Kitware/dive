@@ -8,7 +8,7 @@ import {
   Ref,
   PropType,
 } from 'vue';
-import type { GirderModelType } from '@girder/components/src';
+import type { GirderModelType } from '@girder/components';
 import { parentDatasetId } from 'dive-common/compositeDatasetId';
 import isDesktopRuntime from 'dive-common/isDesktopRuntime';
 import type { NewDatasetJobConfig } from 'dive-common/apispec';
@@ -30,7 +30,7 @@ type RootPathCrumb = {
 
 // Web only (the destination picker); loaded on demand so desktop never pulls in GWC.
 const GirderFileManager = defineAsyncComponent(
-  () => import('@girder/components/src').then((gwc) => gwc.GirderFileManager),
+  () => import('@girder/components').then((gwc) => gwc.GirderFileManager),
 );
 
 export default defineComponent({
@@ -360,7 +360,7 @@ export default defineComponent({
     <v-dialog
       v-model="pickerOpen"
       width="800"
-      :overlay-opacity="0.95"
+      scrim="rgba(33, 33, 33, 0.95)"
     >
       <v-card v-if="draftLocation" data-testid="dialog-job-config-folder-picker">
         <v-card-title>

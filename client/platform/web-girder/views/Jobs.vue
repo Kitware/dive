@@ -3,7 +3,7 @@ import {
   defineComponent, onBeforeUnmount, ref, watch,
 } from 'vue';
 import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
-import { GirderJobList } from '@girder/components/src';
+import { GirderJobList } from 'platform/web-girder/components/job';
 import { setUsePrivateQueue } from 'platform/web-girder/api';
 import eventBus from 'platform/web-girder/eventBus';
 import { useGirderRest } from 'platform/web-girder/plugins/girder';
@@ -34,9 +34,9 @@ export default defineComponent({
       });
     });
 
-    async function setPrivateQueueEnabled(value: boolean) {
+    async function setPrivateQueueEnabled(value: boolean | null) {
       loading.value = true;
-      const resp = await setUsePrivateQueue(restClient.user._id, value);
+      const resp = await setUsePrivateQueue(restClient.user._id, !!value);
       privateQueueEnabled.value = resp.data.user_private_queue_enabled;
       loading.value = false;
     }

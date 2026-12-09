@@ -309,8 +309,9 @@ export default defineComponent({
           <v-icon
             v-if="autoDiscoverState.loading.value || autoDiscoverState.count.value === 0"
             class="pr-2"
+            :class="{ 'mdi-spin': autoDiscoverState.loading.value }"
           >
-            mdi-autorenew {{ autoDiscoverState.loading.value ? 'mdi-spin' : '' }}
+            mdi-autorenew
           </v-icon>
           <v-icon
             v-else-if="autoDiscoverState.count.value > 0"

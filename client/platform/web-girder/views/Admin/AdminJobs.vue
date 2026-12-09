@@ -7,13 +7,14 @@ import {
   cancelJob, deleteJob, getJobTypesStatus, getRecentJobs,
 } from 'platform/web-girder/api/admin.service';
 import type { DataTableHeader } from 'vuetify';
-import type { GirderJob } from '@girder/components/src';
-import JobProgress from '@girder/components/src/components/Job/JobProgress.vue';
-import { all, getByValue, Status } from '@girder/components/src/components/Job/status';
+import JobProgress from 'platform/web-girder/components/job/JobProgress.vue';
+import {
+  all, getByValue, type GirderJob, type Status,
+} from 'platform/web-girder/components/job/status';
 import moment from 'moment';
 import { isObject } from 'lodash';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
-import girderRest from 'platform/web-girder/plugins/girder';
+import notificationBus from 'platform/web-girder/plugins/notifications';
 import { useJobs } from 'platform/web-girder/store/useJobs';
 
 const JobStatus = all();
@@ -150,6 +151,7 @@ export default defineComponent({
           login: params?.user_login || 'Unknown',
           userDir: params?.user_id || params?.userId || 'Unknown',
           created: moment(item.created).format('MM/DD/YY @ h:mm a'),
+          updated: item.updated,
           modified: moment(item.updated).format('MM/DD/YY @ h:mm a'),
           status: item.status,
           params,
@@ -162,14 +164,14 @@ export default defineComponent({
     onMounted(async () => {
       pollTimer = window.setInterval(refreshInBackground, AdminJobPollMs);
       document.addEventListener('visibilitychange', refreshInBackground);
-      girderRest.$on('notifications:connected', refreshInBackground);
+      notificationBus.on('start', refreshInBackground);
       await initTypes();
       await getData();
     });
     onBeforeUnmount(() => {
       window.clearInterval(pollTimer);
       document.removeEventListener('visibilitychange', refreshInBackground);
-      girderRest.$off('notifications:connected', refreshInBackground);
+      notificationBus.off('start', refreshInBackground);
     });
 
     watch(() => jobs.runningJobIds.value, async (current: boolean, prev: boolean) => {
@@ -179,7 +181,9 @@ export default defineComponent({
     });
 
     const formatStatus = (status: number, updated: string) => {
-      const statusDef = getByValue(status);
+      const statusDef = getByValue(status) ?? {
+        text: 'Unknown', value: status, icon: 'mdi-help', color: 'grey',
+      };
       return {
         statusText: statusDef.text,
         statusColor: statusDef.color,
@@ -248,6 +252,7 @@ export default defineComponent({
             v-model="filterTypes"
             :items="jobTypes"
             chips
+            closable-chips
             label="Job Types"
             multiple
             variant="outlined"
@@ -265,6 +270,7 @@ export default defineComponent({
             v-model="filterStatus"
             :items="jobStatusList"
             chips
+            closable-chips
             label="Job Statuses"
             multiple
             variant="outlined"
@@ -274,6 +280,7 @@ export default defineComponent({
               <v-chip
                 v-bind="props"
                 :color="getJobStatusColor(item)"
+                variant="flat"
               >
                 <strong>{{ item }}</strong>&nbsp;
               </v-chip>

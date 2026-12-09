@@ -87,10 +87,13 @@ export default defineComponent({
       end() { data.dragging = false; },
     };
     function input(value: number) {
-      if (mediaController.frame.value !== value) {
-        mediaController.seek(value);
+      // Match Timeline.vue: always seek whole frames. Without step=1 the
+      // v-slider emits floats on click/drag, which image seek uses as-is.
+      const frame = Math.round(value);
+      if (mediaController.frame.value !== frame) {
+        mediaController.seek(frame);
       }
-      data.frame = value;
+      data.frame = frame;
     }
 
     /**
@@ -307,6 +310,7 @@ export default defineComponent({
           hide-details
           :min="0"
           :max="mediaController.maxFrame.value"
+          step="1"
           :model-value="data.frame"
           @start="dragHandler.start"
           @end="dragHandler.end"
@@ -532,12 +536,14 @@ export default defineComponent({
                     <v-switch
                       v-model="transitionVal"
                       label="Transition"
+                      density="compact"
+                      hide-details
                       @update:model-value="clientSettings.annotatorPreferences.lockedCamera.transition = clientSettings.annotatorPreferences.lockedCamera.transition ? false : 200"
                     />
                   </v-col>
                   <v-col
                     cols="2"
-                    align="right"
+                    class="d-flex align-center justify-end"
                   >
                     <v-tooltip
                       open-delay="200"
@@ -577,12 +583,14 @@ export default defineComponent({
                     <v-switch
                       v-model="multBoundsVal"
                       label="Multiply Bounds"
+                      density="compact"
+                      hide-details
                       @update:model-value="clientSettings.annotatorPreferences.lockedCamera.multiBounds = clientSettings.annotatorPreferences.lockedCamera.multiBounds ? false : 2"
                     />
                   </v-col>
                   <v-col
                     cols="2"
-                    align="right"
+                    class="d-flex align-center justify-end"
                   >
                     <v-tooltip
                       open-delay="200"
@@ -852,12 +860,14 @@ export default defineComponent({
                         <v-switch
                           v-model="transitionVal"
                           label="Transition"
+                          density="compact"
+                          hide-details
                           @update:model-value="clientSettings.annotatorPreferences.lockedCamera.transition = clientSettings.annotatorPreferences.lockedCamera.transition ? false : 200"
                         />
                       </v-col>
                       <v-col
                         cols="2"
-                        align="right"
+                        class="d-flex align-center justify-end"
                       >
                         <v-tooltip
                           open-delay="200"
@@ -897,12 +907,14 @@ export default defineComponent({
                         <v-switch
                           v-model="multBoundsVal"
                           label="Multiply Bounds"
+                          density="compact"
+                          hide-details
                           @update:model-value="clientSettings.annotatorPreferences.lockedCamera.multiBounds = clientSettings.annotatorPreferences.lockedCamera.multiBounds ? false : 2"
                         />
                       </v-col>
                       <v-col
                         cols="2"
-                        align="right"
+                        class="d-flex align-center justify-end"
                       >
                         <v-tooltip
                           open-delay="200"
@@ -1142,12 +1154,14 @@ export default defineComponent({
                       <v-switch
                         v-model="transitionVal"
                         label="Transition"
+                        density="compact"
+                        hide-details
                         @update:model-value="clientSettings.annotatorPreferences.lockedCamera.transition = clientSettings.annotatorPreferences.lockedCamera.transition ? false : 200"
                       />
                     </v-col>
                     <v-col
                       cols="2"
-                      align="right"
+                      class="d-flex align-center justify-end"
                     >
                       <v-tooltip
                         open-delay="200"
@@ -1187,12 +1201,14 @@ export default defineComponent({
                       <v-switch
                         v-model="multBoundsVal"
                         label="Multiply Bounds"
+                        density="compact"
+                        hide-details
                         @update:model-value="clientSettings.annotatorPreferences.lockedCamera.multiBounds = clientSettings.annotatorPreferences.lockedCamera.multiBounds ? false : 2"
                       />
                     </v-col>
                     <v-col
                       cols="2"
-                      align="right"
+                      class="d-flex align-center justify-end"
                     >
                       <v-tooltip
                         open-delay="200"

@@ -3,7 +3,7 @@
 import {
   defineComponent, h, PropType, ref,
 } from 'vue';
-import { shallowMount, toArray } from 'vue-media-annotator/testing/testUtils';
+import { mount as vtuMount, toArray } from 'vue-media-annotator/testing/testUtils';
 import Addons from './Addons.vue';
 import type { AddonCatalog } from '../../addons';
 
@@ -12,22 +12,39 @@ vi.mock('../store/settings', () => ({
   viamePathValid: ref(true),
 }));
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
-// Addons.vue only listens for `click` on v-btn. Re-emitting it works the same on 2.7
-// and Vue 3, where `$listeners` (2.7) and `$attrs` (Vue 3) would each be version-only.
+// Addons.vue only listens for `click` on v-btn.
 const button = defineComponent({
   props: { disabled: Boolean },
   emits: ['click'],
   setup(props, { slots, emit }) {
     return () => h('button', {
-      attrs: { disabled: props.disabled },
-      on: { click: (event: MouseEvent) => emit('click', event) },
+      disabled: props.disabled,
+      onClick: (event: MouseEvent) => emit('click', event),
     }, slots.default?.());
+  },
+});
+// Renders its default slot so the page's text is visible to the assertions.
+const passthrough = defineComponent({
+  setup(_props, { slots }) {
+    return () => h('div', slots.default?.());
+  },
+});
+const dialog = defineComponent({
+  props: { modelValue: Boolean },
+  setup(props, { slots }) {
+    return () => (props.modelValue ? h('div', slots.default?.()) : null);
+  },
+});
+const progress = defineComponent({
+  props: { modelValue: { type: Number, default: 0 } },
+  setup(props, { attrs }) {
+    return () => h('progress', { 'aria-label': attrs['aria-label'], value: props.modelValue });
   },
 });
 const table = defineComponent({
   props: { items: { type: Array as PropType<{ name: string }[]>, default: () => [] } },
   setup(props, { slots }) {
-    return () => h('div', props.items.map((item) => h('section', { attrs: { 'data-addon': item.name } }, [
+    return () => h('div', props.items.map((item) => h('section', { 'data-addon': item.name }, [
       item.name, slots['item.status']?.({ item }), slots['item.actions']?.({ item }),
     ])));
   },
@@ -58,10 +75,25 @@ beforeEach(() => {
   Object.defineProperty(window, 'diveDesktop', { configurable: true, value: { invoke, showOpenDialog } });
 });
 function mount() {
-  return shallowMount(Addons, {
+  return vtuMount(Addons, {
     global: {
       stubs: {
-        'v-btn': button, 'v-data-table': table, 'router-link': true,
+        'v-btn': button,
+        'v-data-table': table,
+        'router-link': true,
+        'v-main': passthrough,
+        'v-container': passthrough,
+        'v-alert': passthrough,
+        'v-card': passthrough,
+        'v-card-title': passthrough,
+        'v-card-text': passthrough,
+        'v-card-actions': passthrough,
+        'v-chip': passthrough,
+        'v-dialog': dialog,
+        'v-progress-linear': progress,
+        'v-icon': true,
+        'v-spacer': true,
+        'v-text-field': true,
       },
     },
   });

@@ -462,8 +462,8 @@ export default defineComponent({
             :disabled="!datasetId || processing"
           >
             <div>
-              <v-icon>
-                {{ processing ? 'mdi-spin mdi-autorenew' : 'mdi-application-import' }}
+              <v-icon :class="{ 'mdi-spin': processing }">
+                {{ processing ? 'mdi-autorenew' : 'mdi-application-import' }}
               </v-icon>
               <span
                 v-show="!mdAndDown || buttonOptions.block"

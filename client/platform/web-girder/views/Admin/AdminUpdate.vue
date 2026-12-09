@@ -180,8 +180,11 @@ export default defineComponent({
           :disabled="!!complete"
           @click="update"
         >
-          <v-icon>
-            {{ loading ? "mdi-spin mdi-autorenew" : "" }}
+          <v-icon
+            v-if="loading"
+            class="mdi-spin"
+          >
+            mdi-autorenew
           </v-icon>
 
           Update
