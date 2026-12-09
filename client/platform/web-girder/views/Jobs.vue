@@ -34,9 +34,9 @@ export default defineComponent({
       });
     });
 
-    async function setPrivateQueueEnabled(value: boolean) {
+    async function setPrivateQueueEnabled(value: boolean | null) {
       loading.value = true;
-      const resp = await setUsePrivateQueue(restClient.user._id, value);
+      const resp = await setUsePrivateQueue(restClient.user._id, !!value);
       privateQueueEnabled.value = resp.data.user_private_queue_enabled;
       loading.value = false;
     }

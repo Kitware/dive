@@ -162,7 +162,7 @@ export default defineComponent({
 
 /*
  * Vuetify 2 `icons-and-text`: icon above the label (the templates put the label
- * first), and unselected tabs at 60% of the text color.
+ * first). Unselected tab dimming is a global default (v2-compat.scss).
  */
 .web-nav-tabs :deep(.v-tab) {
   min-width: 90px;
@@ -171,10 +171,6 @@ export default defineComponent({
 .web-nav-tabs :deep(.v-tab > .v-btn__content) {
   flex-direction: column-reverse;
   gap: 6px;
-}
-
-.web-nav-tabs :deep(.v-tab:not(.v-tab--selected)) {
-  color: rgba(var(--v-theme-on-surface), 0.6);
 }
 
 /*

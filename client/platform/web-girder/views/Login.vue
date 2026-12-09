@@ -78,16 +78,10 @@ export default defineComponent({
         </v-alert>
         <div>
           If you need help, check the
-          <a
-            class="text-primary"
-            href="https://kitware.github.io/dive/"
-          >
+          <a href="https://kitware.github.io/dive/">
             User Documentation
           </a>
-          or email <a
-            class="text-primary"
-            href="mailto:viame-web@kitware.com"
-          >viame-web@kitware.com</a>
+          or email <a href="mailto:viame-web@kitware.com">viame-web@kitware.com</a>
         </div>
       </v-alert>
       <GirderAuthentication

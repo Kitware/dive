@@ -1056,7 +1056,7 @@ export default defineComponent({
       </v-toolbar>
       <v-progress-linear
         v-show="girderUpload && girderUpload.totalProgressPercent"
-        :model-value="girderUpload && girderUpload.totalProgressPercent"
+        :model-value="(girderUpload && girderUpload.totalProgressPercent) || 0"
         absolute
         height="6px"
       />

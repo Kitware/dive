@@ -240,10 +240,7 @@ export default defineComponent({
               Specify the name of the resulting pipeline
               and configuration file to use for training.
               Check the
-              <a
-                class="text-primary"
-                href="https://kitware.github.io/dive/Pipeline-Documentation/#training"
-              >
+              <a href="https://kitware.github.io/dive/Pipeline-Documentation/#training">
                 documentation
               </a>
               for more information about these options.
@@ -387,16 +384,5 @@ export default defineComponent({
 /* Vuetify 2 alerts were 16px, not the card text's 14px. */
 .training-menu .v-alert {
   font-size: 1rem;
-}
-
-/* v2 drew a disabled button grey, not faded primary. */
-.training-menu .v-btn--disabled {
-  background-color: rgba(var(--v-theme-on-surface), 0.12);
-  color: rgba(var(--v-theme-on-surface), 0.3);
-  opacity: 1;
-}
-
-.training-menu .v-btn--disabled :deep(.v-btn__overlay) {
-  opacity: 0;
 }
 </style>

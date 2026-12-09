@@ -23,7 +23,7 @@ import { parentDatasetId } from 'dive-common/compositeDatasetId';
 import { getMultiCamCameraCount } from 'dive-common/pipelineMenuFilters';
 import { webExcludedPipelineTerms } from 'dive-common/constants';
 import { convertLargeImage } from 'platform/web-girder/api/rpc.service';
-import type { RawLocation } from 'vue-router';
+import type { RouteLocationRaw } from 'vue-router';
 import { useRouter, useRoute } from 'vue-router';
 import { ANNOTATION_SOURCE_QUERY } from 'dive-common/scoring/viewerNavigation';
 import { parseViewerFocus } from 'dive-common/review/viewerNavigation';
@@ -558,7 +558,7 @@ export default defineComponent({
           positiveButton: 'Okay',
         });
       }
-      router.push(locationRoute.value as RawLocation);
+      router.push(locationRoute.value as RouteLocationRaw);
     }
 
     const annotationSourceLabel = computed(() => {

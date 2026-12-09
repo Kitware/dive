@@ -161,10 +161,7 @@ export default defineComponent({
     </template>
     <template #no-data>
       <span class="pr-4">No datasets have been shared with you yet.</span>
-      <a
-        class="text-primary"
-        href="https://kitware.github.io/dive/Web-Version/#sharing-data-with-teams"
-      >Learn more about sharing</a>
+      <a href="https://kitware.github.io/dive/Web-Version/#sharing-data-with-teams">Learn more about sharing</a>
     </template>
   </v-data-table-server>
 </template>

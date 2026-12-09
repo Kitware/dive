@@ -40,7 +40,6 @@ export default {
         <v-tabs
           v-model="currentTab"
           color="primary"
-          class="admin-tabs"
           data-testid="girder-admin-tabs"
         >
           <v-tab
@@ -115,10 +114,3 @@ export default {
     </v-card>
   </v-container>
 </template>
-
-<style scoped>
-/* v2 drew unselected tabs at 60% of the text color. */
-.admin-tabs :deep(.v-tab:not(.v-tab--selected)) {
-  color: rgba(var(--v-theme-on-surface), 0.6);
-}
-</style>

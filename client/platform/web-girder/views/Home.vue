@@ -405,16 +405,5 @@ export default defineComponent({
     flex: 1 1 auto;
     justify-content: flex-start;
   }
-
-  /* v2 drew disabled buttons grey (12% / 30% of the text color), not faded primary. */
-  .v-btn--disabled {
-    background-color: rgba(var(--v-theme-on-surface), 0.12);
-    color: rgba(var(--v-theme-on-surface), 0.3);
-    opacity: 1;
-
-    .v-btn__overlay {
-      opacity: 0;
-    }
-  }
 }
 </style>
