@@ -66,6 +66,18 @@
     }
   }
 
+  // v2 buttons were 4px-radius rectangles; v4 draws them fully rounded.
+  // A `rounded-*` class (utilities layer) still wins.
+  .v-btn {
+    border-radius: 4px;
+  }
+
+  // v2 girder_web_components showed a pointer on folder rows and names
+  // (`select-cursor`); the v4 build uses the class but no longer defines it.
+  .select-cursor {
+    cursor: pointer;
+  }
+
   // G-2: v2 icon buttons were transparent squares sized by the button height;
   // v4 draws an elevated circle (50% radius + surface fill).
   .v-btn.v-btn--icon {

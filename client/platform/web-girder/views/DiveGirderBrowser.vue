@@ -383,6 +383,36 @@ export default defineComponent({
   }
 }
 
+/* Vuetify 2 GWC row look: icon centred with the name, a separator after the
+ * checkbox, and folder names dimmed until hovered. */
+.girder-data-browser-snippet :deep(.text-container) {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.girder-data-browser-snippet :deep(tbody td:first-child .v-checkbox) {
+  /* Size to the box (v4 lets the control overflow a narrow input), so the
+   * border lands to the right of it. */
+  display: inline-flex;
+  width: auto;
+  flex: none;
+  margin: 0 0 0 10px;
+  padding-right: 10px;
+  height: 28px;
+  vertical-align: middle;
+  align-items: center;
+  border-right: 1.5px solid gray;
+}
+
+.girder-data-browser-snippet :deep(.select-cursor) {
+  opacity: 0.8;
+
+  &:hover {
+    opacity: 1;
+  }
+}
+
 /* Vuetify 2's dark data-table row hover (#616161); v4 lays a faint overlay instead. */
 .girder-data-browser-snippet :deep(.v-table.v-theme--dark tbody > tr:hover) {
   background-color: #616161;

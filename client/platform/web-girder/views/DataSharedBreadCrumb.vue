@@ -191,6 +191,11 @@ export default {
       }
     }
 
+    // v4 draws the link-less crumb with the default cursor.
+    .v-breadcrumbs-item:not(.v-breadcrumbs-item--disabled) {
+      cursor: pointer;
+    }
+
     // Good to always hold vertical space
     &::after {
       content: "\00a0";
