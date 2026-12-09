@@ -11,10 +11,34 @@ import { RestClient } from '@girder/components';
  *   wrapped axios instance and event emitter stay plain objects.
  * - `getUri`: the Vue 2 client was an axios instance; the Vue 3 one keeps axios
  *   in `_axios`.
+ * - `logout`: clear the client session and emit `userLoggedOut` immediately,
+ *   then revoke the token in the background. GWC awaits
+ *   `DELETE user/authentication` first, which can hang for seconds and block
+ *   the browser connection pool (and the UI) after local logout. DIVE also
+ *   persists the token in localStorage.
  */
 class DiveRestClient extends RestClient {
   getUri(config?: AxiosRequestConfig): string {
     return this._axios.getUri(config);
+  }
+
+  async logout() {
+    if (!this.token) {
+      return;
+    }
+    const token = this.token;
+    this.token = null;
+    this.user = null;
+    window.localStorage.removeItem('girderToken');
+    // GWC also stores a cookie when setLocalCookie is true.
+    document.cookie = 'girderToken=; Max-Age=0; path=/';
+    this.emit('userLoggedOut');
+    // Do not await: a stuck revoke must not hold the connection pool or delay
+    // callers (GWC's login() awaits logout). Short timeout so it cannot linger.
+    void this.delete('user/authentication', {
+      headers: { 'Girder-Token': token },
+      timeout: 5000,
+    }).catch(() => undefined);
   }
 }
 

@@ -165,7 +165,9 @@ export const diveVuetifyOptions: VuetifyOptions = {
     },
     VSwitch: { density: 'compact', color: 'primary', inset: false },
     VSlider: { density: 'compact', color: 'primary' },
-    VTooltip: { location: 'bottom' },
+    // Vuetify defaults eager:true so every tooltip mounts into the shared
+    // overlay container up front; false mounts content on first open instead.
+    VTooltip: { location: 'bottom', eager: false },
     // G-27: v2 card-action buttons kept the button default (elevated) with 8px
     // padding; v4's VCardActions makes them slim (8px, kept) text buttons.
     // `variant="text"` on a button still wins.

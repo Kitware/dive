@@ -50,10 +50,12 @@ export default defineComponent({
   },
   methods: {
     onLogout() {
-      this.$router.push({ name: 'login' });
+      this.$router.replace({ name: 'login' });
     },
     logout() {
-      this.girderRest.logout();
+      // Fire-and-forget: DiveRestClient clears the session and emits
+      // userLoggedOut synchronously before the background token revoke.
+      void this.girderRest.logout();
     },
   },
 });
