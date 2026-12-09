@@ -8,7 +8,7 @@
  * Sass-level settings (type scale, breakpoints for CSS, button text) live in
  * `./settings.scss`, which vite-plugin-vuetify compiles Vuetify's styles with.
  */
-import { createVuetify, type VuetifyOptions } from 'vuetify';
+import { createVuetify, type ThemeDefinition, type VuetifyOptions } from 'vuetify';
 import { aliases as mdiAliases, mdi } from 'vuetify/iconsets/mdi';
 import colors from 'vuetify/util/colors';
 import { merge } from 'lodash';
@@ -36,7 +36,7 @@ const v2Defaults = {
  * girder_web_components' `vuetifyConfig`, then DIVE's own overrides.
  * GWC is not imported for this, so the desktop build doesn't depend on it.
  */
-const themes: NonNullable<VuetifyOptions['theme']>['themes'] = {
+const themes: Record<string, ThemeDefinition> = {
   light: {
     dark: false,
     colors: {

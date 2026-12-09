@@ -29,13 +29,12 @@ if (
   Sentry.init({
     app,
     dsn: process.env.VUE_APP_SENTRY_DSN,
-    logErrors: true,
     release: process.env.VUE_APP_GIT_HASH,
     environment: (window.location.hostname === 'viame.kitware.com')
       ? 'production' : 'development',
   });
   app.use(VueGtag, {
-    config: { id: process.env.VUE_APP_GTAG },
+    config: { id: process.env.VUE_APP_GTAG as string },
   }, router);
 }
 

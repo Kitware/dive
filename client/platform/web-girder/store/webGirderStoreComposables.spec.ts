@@ -6,7 +6,7 @@ import {
   vi,
 } from 'vitest';
 
-import type { Route } from 'vue-router';
+import type { RouteLocationNormalizedLoaded } from 'vue-router';
 
 import eventBus from 'platform/web-girder/eventBus';
 import { MultiType, VideoType } from '../../../dive-common/constants';
@@ -167,7 +167,7 @@ describe('web-girder store composables', () => {
       const route = {
         name: 'home',
         params: { routeType: 'collections' },
-      } as unknown as Route;
+      } as unknown as RouteLocationNormalizedLoaded;
       await useLocation().setLocationFromRoute(route);
       expect(useLocation().getLocation()).toEqual({ type: 'collections' });
     });

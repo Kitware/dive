@@ -454,12 +454,13 @@ export default defineComponent({
                 v-else-if="'in' === editing.atrOp"
               >
                 <v-combobox
-                  v-model="editing.atrVal"
+                  :model-value="Array.isArray(editing.atrVal) ? editing.atrVal : []"
                   chips
                   density="compact"
                   closable-chips
                   multiple
                   :type="attributeTypes[editing.atrKey] === 'text' ? 'text' : 'number'"
+                  @update:model-value="editing.atrVal = $event"
                 />
               </div>
               <div

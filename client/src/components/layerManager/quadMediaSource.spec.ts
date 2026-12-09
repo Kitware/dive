@@ -1,4 +1,4 @@
-import { ref } from 'vue';
+import { shallowRef } from 'vue';
 import { getCameraQuadMedia } from './quadMediaSource';
 import type { CameraImage } from '../../layers/cameraImage';
 
@@ -33,7 +33,7 @@ describe('getCameraQuadMedia', () => {
     };
     const controller = {
       geoViewerRef: { value: { layers: () => [] } },
-      frameTexture: ref(texture),
+      frameTexture: shallowRef(texture),
     };
     expect(getCameraQuadMedia(() => controller, 'ir')).toBe(texture);
   });
@@ -59,7 +59,7 @@ describe('getCameraQuadMedia', () => {
     };
     const controller = {
       geoViewerRef: { value: { layers: () => [warpLayer] } },
-      frameTexture: ref(texture),
+      frameTexture: shallowRef(texture),
     };
     expect(getCameraQuadMedia(() => controller, 'ir')).toBe(texture);
   });

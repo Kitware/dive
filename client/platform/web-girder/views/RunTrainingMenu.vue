@@ -273,7 +273,7 @@ export default defineComponent({
               :items="trainingConfigurations.training.configs || []"
               item-title="name"
               item-value="name"
-              :hint="selectedTrainingConfig"
+              :hint="selectedTrainingConfig ?? undefined"
               persistent-hint
             >
               <template #item="{ item, props: itemProps }">
@@ -288,14 +288,14 @@ export default defineComponent({
                     <v-list-item
                       v-bind="mergeProps(itemProps, tooltipProps)"
                     >
-                      <v-list-item-title>{{ simplifyTrainingName(item.name || item) }}</v-list-item-title>
+                      <v-list-item-title>{{ simplifyTrainingName(item.name || String(item)) }}</v-list-item-title>
                     </v-list-item>
                   </template>
                   <span>{{ item.description }}</span>
                 </v-tooltip>
               </template>
               <template #selection="{ item }">
-                {{ simplifyTrainingName(item.name || item) }}
+                {{ simplifyTrainingName(item.name || String(item)) }}
               </template>
             </v-select>
             <v-file-input

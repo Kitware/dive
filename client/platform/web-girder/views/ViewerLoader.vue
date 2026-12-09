@@ -313,7 +313,7 @@ export default defineComponent({
     const jobs = useJobs();
     const { locationRoute } = useLocation();
     const revisionNum = computed(() => {
-      const parsed = Number.parseInt(props.revision, 10);
+      const parsed = Number.parseInt(props.revision ?? '', 10);
       if (Number.isNaN(parsed)) return undefined;
       return parsed;
     });

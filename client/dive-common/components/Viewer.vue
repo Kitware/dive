@@ -2336,7 +2336,7 @@ export default defineComponent({
         multiSelectList,
         pendingSaveCount,
         progress,
-        revisionId: toRef(props, 'revision'),
+        revisionId: computed(() => props.revision ?? 0),
         annotationSet: toRef(props, 'currentSet'),
         annotationSets: sets,
         comparisonSets: toRef(props, 'comparisonSets'),

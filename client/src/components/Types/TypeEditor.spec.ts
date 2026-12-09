@@ -1,7 +1,8 @@
+/* eslint-disable vue/one-component-per-file -- small stubs for Vuetify components */
 import {
-  defineComponent, h, nextTick, ref, shallowReactive,
+  defineComponent, h, nextTick, ref,
 } from 'vue';
-import { shallowMount } from 'vue-media-annotator/testing/testUtils';
+import { mount } from 'vue-media-annotator/testing/testUtils';
 import { TypeHierarchyError } from 'dive-common/typeHierarchy';
 import BaseFilterControls from '../../BaseFilterControls';
 import TrackFilterControls from '../../TrackFilterControls';
@@ -59,6 +60,24 @@ function makeStyleManager() {
   });
 }
 
+/**
+ * Vuetify's real form validates asynchronously and reports `valid` only after that; the
+ * editor's own save gating is what these specs exercise, so the form just renders its content.
+ */
+const FormStub = defineComponent({
+  name: 'VForm',
+  setup: (_props, { slots }) => () => h('form', slots.default?.()),
+});
+
+/** Tooltip content is lazy in Vuetify; render it so the delete hint is inspectable. */
+const TooltipStub = defineComponent({
+  name: 'VTooltip',
+  setup: (_props, { slots }) => () => h('div', [
+    slots.activator?.({ props: {} }),
+    slots.default?.(),
+  ]),
+});
+
 interface MountOptions {
   selectedType?: string;
   filters?: BaseFilterControls<never> | TrackFilterControls | null;
@@ -67,11 +86,6 @@ interface MountOptions {
   styleOnly?: boolean;
 }
 
-/**
- * `@vue/test-utils` types a mount target as a Vue 2 constructor, which a `defineComponent`
- * SFC is not, so the editor is rendered from a host that captures the real instance and its
- * emitted events. It is left unstubbed to keep shallow semantics for its own children.
- */
 function mountEditor({
   selectedType = 'leaf',
   filters = makeFilters(),
@@ -81,38 +95,26 @@ function mountEditor({
 }: MountOptions = {}) {
   const closeEvents: unknown[] = [];
   const filterControls = filters ?? undefined;
-  const props = shallowReactive({
-    selectedType,
-    filterControls,
-    styleManager,
-    group,
-    styleOnly,
+  const wrapper = mount(TypeEditor, {
+    props: {
+      selectedType,
+      filterControls,
+      styleManager,
+      group,
+      styleOnly,
+      onClose: () => closeEvents.push([]),
+    },
+    global: { stubs: { VForm: FormStub, VTooltip: TooltipStub } },
   });
-  let child: InstanceType<typeof TypeEditor> | undefined;
-  const Host = defineComponent({
-    setup: () => () => h(TypeEditor, {
-      props,
-      on: { close: () => closeEvents.push([]) },
-      ref: (instance) => {
-        if (instance && !(instance instanceof Element)) {
-          child = instance as InstanceType<typeof TypeEditor>;
-        }
-      },
-    }),
-  });
-  const wrapper = shallowMount(Host, { global: { stubs: { TypeEditor: false, ParentTypePicker: false } } });
-  if (!child) {
-    throw new Error('TypeEditor did not mount');
-  }
-  const setProps = async (next: Partial<typeof props>) => {
-    Object.assign(props, next);
+  const setProps = async (next: Record<string, unknown>) => {
+    await wrapper.setProps(next);
     await nextTick();
   };
   return {
     filters: filterControls as TrackFilterControls,
     styleManager,
     wrapper,
-    vm: child,
+    vm: wrapper.vm,
     closeEvents,
     setProps,
   };
@@ -128,8 +130,8 @@ describe('TypeEditor hierarchy editing', () => {
     const track = mountEditor();
     expect(track.vm.showParentType).toBe(true);
     expect(track.vm.data.editingParent).toBe('root');
-    expect(track.wrapper.findComponent(ParentTypePicker).props('value')).toBe('root');
-    expect(track.wrapper.find('v-text-field').attributes('hide-details')).toBe('auto');
+    expect(track.wrapper.findComponent(ParentTypePicker).props('modelValue')).toBe('root');
+    expect(track.wrapper.findComponent({ name: 'VTextField' }).props('hideDetails')).toBe('auto');
 
     const group = mountEditor({ filters: makeGroupFilters(), group: true });
     expect(group.vm.showParentType).toBe(false);
@@ -192,7 +194,7 @@ describe('TypeEditor hierarchy editing', () => {
     expect(name.vm.nameDefinitionError).toBe(
       'Type hierarchy is invalid: track 4 already contains both "leaf" and "root".',
     );
-    expect(name.wrapper.find('v-text-field').attributes('error-messages')).toBe(
+    expect(name.wrapper.findComponent({ name: 'VTextField' }).props('errorMessages')).toBe(
       'Type hierarchy is invalid: track 4 already contains both "leaf" and "root".',
     );
     expect(name.vm.saveDisabled).toBe(true);
@@ -203,7 +205,7 @@ describe('TypeEditor hierarchy editing', () => {
       filters, vm, closeEvents, wrapper,
     } = mountEditor();
     vm.data.editingType = 'fin';
-    wrapper.findComponent(ParentTypePicker).vm.$emit('input', 'branch');
+    wrapper.findComponent(ParentTypePicker).vm.$emit('update:modelValue', 'branch');
     vm.acceptChanges();
     expect(filters.updateTypeDefinition).toHaveBeenCalledTimes(1);
     expect(filters.updateTypeDefinition).toHaveBeenCalledWith({
@@ -216,14 +218,14 @@ describe('TypeEditor hierarchy editing', () => {
     const first = mountEditor({
       filters: makeFilters({ allTypes: ['leaf', 'root'], hierarchy: undefined }),
     });
-    first.wrapper.findComponent(ParentTypePicker).vm.$emit('input', 'root');
+    first.wrapper.findComponent(ParentTypePicker).vm.$emit('update:modelValue', 'root');
     first.vm.acceptChanges();
     expect(first.filters.updateTypeDefinition).toHaveBeenCalledWith({
       currentType: 'leaf', newType: 'leaf', parent: 'root',
     });
 
     const final = mountEditor();
-    final.wrapper.findComponent(ParentTypePicker).vm.$emit('input', null);
+    final.wrapper.findComponent(ParentTypePicker).vm.$emit('update:modelValue', null);
     final.vm.acceptChanges();
     expect(final.filters.updateTypeDefinition).toHaveBeenCalledWith({
       currentType: 'leaf', newType: 'leaf', parent: undefined,
@@ -331,7 +333,7 @@ describe('TypeEditor hierarchy editing', () => {
     expect(vm.deleteBlocked).toBe(true);
     expect(wrapper.text()).toContain('Only types without annotations can be deleted.');
     expect(wrapper.findComponent(ParentTypePicker).props('disabled')).toBe(true);
-    expect(wrapper.find('v-text-field').attributes('disabled')).toBe('true');
+    expect(wrapper.findComponent({ name: 'VTextField' }).props('disabled')).toBe(true);
   });
 
   it('reinitializes the draft and picker when types change, even with the same parent', async () => {

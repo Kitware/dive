@@ -151,6 +151,7 @@ export default defineComponent({
           login: params?.user_login || 'Unknown',
           userDir: params?.user_id || params?.userId || 'Unknown',
           created: moment(item.created).format('MM/DD/YY @ h:mm a'),
+          updated: item.updated,
           modified: moment(item.updated).format('MM/DD/YY @ h:mm a'),
           status: item.status,
           params,

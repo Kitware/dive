@@ -1,5 +1,5 @@
 import { shallowMount } from 'vue-media-annotator/testing/testUtils';
-import Vue, { ComponentOptions, CreateElement, nextTick } from 'vue';
+import { h, nextTick } from 'vue';
 import Picker from './ScoringDatasetPickerDialog.vue';
 import {
   pickReviewDataset, pickScoringDataset, finishScoringDatasetPicker, scoringDatasetPickerState,
@@ -11,7 +11,7 @@ vi.mock('platform/web-girder/store/useLocation', () => ({ useLocation: () => ({ 
 
 function mountPicker() {
   const wrapper = shallowMount({
-    ...(Picker as unknown as ComponentOptions<Vue>), render: (h: CreateElement) => h('div'),
+    ...Picker, render: () => h('div'),
   });
   return { wrapper, vm: wrapper.vm as unknown as InstanceType<typeof Picker> };
 }

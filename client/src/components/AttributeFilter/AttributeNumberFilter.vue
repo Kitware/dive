@@ -34,9 +34,9 @@ export default defineComponent({
       //update the filter value
       emit('update-value', val);
     };
-    const setActive = (val: boolean) => {
+    const setActive = (val: boolean | null) => {
       //update the filter value
-      emit('update-active', val);
+      emit('update-active', Boolean(val));
     };
 
     const showSettings = () => {
@@ -122,7 +122,7 @@ export default defineComponent({
     <div v-else-if="attributeFilter.type === 'top'">
       <v-row no-gutters>
         <v-checkbox
-          :value="attributeFilter.active"
+          :model-value="attributeFilter.active"
           label="enabled"
           @update:model-value="setActive"
         />

@@ -288,7 +288,7 @@ export default defineComponent({
           v-model="selectedDateRange"
           :items="dateRangeOptions"
           label="Select Date Range"
-          @update:model-value="fetchData"
+          @update:model-value="() => fetchData()"
         />
       </v-col>
       <v-col cols="2" sm="4">
@@ -296,7 +296,7 @@ export default defineComponent({
           v-model="selectedGroupBy"
           :items="groupByOptions"
           label="Group By"
-          @update:model-value="fetchData"
+          @update:model-value="() => fetchData()"
         />
       </v-col>
       <v-col v-if="selectedGroupBy === 'user'" cols="2" sm="2">

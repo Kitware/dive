@@ -28,7 +28,8 @@ class DiveRestClient extends RestClient {
     }
     const { token } = this;
     this.token = null;
-    this.user = null;
+    // GWC types `user` as non-null, but it is null while logged out.
+    (this as { user: unknown }).user = null;
     window.localStorage.removeItem('girderToken');
     // GWC also stores a cookie when setLocalCookie is true.
     document.cookie = 'girderToken=; Max-Age=0; path=/';

@@ -242,7 +242,7 @@ export default defineComponent({
           v-if="problems.length"
           type="warning"
           density="compact"
-          text
+          variant="tonal"
           class="mt-3 mb-0"
         >
           <div
@@ -256,7 +256,7 @@ export default defineComponent({
           v-if="missingMessages.length"
           type="error"
           density="compact"
-          text
+          variant="tonal"
           class="mt-3 mb-0"
         >
           <div
