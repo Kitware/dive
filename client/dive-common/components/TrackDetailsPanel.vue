@@ -478,7 +478,7 @@ export default defineComponent({
               :color="typeStylingRef.color(pair[0])"
               :lock-types="lockTypes"
               :disabled="disabled"
-              class="grow"
+              class="flex-grow-1 flex-shrink-0"
               @seek="$emit('track-seek', $event)"
             />
             <tooltip-btn
@@ -521,7 +521,7 @@ export default defineComponent({
           v-if="!multiSelectInProgress && !multiCam"
           data-testid="trackdetails-merge-btn"
           color="primary-lighten-1"
-          class="mx-2 mb-2 grow"
+          class="mx-2 mb-2 flex-grow-1 flex-shrink-0"
           :disabled="readOnlyMode || disabled"
           variant="flat"
           size="x-small"
@@ -540,7 +540,7 @@ export default defineComponent({
           v-if="!multiSelectInProgress && !multiCam"
           data-testid="trackdetails-create-group-btn"
           color="primary-darken-1"
-          class="mx-2 mb-2 grow"
+          class="mx-2 mb-2 flex-grow-1 flex-shrink-0"
           :disabled="readOnlyMode || disabled"
           variant="flat"
           size="x-small"
@@ -562,7 +562,7 @@ export default defineComponent({
           size="x-small"
           variant="flat"
           :disabled="multiSelectList.length < 2 || readOnlyMode || disabled"
-          class="mx-2 mb-2 grow"
+          class="mx-2 mb-2 flex-grow-1 flex-shrink-0"
           @click="$emit('commit-merge')"
         >
           <v-icon
@@ -584,7 +584,7 @@ export default defineComponent({
           v-if="multiSelectInProgress && (editingGroupIdRef === null)"
           data-testid="trackdetails-abort-merge-btn"
           color="error"
-          class="mx-2 mb-2 grow"
+          class="mx-2 mb-2 flex-grow-1 flex-shrink-0"
           :disabled="readOnlyMode || disabled"
           variant="flat"
           size="x-small"
@@ -597,7 +597,7 @@ export default defineComponent({
           v-if="editingMultiTrack"
           data-testid="trackdetails-delete-selected-btn"
           color="error"
-          class="mx-2 mb-2 grow"
+          class="mx-2 mb-2 flex-grow-1 flex-shrink-0"
           :disabled="readOnlyMode || disabled"
           variant="flat"
           size="x-small"

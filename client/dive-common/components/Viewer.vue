@@ -2903,7 +2903,7 @@ export default defineComponent({
           :model-value="selectedCamera"
           :items="multiCamList"
           label="Camera"
-          class="mx-1 shrink camera-select"
+          class="mx-1 flex-grow-0 flex-shrink-1 camera-select"
           :menu-props="{ minWidth: 140 }"
           variant="outlined"
           hide-details
@@ -3051,7 +3051,7 @@ export default defineComponent({
       <v-col
         data-testid="annotator-main"
         style="position: relative;"
-        class="d-flex flex-column grow"
+        class="d-flex flex-column flex-grow-1 flex-shrink-0"
       >
         <div
           v-if="progress.loaded"
@@ -3061,9 +3061,9 @@ export default defineComponent({
             { bind: 'esc', handler: () => handler.trackAbort() },
             { bind: 'e', handler: () => multiCamList.length === 1 && selectedTrackId !== null && handler.trackEdit(selectedTrackId) },
           ]"
-          class="d-flex flex-column grow"
+          class="d-flex flex-column flex-grow-1 flex-shrink-0"
         >
-          <div ref="cameraPanesRef" data-testid="annotator-camera-panes" class="d-flex grow">
+          <div ref="cameraPanesRef" data-testid="annotator-camera-panes" class="d-flex flex-grow-1 flex-shrink-0">
             <!--
               Hidden panes swap to Vuetify's d-none instead of using v-show:
               d-flex is `display: flex !important`, which defeats v-show's
@@ -3074,7 +3074,7 @@ export default defineComponent({
               v-for="camera in multiCamList"
               :key="camera"
               :data-testid="'annotator-camera-pane-' + camera"
-              :class="displayedCameras.includes(camera) ? 'd-flex flex-column grow' : 'd-none'"
+              :class="displayedCameras.includes(camera) ? 'd-flex flex-column flex-grow-1 flex-shrink-0' : 'd-none'"
               :style="{ height: `calc(100% - ${controlsHeight}px)` }"
               @mousedown.left="changeCamera(camera, $event)"
               @mousedown.right="noteRightMouseDown"
@@ -3160,7 +3160,7 @@ export default defineComponent({
       class="d-flex flex-column fill-height"
       style="min-width: 700px;"
     >
-      <div data-testid="annotator-bottom-body" class="d-flex grow" style="min-height: 0;">
+      <div data-testid="annotator-bottom-body" class="d-flex flex-grow-1 flex-shrink-0" style="min-height: 0;">
         <div
           v-if="progress.loaded"
           v-mousetrap="[
@@ -3171,16 +3171,16 @@ export default defineComponent({
             { bind: 'a', handler: () => sidebarMode === 'bottom' && toggleBottomRightPanel() },
           ]"
           data-testid="annotator-bottom-main"
-          class="d-flex flex-column grow"
+          class="d-flex flex-column flex-grow-1 flex-shrink-0"
           style="min-height: 0; min-width: 0;"
         >
           <!-- Video/annotator area -->
-          <div ref="cameraPanesRef" data-testid="annotator-camera-panes" class="d-flex grow" style="min-height: 0;">
+          <div ref="cameraPanesRef" data-testid="annotator-camera-panes" class="d-flex flex-grow-1 flex-shrink-0" style="min-height: 0;">
             <div
               v-for="camera in multiCamList"
               :key="camera"
               :data-testid="'annotator-camera-pane-' + camera"
-              class="d-flex flex-column grow"
+              class="d-flex flex-column flex-grow-1 flex-shrink-0"
               @mousedown.left="changeCamera(camera, $event)"
               @mousedown.right="noteRightMouseDown"
               @mouseup.right="changeCamera(camera, $event)"
@@ -3250,7 +3250,7 @@ export default defineComponent({
         <div
           v-else
           data-testid="annotator-loading"
-          class="d-flex justify-center align-center fill-height grow"
+          class="d-flex justify-center align-center fill-height flex-grow-1 flex-shrink-0"
           style="min-width: 0;"
         >
           <v-alert

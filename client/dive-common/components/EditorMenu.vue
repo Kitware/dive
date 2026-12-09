@@ -545,10 +545,10 @@ export default defineComponent({
   <v-row
     v-mousetrap="mousetrap"
     data-testid="editbar"
-    class="pa-0 ma-0 grow"
+    class="pa-0 ma-0 flex-grow-1 flex-shrink-0"
     no-gutters
   >
-    <div class="d-flex align-center grow">
+    <div class="d-flex align-center flex-grow-1 flex-shrink-0">
       <div
         data-testid="editbar-mode-header"
         class="pa-1 d-flex"
