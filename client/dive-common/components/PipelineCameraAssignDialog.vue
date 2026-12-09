@@ -203,7 +203,7 @@ export default defineComponent({
         <v-checkbox
           v-if="anyRoleSlots"
           v-model="remember"
-          dense
+          density="compact"
           hide-details
           class="mt-1"
           label="Save these as the dataset's camera roles"

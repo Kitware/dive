@@ -12,7 +12,6 @@ export default defineComponent({
   name: 'AttributeNumberFilter',
 
   components: { TooltipBtn, AttributeNumberFilterSettings },
-
   props: {
     attributeFilter: {
       type: Object as PropType<AttributeNumberFilter>,
@@ -24,6 +23,8 @@ export default defineComponent({
     },
 
   },
+
+  emits: ['delete', 'save-changes', 'update-active', 'update-value'],
 
   setup(props, { emit }) {
     const settingsDialog = ref(false);

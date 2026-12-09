@@ -153,6 +153,7 @@ export default defineComponent({
       default: '',
     },
   },
+  emits: ['accept', 'add-box', 'assign', 'delete', 'edit-geometry', 'hover-change', 'open'],
   setup(props, { emit }) {
     /** Chips currently in edit mode, to outline the whole entry. */
     const editingCount = ref(0);

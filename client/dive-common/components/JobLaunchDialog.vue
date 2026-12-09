@@ -20,6 +20,7 @@ export default defineComponent({
       default: '',
     },
   },
+  emits: ['close'],
 });
 </script>
 

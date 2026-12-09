@@ -9,7 +9,7 @@ import girderRest from './plugins/girder';
  * bare `/`, so callers should use this (or the `/` redirect that wraps it)
  * instead of `push('/')` alone.
  */
-export function defaultHomeRoute(): RouteLocationRaw {
+export default function defaultHomeRoute(): RouteLocationRaw {
   if (girderRest.user) {
     return {
       name: 'home',

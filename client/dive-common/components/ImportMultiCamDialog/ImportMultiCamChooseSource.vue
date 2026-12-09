@@ -29,6 +29,7 @@ export default defineComponent({
       default: false,
     },
   },
+  emits: ['open', 'open-text'],
 });
 </script>
 

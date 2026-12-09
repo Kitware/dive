@@ -35,6 +35,7 @@ export default defineComponent({
       default: true,
     },
   },
+  emits: ['set-columns', 'set-padding', 'set-rows', 'update:page', 'zoom'],
   setup() {
     return { limits: REVIEW_GRID_LIMITS };
   },

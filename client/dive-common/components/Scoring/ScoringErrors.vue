@@ -26,6 +26,7 @@ export default defineComponent({
       default: null,
     },
   },
+  emits: ['open-viewer'],
   setup(props, { emit }) {
     const scoring = useScoring();
 

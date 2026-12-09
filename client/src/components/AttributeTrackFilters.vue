@@ -284,7 +284,7 @@ export default defineComponent({
                     <v-chip
                       closable
                       :color="typeStylingRef.color(item)"
-                      text-color="#555555"
+                      style="color: #555555"
                       @click:close="deleteChip(item)"
                     >
                       {{ item }}

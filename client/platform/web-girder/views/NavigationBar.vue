@@ -55,7 +55,7 @@ export default defineComponent({
     logout() {
       // Fire-and-forget: DiveRestClient clears the session and emits
       // userLoggedOut synchronously before the background token revoke.
-      void this.girderRest.logout();
+      this.girderRest.logout();
     },
   },
 });

@@ -3,7 +3,7 @@ import {
 } from 'vue-router';
 
 import girderRest from './plugins/girder';
-import { defaultHomeRoute } from './defaultHomeRoute';
+import defaultHomeRoute from './defaultHomeRoute';
 import Home from './views/Home.vue';
 import Jobs from './views/Jobs.vue';
 import TrainedModels from './views/TrainedModels.vue';
@@ -17,7 +17,7 @@ import DataShared from './views/DataShared.vue';
 import DataBrowser from './views/DataBrowser.vue';
 import Summary from './views/Summary.vue';
 
-export { defaultHomeRoute } from './defaultHomeRoute';
+export { default as defaultHomeRoute } from './defaultHomeRoute';
 
 function beforeEnter(
   to: RouteLocationNormalized,

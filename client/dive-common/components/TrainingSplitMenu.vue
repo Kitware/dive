@@ -32,6 +32,7 @@ export default defineComponent({
       default: () => ({}),
     },
   },
+  emits: ['saved'],
   setup(props, { emit }) {
     const { saveConfig, bulkSetTrainingSplitUnderFolders } = useApi();
     const { prompt } = usePrompt();

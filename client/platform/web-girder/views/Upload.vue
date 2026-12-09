@@ -216,6 +216,7 @@ export default defineComponent({
       required: true,
     },
   },
+  emits: ['close', 'update:uploading'],
   setup(props, { emit }) {
     const preUploadErrorMessage: Ref<string | null> = ref(null);
     const pendingUploads: Ref<PendingUpload[]> = ref([]);
@@ -984,7 +985,7 @@ export default defineComponent({
     <v-dialog
       :model-value="importMultiCamDialog || multicamImporting"
       persistent
-      overlay-opacity="0.95"
+      scrim="rgba(33, 33, 33, 0.95)"
       max-width="80%"
     >
       <v-card
@@ -1025,7 +1026,7 @@ export default defineComponent({
     <v-dialog
       :model-value="importMultiCamBatchDialog"
       persistent
-      overlay-opacity="0.95"
+      scrim="rgba(33, 33, 33, 0.95)"
       max-width="80%"
     >
       <ImportMultiCamBatchDialog

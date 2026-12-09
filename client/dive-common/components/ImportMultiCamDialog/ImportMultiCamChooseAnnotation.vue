@@ -7,6 +7,7 @@ export default defineComponent({
     trackFile: String,
     cameraName: String,
   },
+  emits: ['clear', 'open'],
 });
 </script>
 

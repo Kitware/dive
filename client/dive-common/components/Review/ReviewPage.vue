@@ -65,6 +65,7 @@ export default defineComponent({
       default: () => [],
     },
   },
+  emits: ['open-viewer'],
   setup(props, { emit }) {
     const api = useApi();
     // Coming back to the page resumes where it was left, unless the library

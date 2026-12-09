@@ -15,6 +15,7 @@ export default defineComponent({
       required: true,
     },
   },
+  emits: ['add-new'],
   setup(props, { emit }) {
     const newSetName = ref('');
     const alphaNumeric = /^[a-zA-Z0-9_]*$/;

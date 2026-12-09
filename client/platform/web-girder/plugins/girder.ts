@@ -26,7 +26,7 @@ class DiveRestClient extends RestClient {
     if (!this.token) {
       return;
     }
-    const token = this.token;
+    const { token } = this;
     this.token = null;
     this.user = null;
     window.localStorage.removeItem('girderToken');
@@ -35,7 +35,7 @@ class DiveRestClient extends RestClient {
     this.emit('userLoggedOut');
     // Do not await: a stuck revoke must not hold the connection pool or delay
     // callers (GWC's login() awaits logout). Short timeout so it cannot linger.
-    void this.delete('user/authentication', {
+    this.delete('user/authentication', {
       headers: { 'Girder-Token': token },
       timeout: 5000,
     }).catch(() => undefined);

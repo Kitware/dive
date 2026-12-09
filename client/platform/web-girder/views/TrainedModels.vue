@@ -9,7 +9,7 @@ import { Pipelines, useApi, Pipe } from 'dive-common/apispec';
 import { DataTableHeader } from 'vuetify';
 import { useRouter } from 'vue-router';
 import { getUri, importModelPack } from 'platform/web-girder/api';
-import { defaultHomeRoute } from 'platform/web-girder/defaultHomeRoute';
+import defaultHomeRoute from 'platform/web-girder/defaultHomeRoute';
 import { useConfig } from 'platform/web-girder/store/useConfig';
 
 const DELETE_POLL_MS = 500;

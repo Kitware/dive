@@ -8,6 +8,7 @@ import ScoringSourceSelect from './ScoringSourceSelect.vue';
 export default defineComponent({
   name: 'ScoringPairsTable',
   components: { ScoringSourceSelect },
+  emits: ['open-viewer'],
   setup(_, { emit }) {
     const api = useApi();
     const scoring = useScoring();

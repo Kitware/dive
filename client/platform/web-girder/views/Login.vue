@@ -7,7 +7,7 @@ import { GirderAuthentication } from '@girder/components';
 import { useGirderRest } from 'platform/web-girder/plugins/girder';
 import { useRouter } from 'vue-router';
 import { useBrand } from 'platform/web-girder/store/useBrand';
-import { defaultHomeRoute } from 'platform/web-girder/defaultHomeRoute';
+import defaultHomeRoute from 'platform/web-girder/defaultHomeRoute';
 
 export default defineComponent({
   name: 'Login',
