@@ -296,7 +296,10 @@ export default defineComponent({
                   class="align-center"
                   density="compact"
                 >
-                  <v-col class="py-1">
+                  <v-col
+                    cols="10"
+                    class="py-1"
+                  >
                     <v-btn size="small" @click="toggleCountView()">
                       Swap to {{ countView === 'detections' ? 'Tracks' : 'Detections' }}
                     </v-btn>
@@ -325,7 +328,10 @@ export default defineComponent({
                   class="align-center"
                   density="compact"
                 >
-                  <v-col class="py-1">
+                  <v-col
+                    cols="10"
+                    class="py-1"
+                  >
                     <v-switch
                       v-model="clientSettings.timelineCountSettings.totalCount"
                       label="Show Total Count"
