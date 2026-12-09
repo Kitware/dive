@@ -805,7 +805,7 @@ export default defineComponent({
       :data-testid="`${group ? 'typelist-group' : 'typelist'}-search`"
       type="text"
       placeholder="Search types"
-      class="mx-2 mt-2 shrink input-box"
+      class="mx-2 mt-2 flex-grow-0 flex-shrink-1 input-box"
     >
     <div
       v-if="showSharedLineageControl"

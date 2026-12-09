@@ -71,4 +71,20 @@
   $table-header-height: 48px,
   $table-header-font-weight: 700,
   $table-header-font-size: .75rem,
+
+  // G-2: v2 buttons were 4px-radius rectangles; v4 draws them fully rounded.
+  // A `rounded-*` class still wins.
+  $button-border-radius: 4px,
+
+  // G-3: v2 VIcon's SIZE_MAP, fixed px for the size names. v4 sizes them in em
+  // of the parent's font.
+  $icon-sizes: (
+    'x-small': 12px,
+    'small': 16px,
+    'large': 36px,
+    'x-large': 40px,
+  ),
+
+  // G-24: v2 `.v-card__title` padding was 16px all round; v4's is .5rem 1rem.
+  $card-title-padding: 16px,
 );
