@@ -532,12 +532,14 @@ export default defineComponent({
                     <v-switch
                       v-model="transitionVal"
                       label="Transition"
+                      density="compact"
+                      hide-details
                       @update:model-value="clientSettings.annotatorPreferences.lockedCamera.transition = clientSettings.annotatorPreferences.lockedCamera.transition ? false : 200"
                     />
                   </v-col>
                   <v-col
                     cols="2"
-                    align="right"
+                    class="d-flex align-center justify-end"
                   >
                     <v-tooltip
                       open-delay="200"
@@ -577,12 +579,14 @@ export default defineComponent({
                     <v-switch
                       v-model="multBoundsVal"
                       label="Multiply Bounds"
+                      density="compact"
+                      hide-details
                       @update:model-value="clientSettings.annotatorPreferences.lockedCamera.multiBounds = clientSettings.annotatorPreferences.lockedCamera.multiBounds ? false : 2"
                     />
                   </v-col>
                   <v-col
                     cols="2"
-                    align="right"
+                    class="d-flex align-center justify-end"
                   >
                     <v-tooltip
                       open-delay="200"
@@ -852,12 +856,14 @@ export default defineComponent({
                         <v-switch
                           v-model="transitionVal"
                           label="Transition"
+                          density="compact"
+                          hide-details
                           @update:model-value="clientSettings.annotatorPreferences.lockedCamera.transition = clientSettings.annotatorPreferences.lockedCamera.transition ? false : 200"
                         />
                       </v-col>
                       <v-col
                         cols="2"
-                        align="right"
+                        class="d-flex align-center justify-end"
                       >
                         <v-tooltip
                           open-delay="200"
@@ -897,12 +903,14 @@ export default defineComponent({
                         <v-switch
                           v-model="multBoundsVal"
                           label="Multiply Bounds"
+                          density="compact"
+                          hide-details
                           @update:model-value="clientSettings.annotatorPreferences.lockedCamera.multiBounds = clientSettings.annotatorPreferences.lockedCamera.multiBounds ? false : 2"
                         />
                       </v-col>
                       <v-col
                         cols="2"
-                        align="right"
+                        class="d-flex align-center justify-end"
                       >
                         <v-tooltip
                           open-delay="200"
@@ -1142,12 +1150,14 @@ export default defineComponent({
                       <v-switch
                         v-model="transitionVal"
                         label="Transition"
+                        density="compact"
+                        hide-details
                         @update:model-value="clientSettings.annotatorPreferences.lockedCamera.transition = clientSettings.annotatorPreferences.lockedCamera.transition ? false : 200"
                       />
                     </v-col>
                     <v-col
                       cols="2"
-                      align="right"
+                      class="d-flex align-center justify-end"
                     >
                       <v-tooltip
                         open-delay="200"
@@ -1187,12 +1197,14 @@ export default defineComponent({
                       <v-switch
                         v-model="multBoundsVal"
                         label="Multiply Bounds"
+                        density="compact"
+                        hide-details
                         @update:model-value="clientSettings.annotatorPreferences.lockedCamera.multiBounds = clientSettings.annotatorPreferences.lockedCamera.multiBounds ? false : 2"
                       />
                     </v-col>
                     <v-col
                       cols="2"
-                      align="right"
+                      class="d-flex align-center justify-end"
                     >
                       <v-tooltip
                         open-delay="200"

@@ -1229,28 +1229,42 @@ export default defineComponent({
                 </v-row>
               </v-col>
             </v-row>
-            <v-row v-if="pendingUpload.type === 'video'">
-              <v-checkbox
-                v-model="pendingUpload.skipTranscoding"
-                label="Skip Transcoding"
-              />
-              <v-tooltip
-                open-delay="200"
-                location="right"
-                max-width="200"
+            <v-row
+              v-if="pendingUpload.type === 'video'"
+              class="align-center"
+              density="compact"
+              no-gutters
+            >
+              <v-col cols="auto">
+                <v-checkbox
+                  v-model="pendingUpload.skipTranscoding"
+                  label="Skip Transcoding"
+                  density="compact"
+                  hide-details
+                />
+              </v-col>
+              <v-col
+                cols="auto"
+                class="d-flex align-center"
               >
-                <template #activator="{ props }">
-                  <v-icon
-                    size="small"
-                    v-bind="props"
-                  >
-                    mdi-help
-                  </v-icon>
-                </template>
-                <span>Attempt to skip transcoding of video file if it is an
-                  '.mp4' and encoded using the h264 codec.
-                  If skipping fails it will fallback to transcoding.</span>
-              </v-tooltip>
+                <v-tooltip
+                  open-delay="200"
+                  location="right"
+                  max-width="200"
+                >
+                  <template #activator="{ props }">
+                    <v-icon
+                      size="small"
+                      v-bind="props"
+                    >
+                      mdi-help
+                    </v-icon>
+                  </template>
+                  <span>Attempt to skip transcoding of video file if it is an
+                    '.mp4' and encoded using the h264 codec.
+                    If skipping fails it will fallback to transcoding.</span>
+                </v-tooltip>
+              </v-col>
             </v-row>
             <!--
               Below the slots, where it reads as the remainder of the selection the slot counts

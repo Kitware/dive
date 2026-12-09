@@ -292,7 +292,10 @@ export default defineComponent({
                 Count Settings
               </v-card-title>
               <v-card-text>
-                <v-row>
+                <v-row
+                  class="align-center"
+                  density="compact"
+                >
                   <v-col class="py-1">
                     <v-btn size="small" @click="toggleCountView()">
                       Swap to {{ countView === 'detections' ? 'Tracks' : 'Detections' }}
@@ -300,8 +303,7 @@ export default defineComponent({
                   </v-col>
                   <v-col
                     cols="2"
-                    class="py-1"
-                    align="right"
+                    class="py-1 d-flex align-center justify-end"
                   >
                     <v-tooltip
                       open-delay="200"
@@ -319,7 +321,10 @@ export default defineComponent({
                     </v-tooltip>
                   </v-col>
                 </v-row>
-                <v-row>
+                <v-row
+                  class="align-center"
+                  density="compact"
+                >
                   <v-col class="py-1">
                     <v-switch
                       v-model="clientSettings.timelineCountSettings.totalCount"
@@ -331,8 +336,7 @@ export default defineComponent({
                   </v-col>
                   <v-col
                     cols="2"
-                    class="py-1"
-                    align="right"
+                    class="py-1 d-flex align-center justify-end"
                   >
                     <v-tooltip
                       open-delay="200"
@@ -388,7 +392,11 @@ export default defineComponent({
         </div>
       </template>
       <template #middle>
-        <div data-testid="controls-middle-content" :class="{ 'middle-content-bottom': bottomLayout }">
+        <div
+          data-testid="controls-middle-content"
+          class="d-inline-flex align-center"
+          :class="{ 'middle-content-bottom': bottomLayout }"
+        >
           <file-name-time-display
             v-if="datasetType === 'image-sequence' || datasetType === 'large-image' || datasetType === 'multi'"
             :class="bottomLayout ? 'filename-toolbar' : 'text-middle px-3'"

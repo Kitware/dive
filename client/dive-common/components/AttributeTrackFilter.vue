@@ -126,7 +126,7 @@ export default defineComponent({
       </v-icon>
     </v-row>
     <div
-      class="text-body-medium text-grey-lighten-1 d-flex flex-row py-0"
+      class="text-body-medium text-grey-lighten-1 d-flex flex-row align-center py-0"
     >
       <v-checkbox
         :model-value="enabled"
