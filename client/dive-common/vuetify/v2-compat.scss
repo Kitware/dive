@@ -109,7 +109,17 @@
   .v-icon--size-large { font-size: 36px; }
   .v-icon--size-x-large { font-size: 40px; }
 
-  // G-5: v2 floating badges were smaller.
+  // G-5: v2 floating badges were smaller. v2 also pinned badge icons to a
+  // 12×12 box with `margin: 0 -2px` so the chip stayed circular; without
+  // that the warning "!" on the save button becomes a clipped oval.
+  .v-badge__badge .v-icon {
+    font-size: 12px;
+    width: 12px;
+    height: 12px;
+    min-width: 12px;
+    margin: 0 -2px;
+  }
+
   .v-badge.v-badge--floating .v-badge__badge {
     height: 16px;
     min-width: 16px;
@@ -117,9 +127,22 @@
     font-size: 10px;
     line-height: 1;
 
-    .v-icon {
-      font-size: 12px;
-      margin: 0;
+    // Icon badges (readonly save warning): keep a round 16px chip so the
+    // thick "!" isn't squeezed into a wide oval. Size the glyph under the
+    // circle so the bar/dot don't touch the edge.
+    &:has(.v-icon) {
+      width: 16px;
+      min-width: 16px;
+      padding: 0;
+      border-radius: 50%;
+
+      .v-icon {
+        font-size: 8px;
+        width: 8px;
+        height: 8px;
+        min-width: 8px;
+        margin: 0;
+      }
     }
   }
 
