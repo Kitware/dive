@@ -149,8 +149,8 @@ export default defineComponent({
     max-width="560"
     @input="$emit('input', $event)"
   >
-    <v-card outlined>
-      <v-card-title class="text-h6">
+    <v-card data-testid="dialog-scoring-source" outlined>
+      <v-card-title class="text-title-large">
         {{ title }}
       </v-card-title>
       <v-card-text>
@@ -163,7 +163,7 @@ export default defineComponent({
           hide-details
           class="mb-3"
         />
-        <div class="text-caption grey--text mb-3">
+        <div class="text-body-small text-grey mb-3">
           Any dataset holding annotations of the same footage can stand in for either
           side: another import of the same images or video, for example.
         </div>
@@ -228,7 +228,7 @@ export default defineComponent({
           </div>
           <div
             v-if="fileMessage"
-            class="text-caption warning--text mt-1"
+            class="text-body-small text-warning mt-1"
           >
             {{ fileMessage }}
           </div>

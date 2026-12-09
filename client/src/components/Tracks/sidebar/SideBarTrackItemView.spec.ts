@@ -1,5 +1,5 @@
 import { defineComponent, h, ref } from 'vue';
-import { shallowMount } from '@vue/test-utils';
+import { shallowMount } from 'vue-media-annotator/testing/testUtils';
 import Track from '../../../track';
 import SideBarTrackItemView from './SideBarTrackItemView.vue';
 
@@ -41,7 +41,7 @@ function mountRow(props: Record<string, unknown>) {
       },
     }),
   });
-  const wrapper = shallowMount(Host, { stubs: { SideBarTrackItemView: false } });
+  const wrapper = shallowMount(Host, { global: { stubs: { SideBarTrackItemView: false } } });
   if (!child) {
     throw new Error('SideBarTrackItemView did not mount');
   }

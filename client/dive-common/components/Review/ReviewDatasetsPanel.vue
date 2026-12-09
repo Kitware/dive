@@ -76,7 +76,7 @@ export default defineComponent({
 </script>
 
 <template>
-  <div class="review-datasets">
+  <div data-testid="review-datasets-panel" class="review-datasets">
     <DatasetPicker
       :items="review.available.value"
       :selected-ids="selectedIds"
@@ -92,12 +92,12 @@ export default defineComponent({
       @remove-many="removeMany"
       @pick="openPicker"
     />
-    <div class="text-subtitle-2 mb-1">
+    <div class="text-title-small mb-1">
       Selected datasets ({{ review.datasets.value.length }})
     </div>
     <div
       v-if="review.datasets.value.length === 0"
-      class="text-caption grey--text py-2"
+      class="text-body-small text-grey py-2"
     >
       None yet. Add datasets from the list above, or select them in the library and choose Review.
     </div>
@@ -125,7 +125,7 @@ export default defineComponent({
           <td class="name-cell">
             <a @click="$emit('open-dataset', dataset.id)">{{ dataset.name }}</a>
           </td>
-          <td class="text-caption">
+          <td class="text-body-small">
             {{ dataset.type || '' }}
           </td>
           <td class="text-right">
@@ -142,15 +142,15 @@ export default defineComponent({
               </v-icon>
               <span
                 v-if="dataset.status === 'error'"
-                class="text-caption error--text"
+                class="text-body-small text-error"
               >{{ dataset.error }}</span>
               <span
                 v-else-if="dataset.status === 'ready' && !dataset.croppable"
-                class="text-caption warning--text"
+                class="text-body-small text-warning"
               >Loaded; media cannot be cropped into chips</span>
               <span
                 v-else
-                class="text-caption grey--text"
+                class="text-body-small text-grey"
               >{{ statusText(dataset.status) }}</span>
             </span>
           </td>
@@ -195,7 +195,7 @@ export default defineComponent({
   white-space: nowrap;
 }
 
-.datasets-table ::v-deep td {
+.datasets-table :deep(td) {
   padding: 4px 8px !important;
 }
 </style>

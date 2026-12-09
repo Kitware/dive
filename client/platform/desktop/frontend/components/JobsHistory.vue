@@ -147,14 +147,18 @@ export default defineComponent({
       <v-row>
         <span style="display: none;">{{ clockDriver }}</span>
         <v-col>
-          <h1 class="text-h4 mb-4 font-weight-light">
+          <h1
+            class="text-headline-large mb-4 font-weight-light"
+            data-testid="desktop-jobs-history-title"
+          >
             Job History ({{ recentHistory.length }})
           </h1>
           <v-card
-            v-for="job in recentHistory.slice().reverse()"
+            v-for="(job, index) in recentHistory.slice().reverse()"
             :key="`${job.job.key}_${job.job.exitCode}_${job.job.cancelledJob}`"
             class=" mb-4"
             min-width="100%"
+            :data-testid="'desktop-jobs-history-row-' + index"
           >
             <v-progress-linear
               :color="job.job.exitCode === 0 ? 'success' : 'primary'"
@@ -193,7 +197,7 @@ export default defineComponent({
                 </div>
               </v-col>
               <v-col cols="8">
-                <v-card-title class="primary--text text--lighten-3 text-decoration-none pt-0">
+                <v-card-title class="text-primary-lighten-3 text-decoration-none pt-0">
                   {{ job.job.jobType }}:
                   <template v-if="job.job.datasetIds.length > 0">
                     {{ datasets[job.job.datasetIds[0]]
@@ -297,7 +301,7 @@ export default defineComponent({
                   <v-btn
                     text
                     small
-                    class="mb-2 error--text text--lighten-3 text-decoration-none"
+                    class="mb-2 text-error-lighten-3 text-decoration-none"
                     :disabled="job.job.pid <= 0"
                     @click="cancelInProgressJob(job.job)"
                   >
@@ -313,7 +317,7 @@ export default defineComponent({
                 <v-btn
                   text
                   small
-                  class="mb-2 primary--text text--lighten-3 text-decoration-none"
+                  class="mb-2 text-primary-lighten-3 text-decoration-none"
                   @click="toggleVisibleOutput(job.job)"
                 >
                   <v-icon

@@ -255,11 +255,11 @@ export default defineComponent({
 </script>
 
 <template>
-  <v-card class="attribute-settings">
+  <v-card data-testid="dialog-attribute-editor" class="attribute-settings">
     <v-card-title class="pb-0">
       Attributes
       <v-card-text>
-        <v-card-title class="text-h6">
+        <v-card-title class="text-title-large">
           <v-tabs v-model="currentTab">
             <v-tab> Main </v-tab>
             <v-tab> Rendering </v-tab>
@@ -380,18 +380,17 @@ export default defineComponent({
             </v-form>
             <v-row
               v-if="!colorEditor"
-              align="center"
-              justify="start"
+              class="align-center justify-start"
             >
               <v-col
-                align-self="center"
+                class="align-self-center"
                 cols="2"
               >
                 <h2>
                   Color:
                 </h2>
               </v-col>
-              <v-col align-self="center">
+              <v-col class="align-self-center">
                 <div
                   v-if="!colorSettings.color"
                   class="edit-color-box"

@@ -89,14 +89,14 @@ export default defineComponent({
 
 <template>
   <div>
-    <div class="px-4 pt-2 text-body-1">
+    <div class="px-4 pt-2 text-body-large">
       Available Sets
     </div>
     <v-list>
       <v-list-item>
         <v-row
           dense
-          align="center"
+          class="align-center"
         >
           <v-col cols="8">
             Set
@@ -113,7 +113,7 @@ export default defineComponent({
       >
         <v-row
           dense
-          align="center"
+          class="align-center"
         >
           <v-col cols="8">
             <v-chip

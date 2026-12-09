@@ -1,8 +1,9 @@
-import Vue, { ref } from 'vue';
+import { ref } from 'vue';
+import { createEventBus } from 'dive-common/utils/eventBus';
 import useAnnotationClickHandling from './useAnnotationClickHandling';
 
 function harness(type = 'LineString', selectedCamera = 'left') {
-  const layer = () => ({ bus: new Vue() });
+  const layer = () => ({ bus: createEventBus() });
   const polygon = layer();
   const selectedKey = ref(type === 'LineString' ? 'HeadTails' : '');
   const selectFeatureHandle = vi.fn((_index, key) => { selectedKey.value = key; });
@@ -69,7 +70,7 @@ it('does not cancel in-progress line creation when a mask is right-clicked', () 
 
 describe('right-clicking the edited detection on another camera', () => {
   function editHarness(type = 'rectangle') {
-    const layer = () => ({ bus: new Vue() });
+    const layer = () => ({ bus: createEventBus() });
     const camera = ref('right');
     const selected = ref<number | null>(1);
     const mode = ref<false | string>(type);
@@ -160,7 +161,7 @@ describe('right-clicking the edited detection on another camera', () => {
 
 describe('a point-mode right-click that lands on another camera', () => {
   function pointHarness() {
-    const layer = () => ({ bus: new Vue() });
+    const layer = () => ({ bus: createEventBus() });
     const camera = ref('left');
     const edit = { ...layer(), type: 'Point', getMode: () => 'creation' };
     const handler = {

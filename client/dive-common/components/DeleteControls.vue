@@ -1,8 +1,8 @@
 <script lang="ts">
-import Vue, { PropType } from 'vue';
+import { defineComponent, PropType } from 'vue';
 import { EditAnnotationTypes } from 'vue-media-annotator/layers/';
 
-export default Vue.extend({
+export default defineComponent({
   name: 'DeleteControls',
 
   props: {
@@ -62,7 +62,7 @@ export default Vue.extend({
 </script>
 
 <template>
-  <span class="mx-1 d-flex align-center">
+  <span data-testid="editbar-delete-controls" class="mx-1 d-flex align-center">
     <!-- Add Polygon button - shown in polygon edit mode -->
     <v-tooltip
       v-if="isPolygonMode"
@@ -135,7 +135,7 @@ export default Vue.extend({
           v-on="on"
           @click="deleteSelected"
         >
-          <span class="mr-1 text-body-2 font-weight-bold">DEL</span>
+          <span class="mr-1 text-body-medium font-weight-bold">DEL</span>
           <span v-if="selectedFeatureHandle >= 0">
             pt{{ selectedFeatureHandle }}
           </span>

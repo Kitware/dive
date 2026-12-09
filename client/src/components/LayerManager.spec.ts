@@ -4,7 +4,7 @@ import Vue, {
   defineComponent, h, ref, nextTick,
 } from 'vue';
 import type { Ref } from 'vue';
-import { shallowMount } from '@vue/test-utils';
+import { shallowMount } from 'vue-media-annotator/testing/testUtils';
 import Track, { Feature } from '../track';
 import CameraStore from '../CameraStore';
 import TrackFilterControls from '../TrackFilterControls';
@@ -145,7 +145,7 @@ function mountLayerManager(props: Record<string, unknown> = {}) {
   const Host = defineComponent({
     setup: () => () => h(LayerManager, { props }),
   });
-  return shallowMount(Host, { stubs: { LayerManager: false } });
+  return shallowMount(Host, { global: { stubs: { LayerManager: false } } });
 }
 
 describe('LayerManager hierarchy frame data', () => {
@@ -326,7 +326,7 @@ function renderCamera(
   const wrapper = mountLayerManager({ camera });
   const { calls } = layerMocks.rectangleChangeData.mock;
   const frameData = calls[calls.length - 1][0] as { styleType: [string, number] }[];
-  wrapper.destroy();
+  wrapper.unmount();
   return frameData;
 }
 
@@ -385,7 +385,7 @@ describe('LayerManager pipeline reload lifecycle', () => {
       selectedKey.value = '';
       await nextTick();
       expect(layerMocks.rectangleChangeData).toHaveBeenCalledTimes(1);
-      replacement.destroy();
+      replacement.unmount();
     } finally {
       widgets.forEach((widget) => widget.$destroy());
       layerMocks.mountWidget.mockReset();

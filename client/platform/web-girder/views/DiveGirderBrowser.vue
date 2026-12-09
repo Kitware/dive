@@ -1,5 +1,5 @@
 <script>
-import Vue from 'vue';
+import { defineComponent } from 'vue';
 
 import {
   GirderDataBrowser,
@@ -13,7 +13,7 @@ import {
 } from '@girder/components/src';
 import DataSharedBreadCrumb from './DataSharedBreadCrumb.vue';
 
-export default Vue.extend({
+export default defineComponent({
   components: {
     GirderAccessControl,
     GirderBreadcrumb,
@@ -31,7 +31,7 @@ export default Vue.extend({
       default: () => [],
     },
     location: {
-      type: Object,
+      type: /** @type {import('vue').PropType<Record<string, unknown> | null>} */ (Object),
       validator: createLocationValidator(true),
       default: null,
     },
@@ -193,7 +193,10 @@ export default Vue.extend({
 </script>
 
 <template>
-  <v-card class="girder-data-browser-snippet">
+  <v-card
+    class="girder-data-browser-snippet"
+    data-testid="girder-data-browser"
+  >
     <girder-data-browser
       ref="girderBrowser"
       :location.sync="internalLocation"
@@ -276,6 +279,7 @@ export default Vue.extend({
           </template>
           <girder-upsert-folder
             :key="internalLocation._id"
+            data-testid="dialog-new-folder"
             :location="internalLocation"
             :pre-upsert="preUpsert"
             :post-upsert="postUpsertInternal"
@@ -298,7 +302,10 @@ export default Vue.extend({
       offset-y="offset-y"
       dark="dark"
     >
-      <v-list dense="dense">
+      <v-list
+        dense="dense"
+        data-testid="girder-row-context-menu"
+      >
         <v-list-item
           :disabled="!hasAccessPermission"
           @click="showAccessControlDialog = true"
@@ -316,6 +323,7 @@ export default Vue.extend({
     >
       <girder-access-control
         v-if="actOnItem"
+        data-testid="dialog-access-control"
         :model="actOnItem"
         :has-permission.sync="hasAccessPermission"
         @close="showAccessControlDialog = false"

@@ -2,6 +2,7 @@
 import {
   computed, defineComponent, ref, PropType, onMounted,
 } from 'vue';
+import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
 import { useApi } from 'dive-common/apispec';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 import { clientSettings, isStereoInteractiveModeEnabled } from 'dive-common/store/settings';
@@ -50,6 +51,7 @@ export default defineComponent({
   },
   emits: ['calibration-imported', 'stereo-warp-imported'],
   setup(props, { emit }) {
+    const { mdAndDown } = useDiveDisplay();
     const api = useApi();
     const { openFromDisk, importAnnotationFile } = api;
     const lastCalibrationPath = ref('');
@@ -414,6 +416,7 @@ export default defineComponent({
       }
     };
     return {
+      mdAndDown,
       openUpload,
       openCalibrationUpload,
       openRegistrationUpload,
@@ -453,6 +456,7 @@ export default defineComponent({
       <v-tooltip bottom>
         <template #activator="{ on: tooltipOn }">
           <v-btn
+            data-testid="topbar-import-btn"
             class="ma-0"
             v-bind="buttonOptions"
             :disabled="!datasetId || processing"
@@ -463,7 +467,7 @@ export default defineComponent({
                 {{ processing ? 'mdi-spin mdi-autorenew' : 'mdi-application-import' }}
               </v-icon>
               <span
-                v-show="!$vuetify.breakpoint.mdAndDown || buttonOptions.block"
+                v-show="!mdAndDown || buttonOptions.block"
                 class="pl-1"
               >
                 Import
@@ -475,7 +479,7 @@ export default defineComponent({
       </v-tooltip>
     </template>
     <template>
-      <v-card v-if="readOnlyMode">
+      <v-card v-if="readOnlyMode" data-testid="topbar-import-menu-readonly">
         <v-card-title> Read only Mode</v-card-title>
         <v-card-text>
           This Dataset is in ReadOnly Mode.  You cannot import annotations for this dataset.
@@ -483,6 +487,7 @@ export default defineComponent({
       </v-card>
       <v-card
         v-else
+        data-testid="topbar-import-menu"
         outlined
       >
         <v-card-title>
@@ -525,6 +530,7 @@ export default defineComponent({
           <v-col>
             <v-row>
               <v-btn
+                data-testid="topbar-import-menu-upload-btn"
                 depressed
                 block
                 :disabled="!datasetId || processing"
@@ -559,8 +565,7 @@ export default defineComponent({
               </v-combobox>
             </v-row>
             <v-row
-              class="flex-nowrap"
-              align="center"
+              class="flex-nowrap align-center"
             >
               <v-checkbox
                 :input-value="!additive"
@@ -659,11 +664,11 @@ export default defineComponent({
             </div>
             <div
               v-else
-              class="grey--text"
+              class="text-grey"
             >
               No camera file loaded.
             </div>
-            <div class="caption pt-1">
+            <div class="text-body-small pt-1">
               Import any VIAME-supported stereo calibration; it is stored with the dataset.
             </div>
           </v-card-text>

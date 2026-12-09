@@ -1,4 +1,5 @@
-import Vue, { ref, Ref } from 'vue';
+import { ref, Ref } from 'vue';
+import EventBus, { createEventBus } from 'dive-common/utils/eventBus';
 
 import Track from 'vue-media-annotator/track';
 import { headTailFeatures, isHeadTailPoint } from 'vue-media-annotator/headTail';
@@ -33,14 +34,14 @@ export default class HeadTail implements Recipe {
   /* Only the initial completion of a newly boxed line may replace its interim box. */
   private initialBoundsTarget: { track: Track; frame: number } | null;
 
-  bus: Vue;
+  bus: EventBus;
 
   toggleable: Ref<boolean>;
 
   icon: Ref<string>;
 
   constructor() {
-    this.bus = new Vue();
+    this.bus = createEventBus();
     this.startWithHead = true;
     this.initialBoundsTarget = null;
     this.active = ref(false);

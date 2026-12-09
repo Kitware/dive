@@ -78,9 +78,8 @@ export default defineComponent({
           style="font-size: 0.8em"
         >
           <v-row
-            class="ma-0"
+            class="ma-0 align-center"
             dense
-            align="center"
           >
             <v-col cols="1">
               <div

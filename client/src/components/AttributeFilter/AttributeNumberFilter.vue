@@ -106,7 +106,7 @@ export default defineComponent({
       <v-row
         v-if="attributeFilter.range"
         no-gutters
-        align-content="center"
+        class="align-content-center"
       >
         <v-slider
           :value="attributeFilter.value"
@@ -129,7 +129,7 @@ export default defineComponent({
       </v-row>
       <v-row
         no-gutters
-        align-content="center"
+        class="align-content-center"
       >
         <v-slider
           :value="attributeFilter.value"
@@ -149,6 +149,7 @@ export default defineComponent({
       <attribute-number-filter-settings
         v-if="settingsDialog && copiedFilter !== null"
         v-model="copiedFilter"
+        data-testid="dialog-attribute-number-filter"
         :filter-names="filterNames"
       >
         <template>

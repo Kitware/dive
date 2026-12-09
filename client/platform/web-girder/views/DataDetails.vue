@@ -1,12 +1,16 @@
 <template>
-  <v-card class="data-details">
+  <v-card
+    class="data-details"
+    data-testid="girder-data-details"
+  >
     <v-toolbar
       flat="flat"
       dark="dark"
       dense="dense"
       color="primary"
+      data-testid="girder-data-details-toolbar"
     >
-      <v-toolbar-title class="subtitle-1">
+      <v-toolbar-title class="text-title-medium">
         <v-icon class="pr-2 mdi-18px">
           {{ icon }}
         </v-icon>{{ title }}
@@ -15,13 +19,14 @@
     <girder-detail-list
       :rows="info"
       title="Info"
+      data-testid="girder-data-details-info"
     />
     <slot name="actions" />
   </v-card>
 </template>
 
 <script>
-import Vue from 'vue';
+import { defineComponent } from 'vue';
 import {
   GirderDetailList,
   mixins,
@@ -77,7 +82,7 @@ export const DefaultInfoKeys = [
   },
 ];
 
-export default Vue.extend({
+export default defineComponent({
   components: {
     GirderDetailList,
   },

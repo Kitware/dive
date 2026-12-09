@@ -125,8 +125,8 @@ export default defineComponent({
 </script>
 
 <template>
-  <div class="mx-4">
-    <span class="text-body-2">
+  <div data-testid="context-panel-multicam-tools" class="mx-4">
+    <span class="text-body-medium">
       Multi Camera Tools for creating tracks, linking and unlinking tracks
     </span>
     <v-divider class="my-3" />
@@ -141,7 +141,7 @@ export default defineComponent({
             </h2>
           </v-row>
           <v-divider />
-          <v-row align="center" justify="space-between" class="mt-4 mb-2">
+          <v-row class="mt-4 mb-2 align-center justify-space-between">
             <h3 class="mb-0">
               Detection:
             </h3>
@@ -169,7 +169,7 @@ export default defineComponent({
 
           <v-divider class="my-2" />
 
-          <v-row align="center" justify="space-between" class="mt-2 mb-4">
+          <v-row class="mt-2 mb-4 align-center justify-space-between">
             <h3 class="mb-0">
               Track:
             </h3>
@@ -202,7 +202,7 @@ export default defineComponent({
         </div>
       </div>
     </div>
-    <div v-else class="text-body-2">
+    <div v-else class="text-body-medium">
       <p>No track selected.</p>
       <p>This panel is used for:</p>
       <ul>

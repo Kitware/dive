@@ -990,8 +990,9 @@ export default defineComponent({
       <v-card
         v-if="multicamImporting"
         outlined
+        data-testid="dialog-girder-multicam-importing"
       >
-        <v-card-title class="text-h5">
+        <v-card-title class="text-headline-small">
           {{ multicamImportProgress?.message ?? 'Importing multicam dataset' }}
           <v-progress-linear
             :value="multicamImportProgress?.percent ?? 0"
@@ -1001,7 +1002,7 @@ export default defineComponent({
           />
           <div
             v-if="multicamImportProgress"
-            class="text-caption mt-1 grey--text text--lighten-1"
+            class="text-body-small mt-1 text-grey-lighten-1"
           >
             {{ multicamImportProgress.percent }}%
           </div>
@@ -1037,15 +1038,18 @@ export default defineComponent({
     <v-card
       outlined
       color="default"
+      data-testid="dialog-upload"
     >
       <v-toolbar
         flat
         dark
+        data-testid="girder-upload-toolbar"
       >
         <v-toolbar-title>Upload datasets</v-toolbar-title>
         <v-spacer />
         <v-btn
           icon
+          data-testid="girder-upload-close-btn"
           @click="close"
         >
           <v-icon>mdi-close</v-icon>
@@ -1074,6 +1078,7 @@ export default defineComponent({
             :key="i"
             outlined
             class="pa-4 my-4"
+            :data-testid="'girder-upload-row-' + i"
           >
             <v-row class="align-center">
               <v-col class="py-0">
@@ -1127,7 +1132,7 @@ export default defineComponent({
               dense
               outlined
               type="error"
-              class="mt-4 mb-0 text-body-2"
+              class="mt-4 mb-0 text-body-medium"
             >
               {{ pendingUpload.error }}
             </v-alert>
@@ -1253,13 +1258,13 @@ export default defineComponent({
               v-if="pendingUpload.ignored.length"
               class="mx-4 mt-6"
             >
-              <div class="text-caption warning--text">
+              <div class="text-body-small text-warning">
                 Ignored (not uploaded):
               </div>
               <div
                 v-for="(ignoredFile, ignoredIndex) in pendingUpload.ignored"
                 :key="`${ignoredIndex}-${ignoredFile.name}`"
-                class="text-caption grey--text"
+                class="text-body-small text-grey"
               >
                 {{ ignoredFile.name }} ({{ ignoredFile.reason }})
               </div>
@@ -1267,7 +1272,7 @@ export default defineComponent({
             <!-- mt-3 clears the negative bottom margin the row above ends on. -->
             <div
               v-if="uploading"
-              class="mx-4 mt-3 text-body-2 d-flex align-center"
+              class="mx-4 mt-3 text-body-medium d-flex align-center"
             >
               <v-progress-circular
                 indeterminate
@@ -1279,7 +1284,7 @@ export default defineComponent({
             </div>
           </v-card>
           <div>
-            <v-list>
+            <v-list data-testid="girder-upload-import-list">
               <v-list-item>
                 <import-button
                   :name="`Add ${pendingUploads.length ? 'Another ' : ''}Image Sequence`"
@@ -1351,6 +1356,7 @@ export default defineComponent({
             large
             color="primary"
             class="my-6"
+            data-testid="girder-upload-start-btn"
             @click="prepAndUpload(upload)"
           >
             <v-icon class="pr-3">

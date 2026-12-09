@@ -1,7 +1,7 @@
 <script lang="ts">
 import { computed, defineComponent, PropType } from 'vue';
 
-import useVuetify from 'vue-media-annotator/use/useVuetify';
+import { useDiveTheme } from 'vue-media-annotator/use/useDiveVuetify';
 import { useGroupFilterControls, useHandler, useReadOnlyMode } from '../provides';
 import Group from '../Group';
 
@@ -40,7 +40,7 @@ export default defineComponent({
   },
 
   setup(props) {
-    const vuetify = useVuetify();
+    const { themes } = useDiveTheme();
     const groupFilters = useGroupFilterControls();
     const readOnlyMode = useReadOnlyMode();
     const handler = useHandler();
@@ -48,7 +48,7 @@ export default defineComponent({
     const style = computed(() => {
       if (props.selected) {
         return {
-          'background-color': `${vuetify.theme.themes.dark.accentBackground}`,
+          'background-color': `${themes.value.dark.accentBackground}`,
         };
       }
       if (props.secondarySelected) {
@@ -117,7 +117,7 @@ export default defineComponent({
       class="mt-1"
     >
       <v-spacer />
-      <div class="text-caption grey--text text--lighten-1">
+      <div class="text-body-small text-grey-lighten-1">
         {{ group.memberIds.join(', ') }}
       </div>
     </v-row>

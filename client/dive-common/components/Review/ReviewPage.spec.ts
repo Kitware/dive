@@ -1,4 +1,4 @@
-import { shallowMount } from '@vue/test-utils';
+import { shallowMount } from 'vue-media-annotator/testing/testUtils';
 import Vue, { ComponentOptions, CreateElement, nextTick } from 'vue';
 import type { NavigationGuard } from 'vue-router';
 import type { DatasetConfig } from 'dive-common/apispec';
@@ -54,7 +54,7 @@ interface PageState {
 
 function mountPage(propsData = {}) {
   // Exercise the real setup/lifecycle and guard, without rendering Vuetify/media.
-  return shallowMount({ ...(ReviewPage as unknown as ComponentOptions<Vue>), render: (h: CreateElement) => h('div') }, { propsData });
+  return shallowMount({ ...(ReviewPage as unknown as ComponentOptions<Vue>), render: (h: CreateElement) => h('div') }, { props: propsData });
 }
 
 beforeEach(() => {
@@ -88,7 +88,7 @@ it('stays mounted with pending edits when Discard and Leave fails', async () => 
   expect(next).toHaveBeenCalledWith(false);
   expect(page.review.pendingCount.value).toBe(1);
   expect(page.review.error.value).toContain('Could not discard');
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 it('refreshes data and guards edits after leaving and remounting Review', async () => {
@@ -96,7 +96,7 @@ it('refreshes data and guards edits after leaving and remounting Review', async 
   const original = first.vm as unknown as PageState;
   await original.review.addDataset('a');
   await mocks.guard!({} as never, {} as never, vi.fn());
-  first.destroy();
+  first.unmount();
   const second = mountPage();
   const resumed = second.vm as unknown as PageState;
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -111,7 +111,7 @@ it('refreshes data and guards edits after leaving and remounting Review', async 
   resumed.resolveLeave('cancel');
   await navigation;
   expect(next).toHaveBeenCalledWith(false);
-  second.destroy();
+  second.unmount();
 });
 
 it("does not resume another web account's annotations", async () => {
@@ -119,14 +119,14 @@ it("does not resume another web account's annotations", async () => {
   const original = first.vm as unknown as PageState;
   await original.review.addDataset('private');
   await mocks.guard!({} as never, {} as never, vi.fn());
-  first.destroy();
+  first.unmount();
   const dispose = vi.spyOn(original.review, 'dispose');
   const second = mountPage({ sessionOwner: 'bob' });
   const fresh = second.vm as unknown as PageState;
   expect(fresh.review).not.toBe(original.review);
   expect(fresh.review.datasets.value).toEqual([]);
   expect(dispose).toHaveBeenCalledOnce();
-  second.destroy();
+  second.unmount();
 });
 
 it('disposes the active review instead of parking it on logout', async () => {
@@ -140,7 +140,7 @@ it('disposes the active review instead of parking it on logout', async () => {
   expect(next).toHaveBeenCalledWith();
   expect(page.leaveDialog).toBe(false);
   const dispose = vi.spyOn(page.review, 'dispose');
-  wrapper.destroy();
+  wrapper.unmount();
   expect(dispose).toHaveBeenCalledOnce();
   expect(takeReviewSession()).toBeNull();
 });
@@ -171,7 +171,7 @@ it('keeps the current page when an entry is deleted and returns to the first on 
   page.review.runQuery();
   await nextTick();
   expect(page.grid.page.value).toBe(0);
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 async function settlePage() {
@@ -198,7 +198,7 @@ it('opens straight on Results while a library selection loads', async () => {
   expect(page.opening).toBe(false);
   expect(page.review.loading.value).toBe(false);
   expect(page.view).toBe('results');
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 it('opens the current sequence alone in Results on the first Review visit', async () => {
@@ -207,7 +207,7 @@ it('opens the current sequence alone in Results on the first Review visit', asyn
   await settlePage();
   expect(page.review.datasets.value.map((d) => d.id)).toEqual(['current']);
   expect(page.view).toBe('results');
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 it.each(['untouched', 'selected', 'cleared'])('seeds any empty previous selection (%s)', async (selection) => {
@@ -217,7 +217,7 @@ it.each(['untouched', 'selected', 'cleared'])('seeds any empty previous selectio
   if (selection !== 'untouched') await original.review.addDataset('prior');
   if (selection === 'cleared') original.review.removeDataset('prior');
   await mocks.guard!({} as never, {} as never, vi.fn());
-  first.destroy();
+  first.unmount();
   const second = mountPage({ fallbackDatasetId: 'current' });
   const page = second.vm as unknown as PageState;
   await settlePage();
@@ -225,7 +225,7 @@ it.each(['untouched', 'selected', 'cleared'])('seeds any empty previous selectio
   const expected = { untouched: ['current'], selected: ['prior'], cleared: ['current'] };
   expect(page.review.datasets.value.map((d) => d.id)).toEqual(expected[selection as keyof typeof expected]);
   expect(page.view).toBe('results');
-  second.destroy();
+  second.unmount();
 });
 
 it('preserves explicit Library selections over the current sequence fallback', async () => {
@@ -234,7 +234,7 @@ it('preserves explicit Library selections over the current sequence fallback', a
   await settlePage();
   expect(page.review.datasets.value.map((d) => d.id)).toEqual(['library']);
   expect(page.view).toBe('results');
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 it('keeps a plain first Review visit on Datasets', async () => {
@@ -243,7 +243,7 @@ it('keeps a plain first Review visit on Datasets', async () => {
   await settlePage();
   expect(page.review.datasets.value).toEqual([]);
   expect(page.view).toBe('datasets');
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 it('repopulates a cleared list when returning from the same sequence that started Review', async () => {
@@ -252,13 +252,13 @@ it('repopulates a cleared list when returning from the same sequence that starte
   const original = first.vm as unknown as PageState;
   original.review.removeDataset('current');
   await mocks.guard!({} as never, {} as never, vi.fn());
-  first.destroy();
+  first.unmount();
   const second = mountPage({ fallbackDatasetId: 'current' });
   await settlePage();
   const page = second.vm as unknown as PageState;
   expect(page.review.datasets.value.map((dataset) => dataset.id)).toEqual(['current']);
   expect(page.view).toBe('results');
-  second.destroy();
+  second.unmount();
 });
 
 it('loads queued datasets on Statistics and updates counts after edits, deletion, and removal', async () => {

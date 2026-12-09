@@ -469,9 +469,10 @@ export default defineComponent({
 </script>
 
 <template>
-  <div class="review-page">
-    <div class="review-toolbar d-flex align-center flex-wrap px-2 pt-2">
+  <div data-testid="review-page" class="review-page">
+    <div data-testid="review-toolbar" class="review-toolbar d-flex align-center flex-wrap px-2 pt-2">
       <v-btn-toggle
+        data-testid="review-view-toggle"
         :value="view"
         mandatory
         dense
@@ -507,12 +508,13 @@ export default defineComponent({
             mdi-database
           </v-icon>
           Datasets
-          <span class="ml-1 grey--text">({{ review.datasets.value.length }})</span>
+          <span class="ml-1 text-grey">({{ review.datasets.value.length }})</span>
         </v-btn>
       </v-btn-toggle>
 
       <template v-if="view === 'results' && readyDatasets > 0">
         <v-btn-toggle
+          data-testid="review-query-mode-toggle"
           :value="review.query.mode"
           mandatory
           dense
@@ -546,7 +548,7 @@ export default defineComponent({
             @click:append="toggleTypeMenu"
           />
           <div class="d-flex align-center threshold-field mr-2">
-            <span class="text-caption grey--text mr-2 text-no-wrap">Min confidence</span>
+            <span class="text-body-small text-grey mr-2 text-no-wrap">Min confidence</span>
             <v-slider
               :value="review.query.threshold"
               min="0"
@@ -706,8 +708,8 @@ export default defineComponent({
             Page actions
           </v-btn>
         </template>
-        <v-card class="pa-3 page-actions">
-          <div class="text-caption grey--text mb-2">
+        <v-card data-testid="review-page-actions-menu" class="pa-3 page-actions">
+          <div class="text-body-small text-grey mb-2">
             Applies to the {{ grid.pageItems.value.length }} entries on this page.
           </div>
           <div class="d-flex align-center mb-2">
@@ -757,7 +759,7 @@ export default defineComponent({
       {{ review.error.value }}
     </v-alert>
 
-    <div class="review-body px-2 pb-2">
+    <div data-testid="review-body" class="review-body px-2 pb-2">
       <ReviewDatasetsPanel
         v-if="view === 'datasets'"
         @open-dataset="openDataset"
@@ -769,7 +771,7 @@ export default defineComponent({
       <template v-else>
         <div
           v-if="readyDatasets === 0"
-          class="d-flex flex-column align-center justify-center fill-height grey--text"
+          class="d-flex flex-column align-center justify-center fill-height text-grey"
         >
           <v-icon
             large
@@ -802,7 +804,7 @@ export default defineComponent({
         </div>
         <div
           v-else-if="review.items.value.length === 0"
-          class="d-flex flex-column align-center justify-center fill-height grey--text"
+          class="d-flex flex-column align-center justify-center fill-height text-grey"
         >
           <v-icon
             large
@@ -832,8 +834,9 @@ export default defineComponent({
           @cell-size="grid.cellSize.value = $event"
         >
           <ReviewCell
-            v-for="cell in cells"
+            v-for="(cell, index) in cells"
             :key="cell.entry.key"
+            :data-testid="'review-cell-' + index"
             :views="cell.views"
             :animate="true"
             :activate-on-hover="review.settings.activateOnHover"
@@ -871,7 +874,7 @@ export default defineComponent({
       persistent
       @input="onLeaveDialogInput"
     >
-      <v-card>
+      <v-card data-testid="dialog-review-unsaved-changes">
         <v-card-title style="word-break: normal;">
           Unsaved changes
         </v-card-title>
@@ -947,11 +950,11 @@ $toolbar-font: 0.75rem;
 .sort-field {
   font-size: $toolbar-font;
 
-  ::v-deep input,
-  ::v-deep .v-select__selection,
-  ::v-deep .v-select__selection--comma,
-  ::v-deep .v-label,
-  ::v-deep .v-list-item__title {
+  :deep(input),
+  :deep(.v-select__selection),
+  :deep(.v-select__selection--comma),
+  :deep(.v-label),
+  :deep(.v-list-item__title) {
     font-size: $toolbar-font;
     font-weight: 500;
     letter-spacing: 0.0892857143em;

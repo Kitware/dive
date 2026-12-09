@@ -247,7 +247,7 @@ export default defineComponent({
 </script>
 
 <template>
-  <div class="scoring-page">
+  <div data-testid="scoring-page" class="scoring-page">
     <v-alert
       v-if="!scoring.available.value"
       type="info"
@@ -260,7 +260,7 @@ export default defineComponent({
       v-else-if="reportMode"
       class="report-mode"
     >
-      <div class="d-flex align-center scoring-report-toolbar mb-2">
+      <div data-testid="scoring-report-toolbar" class="d-flex align-center scoring-report-toolbar mb-2">
         <v-btn
           text
           color="grey darken-3"
@@ -273,7 +273,7 @@ export default defineComponent({
           Back to results
         </v-btn>
         <v-spacer />
-        <span class="text-caption toolbar-hint mr-3">
+        <span class="text-body-small toolbar-hint mr-3">
           {{ canSavePdf ? 'Saves the report below as a PDF.' : 'Choose "Save as PDF" in the print dialog.' }}
         </span>
         <v-btn
@@ -303,9 +303,9 @@ export default defineComponent({
       v-else
       class="scoring-layout"
     >
-      <aside class="runs-rail">
+      <aside data-testid="scoring-runs-rail" class="runs-rail">
         <v-card outlined>
-          <v-card-title class="text-subtitle-2 py-2 px-3">
+          <v-card-title class="text-title-small py-2 px-3">
             Previous runs
             <v-spacer />
             <v-btn
@@ -320,23 +320,25 @@ export default defineComponent({
             </v-btn>
           </v-card-title>
           <v-list
+            data-testid="scoring-runs-list"
             dense
             class="result-list"
           >
             <div
               v-if="resultItems.length === 0"
-              class="text-caption grey--text px-3 pb-2"
+              class="text-body-small text-grey px-3 pb-2"
             >
               No scoring runs stored yet.
             </div>
             <v-tooltip
-              v-for="item in resultItems"
+              v-for="(item, index) in resultItems"
               :key="item.id"
               bottom
               open-delay="400"
             >
               <template #activator="{ on }">
                 <v-list-item
+                  :data-testid="'scoring-run-row-' + index"
                   :input-value="scoring.selectedResultId.value === item.id"
                   color="primary"
                   class="result-item"
@@ -369,9 +371,10 @@ export default defineComponent({
         </v-card>
       </aside>
 
-      <div class="scoring-main">
+      <div data-testid="scoring-main" class="scoring-main">
         <v-tabs
           v-model="pageTab"
+          data-testid="scoring-page-tabs"
           height="36"
           class="page-tabs mb-2"
         >
@@ -385,19 +388,20 @@ export default defineComponent({
 
         <v-card
           v-if="pageTab === 'results'"
+          data-testid="scoring-results-card"
           outlined
           class="results-card"
         >
           <template v-if="scoring.result.value">
-            <div class="d-flex align-center px-3 pt-2 results-header">
+            <div data-testid="scoring-results-header" class="d-flex align-center px-3 pt-2 results-header">
               <div class="results-title-block">
-                <div class="text-subtitle-1">
+                <div class="text-title-medium">
                   {{ scoring.result.value.title }}
                 </div>
-                <div class="text-caption grey--text">
+                <div class="text-body-small text-grey">
                   {{ new Date(scoring.result.value.created).toLocaleString() }}
                 </div>
-                <div class="text-caption grey--text mt-1 result-sources">
+                <div class="text-body-small text-grey mt-1 result-sources">
                   <div
                     v-for="(pair, i) in scoring.result.value.pairs"
                     :key="i"
@@ -431,7 +435,7 @@ export default defineComponent({
                     Export
                   </v-btn>
                 </template>
-                <v-list dense>
+                <v-list data-testid="scoring-export-menu" dense>
                   <v-list-item @click="exportAs('json')">
                     <v-list-item-title>JSON (metrics, matches, setup)</v-list-item-title>
                   </v-list-item>
@@ -465,6 +469,7 @@ export default defineComponent({
             </div>
             <v-tabs
               v-model="tab"
+              data-testid="scoring-result-tabs"
               height="32"
               class="result-tabs"
             >
@@ -476,7 +481,7 @@ export default defineComponent({
                 {{ t.text }}
               </v-tab>
             </v-tabs>
-            <div class="results-body">
+            <div data-testid="scoring-results-body" class="results-body">
               <ScoringSummary v-if="tab === 'summary'" />
               <ScoringClassTable v-else-if="tab === 'classes'" />
               <ScoringConfusion
@@ -494,7 +499,7 @@ export default defineComponent({
           </template>
           <v-card-text
             v-else
-            class="text-body-2 grey--text"
+            class="text-body-medium text-grey"
           >
             <div v-if="scoring.running.value">
               Scoring is running; results appear here when the job finishes.
@@ -513,10 +518,11 @@ export default defineComponent({
 
         <v-card
           v-else
+          data-testid="scoring-new-run-card"
           outlined
           class="new-run-card"
         >
-          <v-card-title class="text-h6 py-2">
+          <v-card-title class="text-title-large py-2">
             <v-icon class="mr-2">
               mdi-chart-box-outline
             </v-icon>
@@ -526,7 +532,7 @@ export default defineComponent({
             <div class="pairs-scroll">
               <ScoringPairsTable @open-viewer="openViewer" />
             </div>
-            <div class="d-flex align-center mt-3 flex-wrap run-row">
+            <div data-testid="scoring-run-actions" class="d-flex align-center mt-3 flex-wrap run-row">
               <v-btn
                 small
                 outlined
@@ -540,7 +546,7 @@ export default defineComponent({
                 </v-icon>
                 Parameters
               </v-btn>
-              <span class="text-caption grey--text mx-2">{{ paramsSummary }}</span>
+              <span class="text-body-small text-grey mx-2">{{ paramsSummary }}</span>
               <v-spacer />
               <v-btn
                 depressed
@@ -557,7 +563,7 @@ export default defineComponent({
             </div>
             <div
               v-if="scoring.status.value"
-              class="text-caption d-flex align-center mt-2"
+              class="text-body-small d-flex align-center mt-2"
             >
               <v-progress-circular
                 indeterminate
@@ -686,18 +692,18 @@ html.scoring-print {
   overflow-y: auto;
 }
 
-.result-item ::v-deep .v-list-item__content {
+.result-item :deep(.v-list-item__content) {
   min-width: 0;
 }
 
-.result-item ::v-deep .v-list-item__title {
+.result-item :deep(.v-list-item__title) {
   font-size: 13px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.result-item ::v-deep .v-list-item__subtitle {
+.result-item :deep(.v-list-item__subtitle) {
   font-size: 11px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -719,7 +725,7 @@ html.scoring-print {
   min-width: 0;
   overflow: hidden;
 
-  .text-subtitle-1 {
+  .text-title-medium {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

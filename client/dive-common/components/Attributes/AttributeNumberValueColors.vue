@@ -158,8 +158,7 @@ export default defineComponent({
     <h3> Attribute Value Colors</h3>
     <v-container class="attribute-colors">
       <v-row
-        align="center"
-        justify="center"
+        class="align-center justify-center"
         style="border: 2px solid white;"
       >
         <v-spacer />
@@ -181,8 +180,7 @@ export default defineComponent({
       <v-row
         v-for="(item, index) in attributeColors"
         :key="`${item.key}_${item.val}`"
-        align="center"
-        justify="center"
+        class="align-center justify-center"
         style="border: 1px solid white;"
       >
         <v-spacer />
@@ -222,7 +220,7 @@ export default defineComponent({
       </v-row>
       <v-row
         dense
-        align="center"
+        class="align-center"
       >
         <v-btn
           color="success"
@@ -245,7 +243,7 @@ export default defineComponent({
       v-model="editingColor"
       max-width="300"
     >
-      <v-card>
+      <v-card data-testid="dialog-attribute-number-value-color">
         <v-card-title>
           Edit color
         </v-card-title>

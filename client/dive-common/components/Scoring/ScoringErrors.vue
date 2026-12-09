@@ -153,7 +153,7 @@ export default defineComponent({
   <div class="px-2 scoring-errors">
     <div
       v-if="counts.fp + counts.fn + counts.tp === 0"
-      class="text-caption grey--text pa-2"
+      class="text-body-small text-grey pa-2"
     >
       No per-object matches were stored for this result.
     </div>
@@ -193,7 +193,7 @@ export default defineComponent({
           class="mt-0 ml-2"
         />
         <v-spacer />
-        <span class="text-caption">
+        <span class="text-body-small">
           <span :style="{ color: STATUS_COLOR.tp }">{{ counts.tp }} matched</span> ·
           <span :style="{ color: STATUS_COLOR.fp }">{{ counts.fp }} false positives</span> ·
           <span :style="{ color: STATUS_COLOR.fn }">{{ counts.fn }} missed</span>
@@ -273,8 +273,8 @@ export default defineComponent({
   max-width: 720px;
 }
 
-.error-table ::v-deep td,
-.error-table ::v-deep th {
+.error-table :deep(td),
+.error-table :deep(th) {
   font-size: 12px !important;
   height: 24px !important;
 }

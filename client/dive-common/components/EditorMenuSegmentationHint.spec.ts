@@ -1,6 +1,6 @@
 import { markRaw } from 'vue';
 import type { VueConstructor } from 'vue';
-import { shallowMount } from '@vue/test-utils';
+import { shallowMount } from 'vue-media-annotator/testing/testUtils';
 import EditorMenu from './EditorMenu.vue';
 import SegmentationPointClick from '../recipes/segmentationpointclick';
 
@@ -11,14 +11,16 @@ function mountWithSegmentation() {
   const recipe = new SegmentationPointClick();
   recipe.active.value = true;
   const wrapper = shallowMount(EditorMenu as unknown as VueConstructor, {
-    propsData: {
+    props: {
       editingTrack: false,
       editingMode: false,
       editingDetails: 'disabled',
       visibleModes: ['rectangle'],
       recipes: [markRaw(recipe)],
     },
-    directives: { mousetrap: () => {} },
+    global: {
+      directives: { mousetrap: () => {} },
+    },
   });
   return { wrapper, recipe };
 }
@@ -37,7 +39,7 @@ describe('point segmentation hint', () => {
     recipe.predicting.value = false;
     await vi.advanceTimersByTimeAsync(1000);
     expect(wrapper.text()).toContain(USAGE);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   it('shows the busy hint once a predict runs past half a second', async () => {
@@ -48,6 +50,6 @@ describe('point segmentation hint', () => {
     recipe.predicting.value = false;
     await wrapper.vm.$nextTick();
     expect(wrapper.text()).toContain(USAGE);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 });

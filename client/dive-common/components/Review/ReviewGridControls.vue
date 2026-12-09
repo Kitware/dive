@@ -42,9 +42,9 @@ export default defineComponent({
 </script>
 
 <template>
-  <div class="review-controls d-flex align-center flex-wrap px-2 py-1">
+  <div data-testid="review-grid-controls" class="review-controls d-flex align-center flex-wrap px-2 py-1">
     <slot name="before" />
-    <span class="text-caption grey--text mr-1">Grid</span>
+    <span class="text-body-small text-grey mr-1">Grid</span>
     <v-text-field
       :value="grid.columns"
       type="number"
@@ -57,7 +57,7 @@ export default defineComponent({
       title="Columns"
       @change="$emit('set-columns', Number($event))"
     />
-    <span class="text-caption grey--text mx-1">×</span>
+    <span class="text-body-small text-grey mx-1">×</span>
     <v-text-field
       :value="grid.rows"
       type="number"
@@ -94,7 +94,7 @@ export default defineComponent({
       </v-icon>
     </v-btn>
     <span
-      class="text-caption grey--text mr-2 text-no-wrap"
+      class="text-body-small text-grey mr-2 text-no-wrap"
       title="Extra image shown around each box, as a fraction of the box size"
     >Context {{ Math.round(grid.padding * 100) }}%</span>
     <v-slider
@@ -110,7 +110,7 @@ export default defineComponent({
     <v-spacer />
     <span
       v-if="countLabel"
-      class="text-caption grey--text mr-2 text-no-wrap"
+      class="text-body-small text-grey mr-2 text-no-wrap"
     >{{ countLabel }}</span>
     <v-btn
       icon
@@ -120,7 +120,7 @@ export default defineComponent({
     >
       <v-icon>mdi-chevron-left</v-icon>
     </v-btn>
-    <span class="text-caption mx-1 text-no-wrap">Page {{ page + 1 }} / {{ pageCount }}</span>
+    <span class="text-body-small mx-1 text-no-wrap">Page {{ page + 1 }} / {{ pageCount }}</span>
     <v-btn
       icon
       small
@@ -144,7 +144,7 @@ export default defineComponent({
   max-width: 66px;
   font-size: 0.75rem;
 
-  ::v-deep input {
+  :deep(input) {
     font-size: 0.75rem;
     font-weight: 500;
   }

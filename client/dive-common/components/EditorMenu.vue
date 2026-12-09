@@ -600,11 +600,13 @@ export default defineComponent({
 <template>
   <v-row
     v-mousetrap="mousetrap"
+    data-testid="editbar"
     class="pa-0 ma-0 grow"
     no-gutters
   >
     <div class="d-flex align-center grow">
       <div
+        data-testid="editbar-mode-header"
         class="pa-1 d-flex"
         style="width: 280px;"
       >
@@ -612,7 +614,7 @@ export default defineComponent({
           {{ editingHeader.icon }}
         </v-icon>
         <div>
-          <div class="text-subtitle-2">
+          <div class="text-title-small">
             {{ editingHeader.text }}
           </div>
           <div
@@ -648,6 +650,7 @@ export default defineComponent({
       </div>
       <!-- Collapsed mode for edit buttons -->
       <span
+        data-testid="editbar-edit-buttons"
         class="toolbar-group-host"
       >
         <v-menu
@@ -658,6 +661,7 @@ export default defineComponent({
         >
           <template #activator="{ on, attrs }">
             <v-btn
+              data-testid="editbar-edit-buttons-activator"
               v-bind="attrs"
               :disabled="toolsDisabled || !!activeEditButton?.loading"
               :loading="!!activeEditButton?.loading"
@@ -684,7 +688,7 @@ export default defineComponent({
               />
             </v-btn>
           </template>
-          <v-list dense>
+          <v-list data-testid="editbar-edit-buttons-menu" dense>
             <v-list-item
               v-for="button in editButtons"
               :key="`${button.id}-menu`"
@@ -733,7 +737,7 @@ export default defineComponent({
         </v-menu>
 
         <!-- Expanded mode for edit buttons -->
-        <outlined-labeled-group v-else>
+        <outlined-labeled-group v-else data-testid="editbar-edit-buttons-group">
           <template #legend>
             <span class="d-inline-flex align-center">
               <v-icon
@@ -750,7 +754,7 @@ export default defineComponent({
             </span>
           </template>
           <v-tooltip
-            v-for="button in editButtons"
+            v-for="(button, index) in editButtons"
             :key="button.id + 'view'"
             bottom
             :disabled="!button.unavailable"
@@ -762,6 +766,7 @@ export default defineComponent({
                 v-on="button.unavailable ? tooltipOn : {}"
               >
                 <v-btn
+                  :data-testid="'editbar-btn-' + index"
                   :disabled="toolsDisabled || !!button.loading"
                   :title="toolTitle(button)"
                   :loading="!!button.loading"
@@ -810,7 +815,7 @@ export default defineComponent({
           {{ segmentationCancelWarning ? 'Cancel' : 'Reset' }}
           <span
             v-if="segmentationPredicting && !segmentationCancelWarning"
-            class="text-caption ml-1"
+            class="text-body-small ml-1"
           >(Esc)</span>
         </v-btn>
       </template>
@@ -831,7 +836,7 @@ export default defineComponent({
           Cancel
           <span
             v-if="!autoPopulateCancelWarning"
-            class="text-caption ml-1"
+            class="text-body-small ml-1"
           >(Esc)</span>
         </v-btn>
       </template>
@@ -863,8 +868,8 @@ export default defineComponent({
       max-width="500"
       :persistent="textQueryInitializing || textQueryLoading"
     >
-      <v-card>
-        <v-card-title class="text-h6">
+      <v-card data-testid="dialog-text-query">
+        <v-card-title class="text-title-large">
           <v-icon left>
             mdi-text-search
           </v-icon>
@@ -881,7 +886,7 @@ export default defineComponent({
               color="primary"
               size="48"
             />
-            <p class="text-body-2 mt-3">
+            <p class="text-body-medium mt-3">
               Loading text query model...
             </p>
           </div>
@@ -896,13 +901,13 @@ export default defineComponent({
             >
               mdi-alert-circle
             </v-icon>
-            <p class="text-body-2 mt-3 error--text">
+            <p class="text-body-medium mt-3 text-error">
               {{ textQueryServiceError }}
             </p>
           </div>
           <!-- Normal input form when service is ready -->
           <template v-else>
-            <p class="text-body-2 mb-3">
+            <p class="text-body-medium mb-3">
               Enter a description of objects to find in the current frame.
             </p>
             <v-select
@@ -979,13 +984,13 @@ export default defineComponent({
           </template>
           <p
             v-if="textQueryUsesVlm"
-            class="text-caption mt-3 mb-0 text--secondary"
+            class="text-body-small mt-3 mb-0 text-medium-emphasis"
           >
             Boxes come from a locally served vision-language model and carry no confidence score.
           </p>
           <p
             v-else
-            class="text-caption mt-3 mb-0 text--secondary"
+            class="text-body-small mt-3 mb-0 text-medium-emphasis"
           >
             Textual query support uses architectures derived from Meta's SAM3 project
           </p>

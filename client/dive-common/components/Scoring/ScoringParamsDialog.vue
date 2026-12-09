@@ -33,8 +33,8 @@ export default defineComponent({
     scrollable
     @input="$emit('input', $event)"
   >
-    <v-card outlined>
-      <v-card-title class="text-h6">
+    <v-card data-testid="dialog-scoring-params" outlined>
+      <v-card-title class="text-title-large">
         Scoring parameters
       </v-card-title>
       <v-card-text>

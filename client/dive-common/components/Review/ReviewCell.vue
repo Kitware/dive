@@ -278,6 +278,7 @@ export default defineComponent({
       <ReviewChip
         v-for="(view, index) in viewList"
         :key="view.key"
+        :data-testid="'review-chip-' + index"
         :src="view.src"
         :srcs="view.srcs"
         :transform="view.transform"
@@ -314,6 +315,7 @@ export default defineComponent({
         @edit-start="editingCount += 1"
         @edit-end="editingCount = Math.max(0, editingCount - 1)"
       >
+        <!-- vue3: $scopedSlots → $slots (actions is a scoped slot, so 2.7 $slots lacks it) -->
         <template
           v-if="$scopedSlots.actions"
           #actions="scope"
@@ -335,7 +337,7 @@ export default defineComponent({
         />
         <div
           v-if="subtitle || attributeText"
-          class="grey--text cell-caption-line"
+          class="text-grey cell-caption-line"
           :title="attributeText || subtitle"
         >
           {{ attributeText || subtitle }}
@@ -383,7 +385,7 @@ export default defineComponent({
   background: #101010;
 
   // The entry-wide actions sit on one chip; reveal them from any camera.
-  &:hover ::v-deep .cell-actions {
+  &:hover :deep(.cell-actions) {
     opacity: 1;
   }
 }

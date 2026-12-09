@@ -416,7 +416,7 @@ export default defineComponent({
         color="grey darken-4"
         class="flex-grow-0"
       >
-        <v-toolbar-title class="text-subtitle-1">
+        <v-toolbar-title class="text-title-medium">
           Search Results
         </v-toolbar-title>
         <v-btn-toggle
@@ -446,7 +446,7 @@ export default defineComponent({
           </v-btn>
         </v-btn-toggle>
         <v-spacer />
-        <span class="text-caption mr-3">
+        <span class="text-body-small mr-3">
           <v-icon
             small
             color="success"
@@ -602,7 +602,7 @@ export default defineComponent({
           Hide reviewed
           <span
             v-if="reviewedCount"
-            class="ml-1 grey--text"
+            class="ml-1 text-grey"
           >({{ reviewedCount }})</span>
         </v-btn>
       </ReviewGridControls>
@@ -666,7 +666,7 @@ export default defineComponent({
       </div>
       <div
         v-else-if="!cells.length"
-        class="d-flex align-center justify-center flex-grow-1 grey--text"
+        class="d-flex align-center justify-center flex-grow-1 text-grey"
       >
         {{ results.length && hideReviewed ? 'Every result has been reviewed.' : 'No search results to review.' }}
       </div>

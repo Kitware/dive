@@ -170,7 +170,7 @@ services:
         reservations:
           devices:
           - driver: nvidia
-            device_ids: ['0']
+            device_ids: ['${PIPELINE_GPU_UUID:-0}']
             capabilities: [gpu]
 
     environment:
@@ -207,7 +207,7 @@ services:
         reservations:
           devices:
           - driver: nvidia
-            device_ids: ['0']
+            device_ids: ['${TRAINING_GPU_UUID:-0}']
             capabilities: [gpu]
     environment:
       - "WORKER_WATCHING_QUEUES=training"

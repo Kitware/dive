@@ -3,9 +3,10 @@
  * (`ctx`): shared reactive state, computeds, and handlers passed from the shell to child
  * panels via the `ctx` prop — not the shell's platform props from Upload/Recent.
  */
-import Vue, {
+import {
   computed, onMounted, ref, Ref,
 } from 'vue';
+import { deleteRecordKey, setRecordKey } from 'dive-common/utils/recordRef';
 import { filterByGlob } from 'platform/desktop/sharedUtils';
 import {
   MediaImportResponse,
@@ -420,8 +421,8 @@ export function useImportMultiCamDialog(
       const modality = modalities[i];
       const glob = modalityGlob(modality);
       const modalityNames = grouped.get(modality) ?? [];
-      Vue.set(subfolderOriginalNames.value, modality, `${parentLabel} (${glob})`);
-      Vue.set(folderList.value, modality, {
+      setRecordKey(subfolderOriginalNames, modality, `${parentLabel} (${glob})`);
+      setRecordKey(folderList, modality, {
         sourcePath: parentPath,
         trackFile: '',
         transformFile: '',
@@ -436,7 +437,7 @@ export function useImportMultiCamDialog(
       // eslint-disable-next-line no-await-in-loop -- shared payload reused after first load
       const mediaPayload = sharedPayload ?? await props.importMedia(parentPath);
       sharedPayload = mediaPayload;
-      Vue.set(pendingImportPayloads.value, modality, mediaPayload);
+      setRecordKey(pendingImportPayloads, modality, mediaPayload);
     }
     [defaultDisplay.value] = modalities;
     // Modalities may drop frames independently; align by filename timestamps downstream
@@ -547,8 +548,8 @@ export function useImportMultiCamDialog(
         if (grouped && !files.length) {
           throw new Error(`Camera "${organized.assignments[i].folderName}" has no media files`);
         }
-        Vue.set(
-          subfolderOriginalNames.value,
+        setRecordKey(
+          subfolderOriginalNames,
           cameraName,
           subfolderSourceDisplayLabel(
             sourcePath,
@@ -556,7 +557,7 @@ export function useImportMultiCamDialog(
             files,
           ),
         );
-        Vue.set(folderList.value, cameraName, {
+        setRecordKey(folderList, cameraName, {
           sourcePath,
           trackFile: '',
           transformFile: '',
@@ -566,7 +567,7 @@ export function useImportMultiCamDialog(
         });
         // eslint-disable-next-line no-await-in-loop -- import each camera media sequentially
         const mediaPayload = await props.importMedia(sourcePath);
-        Vue.set(pendingImportPayloads.value, cameraName, mediaPayload);
+        setRecordKey(pendingImportPayloads, cameraName, mediaPayload);
       }
       defaultDisplay.value = pickDefaultMulticamCamera(
         registryPayload.map((item) => item.cameraName),
@@ -598,7 +599,7 @@ export function useImportMultiCamDialog(
       props.renameSubfolderCamera(sourcePath, newKey);
     }
 
-    Vue.set(folderList.value, newKey, {
+    setRecordKey(folderList, newKey, {
       sourcePath: (importType.value === 'subfolders' && !listParentFolderCameras && !entry.glob)
         ? newKey : sourcePath,
       trackFile: entry.trackFile,
@@ -607,15 +608,15 @@ export function useImportMultiCamDialog(
       ...(entry.type ? { type: entry.type } : {}),
       ...(entry.glob ? { glob: entry.glob } : {}),
     });
-    Vue.delete(folderList.value, oldKey);
+    deleteRecordKey(folderList, oldKey);
 
     if (payload !== undefined) {
-      Vue.set(pendingImportPayloads.value, newKey, payload);
-      Vue.delete(pendingImportPayloads.value, oldKey);
+      setRecordKey(pendingImportPayloads, newKey, payload);
+      deleteRecordKey(pendingImportPayloads, oldKey);
     }
     if (original) {
-      Vue.set(subfolderOriginalNames.value, newKey, original);
-      Vue.delete(subfolderOriginalNames.value, oldKey);
+      setRecordKey(subfolderOriginalNames, newKey, original);
+      deleteRecordKey(subfolderOriginalNames, oldKey);
     }
     if (defaultDisplay.value === oldKey) {
       defaultDisplay.value = newKey;
@@ -645,9 +646,9 @@ export function useImportMultiCamDialog(
     const displayName = props.dataType === VideoType
       ? subfolderSourceDisplayLabel(resolvedPath, cameraKey, files)
       : ((displayRoot || sourcePath).split(/[/\\]/).pop() || cameraKey);
-    Vue.set(subfolderOriginalNames.value, cameraKey, displayName);
+    setRecordKey(subfolderOriginalNames, cameraKey, displayName);
     // Rebuild the entry: choosing a real folder drops any modality glob
-    Vue.set(folderList.value, cameraKey, {
+    setRecordKey(folderList, cameraKey, {
       sourcePath: resolvedPath,
       trackFile: '',
       transformFile: '',
@@ -660,8 +661,8 @@ export function useImportMultiCamDialog(
         files,
       }]);
     }
-    Vue.set(
-      pendingImportPayloads.value,
+    setRecordKey(
+      pendingImportPayloads,
       cameraKey,
       await props.importMedia(resolvedPath),
     );
@@ -697,12 +698,14 @@ export function useImportMultiCamDialog(
   async function openCameraMetadataFile(folder: string) {
     const ret = await openFromDisk('metadata');
     if (!ret.canceled && ret.filePaths?.length) {
-      Vue.set(folderList.value[folder], 'metadata', metadataSelection(ret));
+      setRecordKey(folderList, folder, { ...folderList.value[folder], metadata: metadataSelection(ret) });
     }
   }
 
   function clearCameraMetadataFile(folder: string) {
-    Vue.delete(folderList.value[folder], 'metadata');
+    const entry = { ...folderList.value[folder] };
+    delete entry.metadata;
+    setRecordKey(folderList, folder, entry);
   }
 
   async function open(
@@ -738,8 +741,8 @@ export function useImportMultiCamDialog(
             files: ret.fileList,
           }]);
         }
-        Vue.set(
-          pendingImportPayloads.value,
+        setRecordKey(
+          pendingImportPayloads,
           folder,
           await importRequest(() => props.importMedia(sourcePath)),
         );
@@ -759,7 +762,7 @@ export function useImportMultiCamDialog(
           }]);
         }
         const payload = await importRequest(() => props.importMedia(sourcePath));
-        cameras.forEach((camera) => Vue.set(pendingImportPayloads.value, camera, payload));
+        cameras.forEach((camera) => setRecordKey(pendingImportPayloads, camera, payload));
         if (!datasetName.value.trim()) {
           const label = sourcePath.split(/[\\/]/).filter((part) => part).pop() || '';
           datasetName.value = props.dataType !== VideoType ? label : label.replace(/\.[^.]+$/, '');
@@ -790,13 +793,13 @@ export function useImportMultiCamDialog(
       if (importType.value === 'subfolders' && props.unregisterSubfolderCamera && !sharedByAnother) {
         props.unregisterSubfolderCamera(sourcePath);
       }
-      Vue.delete(folderList.value, key);
-      Vue.delete(pendingImportPayloads.value, key);
-      Vue.delete(subfolderOriginalNames.value, key);
+      deleteRecordKey(folderList, key);
+      deleteRecordKey(pendingImportPayloads, key);
+      deleteRecordKey(subfolderOriginalNames, key);
       cameraOrder.value = cameraOrder.value.filter((k) => k !== key);
       syncDefaultDisplay();
     } else if (importType.value === 'keyword') {
-      Vue.delete(globList.value, key);
+      deleteRecordKey(globList, key);
     }
   };
 
@@ -810,15 +813,15 @@ export function useImportMultiCamDialog(
 
   const addNewSet = (name: string) => {
     if (importType.value === 'multi') {
-      Vue.set(folderList.value, name, {
+      setRecordKey(folderList, name, {
         sourcePath: '',
         trackFile: '',
         transformFile: '',
       });
-      Vue.set(pendingImportPayloads.value, name, null);
+      setRecordKey(pendingImportPayloads, name, null);
       cameraOrder.value = [...cameraOrder.value, name];
     } else if (importType.value === 'keyword') {
-      Vue.set(globList.value, name, { glob: '', trackFile: '' });
+      setRecordKey(globList, name, { glob: '', trackFile: '' });
     }
   };
 

@@ -100,12 +100,18 @@ export default defineComponent({
   <v-main>
     <navigation-bar />
     <v-container>
-      <v-card v-if="localSettings">
+      <v-card
+        v-if="localSettings"
+        data-testid="desktop-settings-card"
+      >
         <v-card-title>Folder Settings</v-card-title>
 
         <v-card-text>
           <v-row>
-            <v-col cols="9">
+            <v-col
+              cols="9"
+              data-testid="desktop-settings-viame-path"
+            >
               <v-text-field
                 v-model="localSettings.viamePath"
                 label="VIAME Install Base Path"
@@ -133,7 +139,10 @@ export default defineComponent({
           </v-row>
 
           <v-row>
-            <v-col cols="9">
+            <v-col
+              cols="9"
+              data-testid="desktop-settings-data-path"
+            >
               <v-text-field
                 v-model="localSettings.dataPath"
                 label="Project Data Storage Path"
@@ -159,7 +168,7 @@ export default defineComponent({
           </v-row>
 
           <v-row>
-            <v-col>
+            <v-col data-testid="desktop-settings-readonly-switch">
               <v-switch
                 v-model="localSettings.readonlyMode"
                 :disabled="!settingsAreValid"
@@ -180,7 +189,7 @@ export default defineComponent({
                 hide-details
                 class="my-0"
               />
-              <div class="text-caption grey--text mt-1">
+              <div class="text-body-small text-grey mt-1">
                 When enabled, videos that would otherwise need transcoding are played by
                 extracting frames on demand instead. This saves disk space and makes them
                 available right away, but playback is slower and the dataset depends on the
@@ -195,6 +204,7 @@ export default defineComponent({
           <v-btn
             color="primary"
             :disabled="pendingChanges || !settingsAreValid"
+            data-testid="desktop-settings-save-btn"
             @click="save"
           >
             <v-icon class="mr-2">
@@ -225,6 +235,7 @@ export default defineComponent({
           text
           :type="smi === null ? 'info' : smi.exitCode === 0 ? 'success' : 'warning'"
           class="mx-4"
+          data-testid="desktop-settings-gpu-alert"
         >
           <span v-if="smi === null">
             Checking GPU compatibility:
@@ -245,6 +256,7 @@ export default defineComponent({
           dense
           text
           class="mx-4"
+          data-testid="desktop-settings-viame-alert"
           :type="settingsAreValid
             === false ? 'info' : settingsAreValid === true ? 'success' : 'warning'"
         >
@@ -291,6 +303,7 @@ export default defineComponent({
           text
           outlined
           class="mx-4"
+          data-testid="desktop-settings-sync-btn"
           :disabled="autoDiscoverState.loading.value"
           @click="doAutodiscover"
         >
@@ -348,7 +361,10 @@ export default defineComponent({
           </template>
         </v-card-text>
       </v-card>
-      <div class="d-flex flex-row justify-end">
+      <div
+        class="d-flex flex-row justify-end"
+        data-testid="desktop-settings-links"
+      >
         <browser-link
           href="https://github.com/Kitware/dive/issues/new?labels=bug&template=bug-report.md&title=%5BBUG%5D"
           class="ma-2"

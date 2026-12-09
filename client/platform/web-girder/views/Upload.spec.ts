@@ -1,6 +1,6 @@
-import { mount } from '@vue/test-utils';
+import { mount } from 'vue-media-annotator/testing/testUtils';
 import Vue, {
-  CreateElement, defineComponent, h, nextTick,
+  CreateElement, defineComponent, h, nextTick, SetupContext,
 } from 'vue';
 
 import {
@@ -59,8 +59,8 @@ const Stub = {
 function uploadGirderStub(upload: () => Promise<void>) {
   return {
     name: 'UploadGirder',
-    render(this: Vue, h: CreateElement) {
-      return h('div', this.$scopedSlots.default?.({ upload }));
+    setup(_: unknown, { slots }: SetupContext) {
+      return () => h('div', slots.default?.({ upload }));
     },
   };
 }
@@ -69,8 +69,8 @@ function multicamUploadGirderStub(uploadCameraDataset: () => Promise<unknown>) {
   return {
     name: 'UploadGirder',
     methods: { uploadCameraDataset },
-    render(this: Vue, h: CreateElement) {
-      return h('div', this.$scopedSlots.default?.({ upload: () => Promise.resolve() }));
+    setup(_: unknown, { slots }: SetupContext) {
+      return () => h('div', slots.default?.({ upload: () => Promise.resolve() }));
     },
   };
 }
@@ -122,11 +122,13 @@ function mountUpload(
     }),
   });
   const wrapper = mount(Host, {
-    stubs: {
-      ImportButton: Stub,
-      ImportMultiCamDialog: Stub,
-      ImportMultiCamBatchDialog: Stub,
-      UploadGirder: uploadGirder,
+    global: {
+      stubs: {
+        ImportButton: Stub,
+        ImportMultiCamDialog: Stub,
+        ImportMultiCamBatchDialog: Stub,
+        UploadGirder: uploadGirder,
+      },
     },
   });
   if (!child) {

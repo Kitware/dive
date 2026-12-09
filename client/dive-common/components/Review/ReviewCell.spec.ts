@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { shallowMount } from '@vue/test-utils';
+import { shallowMount, toArray } from 'vue-media-annotator/testing/testUtils';
 import type Vue from 'vue';
 import type { ComponentOptions } from 'vue';
 import ReviewCell from './ReviewCell.vue';
@@ -10,8 +10,8 @@ const view = (key: string) => ({
 });
 
 function controls(views: ReturnType<typeof view>[]) {
-  const wrapper = shallowMount(ReviewCell as unknown as ComponentOptions<Vue>, { propsData: { views } });
-  return wrapper.findAllComponents(ReviewChip).wrappers
+  const wrapper = shallowMount(ReviewCell as unknown as ComponentOptions<Vue>, { props: { views } });
+  return toArray(wrapper.findAllComponents(ReviewChip))
     .map((chip) => [chip.props('entryActions'), chip.props('sequenceControls')]);
 }
 

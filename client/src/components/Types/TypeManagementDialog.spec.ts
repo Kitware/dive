@@ -1,5 +1,5 @@
 import { defineComponent, h, nextTick } from 'vue';
-import { shallowMount } from '@vue/test-utils';
+import { shallowMount } from 'vue-media-annotator/testing/testUtils';
 import { dummyState, State } from '../../provides';
 import Track from '../../track';
 import TypeManagementDialog from './TypeManagementDialog.vue';
@@ -30,13 +30,15 @@ function mountManager() {
     }),
   });
   const wrapper = shallowMount(Host, {
-    stubs: {
-      TypeManagementDialog: false,
-      ...Object.fromEntries([
-        'v-card', 'v-card-title', 'v-card-text', 'v-card-actions', 'v-spacer',
-        'v-btn', 'v-icon', 'v-text-field', 'v-simple-table', 'v-dialog',
-        'v-radio-group', 'v-radio', 'v-alert', 'v-checkbox',
-      ].map((tag) => [tag, true])),
+    global: {
+      stubs: {
+        TypeManagementDialog: false,
+        ...Object.fromEntries([
+          'v-card', 'v-card-title', 'v-card-text', 'v-card-actions', 'v-spacer',
+          'v-btn', 'v-icon', 'v-text-field', 'v-simple-table', 'v-dialog',
+          'v-radio-group', 'v-radio', 'v-alert', 'v-checkbox',
+        ].map((tag) => [tag, true])),
+      },
     },
   });
   if (!manager) throw new Error('Manager did not mount');
@@ -47,7 +49,7 @@ it('shows each type annotation color from the style manager', () => {
   const { state, wrapper, manager } = mountManager();
   state.trackStyleManager.updateTypeStyle({ type: 'parent', value: { color: '#ff0000' } });
   expect(manager.rows.find(({ type }) => type === 'parent')?.color).toBe('#ff0000');
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 it('shows unfiltered deduplicated direct and branch counts and searchable hierarchy', async () => {
@@ -63,7 +65,7 @@ it('shows unfiltered deduplicated direct and branch counts and searchable hierar
   manager.query = 'missing';
   await nextTick();
   expect(manager.rows).toEqual([]);
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 it('requires a disposition, allows cancellation, and promotes children on transfer', async () => {
@@ -83,7 +85,7 @@ it('requires a disposition, allows cancellation, and promotes children on transf
   expect(state.trackFilters.allTypes.value).not.toContain('parent');
   expect(state.trackFilters.allTypes.value).toContain('child');
   expect(state.cameraStore.getTrack(0).confidencePairs).toContainEqual(['unknown', 0.8]);
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 it('deletes tracks only after an explicit choice and resets that choice for each type', () => {
@@ -95,7 +97,7 @@ it('deletes tracks only after an explicit choice and resets that choice for each
   manager.disposition = 'delete';
   manager.confirmDelete();
   expect(state.cameraStore.getTrackAll(0)).toEqual([]);
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 it('guards mutations in read-only mode even with a confirmation already open', () => {
@@ -108,7 +110,7 @@ it('guards mutations in read-only mode even with a confirmation already open', (
   manager.deleting = null;
   manager.requestDelete('child');
   expect(manager.deleting).toBe(null);
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 it('collapses branches without changing counts and restores their nested expansion state', () => {
@@ -130,7 +132,7 @@ it('collapses branches without changing counts and restores their nested expansi
   manager.toggleBranch('parent');
   manager.query = '';
   expect(manager.rows.map(({ type }) => type)).toEqual(['parent']);
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 it('offers ancestor cleanup only for children, applies it, and resets it between confirmations', () => {
@@ -148,7 +150,7 @@ it('offers ancestor cleanup only for children, applies it, and resets it between
   manager.disposition = 'delete';
   manager.confirmDelete();
   expect(state.trackFilters.allTypes.value).toEqual([]);
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 it('offers descendant cleanup only for parents, applies it, and resets it between confirmations', () => {
@@ -166,5 +168,5 @@ it('offers descendant cleanup only for parents, applies it, and resets it betwee
   manager.disposition = 'delete';
   manager.confirmDelete();
   expect(state.trackFilters.allTypes.value).toEqual([]);
-  wrapper.destroy();
+  wrapper.unmount();
 });

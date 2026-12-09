@@ -2,6 +2,7 @@
 import {
   defineComponent, onBeforeUnmount, ref, watch,
 } from 'vue';
+import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
 import { GirderJobList } from '@girder/components/src';
 import { setUsePrivateQueue, stopTraining } from 'platform/web-girder/api';
 import eventBus from 'platform/web-girder/eventBus';
@@ -13,6 +14,7 @@ export default defineComponent({
   name: 'Jobs',
   components: { GirderJobList },
   setup() {
+    const { mdAndDown } = useDiveDisplay();
     const privateQueueEnabled = ref(false);
     const loading = ref(true);
     const restClient = useGirderRest();
@@ -65,6 +67,7 @@ export default defineComponent({
     });
 
     return {
+      mdAndDown,
       privateQueueEnabled,
       distributedWorkerEnabled,
       loading,
@@ -81,15 +84,19 @@ export default defineComponent({
 </script>
 
 <template>
-  <v-container :fluid="$vuetify.breakpoint.mdAndDown">
+  <v-container :fluid="mdAndDown">
     <v-alert
       v-if="outstandingJobs"
       type="warning"
+      data-testid="girder-jobs-queue-alert"
     >
       There are {{ outstandingJobs }} jobs currently in the job queue (including yours).
       Jobs will be processed in the order in which they are received.
     </v-alert>
-    <GirderJobList ref="jobList">
+    <GirderJobList
+      ref="jobList"
+      data-testid="girder-jobs-list"
+    >
       <template #jobwidget="{ item }">
         <v-tooltip
           v-if="item.dataset_id"
@@ -182,16 +189,20 @@ export default defineComponent({
         <span>{{ item.statusText.replace('Inactive', 'Queued') }}</span>
       </template>
     </GirderJobList>
-    <v-card class="mt-4 pa-6">
+    <v-card
+      class="mt-4 pa-6"
+      data-testid="girder-jobs-runner-info"
+    >
       <v-card
         outlined
         class="mb-6"
+        data-testid="girder-jobs-shared-runner"
       >
         <v-card-title>
           Shared Job Runner
         </v-card-title>
         <v-card-text>
-          <p class="white--text">
+          <p class="text-white">
             The job runner is shared between all users of this system and has
             limited GPU capacity. Jobs in queue will be processed in the order in
             which they are received.
@@ -201,12 +212,13 @@ export default defineComponent({
       <v-card
         v-if="distributedWorkerEnabled"
         outlined
+        data-testid="girder-jobs-private-runner"
       >
         <v-card-title>
           Private Job runner
         </v-card-title>
         <v-card-text>
-          <p class="white--text">
+          <p class="text-white">
             You can run your own personal, dedicated job runner anywhere you have
             compute resources. This could be a lab workstation or a cloud environment like
             Google Cloud. You'll need a local installation of VIAME.
@@ -252,7 +264,7 @@ export default defineComponent({
           Docker Quickstart
         </v-card-title>
         <v-card-text>
-          <p class="white--text">
+          <p class="text-white">
             Run the worker container under nvidia-docker.
           </p>
           <pre class="code-container">docker run --rm --name dive_worker \

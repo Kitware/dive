@@ -140,6 +140,7 @@ export default defineComponent({
             class="ma-0"
             text
             small
+            data-testid="girder-upload-btn"
             v-on="on"
           >
             <v-icon
@@ -159,8 +160,11 @@ export default defineComponent({
         />
       </v-dialog>
     </template>
-    <template #row="{ item }">
-      <div class="dataset-row">
+    <template #row="{ item, index }">
+      <div
+        class="dataset-row"
+        :data-testid="'girder-data-row-' + index"
+      >
         <v-tooltip
           v-if="multiCamSubType(item)"
           bottom

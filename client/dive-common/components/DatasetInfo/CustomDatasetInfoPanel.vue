@@ -98,7 +98,7 @@ export default defineComponent({
 
 <template>
   <v-expansion-panel class="custom-dataset-info-section mt-3">
-    <v-expansion-panel-header class="dataset-info-panel-header px-1 py-1 text-subtitle-1 font-weight-medium">
+    <v-expansion-panel-header class="dataset-info-panel-header px-1 py-1 text-title-medium font-weight-medium">
       Custom Dataset Info
     </v-expansion-panel-header>
     <v-divider />
@@ -106,7 +106,7 @@ export default defineComponent({
     <v-expansion-panel-content>
       <div
         v-if="!datasetInfoKeys.length && readOnly"
-        class="pa-2 grey--text"
+        class="pa-2 text-grey"
       >
         No custom dataset info.
       </div>

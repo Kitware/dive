@@ -81,10 +81,11 @@ export default defineComponent({
 
 <template>
   <v-card
+    data-testid="dialog-import-multicam"
     outlined
     class="import-card px-3"
   >
-    <v-card-title class="text-h5">
+    <v-card-title class="text-headline-small">
       Import {{ stereo ? 'Stereo' : 'Multi Camera' }}
       {{ dataType === 'image-sequence' ? 'Image Sequence' : 'Videos' }}
     </v-card-title>

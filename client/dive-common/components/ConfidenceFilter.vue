@@ -45,7 +45,7 @@ export default defineComponent({
 
 <template>
   <div>
-    <div class="text-body-2 grey--text text--lighten-1 d-flex flex-row py-0">
+    <div class="text-body-medium text-grey-lighten-1 d-flex flex-row py-0">
       <span
         v-if="color"
         :style="{ color }"
@@ -56,11 +56,11 @@ export default defineComponent({
       <span
         :class="{ 'main-confidence': text === 'Confidence Threshold' }"
       >{{ text }}</span>
-      <v-spacer v-if="!$scopedSlots.default" />
+      <v-spacer v-if="!$slots.default" />
       <span class="pl-2">
         {{ confidence.toFixed(2) }}
       </span>
-      <v-spacer v-if="$scopedSlots.default" />
+      <v-spacer v-if="$slots.default" />
       <slot />
     </div>
     <input

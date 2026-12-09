@@ -3,6 +3,7 @@
 import {
   computed, defineComponent, ref, shallowRef, toRef, watch, PropType, Ref,
 } from 'vue';
+import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
 import {
   usePendingSaveCount, useHandler, useTrackFilters, useRevisionId,
 } from 'vue-media-annotator/provides';
@@ -46,6 +47,7 @@ export default defineComponent({
   },
 
   setup(props) {
+    const { mdAndDown } = useDiveDisplay();
     const savePrompt = ref(false);
     let currentSaveUrl = '';
 
@@ -288,6 +290,7 @@ export default defineComponent({
     }
 
     return {
+      mdAndDown,
       error,
       dataset,
       mediaType,
@@ -330,6 +333,7 @@ export default defineComponent({
             class="ma-0"
             v-bind="buttonOptions"
             :disabled="!isDownloadButtonDisplayed"
+            data-testid="girder-download-btn"
             v-on="{ ...tooltipOn, ...menuOn }"
 
             @click="prepareExport()"
@@ -338,7 +342,7 @@ export default defineComponent({
               mdi-download
             </v-icon>
             <span
-              v-show="!$vuetify.breakpoint.mdAndDown || buttonOptions.block"
+              v-show="!mdAndDown || buttonOptions.block"
               class="pl-1"
             >
               Download
@@ -361,6 +365,7 @@ export default defineComponent({
       <v-card
         outlined
         class="downloadMenu"
+        data-testid="girder-download-menu"
       >
         <v-card-title>
           Download options
@@ -377,7 +382,7 @@ export default defineComponent({
           color="error"
           class="mx-2"
         >
-          <p class="text-h5">
+          <p class="text-headline-small">
             Error
           </p>
           {{ error }}

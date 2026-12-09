@@ -112,8 +112,8 @@ export default defineComponent({
 </script>
 
 <template>
-  <v-card outlined class="import-card" style="overflow-x: hidden;">
-    <v-card-title class="text-h5">
+  <v-card outlined class="import-card" style="overflow-x: hidden;" data-testid="dialog-desktop-bulk-import">
+    <v-card-title class="text-headline-small">
       Bulk Import (Selecting {{ selectedImports.length }} of {{ imports.length }})
     </v-card-title>
 
@@ -134,6 +134,7 @@ export default defineComponent({
       :headers="headers"
       show-select
       disable-sort
+      data-testid="desktop-bulk-import-table"
       @input="updateSelected"
     >
       <template #item.name="{ item }">
@@ -162,7 +163,7 @@ export default defineComponent({
     </v-data-table>
 
     <v-card-text>
-      <div class="d-flex flex-row mt-4">
+      <div class="d-flex flex-row mt-4" data-testid="desktop-bulk-import-actions">
         <v-spacer />
         <v-btn
           text

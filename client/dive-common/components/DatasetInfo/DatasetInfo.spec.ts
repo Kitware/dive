@@ -1,6 +1,6 @@
-import { mount } from '@vue/test-utils';
+import { mount, toArray } from 'vue-media-annotator/testing/testUtils';
 import Vue, {
-  CreateElement, defineComponent, nextTick, ref,
+  defineComponent, h, nextTick, ref, SetupContext,
 } from 'vue';
 
 import {
@@ -25,8 +25,8 @@ import DatasetInfo from './DatasetInfo.vue';
 Vue.config.ignoredElements = [/^v-/];
 
 const VTooltipStub = {
-  render(this: Vue, h: CreateElement) {
-    return h('div', [this.$scopedSlots.activator?.({ on: {}, attrs: {} })]);
+  setup(_: unknown, { slots }: SetupContext) {
+    return () => h('div', [slots.activator?.({ on: {}, attrs: {} })]);
   },
 };
 
@@ -161,9 +161,11 @@ function mountDatasetInfo({
 
   return {
     wrapper: mount(Root, {
-      stubs: {
-        DatasetInfoFieldDialog: true,
-        'v-tooltip': VTooltipStub,
+      global: {
+        stubs: {
+          DatasetInfoFieldDialog: true,
+          'v-tooltip': VTooltipStub,
+        },
       },
     }),
     state,
@@ -174,7 +176,7 @@ function mountDatasetInfo({
 }
 
 function frameMetadataRows(wrapper: ReturnType<typeof mount>) {
-  return wrapper.find('.frame-metadata-section').findAll('.info-row').wrappers.map((row) => ({
+  return toArray(wrapper.find('.frame-metadata-section').findAll('.info-row')).map((row) => ({
     key: row.find('.info-key').text(),
     value: row.find('.info-value').element.textContent,
   }));
@@ -199,7 +201,7 @@ describe('DatasetInfo', () => {
 
     await settle();
 
-    const headers = wrapper.findAll('.dataset-info-panel-header').wrappers;
+    const headers = toArray(wrapper.findAll('.dataset-info-panel-header'));
     expect(headers.map((header) => header.text())).toEqual([
       expect.stringContaining('Frame Metadata'),
       expect.stringContaining('Dataset Info'),

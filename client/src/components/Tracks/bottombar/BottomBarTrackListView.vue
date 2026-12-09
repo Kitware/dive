@@ -57,9 +57,9 @@ export default defineComponent({
 </script>
 
 <template>
-  <div class="d-flex flex-column">
-    <div class="compact-header d-flex flex-column px-2 py-1">
-      <div class="d-flex align-center">
+  <div data-testid="tracklist" class="d-flex flex-column">
+    <div data-testid="tracklist-header" class="compact-header d-flex flex-column px-2 py-1">
+      <div data-testid="tracklist-toolbar" class="d-flex align-center">
         <span class="compact-header-text">Tracks ({{ filteredTracks.length }})</span>
         <v-spacer />
         <v-menu
@@ -75,6 +75,7 @@ export default defineComponent({
             >
               <template #activator="{ on: tooltipOn }">
                 <v-btn
+                  data-testid="tracklist-column-settings-btn"
                   icon
                   small
                   class="mr-2"
@@ -103,6 +104,7 @@ export default defineComponent({
         <v-tooltip open-delay="100" bottom>
           <template #activator="{ on }">
             <v-btn
+              data-testid="tracklist-delete-btn"
               :disabled="filteredTracks.length === 0 || readOnlyMode"
               icon
               small
@@ -125,6 +127,7 @@ export default defineComponent({
         >
           <template #activator="{ on }">
             <v-btn
+              data-testid="tracklist-add-btn"
               :disabled="readOnlyMode"
               outlined
               x-small
@@ -140,11 +143,12 @@ export default defineComponent({
           <span>Add {{ newTrackMode }} ({{ newTrackType }})</span>
         </v-tooltip>
       </div>
-      <div class="compact-column-headers d-flex align-center px-1 mt-1">
+      <div data-testid="tracklist-column-headers" class="compact-column-headers d-flex align-center px-1 mt-1">
         <span class="col-spacer" />
         <span
           class="col-header col-id sortable"
           :class="{ active: sortKey === 'id' }"
+          data-testid="tracklist-column-header-id"
           @click="handleSort('id')"
         >
           ID
@@ -157,6 +161,7 @@ export default defineComponent({
           v-if="columnVisibility?.type !== false"
           class="col-header col-type sortable"
           :class="{ active: sortKey === 'type' }"
+          data-testid="tracklist-column-header-type"
           @click="handleSort('type')"
         >
           Type
@@ -169,6 +174,7 @@ export default defineComponent({
           v-if="columnVisibility?.confidence !== false"
           class="col-header col-conf sortable"
           :class="{ active: sortKey === 'confidence' }"
+          data-testid="tracklist-column-header-conf"
           @click="handleSort('confidence')"
         >
           Conf
@@ -181,6 +187,7 @@ export default defineComponent({
           v-if="columnVisibility?.startFrame"
           class="col-header col-start sortable"
           :class="{ active: sortKey === 'start' }"
+          data-testid="tracklist-column-header-start"
           @click="handleSort('start')"
         >
           Start
@@ -193,6 +200,7 @@ export default defineComponent({
           v-if="columnVisibility?.endFrame"
           class="col-header col-end sortable"
           :class="{ active: sortKey === 'end' }"
+          data-testid="tracklist-column-header-end"
           @click="handleSort('end')"
         >
           End
@@ -205,6 +213,7 @@ export default defineComponent({
           v-if="columnVisibility?.startTimestamp"
           class="col-header col-timestamp sortable"
           :class="{ active: sortKey === 'startTime' }"
+          data-testid="tracklist-column-header-start-time"
           @click="handleSort('startTime')"
         >
           Start Time
@@ -217,6 +226,7 @@ export default defineComponent({
           v-if="columnVisibility?.endTimestamp"
           class="col-header col-timestamp sortable"
           :class="{ active: sortKey === 'endTime' }"
+          data-testid="tracklist-column-header-end-time"
           @click="handleSort('endTime')"
         >
           End Time
@@ -229,6 +239,7 @@ export default defineComponent({
           v-for="attrKey in trackAttributeColumns"
           :key="String(attrKey)"
           class="col-header col-attribute sortable"
+          :data-testid="'tracklist-column-header-attr-' + attrKey"
           :class="{ active: sortKey === attrKey, 'col-length': attrKey.split('_').pop()?.toLowerCase() === 'length' }"
           @click="handleSort(attrKey)"
         >
@@ -242,6 +253,7 @@ export default defineComponent({
           v-if="columnVisibility?.notes"
           class="col-header col-notes sortable"
           :class="{ active: sortKey === 'notes' }"
+          data-testid="tracklist-column-header-notes"
           @click="handleSort('notes')"
         >
           Notes
@@ -251,7 +263,7 @@ export default defineComponent({
           >{{ sortIcon('notes') }}</v-icon>
         </span>
         <v-spacer />
-        <span class="col-header col-actions">Actions</span>
+        <span data-testid="tracklist-column-header-actions" class="col-header col-actions">Actions</span>
       </div>
     </div>
     <datalist id="allTypesOptions">
@@ -266,14 +278,16 @@ export default defineComponent({
     <v-virtual-scroll
       :ref="setVirtualListRef"
       v-mousetrap="mouseTrap"
+      data-testid="tracklist-rows"
       class="tracks-compact"
       :items="virtualListItems"
       :item-height="data.itemHeight"
       :height="virtualHeight"
       bench="1"
     >
-      <template #default="{ item }">
+      <template #default="{ item, index }">
         <track-item
+          :data-testid="'tracklist-row-' + index"
           v-bind="getItemProps(item)"
           :lock-types="lockTypes"
           :disabled="disabled"

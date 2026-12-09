@@ -1,5 +1,5 @@
 import { defineComponent, h, ref } from 'vue';
-import { mount } from '@vue/test-utils';
+import { mount } from 'vue-media-annotator/testing/testUtils';
 import { provideAnnotator, dummyState, dummyHandler } from 'vue-media-annotator/provides';
 import { provideApi } from 'dive-common/apispec';
 import ImportAnnotations from './ImportAnnotations.vue';
@@ -66,14 +66,16 @@ function mountImportAnnotations({
   });
 
   mount(Parent, {
-    stubs: {
-      'v-menu': true,
-      'v-tooltip': true,
-      'v-card': true,
-      'v-btn': true,
-      'v-icon': true,
+    global: {
+      stubs: {
+        'v-menu': true,
+        'v-tooltip': true,
+        'v-card': true,
+        'v-btn': true,
+        'v-icon': true,
+      },
+      mocks: { $vuetify: { breakpoint: { mdAndDown: false } } },
     },
-    mocks: { $vuetify: { breakpoint: { mdAndDown: false } } },
   });
   if (!child) {
     throw new Error('ImportAnnotations did not mount');

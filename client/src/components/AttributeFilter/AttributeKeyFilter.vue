@@ -135,6 +135,7 @@ export default defineComponent({
       <attribute-key-filter-settings
         v-if="settingsDialog && copiedFilter !== null"
         v-model="copiedFilter"
+        data-testid="dialog-attribute-key-filter"
         :filter-names="filterNames"
       >
         <template>

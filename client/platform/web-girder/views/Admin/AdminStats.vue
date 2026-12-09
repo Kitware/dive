@@ -282,7 +282,7 @@ export default defineComponent({
 <template>
   <v-container>
     <!-- Dropdowns for Date Range and GroupBy -->
-    <v-row>
+    <v-row data-testid="girder-admin-stats-filters">
       <v-col cols="2" sm="4">
         <v-select
           v-model="selectedDateRange"
@@ -338,7 +338,7 @@ export default defineComponent({
         </div>
       </v-col>
       <v-col cols="auto">
-        <v-row v-for="(color, key) in jobColorMapping" :key="key" dense align="center" justify="end">
+        <v-row v-for="(color, key) in jobColorMapping" :key="key" dense class="align-center justify-end">
           <span>{{ key }}</span>
           <span class="mx-1">({{ statsTableData.jobs[key] }}):</span>
 
@@ -362,7 +362,7 @@ export default defineComponent({
           <v-card-text>
             <v-row>
               <v-col cols="auto">
-                <v-row v-for="(color, key) in userColorMapping" :key="`userDataset_${key}`" dense align="center" justify="end">
+                <v-row v-for="(color, key) in userColorMapping" :key="`userDataset_${key}`" dense class="align-center justify-end">
                   <span>{{ key }}</span>
                   <span class="mx-1">({{ responseData.groupByUser.datasets[key] }}):</span>
 
@@ -387,7 +387,7 @@ export default defineComponent({
           <v-card-text>
             <v-row>
               <v-col cols="auto">
-                <v-row v-for="(color, key) in userColorMapping" :key="`userJob_${key}`" dense align="center" justify="end">
+                <v-row v-for="(color, key) in userColorMapping" :key="`userJob_${key}`" dense class="align-center justify-end">
                   <span>{{ key }}</span>
                   <span class="mx-1">({{ responseData.groupByUser.jobs[key] }}):</span>
 
@@ -520,18 +520,18 @@ export default defineComponent({
             </v-alert>
             <div
               v-if="annotationStatsLoading"
-              class="mt-4 text-caption"
+              class="mt-4 text-body-small"
             >
               Loading saved report...
             </div>
             <div
               v-else-if="!annotationStatsReport && !annotationStatsRunning"
-              class="mt-4 text-caption"
+              class="mt-4 text-body-small"
             >
               No saved report yet. Generate one to keep results available after refresh.
             </div>
             <template v-if="annotationStatsReport">
-              <div class="mt-4 mb-2 text-caption">
+              <div class="mt-4 mb-2 text-body-small">
                 Saved report from {{ annotationStatsReport.generatedAt }}
               </div>
               <v-chip class="ma-1" color="primary">
@@ -621,7 +621,7 @@ export default defineComponent({
                     </tbody>
                   </template>
                 </v-simple-table>
-                <div class="text-caption mt-1">
+                <div class="text-body-small mt-1">
                   Geometry counts are per detection and can overlap (a detection may have
                   both a polygon and points); bounds-only is exclusive. Full-frame is a
                   proxy: bounds anchored at (0, 0) with positive extent.
@@ -731,7 +731,7 @@ export default defineComponent({
                   the annotator. It is identified directly from provenance:
                   <code>attributes.userCreated === true</code>.
                 </p>
-                <p class="mb-0 text-caption">
+                <p class="mb-0 text-body-small">
                   A manual track stays &ldquo;manual&rdquo; no matter how much it is
                   edited afterwards, and regardless of its confidence value.
                 </p>
@@ -762,7 +762,7 @@ export default defineComponent({
                   behind when a reviewer accepts the track or sets its type, which
                   stores a single pair at confidence <code>1</code>.
                 </p>
-                <p class="mb-0 text-caption">
+                <p class="mb-0 text-body-small">
                   Unlike &ldquo;manual&rdquo;, this is an <em>inferred proxy</em> for
                   human correction, not a recorded edit history (see limitations below).
                 </p>

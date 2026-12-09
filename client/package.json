@@ -22,7 +22,10 @@
     "lint": "eslint --ext .js,.ts,.vue --report-unused-disable-directives src/ dive-common/ platform/",
     "lint:templates": "eslint --ext vue src/ dive-common/ platform/",
     "test": "vitest run src/ dive-common/ platform/",
-    "typecheck": "vue-tsc --noEmit -p tsconfig.typecheck.json"
+    "typecheck": "vue-tsc --noEmit -p tsconfig.typecheck.json",
+    "inventory:vue3": "node scripts/vue3-inventory.mjs",
+    "parity:baseline": "cross-env PARITY_MODE=baseline playwright test -c parity/playwright.config.ts",
+    "parity:check": "cross-env PARITY_MODE=check playwright test -c parity/playwright.config.ts"
   },
   "files": [
     "/src",
@@ -60,6 +63,8 @@
   },
   "devDependencies": {
     "@babel/preset-env": "^7.26.0",
+    "@fontsource/roboto": "^5.2.6",
+    "@playwright/test": "^1.56.1",
     "@types/body-parser": "^1.19.0",
     "@types/cors": "^2.8.9",
     "@types/csv-parse": "^1.2.2",
@@ -73,6 +78,8 @@
     "@types/mock-fs": "^4.13.1",
     "@types/mousetrap": "^1.6.3",
     "@types/node": "^25.6.0",
+    "@types/pixelmatch": "^5.2.6",
+    "@types/pngjs": "^6.0.5",
     "@types/proper-lockfile": "^4.1.1",
     "@types/pump": "^1.1.0",
     "@types/range-parser": "^1.2.3",
@@ -92,7 +99,7 @@
     "cors": "^2.8.5",
     "cross-env": "^10.1.0",
     "csv-parse": "^7.0.2",
-    "electron": "^41.3.0",
+    "electron": "^42.11.16",
     "electron-builder": "^26.8.1",
     "electron-vite": "^5.0.0",
     "eslint": "^8.55.0",
@@ -106,6 +113,7 @@
     "jsdom": "~29.1.1",
     "mime-types": "^2.1.27",
     "mock-fs": "^5.2.0",
+    "pixelmatch": "^5.3.0",
     "proper-lockfile": "^4.1.1",
     "pump": "^3.0.0",
     "range-parser": "^1.2.1",
@@ -190,7 +198,8 @@
       },
       {
         "files": [
-          "**/*.spec.ts"
+          "**/*.spec.ts",
+          "parity/**/*.ts"
         ],
         "rules": {
           "import/no-extraneous-dependencies": [
@@ -199,6 +208,15 @@
               "devDependencies": true
             }
           ]
+        }
+      },
+      {
+        "files": [
+          "parity/**/*.ts"
+        ],
+        "rules": {
+          "no-await-in-loop": "off",
+          "no-restricted-syntax": "off"
         }
       }
     ],

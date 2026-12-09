@@ -676,14 +676,19 @@ export default defineComponent({
           hide-slider
           class="mx-2"
           style="flex-basis:0; flex-grow:0;"
+          data-testid="topbar-nav-tabs"
         >
-          <v-tab :to="locationRoute">
+          <v-tab
+            :to="locationRoute"
+            data-testid="topbar-data-tab"
+          >
             Data
             <v-icon>mdi-database</v-icon>
           </v-tab>
           <JobsTab />
           <v-tab
             :to="{ name: 'review', query: { fromDataset: id } }"
+            data-testid="topbar-review-tab"
           >
             Review
             <v-icon>mdi-view-grid-outline</v-icon>
@@ -758,7 +763,7 @@ export default defineComponent({
       persistent
       max-width="560"
     >
-      <v-card>
+      <v-card data-testid="dialog-girder-stereo">
         <v-card-title>{{ stereoError ? 'Annotation Error' : 'Interactive Stereo' }}</v-card-title>
         <v-card-text>
           <div v-if="!stereoError">
@@ -779,7 +784,7 @@ export default defineComponent({
                 rounded
                 class="mt-3"
               />
-              <div class="text-caption mt-1">
+              <div class="text-body-small mt-1">
                 {{ stereoDownloadLabel }}
               </div>
             </template>
@@ -809,7 +814,7 @@ export default defineComponent({
       persistent
       max-width="560"
     >
-      <v-card>
+      <v-card data-testid="dialog-girder-segmentation-model">
         <v-card-title>Segmentation model</v-card-title>
         <v-card-text>
           <v-alert

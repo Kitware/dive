@@ -38,11 +38,11 @@ export default defineComponent({
       required: true,
     },
     eventChartData: {
-      type: Object as PropType<unknown>,
+      type: Object as PropType<Record<string, unknown>>,
       required: true,
     },
     groupChartData: {
-      type: Object as PropType<unknown>,
+      type: Object as PropType<Record<string, unknown>>,
       required: true,
     },
     datasetType: {
@@ -227,6 +227,7 @@ export default defineComponent({
 
 <template>
   <v-col
+    data-testid="controls-container"
     dense
     :style="bottomLayout
       ? 'position: relative; padding: 0px; margin: 0px; width: 100%; height: 100%; display: flex; flex-direction: column; min-height: 0;'
@@ -239,7 +240,7 @@ export default defineComponent({
       :wrap-bottom-controls="wrapBottomControls"
     >
       <template slot="timelineControls">
-        <div :style="{ 'min-width': bottomLayout && wrapBottomControls ? 'auto' : '270px', 'white-space': 'nowrap', width: bottomLayout && wrapBottomControls ? 'auto' : '100%' }">
+        <div data-testid="timeline-view-buttons" :style="{ 'min-width': bottomLayout && wrapBottomControls ? 'auto' : '270px', 'white-space': 'nowrap', width: bottomLayout && wrapBottomControls ? 'auto' : '100%' }">
           <v-tooltip
             v-if="!bottomLayout || !wrapBottomControls"
             open-delay="200"
@@ -247,6 +248,7 @@ export default defineComponent({
           >
             <template #activator="{ on }">
               <v-icon
+                data-testid="timeline-collapse-toggle"
                 small
                 v-on="on"
                 @click="$emit('update:collapsed', !collapsed)"
@@ -282,6 +284,7 @@ export default defineComponent({
               </v-btn>
             </template>
             <v-card
+              data-testid="timeline-count-settings-menu"
               outlined
               class="pa-2 pr-4"
               color="blue-grey darken-3"
@@ -390,7 +393,7 @@ export default defineComponent({
         </div>
       </template>
       <template #middle>
-        <div :class="{ 'middle-content-bottom': bottomLayout }">
+        <div data-testid="controls-middle-content" :class="{ 'middle-content-bottom': bottomLayout }">
           <file-name-time-display
             v-if="datasetType === 'image-sequence' || datasetType === 'large-image' || datasetType === 'multi'"
             :class="bottomLayout ? 'filename-toolbar' : 'text-middle px-3'"
@@ -416,7 +419,7 @@ export default defineComponent({
                     {{ volume === 0 ? 'mdi-volume-off' : 'mdi-volume-medium' }}
                   </v-icon>
                 </template>
-                <v-card style="overflow:hidden; width:60px;">
+                <v-card data-testid="controls-volume-menu" style="overflow:hidden; width:60px;">
                   <v-slider
                     :value="volume"
                     min="0"
@@ -425,7 +428,7 @@ export default defineComponent({
                     vertical
                     @change="setVolume"
                   />
-                  <v-row dense align="center">
+                  <v-row dense class="align-center">
                     <b class="ma-auto">{{ volume * 100 }}%</b>
                   </v-row>
                 </v-card>
@@ -458,7 +461,7 @@ export default defineComponent({
                     </v-icon>
                   </v-badge>
                 </template>
-                <v-card style="overflow:hidden; width:60px;">
+                <v-card data-testid="controls-speed-menu" style="overflow:hidden; width:60px;">
                   <v-slider
                     :value="ticks.indexOf(speed)"
                     min="0"
@@ -471,7 +474,7 @@ export default defineComponent({
                     hide-details
                     @input="setSpeed(ticks[$event])"
                   />
-                  <v-row dense align="center">
+                  <v-row dense class="align-center">
                     <b class="ma-auto">{{ speed }}x</b>
                   </v-row>
                 </v-card>

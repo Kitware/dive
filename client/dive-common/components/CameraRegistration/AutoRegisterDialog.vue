@@ -84,10 +84,10 @@ export default defineComponent({
     max-width="420"
     @input="$emit('input', $event)"
   >
-    <v-card>
+    <v-card data-testid="dialog-auto-register">
       <v-card-title>Auto Register Frames</v-card-title>
       <v-card-text>
-        <p class="text-body-2">
+        <p class="text-body-medium">
           Proposes {{ candidateTotal }} candidate frames spread across the
           whole {{ isTriplet ? 'rig' : 'sequence' }} (ranked by camera sync
           where timestamps exist), matches the best one per time bin, and
@@ -114,7 +114,7 @@ export default defineComponent({
           dense
           outlined
           type="warning"
-          class="text-caption py-1 mb-3"
+          class="text-body-small py-1 mb-3"
         >
           Very few frames overfit. One frame fits its own points perfectly --
           100% inliers, near-zero RMS -- while producing the least consistent
@@ -151,7 +151,7 @@ export default defineComponent({
           class="mt-0 mb-3"
         >
           <template #label>
-            <span class="text-caption">
+            <span class="text-body-small">
               Camera pairs ({{ matcherRuns }} matcher runs)
             </span>
           </template>
@@ -171,7 +171,7 @@ export default defineComponent({
           hide-details
           class="mt-0"
         />
-        <span class="text-caption grey--text d-block mt-1">
+        <span class="text-body-small text-grey d-block mt-1">
           Hand-picked points always survive; this only clears earlier
           matcher results before the new run.
         </span>

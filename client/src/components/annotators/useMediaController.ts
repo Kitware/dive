@@ -3,10 +3,11 @@
 import geo, { GeoEvent } from 'geojs';
 import * as d3 from 'd3';
 
-import Vue, {
+import {
   ref, shallowRef, reactive, provide, toRef, Ref, UnwrapRef, computed, watch,
 } from 'vue';
 import { map, over } from 'lodash';
+import { createEventBus } from 'dive-common/utils/eventBus';
 import createViewLink from './viewLink';
 
 import { use } from '../../provides';
@@ -37,7 +38,8 @@ function sameView(a: PaneView, b: PaneView) {
 
 const AggregateControllerSymbol = Symbol('aggregate-controller');
 const CameraInitializerSymbol = Symbol('camera-initializer');
-const bus = new Vue();
+interface CameraEvent { camera: string; event: GeoEvent }
+const bus = createEventBus<{ pan: [CameraEvent]; zoom: [CameraEvent] }>();
 let allowCameraTrigger = true; // Used to prevent infinite loop on Camera Sync
 
 interface MediaControllerReactiveData {

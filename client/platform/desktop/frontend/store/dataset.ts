@@ -1,6 +1,7 @@
-import Vue, { ref, computed } from 'vue';
+import { ref, computed } from 'vue';
 import { JsonConfig } from 'platform/desktop/constants';
 import { DatasetType, SubType } from 'dive-common/apispec';
+import { deleteRecordKey, setRecordKey } from 'dive-common/utils/recordRef';
 import type { TrainingSplit } from 'dive-common/trainingSplit';
 import { initializedSettings } from './settings';
 
@@ -60,7 +61,7 @@ function rememberAnnotation(datasetId: string) {
 const recents = computed(() => (Object.values(datasets.value)));
 
 function setRecents(meta: JsonConfig, accessTime?: string) {
-  Vue.set(datasets.value, meta.id, {
+  setRecordKey(datasets, meta.id, {
     version: meta.version,
     type: meta.type,
     id: meta.id,
@@ -126,9 +127,11 @@ async function load() {
     if (arr) {
       const maybeArr = JSON.parse(arr);
       if (maybeArr.length) { // verify maybeArr is an array
-        maybeArr.forEach((meta: JsonConfigCache) => (
-          Vue.set(datasets.value, meta.id, hydrateJsonConfigCacheValue(meta))
-        ));
+        const loaded = { ...datasets.value };
+        maybeArr.forEach((meta: JsonConfigCache) => {
+          loaded[meta.id] = hydrateJsonConfigCacheValue(meta);
+        });
+        datasets.value = loaded;
       }
     }
   } catch (err) {
@@ -154,7 +157,7 @@ function removeRecents(datasetId: string) {
     lastAnnotationId.value = null;
   }
   if (datasets.value[datasetId]) {
-    Vue.delete(datasets.value, datasetId);
+    deleteRecordKey(datasets, datasetId);
   }
   const values = Object.values(datasets.value);
   window.localStorage.setItem(RecentsKey, JSON.stringify(values));

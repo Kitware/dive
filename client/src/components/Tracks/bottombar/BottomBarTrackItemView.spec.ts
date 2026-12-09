@@ -1,7 +1,7 @@
 import {
   defineComponent, h, nextTick, ref,
 } from 'vue';
-import { shallowMount } from '@vue/test-utils';
+import { shallowMount } from 'vue-media-annotator/testing/testUtils';
 import Track from '../../../track';
 import BottomBarTrackItemView from './BottomBarTrackItemView.vue';
 
@@ -66,8 +66,10 @@ function mountItem(displayPairIndex: number, extra: Record<string, unknown> = {}
     }),
   });
   const wrapper = shallowMount(Host, {
-    stubs: { BottomBarTrackItemView: false },
     ...(attach ? { attachTo: document.body } : {}),
+    global: {
+      stubs: { BottomBarTrackItemView: false },
+    },
   });
   if (!child) {
     throw new Error('BottomBarTrackItemView did not mount');
@@ -166,6 +168,6 @@ describe('BottomBarTrackItemView hierarchy display', () => {
 
     await input.trigger('blur');
     expect(wrapper.find('.compact-attribute-input').exists()).toBe(false);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 });

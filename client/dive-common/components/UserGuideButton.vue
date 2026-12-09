@@ -1,5 +1,6 @@
 <script>
 import UserGuideDialog from 'dive-common/components/UserGuideDialog.vue';
+import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
 
 export default {
   components: {
@@ -10,6 +11,10 @@ export default {
       type: Boolean,
       default: false,
     },
+  },
+  setup() {
+    const { mdAndDown } = useDiveDisplay();
+    return { mdAndDown };
   },
   data() {
     return {
@@ -23,6 +28,7 @@ export default {
   <div>
     <v-btn
       v-if="!annotating"
+      data-testid="topbar-user-guide-btn"
       dense
       depressed
       :href="userGuideLink"
@@ -42,6 +48,7 @@ export default {
     >
       <template #activator="{ on }">
         <v-btn
+          data-testid="topbar-help-btn"
           dense
           depressed
           target="_blank"
@@ -53,14 +60,14 @@ export default {
             mdi-help-circle
           </v-icon>
           <span
-            v-show="!$vuetify.breakpoint.mdAndDown"
+            v-show="!mdAndDown"
             class="pl-1"
           >
             Help
           </span>
         </v-btn>
       </template>
-      <v-card>
+      <v-card data-testid="dialog-help">
         <user-guide-dialog />
         <v-card-actions>
           <v-spacer />

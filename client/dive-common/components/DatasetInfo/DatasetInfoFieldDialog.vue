@@ -55,8 +55,8 @@ export default defineComponent({
     v-model="isOpen"
     max-width="600"
   >
-    <v-card>
-      <v-card-title class="text-h6 editor-title">
+    <v-card data-testid="dialog-dataset-info-field">
+      <v-card-title class="text-title-large editor-title">
         {{ fieldName }}
       </v-card-title>
       <v-card-text>

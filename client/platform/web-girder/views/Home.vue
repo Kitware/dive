@@ -4,6 +4,7 @@ import {
   ref,
   computed,
 } from 'vue';
+import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
 import { isAxiosError } from 'axios';
 import {
   GirderFileManager, GirderMarkdown,
@@ -61,6 +62,7 @@ export default defineComponent({
   // everything below needs to be refactored to composition-api
   inject: ['girderRest'],
   setup() {
+    const { mdAndDown } = useDiveDisplay();
     const loading = ref(false);
     const { prompt } = usePrompt();
     const {
@@ -148,6 +150,7 @@ export default defineComponent({
     const selectedDescription = computed(() => (location.value as { description?: string } | null)?.description);
 
     return {
+      mdAndDown,
       // data
       buttonOptions,
       menuOptions,
@@ -239,17 +242,23 @@ export default defineComponent({
     />
     <v-container
       fill-height
-      :fluid="$vuetify.breakpoint.mdAndDown"
+      :fluid="mdAndDown"
     >
       <v-row
         class="fill-height nowraptable"
       >
-        <v-col cols="3">
+        <v-col
+          cols="3"
+          data-testid="girder-home-details-col"
+        >
           <DataDetails
             :value="selected.length ? selected : [location]"
           >
             <template #actions>
-              <div class="pa-2 folder-actions">
+              <div
+                class="pa-2 folder-actions"
+                data-testid="girder-home-actions"
+              >
                 <Clone
                   v-bind="{ buttonOptions, menuOptions }"
                   :dataset-id="cloneDatasetId"
@@ -294,6 +303,7 @@ export default defineComponent({
                 <v-btn
                   v-if="selectedViameFolderIds.length > 0"
                   v-bind="buttonOptions"
+                  data-testid="girder-home-review-btn"
                   @click="reviewSelection"
                 >
                   <v-icon>
@@ -306,6 +316,7 @@ export default defineComponent({
                 <v-btn
                   v-if="pipelinesEnabled && selectedViameFolderIds.length > 0"
                   v-bind="buttonOptions"
+                  data-testid="girder-home-score-btn"
                   @click="scoreSelection"
                 >
                   <v-icon>
@@ -331,6 +342,7 @@ export default defineComponent({
                   :disabled="!selected.length"
                   v-bind="{ ...buttonOptions }"
                   color="error"
+                  data-testid="girder-home-delete-btn"
                   @click="deleteSelection"
                 >
                   <v-icon>
@@ -344,11 +356,15 @@ export default defineComponent({
             </template>
           </DataDetails>
         </v-col>
-        <v-col :cols="9">
+        <v-col
+          :cols="9"
+          data-testid="girder-home-browser-col"
+        >
           <v-toolbar
             dense
             class="mb-4"
             rounded
+            data-testid="girder-share-toolbar"
           >
             <ShareTab
               :value="0"

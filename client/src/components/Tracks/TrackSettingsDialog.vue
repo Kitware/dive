@@ -11,13 +11,14 @@ export default defineComponent({
 </script>
 
 <template>
-  <div class="d-inline-block">
+  <div data-testid="tracklist-settings" class="d-inline-block">
     <v-tooltip
       open-delay="100"
       bottom
     >
       <template #activator="{ on }">
         <v-btn
+          data-testid="tracklist-settings-btn"
           icon
           small
           class="mr-2"
@@ -40,8 +41,8 @@ export default defineComponent({
       scrollable
       @input="$emit('input', $event)"
     >
-      <v-card>
-        <v-card-title class="text-h6">
+      <v-card data-testid="tracklist-settings-dialog">
+        <v-card-title data-testid="tracklist-settings-title" class="text-title-large">
           Track Settings
           <v-spacer />
           <v-btn
@@ -53,13 +54,14 @@ export default defineComponent({
         </v-card-title>
         <v-divider />
         <v-card-text
+          data-testid="tracklist-settings-content"
           class="pt-4"
           style="max-height: 75vh;"
         >
           <slot v-if="value" />
         </v-card-text>
         <v-divider />
-        <v-card-actions>
+        <v-card-actions data-testid="tracklist-settings-actions">
           <v-spacer />
           <v-btn
             text

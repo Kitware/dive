@@ -562,7 +562,7 @@ export default defineComponent({
   }
 
   .track-checkbox-compact {
-    ::v-deep .v-input--selection-controls__input {
+    :deep(.v-input--selection-controls__input) {
       margin-right: 0;
     }
   }

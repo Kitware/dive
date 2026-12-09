@@ -188,7 +188,7 @@ export default defineComponent({
           class="mt-0"
           @change="toggle(taxon)"
         />
-        <div class="ml-8 text-caption">
+        <div class="ml-8 text-body-small">
           {{ taxon.rank }} · {{ taxon.authority }} · {{ taxon.status }}
           <span v-if="taxon.valid_name && taxon.valid_name !== taxon.scientificname">
             → {{ taxon.valid_name }}
@@ -228,7 +228,7 @@ export default defineComponent({
     <v-btn small color="primary" :disabled="disabled || busy || !selected.length" @click="prepare">
       Add
     </v-btn>
-    <p class="mt-3 text-caption">
+    <p class="mt-3 text-body-small">
       Names and classifications supplied by <a href="https://www.marinespecies.org" target="_blank" rel="noopener noreferrer">WoRMS</a>. Internet access is required. Synonyms are imported using their accepted scientific names.
     </p>
   </div>

@@ -102,19 +102,19 @@ onBeforeUnmount(() => {
   <v-main>
     <navigation-bar />
     <v-container fluid>
-      <div class="d-flex align-center mb-3">
-        <h1 class="text-h5">
+      <div class="d-flex align-center mb-3" data-testid="desktop-addons-header">
+        <h1 class="text-headline-small">
           VIAME Add-Ons
         </h1>
         <v-spacer />
-        <v-btn v-if="viamePathValid" :loading="loading" @click="refresh()">
+        <v-btn v-if="viamePathValid" :loading="loading" data-testid="desktop-addons-refresh-btn" @click="refresh()">
           <v-icon left>
             mdi-refresh
           </v-icon>Refresh
         </v-btn>
       </div>
       <p>Install additional model packs for either added functionality or problem-specific use cases.</p>
-      <v-alert v-if="!viamePathValid" type="warning">
+      <v-alert v-if="!viamePathValid" type="warning" data-testid="desktop-addons-invalid-path-alert">
         Configure a valid VIAME installation in
         <router-link :to="{ name: 'settings' }">
           Settings
@@ -122,7 +122,7 @@ onBeforeUnmount(() => {
         before managing add-ons.
       </v-alert>
       <template v-else>
-        <p v-if="catalog" class="text-caption">
+        <p v-if="catalog" class="text-body-small">
           Target Location: {{ catalog.installDir }}<br>
           Catalog: {{ catalog.catalogSource === 'online' ? 'latest from GitHub' : 'bundled with this VIAME installation' }}
         </p>
@@ -155,14 +155,15 @@ onBeforeUnmount(() => {
           item-key="name"
           :items-per-page="-1"
           no-data-text="No add-ons available in this VIAME installation's catalog."
+          data-testid="desktop-addons-table"
         >
           <template #[`item.status`]="{ item }">
             <v-chip small :color="item.status === 'installed' ? 'success' : undefined">
               {{ item.status }}
             </v-chip>
           </template>
-          <template #[`item.actions`]="{ item }">
-            <div class="addon-actions">
+          <template #[`item.actions`]="{ item, index }">
+            <div class="addon-actions" :data-testid="'desktop-addons-row-' + index">
               <div>
                 <v-btn small block :disabled="!canInstall" @click="install(item)">
                   Download and Install
@@ -177,7 +178,7 @@ onBeforeUnmount(() => {
           </template>
         </v-data-table>
         <v-dialog v-model="showProgress" :persistent="busy" max-width="640" scrollable>
-          <v-card>
+          <v-card data-testid="dialog-desktop-addon-progress">
             <v-card-title class="text-break">
               {{ catalog && catalog.job ? catalog.job.name : selectedName }} — {{ starting ? 'Starting installation' : (catalog && catalog.job && catalog.job.running ? 'Installing' : 'Installation result') }}
             </v-card-title>
@@ -202,7 +203,7 @@ onBeforeUnmount(() => {
                 </v-alert>
                 <div v-if="!catalog.job.localArchive" class="mb-3">
                   <div>Download <span v-if="catalog.job.downloadProgress !== undefined">{{ Math.floor(catalog.job.downloadProgress) }}%</span></div>
-                  <div v-if="catalog.job.downloadBytes !== undefined" class="text-caption">
+                  <div v-if="catalog.job.downloadBytes !== undefined" class="text-body-small">
                     {{ (catalog.job.downloadBytes / 1048576).toFixed(1) }} MB downloaded<span v-if="catalog.job.downloadTotalBytes"> / {{ (catalog.job.downloadTotalBytes / 1048576).toFixed(1) }} MB</span>
                   </div>
                   <v-progress-linear
@@ -251,8 +252,8 @@ onBeforeUnmount(() => {
 
 <style scoped>
 /* Keep the label centered independently of the optional sorting arrow. */
-::v-deep .addon-status-header { position: relative; }
-::v-deep .addon-status-header .v-data-table-header__icon { position: absolute; top: 50%; margin-top: -9px; margin-left: 4px; }
+:deep(.addon-status-header) { position: relative; }
+:deep(.addon-status-header .v-data-table-header__icon) { position: absolute; top: 50%; margin-top: -9px; margin-left: 4px; }
 .addon-actions { display: grid; grid-template-columns: minmax(210px, 1fr) minmax(170px, 1fr); gap: 12px; align-items: center; padding: 8px 0; }
 .addon-output { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 300px; overflow-y: auto; }
 </style>

@@ -219,7 +219,7 @@ export default defineComponent({
 </script>
 
 <template>
-  <div>
+  <div data-testid="context-panel-attribute-track-filters">
     <v-card class="pa-0">
       <p>
         Add Track Attribute filters to filter out tracks.
@@ -250,7 +250,7 @@ export default defineComponent({
       v-model="addFilterDialog"
       width="650"
     >
-      <v-card>
+      <v-card data-testid="dialog-track-attribute-filter">
         <v-card-title> Add/Edit Track Attribute Filter </v-card-title>
         <v-card-text>
           <v-form

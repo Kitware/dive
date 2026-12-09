@@ -1,7 +1,7 @@
 import {
   defineComponent, h, nextTick, ref, shallowReactive,
 } from 'vue';
-import { shallowMount } from '@vue/test-utils';
+import { shallowMount } from 'vue-media-annotator/testing/testUtils';
 import { TypeHierarchyError } from 'dive-common/typeHierarchy';
 import BaseFilterControls from '../../BaseFilterControls';
 import TrackFilterControls from '../../TrackFilterControls';
@@ -100,7 +100,7 @@ function mountEditor({
       },
     }),
   });
-  const wrapper = shallowMount(Host, { stubs: { TypeEditor: false, ParentTypePicker: false } });
+  const wrapper = shallowMount(Host, { global: { stubs: { TypeEditor: false, ParentTypePicker: false } } });
   if (!child) {
     throw new Error('TypeEditor did not mount');
   }
@@ -313,7 +313,7 @@ describe('TypeEditor hierarchy editing', () => {
       filters, vm, wrapper, closeEvents,
     } = mountEditor();
     const deletion = vm.clickDeleteType('leaf');
-    wrapper.destroy();
+    wrapper.unmount();
     if (!resolvePrompt) {
       throw new Error('Prompt resolver was not initialized');
     }

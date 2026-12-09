@@ -183,7 +183,7 @@ export default defineComponent({
   <div class="px-2 scoring-sweep">
     <div
       v-if="!sweep"
-      class="text-caption grey--text pa-2"
+      class="text-body-small text-grey pa-2"
     >
       No threshold sweep in this result. Enable "Sweep thresholds" in the scoring parameters.
     </div>
@@ -213,7 +213,7 @@ export default defineComponent({
         <v-spacer />
         <span
           v-if="currentFilter !== null"
-          class="text-caption"
+          class="text-body-small"
         >Current filter for this curve: {{ currentFilter.toFixed(2) }} (yellow line)</span>
       </div>
       <div class="d-flex flex-wrap charts">
@@ -244,7 +244,7 @@ export default defineComponent({
         </div>
         <div class="recommend-col">
           <div class="d-flex align-center">
-            <span class="text-body-2 font-weight-bold">Recommended confidence filters</span>
+            <span class="text-body-medium font-weight-bold">Recommended confidence filters</span>
             <v-spacer />
             <v-select
               v-model="estimator"
@@ -292,7 +292,7 @@ export default defineComponent({
           >
             {{ applied ? 'Applied to scored datasets' : 'Apply as confidence filters' }}
           </v-btn>
-          <div class="text-caption grey--text mt-1">
+          <div class="text-body-small text-grey mt-1">
             Per-class filters are saved on every scored dataset's confidence settings;
             the default filter applies to classes the sweep did not cover.
           </div>

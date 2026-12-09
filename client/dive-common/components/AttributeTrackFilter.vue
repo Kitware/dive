@@ -125,7 +125,7 @@ export default defineComponent({
       </v-icon>
     </v-row>
     <div
-      class="text-body-2 grey--text text--lighten-1 d-flex flex-row py-0"
+      class="text-body-medium text-grey-lighten-1 d-flex flex-row py-0"
     >
       <v-checkbox
         :input-value="enabled"
@@ -197,7 +197,7 @@ export default defineComponent({
       </v-tooltip>
     </div>
     <div
-      class="text-body-2 grey--text text--lighten-1 d-flex flex-row py-0"
+      class="text-body-medium text-grey-lighten-1 d-flex flex-row py-0"
     >
       <span
         v-if="attrType === 'number' && typeof userDefinedValue === 'number' && (!baseFilter.filter.userDefined || baseFilter.filter.op === 'rangeFilter')"

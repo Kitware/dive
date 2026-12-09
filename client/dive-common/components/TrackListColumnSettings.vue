@@ -64,6 +64,7 @@ export default defineComponent({
 
 <template>
   <v-card
+    data-testid="tracklist-column-settings"
     outlined
     class="pa-2"
     width="280"
@@ -75,7 +76,7 @@ export default defineComponent({
 
     <template v-if="columnVisibility">
       <!-- Core columns -->
-      <div class="text-caption grey--text mb-1">
+      <div class="text-body-small text-grey mb-1">
         Core Columns
       </div>
       <v-checkbox
@@ -94,7 +95,7 @@ export default defineComponent({
       />
 
       <!-- Frame columns -->
-      <div class="text-caption grey--text mt-2 mb-1">
+      <div class="text-body-small text-grey mt-2 mb-1">
         Frame Columns
       </div>
       <v-checkbox
@@ -112,7 +113,7 @@ export default defineComponent({
         class="my-0 py-0"
       />
 
-      <div class="text-caption grey--text mt-2 mb-1">
+      <div class="text-body-small text-grey mt-2 mb-1">
         Timestamp Columns
       </div>
       <v-checkbox
@@ -133,7 +134,7 @@ export default defineComponent({
       />
       <div
         v-if="!fps"
-        class="text-caption orange--text ml-6"
+        class="text-body-small text-orange ml-6"
       >
         Timestamps require FPS metadata
       </div>
@@ -142,7 +143,7 @@ export default defineComponent({
     <!-- Attribute columns -->
     <template v-if="trackAttributes.length > 0">
       <v-divider class="my-2" />
-      <div class="text-caption grey--text mb-1">
+      <div class="text-body-small text-grey mb-1">
         Track Attributes
       </div>
       <v-checkbox
@@ -159,7 +160,7 @@ export default defineComponent({
 
     <template v-if="detectionAttributes.length > 0">
       <v-divider class="my-2" />
-      <div class="text-caption grey--text mb-1">
+      <div class="text-body-small text-grey mb-1">
         Detection Attributes
       </div>
       <v-checkbox
@@ -176,7 +177,7 @@ export default defineComponent({
 
     <template v-if="trackAttributes.length === 0 && detectionAttributes.length === 0">
       <v-divider class="my-2" />
-      <div class="text-caption grey--text">
+      <div class="text-body-small text-grey">
         No attributes defined in this dataset
       </div>
     </template>
@@ -184,10 +185,10 @@ export default defineComponent({
     <!-- Orphaned columns (enabled but no longer in dataset) -->
     <template v-if="orphanedColumns.length > 0">
       <v-divider class="my-2" />
-      <div class="text-caption orange--text mb-1">
+      <div class="text-body-small text-orange mb-1">
         Orphaned Columns
       </div>
-      <div class="text-caption grey--text mb-1" style="font-size: 10px;">
+      <div class="text-body-small text-grey mb-1" style="font-size: 10px;">
         Previously enabled but not in current dataset
       </div>
       <v-checkbox
@@ -202,7 +203,7 @@ export default defineComponent({
       />
     </template>
 
-    <div class="text-caption grey--text mt-2 mb-1">
+    <div class="text-body-small text-grey mt-2 mb-1">
       Other Columns
     </div>
     <v-checkbox

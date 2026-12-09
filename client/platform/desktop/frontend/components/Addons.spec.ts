@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 /* eslint-disable vue/one-component-per-file -- lightweight Vuetify test doubles */
-import Vue, { h, PropType, ref } from 'vue';
-import { shallowMount } from '@vue/test-utils';
+import {
+  defineComponent, h, PropType, ref,
+} from 'vue';
+import { shallowMount, toArray } from 'vue-media-annotator/testing/testUtils';
 import Addons from './Addons.vue';
 import type { AddonCatalog } from '../../addons';
 
@@ -10,15 +12,23 @@ vi.mock('../store/settings', () => ({
   viamePathValid: ref(true),
 }));
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
-const button = Vue.extend({
+// Addons.vue only listens for `click` on v-btn. Re-emitting it works the same on 2.7
+// and Vue 3, where `$listeners` (2.7) and `$attrs` (Vue 3) would each be version-only.
+const button = defineComponent({
   props: { disabled: Boolean },
-  render() { return h('button', { attrs: { disabled: this.disabled }, on: this.$listeners }, this.$slots.default); },
+  emits: ['click'],
+  setup(props, { slots, emit }) {
+    return () => h('button', {
+      attrs: { disabled: props.disabled },
+      on: { click: (event: MouseEvent) => emit('click', event) },
+    }, slots.default?.());
+  },
 });
-const table = Vue.extend({
+const table = defineComponent({
   props: { items: { type: Array as PropType<{ name: string }[]>, default: () => [] } },
-  render() {
-    return h('div', this.items.map((item: { name: string }) => h('section', { attrs: { 'data-addon': item.name } }, [
-      item.name, this.$scopedSlots['item.status']?.({ item }), this.$scopedSlots['item.actions']?.({ item }),
+  setup(props, { slots }) {
+    return () => h('div', props.items.map((item) => h('section', { attrs: { 'data-addon': item.name } }, [
+      item.name, slots['item.status']?.({ item }), slots['item.actions']?.({ item }),
     ])));
   },
 });
@@ -49,8 +59,10 @@ beforeEach(() => {
 });
 function mount() {
   return shallowMount(Addons, {
-    stubs: {
-      'v-btn': button, 'v-data-table': table, 'router-link': true,
+    global: {
+      stubs: {
+        'v-btn': button, 'v-data-table': table, 'router-link': true,
+      },
     },
   });
 }
@@ -61,33 +73,33 @@ it('refreshes filesystem status when the desktop regains focus', async () => {
   catalog.addons[0].status = 'installed';
   window.dispatchEvent(new Event('focus')); await flush();
   expect(wrapper.text()).toContain('Download and Install');
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 it('starts an install and disables further installs while the job runs', async () => {
   const wrapper = mount(); await flush();
-  await wrapper.findAll('button').wrappers.find((b) => b.text() === 'Download and Install')!.trigger('click'); await flush();
+  await toArray(wrapper.findAll('button')).find((b) => b.text() === 'Download and Install')!.trigger('click'); await flush();
   expect(invoke).toHaveBeenCalledWith('desktop:addons-install', { name: 'FISH', archive: undefined });
   expect(wrapper.text()).toContain('Installing');
-  const installButton = wrapper.findAll('button').wrappers.find((b) => b.text() === 'Download and Install')!;
+  const installButton = toArray(wrapper.findAll('button')).find((b) => b.text() === 'Download and Install')!;
   expect(installButton.attributes('disabled')).toBeDefined();
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 it('passes downloaded ZIPs to the installer', async () => {
   catalog.addons[0].status = 'installed';
   const wrapper = mount(); await flush();
-  await wrapper.findAll('button').wrappers.find((b) => b.text() === 'Import Local ZIP')!.trigger('click'); await flush();
+  await toArray(wrapper.findAll('button')).find((b) => b.text() === 'Import Local ZIP')!.trigger('click'); await flush();
   expect(invoke).toHaveBeenCalledWith('desktop:addons-install', { name: 'FISH', archive: '/tmp/pack.zip' });
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 it('does not install when the ZIP picker is canceled', async () => {
   showOpenDialog.mockResolvedValue({ canceled: true, filePaths: [] });
   const wrapper = mount(); await flush();
-  await wrapper.findAll('button').wrappers.find((b) => b.text() === 'Import Local ZIP')!.trigger('click'); await flush();
+  await toArray(wrapper.findAll('button')).find((b) => b.text() === 'Import Local ZIP')!.trigger('click'); await flush();
   expect(invoke.mock.calls.some(([channel]) => channel === 'desktop:addons-install')).toBe(false);
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 it('shows unavailable installer, unknown-status and bundled-catalog explanations', async () => {
@@ -100,8 +112,8 @@ it('shows unavailable installer, unknown-status and bundled-catalog explanations
   expect(wrapper.text()).toContain('status is unknown');
   expect(wrapper.text()).toContain('Catalog: bundled with this VIAME installation');
   expect(wrapper.text()).toContain('GitHub could not be reached.');
-  expect(wrapper.findAll('button').wrappers.find((b) => b.text() === 'Download and Install')!.attributes('disabled')).toBeDefined();
-  wrapper.destroy();
+  expect(toArray(wrapper.findAll('button')).find((b) => b.text() === 'Download and Install')!.attributes('disabled')).toBeDefined();
+  wrapper.unmount();
 });
 
 it('shows separate download and installation progress with detailed errors', async () => {
@@ -125,7 +137,7 @@ it('shows separate download and installation progress with detailed errors', asy
   catalog.job.error = 'Permission denied while installing this pack.';
   window.dispatchEvent(new Event('focus')); await flush();
   expect(wrapper.text()).toContain('Permission denied while installing this pack.');
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 it('omits download progress for an imported archive and explains pending elevation', async () => {
@@ -135,5 +147,5 @@ it('omits download progress for an imported archive and explains pending elevati
   const wrapper = mount(); await flush();
   expect(wrapper.find('[aria-label="Download progress"]').exists()).toBe(false);
   expect(wrapper.text()).toContain('Approve the Windows permission prompt');
-  wrapper.destroy();
+  wrapper.unmount();
 });

@@ -1,7 +1,8 @@
-import Vue, { computed, ref } from 'vue';
+import { computed, ref } from 'vue';
 import { GirderJob } from '@girder/components/src';
 import { all } from '@girder/components/src/components/Job/status';
 
+import { deleteRecordKey, setRecordKey } from 'dive-common/utils/recordRef';
 import eventBus from 'platform/web-girder/eventBus';
 import girderRest from 'platform/web-girder/plugins/girder';
 
@@ -72,23 +73,25 @@ export function useJobs() {
   }
 
   function setJobState(payload: { jobId: string; value: number }): void {
-    Vue.set(jobIds.value, payload.jobId, payload.value);
+    setRecordKey(jobIds, payload.jobId, payload.value);
   }
 
   /** Drop a job that no longer exists on the server (e.g. deleted by an admin). */
   function forgetJob(jobId: string): void {
-    Vue.delete(jobIds.value, jobId);
+    deleteRecordKey(jobIds, jobId);
     Object.entries(datasetJobs.value).forEach(([datasetId, jobsForDataset]) => {
       if (!(jobId in jobsForDataset)) {
         return;
       }
-      Vue.delete(jobsForDataset, jobId);
-      const remaining = Object.keys(jobsForDataset);
+      const remainingJobs = { ...jobsForDataset };
+      delete remainingJobs[jobId];
+      const remaining = Object.keys(remainingJobs);
       if (remaining.length) {
-        Vue.set(datasetStatus.value, datasetId, pickPrimaryJob(jobsForDataset, remaining[0]));
+        setRecordKey(datasetJobs, datasetId, remainingJobs);
+        setRecordKey(datasetStatus, datasetId, pickPrimaryJob(remainingJobs, remaining[0]));
       } else {
-        Vue.delete(datasetJobs.value, datasetId);
-        Vue.delete(datasetStatus.value, datasetId);
+        deleteRecordKey(datasetJobs, datasetId);
+        deleteRecordKey(datasetStatus, datasetId);
       }
     });
   }
@@ -104,11 +107,9 @@ export function useJobs() {
    */
   function setDatasetStatus(payload: { datasetId: string; status: number; jobId: string }): void {
     const { datasetId, status, jobId } = payload;
-    if (!datasetJobs.value[datasetId]) {
-      Vue.set(datasetJobs.value, datasetId, {});
-    }
-    Vue.set(datasetJobs.value[datasetId], jobId, status);
-    Vue.set(datasetStatus.value, datasetId, pickPrimaryJob(datasetJobs.value[datasetId], jobId));
+    const jobsForDataset = { ...datasetJobs.value[datasetId], [jobId]: status };
+    setRecordKey(datasetJobs, datasetId, jobsForDataset);
+    setRecordKey(datasetStatus, datasetId, pickPrimaryJob(jobsForDataset, jobId));
   }
 
   function getCompleteJobsInfo(): Record<string, { type: string; title: string; success: boolean }> {
@@ -121,7 +122,7 @@ export function useJobs() {
     title: string;
     success: boolean;
   }): void {
-    Vue.set(completeJobsInfo.value, payload.datasetId, {
+    setRecordKey(completeJobsInfo, payload.datasetId, {
       type: payload.type,
       title: payload.title,
       success: payload.success,
@@ -130,7 +131,7 @@ export function useJobs() {
 
   function removeCompleteJobsInfo(payload: { datasetId: string }): void {
     if (payload.datasetId in completeJobsInfo.value) {
-      Vue.delete(completeJobsInfo.value, payload.datasetId);
+      deleteRecordKey(completeJobsInfo, payload.datasetId);
     }
   }
 

@@ -768,7 +768,7 @@ export default defineComponent({
       <v-icon color="grey darken-1">
         mdi-image-off-outline
       </v-icon>
-      <span class="text-caption grey--text text-truncate px-2 failure-text">{{ failure }}</span>
+      <span class="text-body-small text-grey text-truncate px-2 failure-text">{{ failure }}</span>
     </div>
     <div
       v-else
@@ -884,7 +884,7 @@ export default defineComponent({
     </svg>
     <div
       v-if="(confidenceText || label || missing) && !editing"
-      class="cell-badge cell-confidence text-caption"
+      class="cell-badge cell-confidence text-body-small"
     >
       <span
         v-if="label"
@@ -896,7 +896,7 @@ export default defineComponent({
     </div>
     <div
       v-if="hasSequence && !editing && sequenceControls"
-      class="cell-badge cell-sequence cell-sequence-controls text-caption"
+      class="cell-badge cell-sequence cell-sequence-controls text-body-small"
       :class="{ 'cell-sequence-bottom': label }"
       @click.stop
       @dblclick.stop
@@ -936,7 +936,7 @@ export default defineComponent({
     </div>
     <div
       v-else-if="frameCount > 1 && !editing && sequenceControls"
-      class="cell-badge cell-sequence text-caption"
+      class="cell-badge cell-sequence text-body-small"
       title="Loading track frames"
     >
       <v-icon
@@ -948,7 +948,7 @@ export default defineComponent({
     </div>
     <div
       v-if="pending && !editing && !label"
-      class="cell-badge cell-pending-badge text-caption"
+      class="cell-badge cell-pending-badge text-body-small"
       title="Changed; not saved yet"
     >
       <v-icon
@@ -964,7 +964,7 @@ export default defineComponent({
       @click.stop
       @contextmenu.stop.prevent
     >
-      <span class="text-caption edit-hint">
+      <span class="text-body-small edit-hint">
         Frame {{ currentFrame ? currentFrame.frame : '' }}: drag to adjust, wheel to zoom, middle drag to pan, right click to keep
       </span>
       <v-btn
@@ -987,6 +987,7 @@ export default defineComponent({
         Cancel
       </v-btn>
     </div>
+    <!-- vue3: $scopedSlots → $slots (actions is a scoped slot, so 2.7 $slots lacks it) -->
     <div
       v-if="!editing && (entryActions || !$scopedSlots.actions)"
       class="cell-actions"

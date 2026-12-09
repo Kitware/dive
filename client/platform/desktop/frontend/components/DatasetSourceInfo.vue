@@ -99,11 +99,11 @@ export default defineComponent({
       max-width="720"
     >
       <v-card outlined>
-        <v-card-title class="text-h6">
+        <v-card-title class="text-title-large">
           Dataset Locations
           <span
             v-if="info"
-            class="text-subtitle-2 grey--text pl-2"
+            class="text-title-small text-grey pl-2"
           >
             {{ info.datasetName }}
           </span>

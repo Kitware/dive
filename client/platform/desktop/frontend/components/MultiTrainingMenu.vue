@@ -334,7 +334,7 @@ export default defineComponent({
 <template>
   <div class="multitraining-menu">
     <div class="mb-4">
-      <v-card-title class="text-h4 px-0">
+      <v-card-title class="text-headline-large px-0">
         Training configuration
       </v-card-title>
       <v-card-text class="px-0">
@@ -466,7 +466,7 @@ export default defineComponent({
       </div>
     </div>
     <div>
-      <v-card-title class="text-h4 px-0">
+      <v-card-title class="text-headline-large px-0">
         Available for training
       </v-card-title>
       <v-card-text class="px-0">
@@ -499,7 +499,7 @@ export default defineComponent({
     </div>
 
     <div class="mb-4 selected-datasets">
-      <v-card-title class="text-h4 px-0">
+      <v-card-title class="text-headline-large px-0">
         Selected datasets ({{ staged.items.value.length }})
       </v-card-title>
       <v-data-table
@@ -519,7 +519,7 @@ export default defineComponent({
           <span
             v-else
             :key="`${item.id}-unlabeled`"
-            class="grey--text text-caption"
+            class="text-grey text-body-small"
           >
             unlabeled
           </span>
@@ -537,7 +537,7 @@ export default defineComponent({
       </v-data-table>
       <div
         v-if="splitSummary.labeled"
-        class="text-caption grey--text mt-2"
+        class="text-body-small text-grey mt-2"
       >
         Split: {{ splitSummary.text }}. Unlabeled datasets train; validation datasets
         are held out to monitor training; test datasets are scored once training finishes.
@@ -565,7 +565,7 @@ export default defineComponent({
     </div>
 
     <div v-if="resumable.items.value.length">
-      <v-card-title class="text-h4 px-0">
+      <v-card-title class="text-headline-large px-0">
         Interrupted training runs
       </v-card-title>
       <v-card-text class="px-0">

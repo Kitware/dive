@@ -124,7 +124,7 @@ export default defineComponent({
 <template>
   <v-row
     :style="cssVars"
-    align="center"
+    class="align-center"
     :class="['hover-show-parent', { 'tree-row': tree }]"
     :role="tree ? 'listitem' : undefined"
     :aria-level="tree ? depth + 1 : undefined"
@@ -164,7 +164,7 @@ export default defineComponent({
         @change="$emit('setCheckedTypes', $event)"
       >
         <template #label>
-          <div class="text-body-2 grey--text text--lighten-1 d-flex flex-row nowrap">
+          <div class="text-body-medium text-grey-lighten-1 d-flex flex-row nowrap">
             <v-tooltip
               open-delay="200"
               bottom
@@ -286,7 +286,7 @@ $tree-prefix-width: 20px;
   text-overflow: ellipsis;
 }
 
-.tree-row ::v-deep .v-input--selection-controls__input {
+.tree-row :deep(.v-input--selection-controls__input) {
   margin-right: 4px;
 }
 

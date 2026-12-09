@@ -24,7 +24,8 @@
  *   "Latest point rejected by segmentation method"
  */
 
-import Vue, { ref, Ref } from 'vue';
+import { ref, Ref } from 'vue';
+import EventBus, { createEventBus } from 'dive-common/utils/eventBus';
 
 import Track from 'vue-media-annotator/track';
 import Recipe, { UpdateResponse } from 'vue-media-annotator/recipe';
@@ -107,7 +108,7 @@ export default class SegmentationPointClick implements Recipe {
 
   name: string;
 
-  bus: Vue;
+  bus: EventBus;
 
   toggleable: Ref<boolean>;
 
@@ -179,7 +180,7 @@ export default class SegmentationPointClick implements Recipe {
   loading: Ref<boolean>;
 
   constructor() {
-    this.bus = new Vue();
+    this.bus = createEventBus();
     this.active = ref(false);
     this.name = 'Segment';
     // Requires the desktop VIAME interactive segmentation service.

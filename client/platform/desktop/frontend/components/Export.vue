@@ -2,6 +2,7 @@
 import {
   defineComponent, reactive, computed, toRef, watch, ref,
 } from 'vue';
+import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
 
 import {
   usePendingSaveCount, useHandler, useTrackFilters, useSelectedCamera,
@@ -39,6 +40,7 @@ export default defineComponent({
   },
 
   setup(props) {
+    const { mdAndDown } = useDiveDisplay();
     const data = reactive({
       menuOpen: false,
       excludeBelowThreshold: true,
@@ -186,6 +188,7 @@ export default defineComponent({
     }
 
     return {
+      mdAndDown,
       data,
       doExport,
       exportCameraFile,
@@ -217,6 +220,7 @@ export default defineComponent({
         <template #activator="{ on: tooltipOn }">
           <v-btn
             class="ma-0"
+            data-testid="topbar-export-btn"
             v-bind="buttonOptions"
             v-on="{ ...tooltipOn, ...menuOn }"
           >
@@ -225,7 +229,7 @@ export default defineComponent({
                 mdi-export
               </v-icon>
               <span
-                v-show="!$vuetify.breakpoint.mdAndDown || buttonOptions.block"
+                v-show="!mdAndDown || buttonOptions.block"
                 class="pl-1"
               >
                 Export
@@ -237,7 +241,10 @@ export default defineComponent({
       </v-tooltip>
     </template>
     <template>
-      <v-card v-if="data.menuOpen">
+      <v-card
+        v-if="data.menuOpen"
+        data-testid="desktop-export-menu"
+      >
         <v-card-title>
           Export options
         </v-card-title>
@@ -249,9 +256,12 @@ export default defineComponent({
             :value="data.err"
             :overlay-opacity="0.95"
           >
-            <v-card outlined>
+            <v-card
+              outlined
+              data-testid="dialog-desktop-export-error"
+            >
               <v-card-text class="pa-3">
-                <v-card-text class="text-h4">
+                <v-card-text class="text-headline-large">
                   Error
                 </v-card-text>
                 <v-alert
@@ -279,7 +289,7 @@ export default defineComponent({
           <v-alert
             v-if="data.outPath"
             dense
-            class="text-caption"
+            class="text-body-small"
             type="success"
           >
             Export succeeded.
@@ -343,6 +353,7 @@ export default defineComponent({
                 depressed
                 block
                 class="my-1"
+                data-testid="desktop-export-csv-btn"
                 @click="doExport({ type: 'dataset' })"
               >
                 <span>VIAME CSV</span>
@@ -351,6 +362,7 @@ export default defineComponent({
                 depressed
                 block
                 class="my-1"
+                data-testid="desktop-export-coco-btn"
                 @click="doExport({ type: 'coco' })"
               >
                 <span>COCO JSON</span>
@@ -359,6 +371,7 @@ export default defineComponent({
                 depressed
                 block
                 class="my-1"
+                data-testid="desktop-export-json-btn"
                 @click="doExport({ type: 'trackJSON' })"
               >
                 <span>DIVE JSON</span>
@@ -375,6 +388,7 @@ export default defineComponent({
           <v-btn
             depressed
             block
+            data-testid="desktop-export-configuration-btn"
             @click="doExport({ type: 'configuration' })"
           >
             Configuration

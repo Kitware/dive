@@ -1,7 +1,7 @@
 import {
   defineComponent, h, ref, nextTick,
 } from 'vue';
-import { shallowMount } from '@vue/test-utils';
+import { shallowMount } from 'vue-media-annotator/testing/testUtils';
 import { clientSettings } from 'dive-common/store/settings';
 import CategoryImportDialog from './CategoryImportDialog.vue';
 
@@ -23,7 +23,7 @@ function mountDialog() {
       ref: (instance) => { vm = instance as InstanceType<typeof CategoryImportDialog>; },
     }),
   });
-  const wrapper = shallowMount(Host, { stubs: { CategoryImportDialog: false } });
+  const wrapper = shallowMount(Host, { global: { stubs: { CategoryImportDialog: false } } });
   if (!vm) throw new Error('Dialog did not mount.');
   return { vm, wrapper, close };
 }
@@ -49,7 +49,7 @@ describe('category import dialog shared by web and desktop', () => {
     vm.confirmImport();
     expect(mocks.apply).toHaveBeenCalledWith(['shark'], { shark: 'fish' }, undefined);
     expect(close).toHaveBeenCalledOnce();
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   it('stages WoRMS on the file page without applying until the second Add', async () => {
@@ -81,7 +81,7 @@ describe('category import dialog shared by web and desktop', () => {
     vm.source = 'worms';
     await nextTick();
     expect(vm.canImport).toBe(false);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   it('summarizes WoRMS synonym remaps and expands grouped details on demand', async () => {
@@ -107,7 +107,7 @@ describe('category import dialog shared by web and desktop', () => {
     expect(wrapper.text()).toContain('salmon ← old salmon, Salmo old');
     expect(wrapper.text()).toContain('trout ← old trout');
     expect(wrapper.text()).toContain('Hide details');
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   it('drops synonym remaps and multi-accepted warnings for pruned accepted names', async () => {
@@ -169,7 +169,7 @@ describe('category import dialog shared by web and desktop', () => {
     expect(vm.wormsImport).toBeNull();
     expect(vm.showSynonymDetails).toBe(false);
     expect(wrapper.text()).not.toContain('will be imported as');
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   it('prunes a middle WoRMS rank so descendants become roots and unused ancestors drop', async () => {
@@ -198,7 +198,7 @@ describe('category import dialog shared by web and desktop', () => {
       3: { aphiaId: 3, scientificName: 'something', rank: 'Species' },
     });
     expect(mocks.apply).not.toHaveBeenCalled();
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   it('keeps a shared ancestor when pruning one WoRMS branch', async () => {
@@ -218,7 +218,7 @@ describe('category import dialog shared by web and desktop', () => {
     expect(vm.preview.incoming?.typeHierarchy).toEqual({ oak: 'Plantae', Plantae: 'Biota' });
     expect(vm.preview.incoming?.types).toEqual(['fish', 'oak']);
     expect(vm.preview.tree.map((row) => row.name)).toEqual(['Biota', 'Plantae', 'oak', 'fish']);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   it('merges staged WoRMS taxa with a pending file and survives tab changes', async () => {
@@ -238,7 +238,7 @@ describe('category import dialog shared by web and desktop', () => {
     expect(vm.canImport).toBe(true);
     expect(vm.preview.incoming?.typeHierarchy).toEqual({ salmon: 'fish', shark: 'fish' });
     expect(mocks.apply).not.toHaveBeenCalled();
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   it('does not replace pending categories when a WoRMS hierarchy conflicts', async () => {
@@ -251,7 +251,7 @@ describe('category import dialog shared by web and desktop', () => {
     expect(vm.source).toBe('worms');
     expect(vm.preview.incoming?.typeHierarchy).toEqual({ shark: 'fish' });
     expect(mocks.apply).not.toHaveBeenCalled();
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   it('retains pasted names with spaces and trims blank or repeated lines', () => {
@@ -259,7 +259,7 @@ describe('category import dialog shared by web and desktop', () => {
     vm.pastedTypes = ' red fish \r\n\nred fish\nshark';
     vm.confirmImport();
     expect(mocks.apply).toHaveBeenCalledWith(['red fish', 'shark'], undefined, undefined);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   it('prevents conflicting hierarchy imports and permits correction', async () => {
@@ -271,7 +271,7 @@ describe('category import dialog shared by web and desktop', () => {
     expect(mocks.apply).not.toHaveBeenCalled();
     await vm.selectFile(file('labels.txt', 'shark'));
     expect(vm.canImport).toBe(true);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   it('shows parse and read errors without applying any types', async () => {
@@ -282,7 +282,7 @@ describe('category import dialog shared by web and desktop', () => {
     await vm.selectFile(Object.assign(new File([], 'labels.txt'), { text: async () => { throw new Error('Read failed'); } }));
     expect(vm.errorMessage).toBe('Read failed');
     expect(mocks.apply).not.toHaveBeenCalled();
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   it('ignores stale reads after clearing or replacing a file', async () => {
@@ -298,7 +298,7 @@ describe('category import dialog shared by web and desktop', () => {
     expect(vm.preview.names).toEqual(['shark']);
     await vm.selectFile(null);
     expect(vm.canImport).toBe(false);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   it('blocks imports in read-only mode', async () => {
@@ -308,7 +308,7 @@ describe('category import dialog shared by web and desktop', () => {
     vm.confirmImport();
     expect(vm.canImport).toBe(false);
     expect(mocks.apply).not.toHaveBeenCalled();
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   it('keeps the dialog open when applying fails', async () => {
@@ -318,6 +318,6 @@ describe('category import dialog shared by web and desktop', () => {
     vm.confirmImport();
     expect(vm.errorMessage).toBe('Changed hierarchy');
     expect(close).not.toHaveBeenCalled();
-    wrapper.destroy();
+    wrapper.unmount();
   });
 });

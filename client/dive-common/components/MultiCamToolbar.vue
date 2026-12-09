@@ -322,6 +322,7 @@ export default defineComponent({
   <span
     v-if="selectedTrackId !== null && cameras.length > 1"
     v-mousetrap="mousetrap"
+    data-testid="multicam-toolbar"
     class="toolbar-group-host"
   >
     <!-- Dropdown mode when collapsed -->
@@ -333,6 +334,7 @@ export default defineComponent({
     >
       <template #activator="{ on, attrs }">
         <v-btn
+          data-testid="multicam-toolbar-activator"
           v-bind="attrs"
           class="mx-1 mode-button toolbar-group-activator"
           small
@@ -345,7 +347,7 @@ export default defineComponent({
           />
         </v-btn>
       </template>
-      <v-list dense>
+      <v-list data-testid="multicam-toolbar-menu" dense>
         <v-list-item
           v-for="button in toolbarButtons"
           :key="`${button.id}-menu`"
@@ -396,7 +398,7 @@ export default defineComponent({
     </v-menu>
 
     <!-- Full button mode when expanded -->
-    <outlined-labeled-group v-else>
+    <outlined-labeled-group v-else data-testid="multicam-toolbar-group">
       <template #legend>
         <span class="d-inline-flex align-center">
           <v-icon
@@ -448,7 +450,7 @@ export default defineComponent({
             <span>Link track to camera</span>
           </v-tooltip>
         </template>
-        <v-list dense>
+        <v-list data-testid="multicam-link-camera-menu" dense>
           <v-list-item
             v-for="camera in linkableCameras"
             :key="camera"

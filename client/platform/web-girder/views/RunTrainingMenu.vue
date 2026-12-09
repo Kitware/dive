@@ -2,6 +2,7 @@
 import {
   defineComponent, computed, PropType, ref, onBeforeMount, watch,
 } from 'vue';
+import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
 
 import { useApi, TrainingConfigs } from 'dive-common/apispec';
 import JobLaunchDialog from 'dive-common/components/JobLaunchDialog.vue';
@@ -38,6 +39,7 @@ export default defineComponent({
   },
 
   setup(props) {
+    const { mdAndDown } = useDiveDisplay();
     const { brandData } = useBrand();
     const { getTrainingConfigurations, runTraining } = useApi();
     const { jobsDisabled, jobsDisabledMessage, maxTrainingHours } = useConfig();
@@ -173,6 +175,7 @@ export default defineComponent({
     };
 
     return {
+      mdAndDown,
       brandData,
       trainingConfigurations,
       selectedTrainingConfig,
@@ -239,7 +242,7 @@ export default defineComponent({
                   mdi-brain
                 </v-icon>
                 <span
-                  v-show="!$vuetify.breakpoint.mdAndDown || buttonOptions.block"
+                  v-show="!mdAndDown || buttonOptions.block"
                   class="pl-1"
                 >
                   Run Training
@@ -400,7 +403,7 @@ export default defineComponent({
             />
             <div
               v-if="splitSummary.labeled"
-              class="text-caption grey--text mt-2"
+              class="text-body-small text-grey mt-2"
             >
               Split: {{ splitSummary.text }}. Unlabeled datasets train; validation datasets
               are held out to monitor training; test datasets are scored once training finishes.
