@@ -38,6 +38,7 @@ function mountItem(displayPairIndex: number, extra: Record<string, unknown> = {}
   });
   Object.preventExtensions(track);
   const wrapper = shallowMount(BottomBarTrackItemView, {
+    global: { directives: { mousetrap: {} } },
     ...(attach ? { attachTo: document.body } : {}),
     props: {
       track,
