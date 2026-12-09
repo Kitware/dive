@@ -25,7 +25,7 @@ vi.mock('../../../provides', () => ({
 }));
 
 function mountRow(props: Record<string, unknown>) {
-  const wrapper = shallowMount(SideBarTrackItemView, { props });
+  const wrapper = shallowMount(SideBarTrackItemView, { props, global: { directives: { mousetrap: {} } } });
   return { wrapper, vm: wrapper.vm };
 }
 

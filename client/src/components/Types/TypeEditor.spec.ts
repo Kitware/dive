@@ -48,7 +48,7 @@ function makeGroupFilters() {
 function makeStyleManager() {
   return Object.freeze({
     typeStyling: ref({
-      color: (type: string) => `color:${type}`,
+      color: (type: string) => (type === 'other' ? '#aabbcc' : '#112233'),
       strokeWidth: () => 3,
       fill: () => false,
       opacity: () => 0.8,
@@ -351,7 +351,7 @@ describe('TypeEditor hierarchy editing', () => {
     expect(vm.data.editingParent).toBe('root');
     expect(wrapper.findComponent(ParentTypePicker).vm).not.toBe(previousPicker);
     expect(vm.data.parentSearchValid).toBe(true);
-    expect(vm.data.editingColor).toBe('color:other');
+    expect(vm.data.editingColor).toBe('#aabbcc');
   });
 
   it('promotes a hierarchy-only heading only after a style value changes', () => {
