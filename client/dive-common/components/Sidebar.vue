@@ -54,6 +54,7 @@ export default defineComponent({
       default: false,
     },
   },
+  emits: ['save-threshold', 'track-seek'],
 
   setup() {
     const allTypesRef = useTrackFilters().allTypes;
@@ -210,6 +211,7 @@ export default defineComponent({
                     v-mousetrap="mouseTrap"
                     data-testid="sidebar-swap-btn"
                     icon
+                    variant="text"
                     size="small"
                     v-bind="props"
                     @click="swapTabs"
@@ -224,7 +226,7 @@ export default defineComponent({
             </template>
           </FilterList>
           <slot v-if="enableSlot" />
-          <v-divider />
+          <v-divider class="flex-0-0" />
           <TrackList
             class="flex-grow-0 flex-shrink-0"
             :new-track-mode="trackSettings.newTrackSettings.mode"
@@ -266,6 +268,7 @@ export default defineComponent({
                   v-mousetrap="mouseTrap"
                   data-testid="sidebar-swap-btn"
                   icon
+                  variant="text"
                   size="small"
                   v-bind="props"
                   @click="swapTabs"
@@ -334,6 +337,7 @@ export default defineComponent({
                 <v-btn
                   data-testid="sidebar-horizontal-tab-btn"
                   icon
+                  variant="text"
                   size="x-small"
                   class="ml-1"
                   v-bind="props"
@@ -375,6 +379,7 @@ export default defineComponent({
               <v-btn
                 data-testid="sidebar-horizontal-tab-btn"
                 icon
+                variant="text"
                 size="x-small"
                 v-bind="props"
                 @click="cycleHorizontalTabs"
@@ -416,6 +421,7 @@ export default defineComponent({
               <v-btn
                 data-testid="sidebar-horizontal-tab-btn"
                 icon
+                variant="text"
                 size="small"
                 v-bind="props"
                 @click="cycleHorizontalTabs"

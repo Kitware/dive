@@ -423,7 +423,7 @@ export default defineComponent({
         v-if="state.error"
         type="error"
         density="compact"
-        text
+        variant="tonal"
         class="ma-2 flex-grow-0"
       >
         {{ state.error }}
@@ -432,7 +432,7 @@ export default defineComponent({
         v-if="searchReview && searchReview.error.value"
         type="error"
         density="compact"
-        text
+        variant="tonal"
         closable
         class="ma-2 flex-grow-0"
         @update:model-value="searchReview.clearError()"
@@ -443,7 +443,7 @@ export default defineComponent({
         v-if="review && review.error.value"
         type="error"
         density="compact"
-        text
+        variant="tonal"
         closable
         class="ma-2 flex-grow-0"
         @update:model-value="review.clearError()"

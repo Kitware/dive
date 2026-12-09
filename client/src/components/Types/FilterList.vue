@@ -715,9 +715,7 @@ export default defineComponent({
 
 <template>
   <div :data-testid="`${group ? 'typelist-group' : 'typelist'}`" class="type-list-root d-flex flex-column">
-    <v-container
-      dense
-    >
+    <v-container class="pa-3">
       <v-row
         :data-testid="`${group ? 'typelist-group' : 'typelist'}-header`"
         class="border-highlight align-center"
@@ -727,14 +725,13 @@ export default defineComponent({
           class="d-flex flex-row align-center py-0 pr-2"
         >
           <v-checkbox
-            :model-value="headCheckState !== -1 ? headCheckState : false"
+            :model-value="headCheckState === 1"
             :indeterminate="headCheckState === -1"
             :disabled="disableAnnotationFilters || visibleTypes.length === 0"
-            dense
-            shrink
+            density="compact"
             hide-details
             color="white"
-            class="my-1 type-checkbox mt-0"
+            class="type-checkbox my-0 mb-1"
             @update:model-value="headCheckClicked"
           />
           <v-tooltip
@@ -780,6 +777,7 @@ export default defineComponent({
                   class="hover-show-child"
                   :disabled="deletableTypes.length === 0 || readOnlyMode"
                   icon
+                  variant="text"
                   size="small"
                   v-bind="props"
                   @click="clickDelete()"
@@ -807,7 +805,7 @@ export default defineComponent({
       :data-testid="`${group ? 'typelist-group' : 'typelist'}-search`"
       type="text"
       placeholder="Search types"
-      class="mx-2 mt-2 shrink input-box"
+      class="mx-2 mt-2 flex-grow-0 flex-shrink-1 input-box"
     >
     <div
       v-if="showSharedLineageControl"
@@ -832,12 +830,12 @@ export default defineComponent({
     <div
       ref="virtualScrollWrapper"
       :data-testid="`${group ? 'typelist-group' : 'typelist'}-viewport`"
-      class="type-list-viewport py-2 overflow-y-hidden"
+      class="type-list-viewport pb-2 overflow-y-hidden"
     >
       <div
         v-if="emptyListText"
         :data-testid="`${group ? 'typelist-group' : 'typelist'}-empty`"
-        class="empty-list text-body-medium text-grey-lighten-1 mx-2"
+        class="empty-list text-body-medium text-grey-lighten-1 mx-2 mt-2"
       >
         {{ emptyListText }}
       </div>
@@ -850,7 +848,6 @@ export default defineComponent({
         :height="virtualHeight"
         :role="hierarchyActive ? 'list' : undefined"
         :aria-label="hierarchyActive ? 'Track type hierarchy' : undefined"
-        bench="1"
       >
         <template #default="{ item, index }">
           <type-item
@@ -952,7 +949,7 @@ export default defineComponent({
           <v-checkbox
             v-if="canDeleteTypeDefinitions"
             v-model="deleteDialog.definitions"
-            dense
+            density="compact"
             hide-details
             label="Delete these types from the type list (child types move to the deleted type's parent)"
           />
@@ -1052,7 +1049,7 @@ $row-height: 30px;
   overflow: hidden;
 }
 
-.type-list-root > .container,
+.type-list-root > .v-container,
 .type-list-root > .input-box,
 .type-list-root > .shared-lineage {
   flex-shrink: 0;
@@ -1075,6 +1072,8 @@ $row-height: 30px;
 .type-checkbox {
   max-width: 80%;
   overflow-wrap: anywhere;
+  /* v2 dense checkbox: 28px control, so the header row stays 32px with mb-1. */
+  --v-input-control-height: 28px;
 }
 
 .type-header-actions {

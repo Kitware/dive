@@ -9,6 +9,7 @@ export default defineComponent({
       default: '',
     },
   },
+  emits: ['clear', 'open'],
 });
 </script>
 

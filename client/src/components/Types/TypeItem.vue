@@ -83,6 +83,7 @@ export default defineComponent({
       default: 99,
     },
   },
+  emits: ['goToMaxFrame', 'toggleExpanded', 'setCheckedTypes', 'clickEdit'],
   setup(props, { emit }) {
     /* Horizontal padding is the width of checkbox, scrollbar, and edit button */
     const HorizontalPadding = computed(() => {
@@ -124,7 +125,7 @@ export default defineComponent({
 <template>
   <v-row
     :style="cssVars"
-    class="align-center"
+    class="align-center my-0 type-row"
     :class="['hover-show-parent', { 'tree-row': tree }]"
     :role="tree ? 'listitem' : undefined"
     :aria-level="tree ? depth + 1 : undefined"
@@ -157,10 +158,9 @@ export default defineComponent({
         :indeterminate="indeterminate"
         :color="color"
         :disabled="disabled"
-        dense
-        shrink
+        density="compact"
         hide-details
-        :class="['my-1', { 'pl-2': !tree }]"
+        :class="['my-0', 'type-row-checkbox', { 'pl-2': !tree }]"
         @update:model-value="$emit('setCheckedTypes', $event)"
       >
         <template #label>
@@ -284,7 +284,14 @@ $tree-prefix-width: 20px;
   text-overflow: ellipsis;
 }
 
-.tree-row :deep(.v-input--selection-controls__input) {
+/* Rows are ROW_HEIGHT (30px) tall: v3 items flow, so the v2 overlap from my-1 is gone. */
+.type-row-checkbox {
+  --v-input-control-height: 30px;
+}
+
+/* v2 put 8px between the 24px checkbox and its label (4px in tree rows); the v3
+   compact wrapper is 28px, so flat rows need 4px more and tree rows match as-is. */
+.type-row:not(.tree-row) :deep(.v-selection-control__wrapper) {
   margin-right: 4px;
 }
 

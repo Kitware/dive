@@ -168,7 +168,7 @@ export default defineComponent({
         <v-checkbox
           v-model="replaceExisting"
           label="Replace previous auto-registered frames"
-          dense
+          density="compact"
           hide-details
           class="mt-0"
         />

@@ -7,6 +7,7 @@
 import {
   computed, defineComponent, PropType, ref, Ref,
 } from 'vue';
+import type { DataTableHeader } from 'vuetify';
 import {
   MultiCamBatchCollect,
   MultiCamBatchScanResult,
@@ -18,27 +19,26 @@ interface CollectStatus {
   message?: string;
 }
 
-const headers = [
+const headers: DataTableHeader[] = [
   {
-    text: '', align: 'center', sortable: false, value: 'selected', width: '48',
+    title: '', align: 'center', sortable: false, key: 'selected', width: '48',
   },
   {
-    text: 'Dataset Name', align: 'start', sortable: false, value: 'name',
+    title: 'Dataset Name', align: 'start', sortable: false, key: 'name',
   },
   {
-    text: 'Cameras', align: 'start', sortable: false, value: 'cameras',
+    title: 'Cameras', align: 'start', sortable: false, key: 'cameras',
   },
   {
-    text: 'Issues', align: 'start', sortable: false, value: 'issues',
+    title: 'Issues', align: 'start', sortable: false, key: 'issues',
   },
   {
-    text: 'Status', align: 'start', sortable: false, value: 'status', width: '160',
+    title: 'Status', align: 'start', sortable: false, key: 'status', width: '160',
   },
 ];
 
 export default defineComponent({
   name: 'ImportMultiCamBatchDialog',
-
   props: {
     chooseAndScan: {
       type: Function as PropType<() => Promise<MultiCamBatchScanResult | null>>,
@@ -70,6 +70,8 @@ export default defineComponent({
       ),
     },
   },
+
+  emits: ['abort'],
 
   setup(props) {
     const scan: Ref<MultiCamBatchScanResult | null> = ref(null);
@@ -197,7 +199,7 @@ export default defineComponent({
         return { text: 'Skipped', color: 'warning' };
       }
       if (!selectedState.value[collect.name]) {
-        return { text: finished.value ? 'Not imported' : 'Not selected', color: 'grey darken-1' };
+        return { text: finished.value ? 'Not imported' : 'Not selected', color: 'grey-darken-1' };
       }
       const status = statuses.value[collect.name];
       switch (status?.state) {
@@ -208,7 +210,7 @@ export default defineComponent({
         case 'failed':
           return { text: 'Failed', color: 'error' };
         default:
-          return { text: 'Ready', color: 'grey darken-1' };
+          return { text: 'Ready', color: 'grey-darken-1' };
       }
     }
 
@@ -316,29 +318,29 @@ export default defineComponent({
         <v-data-table
           :headers="headers"
           :items="scan.collects"
-          item-key="name"
+          item-value="name"
           disable-sort
-          disable-pagination
+          :items-per-page="-1"
           hide-default-footer
           density="compact"
         >
-          <template #header.selected>
+          <template #[`header.selected`]>
             <v-checkbox-btn
-              :value="allImportableSelected"
+              :model-value="allImportableSelected"
               :indeterminate="someImportableSelected"
               :disabled="!importableCollects.length || importing || finished"
-              @input="toggleSelectAll"
+              @update:model-value="toggleSelectAll"
             />
           </template>
-          <template #item.selected="{ item }">
+          <template #[`item.selected`]="{ item }">
             <v-checkbox-btn
               v-if="item.importArgs"
-              :value="selectedState[item.name]"
+              :model-value="selectedState[item.name]"
               :disabled="importing || finished"
-              @input="setSelected(item.name, $event)"
+              @update:model-value="setSelected(item.name, $event)"
             />
           </template>
-          <template #item.name="{ item }">
+          <template #[`item.name`]="{ item }">
             <template v-if="item.importArgs">
               <v-text-field
                 v-model="datasetNames[item.name]"
@@ -356,7 +358,7 @@ export default defineComponent({
               class="text-grey"
             >{{ item.name }}</span>
           </template>
-          <template #item.cameras="{ item }">
+          <template #[`item.cameras`]="{ item }">
             <span v-if="item.cameras.length">
               <v-chip
                 v-for="camera in item.cameras"
@@ -378,7 +380,7 @@ export default defineComponent({
               Registration: {{ item.transformFiles.join(', ') }}
             </div>
           </template>
-          <template #item.issues="{ item }">
+          <template #[`item.issues`]="{ item }">
             <div
               v-for="problem in item.problems"
               :key="`problem-${problem}`"
@@ -401,7 +403,7 @@ export default defineComponent({
               {{ statuses[item.name].message }}
             </div>
           </template>
-          <template #item.status="{ item }">
+          <template #[`item.status`]="{ item }">
             <v-chip
               size="small"
               variant="outlined"

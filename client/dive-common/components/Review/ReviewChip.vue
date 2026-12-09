@@ -188,6 +188,7 @@ export default defineComponent({
       default: '#00e5ff',
     },
   },
+  emits: ['accept', 'add-box', 'delete', 'edit-end', 'edit-geometry', 'edit-start', 'open', 'pause', 'step', 'toggle-paused', 'view-change'],
   setup(props, { emit }) {
     const cycleIndex = ref(0);
     const overlay = ref<SVGSVGElement | null>(null);
@@ -1013,7 +1014,7 @@ export default defineComponent({
               @click.stop="$emit('accept')"
             >
               <v-icon
-                :color="confidence !== null && confidence >= 1 ? 'success' : 'grey lighten-1'"
+                :color="confidence !== null && confidence >= 1 ? 'success' : 'grey-lighten-1'"
               >
                 mdi-check-circle-outline
               </v-icon>

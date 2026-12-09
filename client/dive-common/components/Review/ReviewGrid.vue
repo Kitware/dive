@@ -24,6 +24,7 @@ export default defineComponent({
       default: 6,
     },
   },
+  emits: ['cell-size'],
   setup(props, { emit }) {
     const container = ref<HTMLElement | null>(null);
     let observer: ResizeObserver | null = null;

@@ -330,7 +330,7 @@ export default defineComponent({
     <v-menu
       v-if="!isExpanded"
       :key="menuKey"
-      offset-y
+      location="bottom"
       :close-on-content-click="false"
     >
       <template #activator="{ props }">
@@ -338,6 +338,7 @@ export default defineComponent({
           data-testid="multicam-toolbar-activator"
           v-bind="props"
           class="mx-1 mode-button toolbar-group-activator"
+          variant="elevated"
           size="small"
         >
           <v-icon>mdi-image-multiple</v-icon>
@@ -352,12 +353,13 @@ export default defineComponent({
           v-for="button in toolbarButtons"
           :key="`${button.id}-menu`"
         >
-          <v-list-item-icon>
+          <template #prepend>
             <v-btn
               v-if="!button.menu"
               :color="button.color"
               :disabled="button.disabled"
               class="mx-1 mode-button"
+              variant="elevated"
               size="small"
               @click="button.action"
             >
@@ -365,12 +367,13 @@ export default defineComponent({
             </v-btn>
             <v-menu
               v-else
-              offset-y
+              location="bottom"
             >
               <template #activator="{ props: menuProps }">
                 <v-btn
                   v-bind="menuProps"
                   class="mx-1 mode-button"
+                  variant="elevated"
                   size="small"
                 >
                   <v-icon>{{ button.icon }}</v-icon>
@@ -382,16 +385,12 @@ export default defineComponent({
                   :key="item.label"
                   @click="item.action"
                 >
-
                   <v-list-item-title>{{ item.label }}</v-list-item-title>
-
                 </v-list-item>
               </v-list>
             </v-menu>
-          </v-list-item-icon>
-
+          </template>
           <v-list-item-title>{{ button.tooltip }}</v-list-item-title>
-
         </v-list-item>
       </v-list>
     </v-menu>
@@ -419,6 +418,7 @@ export default defineComponent({
           <v-btn
             size="small"
             class="mx-1 mode-button"
+            variant="elevated"
             v-bind="props"
             @click="editOnOppositeCamera"
           >
@@ -432,7 +432,7 @@ export default defineComponent({
       <!-- Link mode: when there are cameras without the track -->
       <v-menu
         v-if="useLinkMenu"
-        offset-y
+        location="bottom"
       >
         <template #activator="{ props }">
           <v-tooltip location="bottom">
@@ -441,6 +441,7 @@ export default defineComponent({
                 v-bind="mergeProps(props, tooltipProps)"
                 size="small"
                 class="mx-1 mode-button"
+                variant="elevated"
               >
                 <v-icon>mdi-link-variant-plus</v-icon>
               </v-btn>
@@ -454,9 +455,7 @@ export default defineComponent({
             :key="camera"
             @click="startLinkingToCamera(camera)"
           >
-
             <v-list-item-title>Link to {{ camera }}</v-list-item-title>
-
           </v-list-item>
         </v-list>
       </v-menu>
@@ -468,6 +467,7 @@ export default defineComponent({
           <v-btn
             size="small"
             class="mx-1 mode-button"
+            variant="elevated"
             v-bind="props"
             @click="linkToAvailableCamera"
           >
@@ -485,6 +485,7 @@ export default defineComponent({
           <v-btn
             size="small"
             class="mx-1 mode-button"
+            variant="elevated"
             :color="canUnlink ? 'warning' : undefined"
             :disabled="!canUnlink"
             v-bind="props"
@@ -505,6 +506,7 @@ export default defineComponent({
           <v-btn
             size="small"
             class="mx-1 mode-button"
+            variant="elevated"
             :disabled="!currentCameraHasDetection"
             v-bind="props"
             @click="deleteDetection"
@@ -521,6 +523,7 @@ export default defineComponent({
           <v-btn
             size="small"
             class="mx-1 mode-button"
+            variant="elevated"
             :color="currentCameraHasTrack ? 'error' : undefined"
             :disabled="!currentCameraHasTrack"
             v-bind="props"

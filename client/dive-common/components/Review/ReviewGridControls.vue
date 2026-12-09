@@ -35,6 +35,7 @@ export default defineComponent({
       default: true,
     },
   },
+  emits: ['set-columns', 'set-padding', 'set-rows', 'update:page', 'zoom'],
   setup() {
     return { limits: REVIEW_GRID_LIMITS };
   },
@@ -55,7 +56,7 @@ export default defineComponent({
       hide-details
       class="grid-number"
       title="Columns"
-      @change="$emit('set-columns', Number($event))"
+      @change="$emit('set-columns', Number(($event.target as HTMLInputElement).value))"
     />
     <span class="text-body-small text-grey mx-1">×</span>
     <v-text-field
@@ -68,7 +69,7 @@ export default defineComponent({
       hide-details
       class="grid-number"
       title="Rows"
-      @change="$emit('set-rows', Number($event))"
+      @change="$emit('set-rows', Number(($event.target as HTMLInputElement).value))"
     />
     <v-btn
       icon

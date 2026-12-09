@@ -288,7 +288,7 @@ export default defineComponent({
           v-model="selectedDateRange"
           :items="dateRangeOptions"
           label="Select Date Range"
-          @update:model-value="fetchData"
+          @update:model-value="() => fetchData()"
         />
       </v-col>
       <v-col cols="2" sm="4">
@@ -296,7 +296,7 @@ export default defineComponent({
           v-model="selectedGroupBy"
           :items="groupByOptions"
           label="Group By"
-          @update:model-value="fetchData"
+          @update:model-value="() => fetchData()"
         />
       </v-col>
       <v-col v-if="selectedGroupBy === 'user'" cols="2" sm="2">
@@ -308,7 +308,7 @@ export default defineComponent({
           thumb-label="always"
           hide-details
           class="mt-6"
-          @change="fetchData"
+          @end="fetchData()"
         />
       </v-col>
     </v-row>
@@ -515,7 +515,7 @@ export default defineComponent({
               v-if="annotationStatsError"
               type="error"
               density="compact"
-              text
+              variant="tonal"
               class="mt-4"
             >
               {{ annotationStatsError }}
@@ -693,7 +693,7 @@ export default defineComponent({
         <v-card-text class="pt-4 annotation-stats-info">
           <v-alert
             type="info"
-            text
+            variant="tonal"
             density="compact"
             class="mb-4"
           >

@@ -212,7 +212,7 @@ export default defineComponent({
   <v-menu
     v-model="data.menuOpen"
     :close-on-content-click="false"
-    :nudge-width="280"
+    min-width="280"
     v-bind="menuOptions"
     max-width="280"
   >
@@ -240,217 +240,215 @@ export default defineComponent({
         <span> Export Supplementary Data </span>
       </v-tooltip>
     </template>
-    <template>
-      <v-card
-        v-if="data.menuOpen"
-        data-testid="desktop-export-menu"
-      >
-        <v-card-title>
-          Export options
-        </v-card-title>
+    <v-card
+      v-if="data.menuOpen"
+      data-testid="desktop-export-menu"
+    >
+      <v-card-title>
+        Export options
+      </v-card-title>
 
-        <v-card-text class="pb-2">
-          <v-dialog
-            max-width="600"
-            persistent
-            :model-value="data.err"
-            :overlay-opacity="0.95"
+      <v-card-text class="pb-2">
+        <v-dialog
+          max-width="600"
+          persistent
+          :model-value="!!data.err"
+          :opacity="0.95"
+        >
+          <v-card
+            border
+            data-testid="dialog-desktop-export-error"
           >
-            <v-card
-              border
-              data-testid="dialog-desktop-export-error"
-            >
-              <v-card-text class="pa-3">
-                <v-card-text class="text-headline-large">
-                  Error
-                </v-card-text>
-                <v-alert
-                  type="error"
-                >
-                  {{ data.err }}
-                </v-alert>
+            <v-card-text class="pa-3">
+              <v-card-text class="text-headline-large">
+                Error
               </v-card-text>
-              <v-card-actions>
-                <v-spacer />
-                <v-btn
-                  color="primary"
-                  @click="data.err = null"
-                >
-                  <v-icon>mdi-close</v-icon>
-                  Dismiss
-                </v-btn>
-              </v-card-actions>
-            </v-card>
-          </v-dialog>
-          <AutosavePrompt
-            v-model="savePrompt"
-            @save="doExport({ type: pendingExportType, forceSave: true })"
-          />
-          <v-alert
-            v-if="data.outPath"
-            density="compact"
-            class="text-body-small"
-            type="success"
-          >
-            Export succeeded.
-          </v-alert>
-          <v-alert
-            v-if="isMulticamDataset && activeCameraName"
-            type="info"
-            variant="outlined"
-            class="mb-2 active-camera-alert"
-          >
-            <div class="active-camera-label">
-              Annotations export from the active camera
-            </div>
-            <div class="active-camera-name d-flex align-center">
-              <v-icon class="mr-2">
-                mdi-camera
-              </v-icon>
-              {{ activeCameraName }}
-            </div>
-          </v-alert>
-          <div v-else>
-            Export to Annotations
+              <v-alert
+                type="error"
+              >
+                {{ data.err }}
+              </v-alert>
+            </v-card-text>
+            <v-card-actions>
+              <v-spacer />
+              <v-btn
+                color="primary"
+                @click="data.err = null"
+              >
+                <v-icon>mdi-close</v-icon>
+                Dismiss
+              </v-btn>
+            </v-card-actions>
+          </v-card>
+        </v-dialog>
+        <AutosavePrompt
+          v-model="savePrompt"
+          @save="doExport({ type: pendingExportType, forceSave: true })"
+        />
+        <v-alert
+          v-if="data.outPath"
+          density="compact"
+          class="text-body-small"
+          type="success"
+        >
+          Export succeeded.
+        </v-alert>
+        <v-alert
+          v-if="isMulticamDataset && activeCameraName"
+          type="info"
+          variant="outlined"
+          class="mb-2 active-camera-alert"
+        >
+          <div class="active-camera-label">
+            Annotations export from the active camera
           </div>
-          <template v-if="thresholds.length">
-            <v-checkbox
-              v-model="data.excludeBelowThreshold"
-              label="exclude tracks below confidence threshold"
-              dense
-              hide-details
-            />
-            <div
-              v-if="data.meta && data.meta.confidenceFilters"
+          <div class="active-camera-name d-flex align-center">
+            <v-icon class="mr-2">
+              mdi-camera
+            </v-icon>
+            {{ activeCameraName }}
+          </div>
+        </v-alert>
+        <div v-else>
+          Export to Annotations
+        </div>
+        <template v-if="thresholds.length">
+          <v-checkbox
+            v-model="data.excludeBelowThreshold"
+            label="exclude tracks below confidence threshold"
+            density="compact"
+            hide-details
+          />
+          <div
+            v-if="data.meta && data.meta.confidenceFilters"
+            class="pt-2"
+          >
+            <div>Current thresholds:</div>
+            <span
+              v-for="(val, key) in data.meta.confidenceFilters"
+              :key="key"
               class="pt-2"
             >
-              <div>Current thresholds:</div>
-              <span
-                v-for="(val, key) in data.meta.confidenceFilters"
-                :key="key"
-                class="pt-2"
-              >
-                ({{ key }}, {{ val }})
-              </span>
-            </div>
-          </template>
+              ({{ key }}, {{ val }})
+            </span>
+          </div>
+        </template>
 
-          <template v-if="checkedTypes.length">
-            <v-checkbox
-              v-model="data.excludeUncheckedTypes"
-              label="export checked types only"
-              dense
-              hint="Export only stored confidence pairs whose raw type names are checked; other pairs are removed from exported tracks"
-              persistent-hint
-              class="pt-0"
-            />
-          </template>
-        </v-card-text>
-        <v-card-actions>
-          <v-row>
-            <v-col>
-              <v-btn
-                variant="flat"
-                block
-                class="my-1"
-                data-testid="desktop-export-csv-btn"
-                @click="doExport({ type: 'dataset' })"
-              >
-                <span>VIAME CSV</span>
-              </v-btn>
-              <v-btn
-                variant="flat"
-                block
-                class="my-1"
-                data-testid="desktop-export-coco-btn"
-                @click="doExport({ type: 'coco' })"
-              >
-                <span>COCO JSON</span>
-              </v-btn>
-              <v-btn
-                variant="flat"
-                block
-                class="my-1"
-                data-testid="desktop-export-json-btn"
-                @click="doExport({ type: 'trackJSON' })"
-              >
-                <span>DIVE JSON</span>
-              </v-btn>
-            </v-col>
-          </v-row>
-        </v-card-actions>
+        <template v-if="checkedTypes.length">
+          <v-checkbox
+            v-model="data.excludeUncheckedTypes"
+            label="export checked types only"
+            density="compact"
+            hint="Export only stored confidence pairs whose raw type names are checked; other pairs are removed from exported tracks"
+            persistent-hint
+            class="pt-0"
+          />
+        </template>
+      </v-card-text>
+      <v-card-actions>
+        <v-row>
+          <v-col>
+            <v-btn
+              variant="flat"
+              block
+              class="my-1"
+              data-testid="desktop-export-csv-btn"
+              @click="doExport({ type: 'dataset' })"
+            >
+              <span>VIAME CSV</span>
+            </v-btn>
+            <v-btn
+              variant="flat"
+              block
+              class="my-1"
+              data-testid="desktop-export-coco-btn"
+              @click="doExport({ type: 'coco' })"
+            >
+              <span>COCO JSON</span>
+            </v-btn>
+            <v-btn
+              variant="flat"
+              block
+              class="my-1"
+              data-testid="desktop-export-json-btn"
+              @click="doExport({ type: 'trackJSON' })"
+            >
+              <span>DIVE JSON</span>
+            </v-btn>
+          </v-col>
+        </v-row>
+      </v-card-actions>
+      <v-card-text class="pb-0">
+        Export the dataset configuration, including
+        attribute definitions, types, styles, thresholds, and dataset info.
+      </v-card-text>
+      <v-card-actions>
+        <v-spacer />
+        <v-btn
+          variant="flat"
+          block
+          data-testid="desktop-export-configuration-btn"
+          @click="doExport({ type: 'configuration' })"
+        >
+          Configuration
+        </v-btn>
+      </v-card-actions>
+      <template v-if="cameraFileSupported">
         <v-card-text class="pb-0">
-          Export the dataset configuration, including
-          attribute definitions, types, styles, thresholds, and dataset info.
+          Export the stereo camera / calibration file currently associated
+          with this dataset.
         </v-card-text>
         <v-card-actions>
           <v-spacer />
           <v-btn
             variant="flat"
             block
-            data-testid="desktop-export-configuration-btn"
-            @click="doExport({ type: 'configuration' })"
+            @click="exportCameraFile"
           >
-            Configuration
+            Camera File
           </v-btn>
         </v-card-actions>
-        <template v-if="cameraFileSupported">
-          <v-card-text class="pb-0">
-            Export the stereo camera / calibration file currently associated
-            with this dataset.
-          </v-card-text>
-          <v-card-actions>
-            <v-spacer />
-            <v-btn
-              variant="flat"
-              block
-              @click="exportCameraFile"
-            >
-              Camera File
-            </v-btn>
-          </v-card-actions>
-        </template>
-        <template v-if="registrationFiles.length">
-          <v-card-text class="pb-0">
-            Export the camera registration: one registration file per camera.
-          </v-card-text>
-          <v-card-actions>
-            <v-row>
-              <v-col>
-                <v-btn
-                  v-for="file in registrationFiles"
-                  :key="file.camera"
-                  variant="flat"
-                  block
-                  class="my-1"
-                  :title="`Registration: ${file.camera}${file.destination ? ` → ${file.destination}` : ''}`"
-                  @click="exportRegistration(file.camera)"
-                >
-                  <span class="registration-export-btn__label">
-                    Registration: {{ file.camera }}{{ file.destination ? ` → ${file.destination}` : '' }}
-                  </span>
-                </v-btn>
-              </v-col>
-            </v-row>
-          </v-card-actions>
-        </template>
-        <template v-if="isMulticamDataset">
-          <v-card-text class="pb-0">
-            Zip all cameras: annotations, calibration, and dataset metadata.
-          </v-card-text>
-          <v-card-actions>
-            <v-spacer />
-            <v-btn
-              variant="flat"
-              block
-              @click="doExport({ type: 'everything' })"
-            >
-              Everything
-            </v-btn>
-          </v-card-actions>
-        </template>
-      </v-card>
-    </template>
+      </template>
+      <template v-if="registrationFiles.length">
+        <v-card-text class="pb-0">
+          Export the camera registration: one registration file per camera.
+        </v-card-text>
+        <v-card-actions>
+          <v-row>
+            <v-col>
+              <v-btn
+                v-for="file in registrationFiles"
+                :key="file.camera"
+                variant="flat"
+                block
+                class="my-1"
+                :title="`Registration: ${file.camera}${file.destination ? ` → ${file.destination}` : ''}`"
+                @click="exportRegistration(file.camera)"
+              >
+                <span class="registration-export-btn__label">
+                  Registration: {{ file.camera }}{{ file.destination ? ` → ${file.destination}` : '' }}
+                </span>
+              </v-btn>
+            </v-col>
+          </v-row>
+        </v-card-actions>
+      </template>
+      <template v-if="isMulticamDataset">
+        <v-card-text class="pb-0">
+          Zip all cameras: annotations, calibration, and dataset metadata.
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn
+            variant="flat"
+            block
+            @click="doExport({ type: 'everything' })"
+          >
+            Everything
+          </v-btn>
+        </v-card-actions>
+      </template>
+    </v-card>
   </v-menu>
 </template>
 

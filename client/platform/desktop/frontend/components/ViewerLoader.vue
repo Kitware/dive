@@ -91,15 +91,14 @@ context.register({
   component: RevisionHistory,
 });
 
+// v2 `outlined` + `text` + `depressed` was a transparent button with a border.
 const buttonOptions = {
-  outlined: true,
-  color: 'grey lighten-1',
-  depressed: true,
-  text: true,
+  variant: 'outlined',
+  color: 'grey-lighten-1',
   class: ['mx-1'],
 };
 const menuOptions = {
-  offsetY: true,
+  location: 'bottom',
 };
 export default defineComponent({
   components: {
@@ -2676,7 +2675,7 @@ export default defineComponent({
           stacked
           hide-slider
           class="desktop-nav-tabs"
-          style="flex-basis:0; flex-grow:0;"
+          style="flex: 0 0 auto;"
           data-testid="topbar-nav-tabs"
         >
           <v-tab

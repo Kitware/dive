@@ -53,6 +53,7 @@ export default defineComponent({
       default: () => [],
     },
   },
+  emits: ['open-viewer'],
   setup(props, { emit }) {
     const api = useApi();
     const scoring = createScoringService({ api });
@@ -305,7 +306,7 @@ export default defineComponent({
     >
       <aside data-testid="scoring-runs-rail" class="runs-rail">
         <v-card border>
-          <v-card-title class="text-title-small py-2 px-3">
+          <v-card-title class="d-flex align-center text-title-small py-2 px-3">
             Previous runs
             <v-spacer />
             <v-btn
@@ -339,7 +340,7 @@ export default defineComponent({
               <template #activator="{ props }">
                 <v-list-item
                   :data-testid="'scoring-run-row-' + index"
-                  :input-value="scoring.selectedResultId.value === item.id"
+                  :active="scoring.selectedResultId.value === item.id"
                   color="primary"
                   class="result-item"
                   v-bind="props"
@@ -350,7 +351,7 @@ export default defineComponent({
                     F1 {{ item.f1 }} · {{ item.sequences }} seq · {{ item.date }}
                   </v-list-item-subtitle>
 
-                  <v-list-item-action>
+                  <template #append>
                     <v-btn
                       icon
                       size="x-small"
@@ -362,7 +363,7 @@ export default defineComponent({
                         mdi-delete-outline
                       </v-icon>
                     </v-btn>
-                  </v-list-item-action>
+                  </template>
                 </v-list-item>
               </template>
               <span>{{ item.title }} · {{ item.when }}</span>
@@ -374,14 +375,16 @@ export default defineComponent({
       <div data-testid="scoring-main" class="scoring-main">
         <v-tabs
           v-model="pageTab"
+          color="primary"
+          bg-color="surface"
           data-testid="scoring-page-tabs"
           height="36"
           class="page-tabs mb-2"
         >
-          <v-tab href="#results">
+          <v-tab value="results">
             Results
           </v-tab>
-          <v-tab href="#newrun">
+          <v-tab value="newrun">
             New run
           </v-tab>
         </v-tabs>
@@ -418,7 +421,7 @@ export default defineComponent({
                 </div>
               </div>
               <v-spacer />
-              <v-menu offset-y>
+              <v-menu location="bottom">
                 <template #activator="{ props }">
                   <v-btn
                     size="small"
@@ -469,6 +472,7 @@ export default defineComponent({
             </div>
             <v-tabs
               v-model="tab"
+              color="primary"
               data-testid="scoring-result-tabs"
               height="32"
               class="result-tabs"
@@ -476,7 +480,7 @@ export default defineComponent({
               <v-tab
                 v-for="t in tabs"
                 :key="t.key"
-                :href="`#${t.key}`"
+                :value="t.key"
               >
                 {{ t.text }}
               </v-tab>
@@ -522,7 +526,7 @@ export default defineComponent({
           border
           class="new-run-card"
         >
-          <v-card-title class="text-title-large py-2">
+          <v-card-title class="d-flex align-center text-title-large py-2">
             <v-icon class="mr-2">
               mdi-chart-box-outline
             </v-icon>
@@ -606,7 +610,7 @@ export default defineComponent({
   }
 
   .v-application,
-  .v-application .v-main__wrap,
+  .v-application .v-application__wrap,
   .scoring-page,
   .report-mode {
     background: white !important;
@@ -696,14 +700,14 @@ html.scoring-print {
   min-width: 0;
 }
 
-.result-item :deep(.v-list-item__title) {
+.result-item :deep(.v-list-item-title) {
   font-size: 13px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.result-item :deep(.v-list-item__subtitle) {
+.result-item :deep(.v-list-item-subtitle) {
   font-size: 11px;
   overflow: hidden;
   text-overflow: ellipsis;

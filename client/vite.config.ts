@@ -109,9 +109,7 @@ export default defineConfig(({ mode }) => {
       // answers with the SPA HTML fallback, so the runtime fails to instantiate.
       // Served unbundled, the .wasm sits next to the module and loads. The
       // production build already emits it as a hashed asset either way.
-      // girder_web_components is still its Vue 2 build until Phase 3; pre-bundling it
-      // fails (it imports Vue 2 APIs) and takes every other dep down with it.
-      exclude: ['onnxruntime-web', 'onnxruntime-web/webgpu', '@girder/components'],
+      exclude: ['onnxruntime-web', 'onnxruntime-web/webgpu'],
     },
     build: {
       sourcemap: true,
@@ -127,6 +125,10 @@ export default defineConfig(({ mode }) => {
     base: '/',
     test: {
       globals: true,
+      // Vuetify 4 imports its own .css per component. Node can't load those, so run
+      // Vuetify through Vite, which hands CSS to vitest (empty by default: `css.include`).
+      server: { deps: { inline: ['vuetify'] } },
+      setupFiles: ['test/setup/vuetify.ts'],
       projects: [
         {
           extends: true,

@@ -1,19 +1,20 @@
 import {
   defineComponent, h, nextTick, shallowReactive,
 } from 'vue';
-import { shallowMount } from 'vue-media-annotator/testing/testUtils';
+import { mount } from 'vue-media-annotator/testing/testUtils';
 import ParentTypePicker from './ParentTypePicker.vue';
 
 const Autocomplete = {
   name: 'VAutocomplete',
   props: {
-    value: { type: String, default: null },
-    searchInput: { type: String, default: null },
+    modelValue: { type: String, default: null },
+    search: { type: String, default: null },
     items: { type: Array, default: () => [] },
     disabled: Boolean,
     errorMessages: { type: String, default: '' },
   },
-  render: () => h('input'),
+  emits: ['update:modelValue', 'update:search'],
+  render: () => h('update:modelValue'),
 };
 
 function mountPicker({
@@ -24,19 +25,20 @@ function mountPicker({
   errorMessage = '',
 } = {}) {
   const props = shallowReactive({
-    value, allTypes, excludedTypes, disabled, errorMessage,
+    modelValue: value, allTypes, excludedTypes, disabled, errorMessage,
   });
-  const input = vi.fn((parent: string | null) => { props.value = parent; });
+  const input = vi.fn((parent: string | null) => { props.modelValue = parent; });
   const searchValid = vi.fn();
   const Host = defineComponent({
     setup: () => () => h(ParentTypePicker, {
-      props,
-      on: { input, 'search-valid': searchValid },
+      ...props,
+      'onUpdate:modelValue': input,
+      onSearchValid: searchValid,
     }),
   });
-  const wrapper = shallowMount(Host, {
+  const wrapper = mount(Host, {
     global: {
-      stubs: { ParentTypePicker: false, VAutocomplete: Autocomplete },
+      stubs: { VAutocomplete: Autocomplete },
     },
   });
   return {
@@ -59,7 +61,7 @@ describe('ParentTypePicker', () => {
     expect(options.slice(1)).toEqual([...options.slice(1)].sort());
     expect(options).not.toContain('type099');
 
-    autocomplete.vm.$emit('update:search-input', 'TYPE099');
+    autocomplete.vm.$emit('update:search', 'TYPE099');
     await nextTick();
     expect(autocomplete.props('items')).toEqual(['current', 'type099']);
     expect(input).not.toHaveBeenCalled();
@@ -70,7 +72,7 @@ describe('ParentTypePicker', () => {
       allTypes: ['leaf', 'fin', 'current', 'alpine', 'alpha', 'coral'],
       excludedTypes: ['leaf', 'fin'],
     });
-    autocomplete.vm.$emit('update:search-input', 'al');
+    autocomplete.vm.$emit('update:search', 'al');
     await nextTick();
     expect(autocomplete.props('items')).toEqual(['current', 'alpha', 'alpine', 'coral']);
   });
@@ -89,7 +91,7 @@ describe('ParentTypePicker', () => {
     expect(searchValid).toHaveBeenLastCalledWith(true);
     expect(autocomplete.props('errorMessages')).toBe(props.errorMessage);
 
-    autocomplete.vm.$emit('update:search-input', 'missing');
+    autocomplete.vm.$emit('update:search', 'missing');
     await nextTick();
     expect(searchValid).toHaveBeenLastCalledWith(false);
     expect(autocomplete.props('errorMessages')).toBe(
@@ -97,40 +99,40 @@ describe('ParentTypePicker', () => {
     );
     expect(input).not.toHaveBeenCalled();
 
-    autocomplete.vm.$emit('input', 'branch');
+    autocomplete.vm.$emit('update:modelValue', 'branch');
     await nextTick();
     expect(input).toHaveBeenLastCalledWith('branch');
-    expect(autocomplete.props('searchInput')).toBe('branch');
+    expect(autocomplete.props('search')).toBe('branch');
     expect(searchValid).toHaveBeenLastCalledWith(true);
     expect(autocomplete.props('errorMessages')).toBe(props.errorMessage);
 
-    autocomplete.vm.$emit('input', null);
+    autocomplete.vm.$emit('update:modelValue', null);
     await nextTick();
     expect(input).toHaveBeenLastCalledWith(null);
-    expect(autocomplete.props('value')).toBeNull();
-    expect(autocomplete.props('searchInput')).toBeNull();
+    expect(autocomplete.props('modelValue')).toBeNull();
+    expect(autocomplete.props('search')).toBeNull();
     expect(searchValid).toHaveBeenLastCalledWith(true);
   });
 
   it.each(['', null])('accepts an empty search (%s) without clearing the selected parent', async (search) => {
     const { autocomplete, input, searchValid } = mountPicker();
-    autocomplete.vm.$emit('update:search-input', 'unfinished');
+    autocomplete.vm.$emit('update:search', 'unfinished');
     await nextTick();
-    autocomplete.vm.$emit('update:search-input', search);
+    autocomplete.vm.$emit('update:search', search);
     await nextTick();
     expect(searchValid).toHaveBeenLastCalledWith(true);
-    expect(autocomplete.props('value')).toBe('current');
+    expect(autocomplete.props('modelValue')).toBe('current');
     expect(input).not.toHaveBeenCalled();
   });
 
   it('resets search on external selection changes and does not pin an excluded parent', async () => {
     const { autocomplete, props, searchValid } = mountPicker();
-    autocomplete.vm.$emit('update:search-input', 'unfinished');
+    autocomplete.vm.$emit('update:search', 'unfinished');
     await nextTick();
-    props.value = 'branch';
+    props.modelValue = 'branch';
     props.excludedTypes = ['leaf', 'branch'];
     await nextTick();
-    expect(autocomplete.props('searchInput')).toBe('branch');
+    expect(autocomplete.props('search')).toBe('branch');
     expect(autocomplete.props('items')).toEqual(['current']);
     expect(searchValid).toHaveBeenLastCalledWith(true);
   });

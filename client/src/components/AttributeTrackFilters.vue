@@ -265,42 +265,56 @@ export default defineComponent({
                 required
               />
             </v-row>
-            <v-row density="compact">
-              <v-select
-                v-model="editing.typeFilter"
-                :items="types"
-                multiple
-                clearable
-                closable-chips
-                chips
-                label="Track Types"
-              >
-                <template #chip="{ item }">
-                  <v-chip
-                    closable
-                    :color="typeStylingRef.color(item)"
-                    text-color="#555555"
-                    @click:close="deleteChip(item)"
-                  >
-                    {{ item }}
-                  </v-chip>
-                </template>
-              </v-select>
-              <v-tooltip
-                open-delay="100"
-                location="bottom"
-              >
-                <template #activator="{ props }">
-                  <v-icon v-bind="props">
-                    mdi-information
-                  </v-icon>
-                </template>
-                <span
-                  class="ma-0 pa-1"
+            <v-row
+              class="align-center"
+              density="compact"
+            >
+              <v-col>
+                <v-select
+                  v-model="editing.typeFilter"
+                  :items="types"
+                  multiple
+                  clearable
+                  closable-chips
+                  chips
+                  label="Track Types"
+                  hide-details
                 >
-                  Empty is all Tracks, or select a specific track type to filter
-                </span>
-              </v-tooltip>
+                  <template #chip="{ item }">
+                    <v-chip
+                      closable
+                      :color="typeStylingRef.color(item)"
+                      style="color: #555555"
+                      @click:close="deleteChip(item)"
+                    >
+                      {{ item }}
+                    </v-chip>
+                  </template>
+                </v-select>
+              </v-col>
+              <v-col
+                cols="auto"
+                class="d-flex align-center"
+              >
+                <v-tooltip
+                  open-delay="100"
+                  location="bottom"
+                >
+                  <template #activator="{ props }">
+                    <v-icon
+                      size="small"
+                      v-bind="props"
+                    >
+                      mdi-information
+                    </v-icon>
+                  </template>
+                  <span
+                    class="ma-0 pa-1"
+                  >
+                    Empty is all Tracks, or select a specific track type to filter
+                  </span>
+                </v-tooltip>
+              </v-col>
             </v-row>
             <v-row density="compact">
               <v-select
@@ -319,69 +333,102 @@ export default defineComponent({
                 class="mx-2"
               />
             </v-row>
-            <v-row density="compact">
-              <v-switch
-                v-model="editing.filterEnabled"
-                label="Enabled"
-                class="mx-2"
-              />
-              <v-tooltip
-                open-delay="100"
-                location="bottom"
+            <v-row
+              class="align-center flex-wrap"
+              density="compact"
+            >
+              <v-col
+                cols="auto"
+                class="d-flex align-center"
               >
-                <template #activator="{ props }">
-                  <v-icon v-bind="props">
-                    mdi-information
-                  </v-icon>
-                </template>
-                <span
-                  class="ma-0 pa-1"
+                <v-switch
+                  v-model="editing.filterEnabled"
+                  label="Enabled"
+                  class="mx-2"
+                  density="compact"
+                  hide-details
+                />
+                <v-tooltip
+                  open-delay="100"
+                  location="bottom"
                 >
-                  Will configure the filter to be enabled when opening the dataset.
-                </span>
-              </v-tooltip>
+                  <template #activator="{ props }">
+                    <v-icon
+                      size="small"
+                      v-bind="props"
+                    >
+                      mdi-information
+                    </v-icon>
+                  </template>
+                  <span
+                    class="ma-0 pa-1"
+                  >
+                    Will configure the filter to be enabled when opening the dataset.
+                  </span>
+                </v-tooltip>
+              </v-col>
 
-              <v-switch
-                v-model="editing.primaryDisplay"
-                label="Primary Display"
-                class="mx-2"
-              />
-              <v-tooltip
-                open-delay="100"
-                location="bottom"
+              <v-col
+                cols="auto"
+                class="d-flex align-center"
               >
-                <template #activator="{ props }">
-                  <v-icon v-bind="props">
-                    mdi-information
-                  </v-icon>
-                </template>
-                <span
-                  class="ma-0 pa-1"
+                <v-switch
+                  v-model="editing.primaryDisplay"
+                  label="Primary Display"
+                  class="mx-2"
+                  density="compact"
+                  hide-details
+                />
+                <v-tooltip
+                  open-delay="100"
+                  location="bottom"
                 >
-                  The Track Attribute Filter will be displayed on the main panel below the type list.
-                </span>
-              </v-tooltip>
+                  <template #activator="{ props }">
+                    <v-icon
+                      size="small"
+                      v-bind="props"
+                    >
+                      mdi-information
+                    </v-icon>
+                  </template>
+                  <span
+                    class="ma-0 pa-1"
+                  >
+                    The Track Attribute Filter will be displayed on the main panel below the type list.
+                  </span>
+                </v-tooltip>
+              </v-col>
 
-              <v-switch
-                v-model="editing.userDefined"
-                label="User Editable"
-                class="mx-2"
-              />
-              <v-tooltip
-                open-delay="100"
-                location="bottom"
+              <v-col
+                cols="auto"
+                class="d-flex align-center"
               >
-                <template #activator="{ props }">
-                  <v-icon v-bind="props">
-                    mdi-information
-                  </v-icon>
-                </template>
-                <span
-                  class="ma-0 pa-1"
+                <v-switch
+                  v-model="editing.userDefined"
+                  label="User Editable"
+                  class="mx-2"
+                  density="compact"
+                  hide-details
+                />
+                <v-tooltip
+                  open-delay="100"
+                  location="bottom"
                 >
-                  The values for the filter can be edited by the user.
-                </span>
-              </v-tooltip>
+                  <template #activator="{ props }">
+                    <v-icon
+                      size="small"
+                      v-bind="props"
+                    >
+                      mdi-information
+                    </v-icon>
+                  </template>
+                  <span
+                    class="ma-0 pa-1"
+                  >
+                    The values for the filter can be edited by the user.
+                  </span>
+                </v-tooltip>
+              </v-col>
             </v-row>
             <v-row density="compact">
               <v-select
@@ -407,12 +454,13 @@ export default defineComponent({
                 v-else-if="'in' === editing.atrOp"
               >
                 <v-combobox
-                  v-model="editing.atrVal"
+                  :model-value="Array.isArray(editing.atrVal) ? editing.atrVal : []"
                   chips
                   density="compact"
                   closable-chips
                   multiple
                   :type="attributeTypes[editing.atrKey] === 'text' ? 'text' : 'number'"
+                  @update:model-value="editing.atrVal = $event"
                 />
               </div>
               <div

@@ -341,8 +341,9 @@ export default defineComponent({
       if (props.autoPopulateBusy && !activeSegmentationRecipe.value) {
         return {
           text: 'Auto-populating',
-          icon: 'mdi-loading mdi-spin',
+          icon: 'mdi-loading',
           color: 'warning',
+          spin: true,
         };
       }
       if (activeSegmentationRecipe.value) {
@@ -544,16 +545,19 @@ export default defineComponent({
   <v-row
     v-mousetrap="mousetrap"
     data-testid="editbar"
-    class="pa-0 ma-0 grow"
+    class="pa-0 ma-0 flex-grow-1 flex-shrink-0"
     no-gutters
   >
-    <div class="d-flex align-center grow">
+    <div class="d-flex align-center flex-grow-1 flex-shrink-0">
       <div
         data-testid="editbar-mode-header"
         class="pa-1 d-flex"
         style="width: 280px;"
       >
-        <v-icon class="pr-1">
+        <v-icon
+          class="pr-1"
+          :class="{ 'mdi-spin': editingHeader.spin }"
+        >
           {{ editingHeader.icon }}
         </v-icon>
         <div>
@@ -599,11 +603,12 @@ export default defineComponent({
         <v-menu
           v-if="!isEditButtonsExpanded"
           :key="editButtonsMenuKey"
-          offset-y
+          location="bottom"
           :close-on-content-click="false"
         >
           <template #activator="{ props }">
             <v-btn
+              variant="elevated"
               data-testid="editbar-edit-buttons-activator"
               v-bind="props"
               :disabled="toolsDisabled || !!activeEditButton?.loading"
@@ -635,7 +640,7 @@ export default defineComponent({
               v-for="button in editButtons"
               :key="`${button.id}-menu`"
             >
-              <v-list-item-icon>
+              <template #prepend>
                 <v-tooltip
                   location="bottom"
                   :disabled="!button.unavailable"
@@ -648,7 +653,7 @@ export default defineComponent({
                         :disabled="toolsDisabled || !!button.loading"
                         :title="toolTitle(button)"
                         :loading="!!button.loading"
-                        :variant="!button.active ? 'outlined' : undefined"
+                        :variant="button.active ? 'elevated' : 'outlined'"
                         :color="button.active ? editingHeader.color : ''"
                         :class="{ 'edit-btn-unavailable': button.unavailable && !button.loading }"
                         class="mx-1 tool-button"
@@ -669,7 +674,7 @@ export default defineComponent({
                   </template>
                   <span>{{ button.unavailableTooltip }}</span>
                 </v-tooltip>
-              </v-list-item-icon>
+              </template>
 
               <v-list-item-title>{{ button.id }}</v-list-item-title>
 
@@ -710,7 +715,7 @@ export default defineComponent({
                   :disabled="toolsDisabled || !!button.loading"
                   :title="toolTitle(button)"
                   :loading="!!button.loading"
-                  :variant="!button.active ? 'outlined' : undefined"
+                  :variant="button.active ? 'elevated' : 'outlined'"
                   :color="button.active ? editingHeader.color : ''"
                   :class="{ 'edit-btn-unavailable': button.unavailable && !button.loading }"
                   class="mx-1 tool-button"
@@ -736,6 +741,7 @@ export default defineComponent({
       <!-- Segmentation Reset / Cancel button -->
       <template v-if="activeSegmentationRecipe && editingMode === 'Point'">
         <v-btn
+          variant="elevated"
           :color="segmentationCancelWarning ? 'warning' : 'error'"
           class="mx-1"
           size="small"
@@ -762,6 +768,7 @@ export default defineComponent({
       <!-- Auto-populate Cancel (promotes after 3s like magic wand) -->
       <template v-else-if="autoPopulateBusyVisible">
         <v-btn
+          variant="elevated"
           :color="autoPopulateCancelWarning ? 'warning' : 'error'"
           class="mx-1"
           size="small"
@@ -899,6 +906,7 @@ export default defineComponent({
           </v-btn>
           <v-btn
             v-if="!textQueryInitializing && !textQueryServiceError"
+            variant="elevated"
             color="primary"
             :loading="textQueryLoading"
             :disabled="!textQueryInput.trim() || textQueryLoading"
@@ -941,6 +949,7 @@ export default defineComponent({
             Close
           </v-btn>
           <v-btn
+            variant="elevated"
             color="primary"
             :to="{ name: 'addons' }"
             @click="closeSam3InfoDialog"
@@ -972,13 +981,13 @@ export default defineComponent({
 }
 
 /* Room on the right for the creation +, kept in every mode so the buttons never resize */
-.v-btn.v-size--small.tool-button {
+.v-btn.v-btn--size-small.tool-button {
   padding-left: 9px;
   padding-right: 11px;
 }
 
 /* An active tool drops its outline; the same-width border keeps its neighbors still */
-.v-btn.tool-button:not(.v-btn--outlined):not(.mode-button) {
+.v-btn.tool-button:not(.v-btn--variant-outlined):not(.mode-button) {
   border: thin solid transparent;
 }
 

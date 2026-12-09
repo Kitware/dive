@@ -1,5 +1,5 @@
 import { mount, toArray } from 'vue-media-annotator/testing/testUtils';
-import Vue, {
+import {
   defineComponent, h, nextTick, ref, SetupContext,
 } from 'vue';
 
@@ -22,11 +22,9 @@ import { useMediaController } from 'vue-media-annotator/components';
 import type { MediaControllerKind } from 'vue-media-annotator/components/annotators/mediaControllerType';
 import DatasetInfo from './DatasetInfo.vue';
 
-Vue.config.ignoredElements = [/^v-/];
-
 const VTooltipStub = {
   setup(_: unknown, { slots }: SetupContext) {
-    return () => h('div', [slots.activator?.({ on: {}, attrs: {} })]);
+    return () => h('div', [slots.activator?.({ props: {} })]);
   },
 };
 
@@ -240,10 +238,10 @@ describe('DatasetInfo', () => {
 
     await settle();
 
-    expect(wrapper.find('.frame-metadata-section').find('v-text-field').exists()).toBe(false);
-    expect(wrapper.find('.frame-metadata-section').find('v-btn').exists()).toBe(false);
-    expect(wrapper.find('.custom-dataset-info-section').find('v-text-field').exists()).toBe(true);
-    expect(wrapper.find('.custom-dataset-info-section').find('v-btn').exists()).toBe(true);
+    expect(wrapper.find('.frame-metadata-section').find('.v-text-field').exists()).toBe(false);
+    expect(wrapper.find('.frame-metadata-section').find('.v-btn').exists()).toBe(false);
+    expect(wrapper.find('.custom-dataset-info-section').find('.v-text-field').exists()).toBe(true);
+    expect(wrapper.find('.custom-dataset-info-section').find('.v-btn').exists()).toBe(true);
   });
 
   it.each<{

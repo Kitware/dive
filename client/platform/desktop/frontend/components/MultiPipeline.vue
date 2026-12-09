@@ -54,7 +54,7 @@ const pipelineTypes = computed(() => (
 const selectedPipeline: Ref<Pipe | null> = ref(null);
 const pipesForSelectedType = computed(() => {
   if (!selectedPipelineType.value) {
-    return null;
+    return [];
   }
   return unsortedPipelines.value[selectedPipelineType.value].pipes;
 });
@@ -64,40 +64,40 @@ watch(selectedPipelineType, () => {
 
 const headersTmpl: DataTableHeader[] = [
   {
-    text: 'Dataset',
-    value: 'name',
+    title: 'Dataset',
+    key: 'name',
     sortable: true,
   },
   {
-    text: 'Type',
-    value: 'type',
+    title: 'Type',
+    key: 'type',
     sortable: true,
     width: 160,
   },
   {
-    text: 'fps',
-    value: 'fps',
+    title: 'fps',
+    key: 'fps',
     sortable: true,
     width: 80,
   },
 ];
 const stagedDatasetHeaders: DataTableHeader[] = headersTmpl.concat([
   {
-    text: 'Remove',
-    value: 'remove',
+    title: 'Remove',
+    key: 'remove',
     sortable: false,
     width: 80,
   },
 ]);
 const createNewDatasetHeaders: DataTableHeader[] = headersTmpl.concat([
   {
-    text: 'Output Dataset Name',
-    value: 'output',
+    title: 'Output Dataset Name',
+    key: 'output',
     sortable: false,
   },
   {
-    text: 'Remove',
-    value: 'remove',
+    title: 'Remove',
+    key: 'remove',
     sortable: false,
     width: 80,
   },
@@ -285,7 +285,7 @@ onBeforeMount(async () => {
                     <v-list-item
                       v-bind="mergeProps(itemProps, tooltipProps)"
                     >
-                      <v-list-item-title>
+                      <template #title>
                         {{ item.name }}
                         <span
                           v-if="isPipelineItemDisabledForCalibration(item)"
@@ -293,7 +293,7 @@ onBeforeMount(async () => {
                         >
                           <PipelineCalibrationWarningIcon small />
                         </span>
-                      </v-list-item-title>
+                      </template>
                     </v-list-item>
                   </template>
                   <span>{{ item.metadata?.description }}</span>

@@ -8,7 +8,7 @@
  * Sass-level settings (type scale, breakpoints for CSS, button text) live in
  * `./settings.scss`, which vite-plugin-vuetify compiles Vuetify's styles with.
  */
-import { createVuetify, type VuetifyOptions } from 'vuetify';
+import { createVuetify, type ThemeDefinition, type VuetifyOptions } from 'vuetify';
 import { aliases as mdiAliases, mdi } from 'vuetify/iconsets/mdi';
 import colors from 'vuetify/util/colors';
 import { merge } from 'lodash';
@@ -36,7 +36,7 @@ const v2Defaults = {
  * girder_web_components' `vuetifyConfig`, then DIVE's own overrides.
  * GWC is not imported for this, so the desktop build doesn't depend on it.
  */
-const themes: NonNullable<VuetifyOptions['theme']>['themes'] = {
+const themes: Record<string, ThemeDefinition> = {
   light: {
     dark: false,
     colors: {
@@ -123,7 +123,10 @@ export const diveVuetifyOptions: VuetifyOptions = {
   },
   icons: {
     defaultSet: 'mdi',
-    aliases: { ...mdiAliases, ...girderIconAliases },
+    // G-26: v2's alert icons (`$warning`/`$error`); v4 uses alert-circle / close-circle.
+    aliases: {
+      ...mdiAliases, ...girderIconAliases, warning: 'mdi-exclamation', error: 'mdi-alert',
+    },
     sets: { mdi },
   },
   // G-10: v2's breakpoints. v2 thresholds were 960 / 1280 / 1920 minus a 16px
@@ -150,10 +153,25 @@ export const diveVuetifyOptions: VuetifyOptions = {
     VAutocomplete: { density: 'compact', variant: 'underlined' },
     VTextarea: { variant: 'underlined' },
     VFileInput: { density: 'compact', variant: 'underlined' },
-    VCheckbox: { density: 'compact' },
+    // G-18: v2 drew a checked v-checkbox in primary on DIVE's dark app (v4 uses
+    // the text color) and DIVE's checkboxes were mostly `dense`, whose glyph was
+    // 20px. The nested VIcon default reaches only icons inside a v-checkbox, so
+    // bare v-checkbox-btn (v2 v-simple-checkbox: 24px, text color) is unchanged.
+    // An explicit `color` or `<v-icon size>` still wins.
+    VCheckbox: {
+      density: 'compact',
+      color: 'primary',
+      VIcon: { size: 20 },
+    },
     VSwitch: { density: 'compact', color: 'primary', inset: false },
     VSlider: { density: 'compact', color: 'primary' },
-    VTooltip: { location: 'bottom' },
+    // Vuetify defaults eager:true so every tooltip mounts into the shared
+    // overlay container up front; false mounts content on first open instead.
+    VTooltip: { location: 'bottom', eager: false },
+    // G-27: v2 card-action buttons kept the button default (elevated) with 8px
+    // padding; v4's VCardActions makes them slim (8px, kept) text buttons.
+    // `variant="text"` on a button still wins.
+    VCardActions: { VBtn: { variant: 'elevated' } },
   },
 };
 

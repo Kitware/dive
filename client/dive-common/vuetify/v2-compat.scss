@@ -66,12 +66,27 @@
     }
   }
 
-  // G-2: v2 icon buttons were transparent squares sized by the button height;
-  // v4 draws an elevated circle.
+  // v2 girder_web_components showed a pointer on folder rows and names
+  // (`select-cursor`); the v4 build uses the class but no longer defines it.
+  .select-cursor {
+    cursor: pointer;
+  }
+
+  // G-2: v2 toolbar icon buttons were transparent squares sized by the button
+  // height; v4 draws an elevated circle (50% radius + surface fill). Keep the
+  // square hit target for flat/text icons, but outlined (and tonal) icon
+  // buttons showed a circular ring in v2 — preserve that when a border is drawn.
+  // A `rounded-*` class (utilities layer) still wins.
   .v-btn.v-btn--icon {
     width: var(--v-btn-height);
     height: var(--v-btn-height);
     min-width: 0;
+    border-radius: 0;
+
+    &.v-btn--variant-outlined,
+    &.v-btn--variant-tonal {
+      border-radius: 50%;
+    }
 
     &.v-btn--variant-elevated,
     &.v-btn--variant-flat {
@@ -81,13 +96,17 @@
     }
   }
 
-  // G-3: v2 icon sizes for the size names (`size="small"` after P1-4's autofix).
-  .v-icon--size-x-small { font-size: 16px; }
-  .v-icon--size-small { font-size: 20px; }
-  .v-icon--size-large { font-size: 28px; }
-  .v-icon--size-x-large { font-size: 36px; }
+  // G-5: v2 floating badges were smaller. v2 also pinned badge icons to a
+  // 12×12 box with `margin: 0 -2px` so the chip stayed circular; without
+  // that the warning "!" on the save button becomes a clipped oval.
+  .v-badge__badge .v-icon {
+    font-size: 12px;
+    width: 12px;
+    height: 12px;
+    min-width: 12px;
+    margin: 0 -2px;
+  }
 
-  // G-5: v2 floating badges were smaller.
   .v-badge.v-badge--floating .v-badge__badge {
     height: 16px;
     min-width: 16px;
@@ -95,9 +114,22 @@
     font-size: 10px;
     line-height: 1;
 
-    .v-icon {
-      font-size: 12px;
-      margin: 0;
+    // Icon badges (readonly save warning): keep a round 16px chip so the
+    // thick "!" isn't squeezed into a wide oval. Size the glyph under the
+    // circle so the bar/dot don't touch the edge.
+    &:has(.v-icon) {
+      width: 16px;
+      min-width: 16px;
+      padding: 0;
+      border-radius: 50%;
+
+      .v-icon {
+        font-size: 8px;
+        width: 8px;
+        height: 8px;
+        min-width: 8px;
+        margin: 0;
+      }
     }
   }
 
@@ -123,20 +155,87 @@
     min-width: fit-content;
   }
 
+  /*
+   * Vuetify 2 `icons-and-text` on Vuetify 4 `stacked` tabs: templates put the
+   * label before the icon, so reverse the stack to keep the icon on top with
+   * v2's 6px gap, and center both on the cross axis.
+   */
+  .viewer-nav-tabs .v-tab > .v-btn__content,
+  .web-nav-tabs .v-tab > .v-btn__content {
+    flex-direction: column-reverse;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .viewer-nav-tabs .v-tab > .v-btn__content .v-icon,
+  .web-nav-tabs .v-tab > .v-btn__content .v-icon {
+    margin-inline: 0;
+  }
+
   .v-toolbar__content > .dive-nav-brand:first-child {
     margin-inline-start: 12px;
   }
-}
 
-// v2 flex helpers that v3 removed (`grow`, `shrink`), still used in templates.
-@layer vuetify-utilities.helpers {
-  .grow {
-    flex-grow: 1 !important;
-    flex-shrink: 0 !important;
+  // G-22: v2 toolbar and app-bar backgrounds. v4 paints toolbars
+  // `surface-light` (#424242 dark) and app bars `surface`. A `color` prop
+  // (a `bg-*` utility class, later layer) or inline style still wins.
+  .v-toolbar.v-theme--dark {
+    background: #272727;
   }
 
-  .shrink {
-    flex-grow: 0 !important;
-    flex-shrink: 1 !important;
+  .v-toolbar.v-theme--light {
+    background: #fff;
+  }
+
+  .v-app-bar.v-toolbar.v-theme--light {
+    background: #f5f5f5;
+  }
+
+  // G-21: v2 data-table header text at 70% of the text color; the sorted
+  // column at full strength.
+  .v-data-table .v-data-table__th {
+    color: rgba(var(--v-theme-on-surface), .7);
+  }
+
+  .v-data-table .v-data-table__th.v-data-table__th--sorted {
+    color: rgba(var(--v-theme-on-surface), 1);
+  }
+
+  // G-23: v2 dimmed unselected tabs (60% on dark, 54% on light); v4 draws them
+  // at full strength. A `text-*` class on a tab still wins.
+  .v-tab.v-theme--dark:not(.v-tab--selected) {
+    color: rgba(255, 255, 255, .6);
+  }
+
+  .v-tab.v-theme--light:not(.v-tab--selected) {
+    color: rgba(0, 0, 0, .54);
+  }
+
+  // G-28: v2 uncolored contained/depressed buttons used a grey fill distinct
+  // from the card (`surface-light`: #424242 dark, #EEEEEE light). v4 paints
+  // them `surface`, so they disappear on cards (Download, Run pipeline menus).
+  // Skip icon buttons (G-2 keeps those transparent) and any button with a
+  // `bg-*` color utility. A `color` prop (utilities layer) still wins.
+  .v-btn.v-btn--variant-elevated:not([class*='bg-']):not(.v-btn--icon),
+  .v-btn.v-btn--variant-flat:not([class*='bg-']):not(.v-btn--icon) {
+    background: rgb(var(--v-theme-surface-light));
+  }
+}
+
+// G-25: v2 coloured links with the theme's `anchor` (= primary). In the base
+// layer, so link-rendered components (v-btn, v-tab, v-list-item) keep their own.
+@layer vuetify-core.base {
+  a {
+    color: rgb(var(--v-theme-primary));
+  }
+}
+
+// G-20: v2 disabled filled buttons: 12% of the text color over whatever is
+// behind them, not v4's opaque `surface`. Trumps, to sit with Vuetify's own
+// non-colored disabled background rule.
+@layer vuetify-final.trumps {
+  .v-btn.v-btn--disabled.v-btn--variant-elevated,
+  .v-btn.v-btn--disabled.v-btn--variant-flat {
+    background: rgba(var(--v-theme-on-surface), .12);
   }
 }

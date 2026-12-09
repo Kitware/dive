@@ -28,7 +28,11 @@ jobs:
         node-version: '24.15.0'
         cache: npm
         cache-dependency-path: client/package-lock.json
-    - run: npm ci
+    - name: npm install
+      # skip onnxruntime-node's flaky external binary download (not needed in CI)
+      env:
+        ONNXRUNTIME_NODE_INSTALL: skip
+      run: npm ci
     - run: npm run lint
     - name: Unit tests
       run: npm test

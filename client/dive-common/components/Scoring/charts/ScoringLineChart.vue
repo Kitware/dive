@@ -77,6 +77,7 @@ export default defineComponent({
       default: (v: number) => v.toFixed(2),
     },
   },
+  emits: ['click', 'hover'],
   setup(props, { emit }) {
     const container = ref<HTMLDivElement | null>(null);
     const width = ref(0);

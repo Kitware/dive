@@ -4,23 +4,23 @@ A Vue plugin that provides a simple prompt service with Vuetify components in Vu
 
 ## Install
 
-Install the plugin by passing Vuetify as a parameter:
+Install the plugin by passing the app's Vuetify instance as a parameter. The prompt is
+mounted as its own small Vue app that shares that Vuetify instance:
 
-```JavaScript
-import Vuetify from "vuetify/lib";
-import promptService from "vue-utilities/prompt-service";
+```TypeScript
+import { createApp } from 'vue';
+import promptService from 'dive-common/vue-utilities/prompt-service';
 
-let vuetify = new Vuetify();
-Vue.use(promptService(vuetify));
+const vuetify = createDiveVuetify();
+const app = createApp(App)
+  .use(vuetify)
+  .use(promptService(vuetify));
 ```
 
-Attach container element to DOM after Vue app initialization using `$promptAttach()`:
+Attach the prompt's container element to the DOM after mounting the app, using `$promptAttach()`:
 
-```JavaScript
-new Vue({
-  render: h => h(App)
-}).$mount("#app")
-.$promptAttach();
+```TypeScript
+app.mount('#app').$promptAttach();
 ```
 
 ## Import
@@ -28,15 +28,15 @@ new Vue({
 Import the `usePrompt()` function which returns up to four different functions used for prompt services:
 
 ```JavaScript
-import { usePrompt } from 'vue-utilities/prompt-service';
+import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 
-{ prompt, visible, invisible, hide } = usePrompt();
+const { prompt, visible, invisible, hide } = usePrompt();
 ```
 
 Not all functions need to be received, only get what is needed:
 
 ```JavaScript
-{ prompt, visible } = usePrompt();
+const { prompt, visible } = usePrompt();
 ```
 
 ## Usage

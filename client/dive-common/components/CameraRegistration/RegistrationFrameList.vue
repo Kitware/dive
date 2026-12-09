@@ -46,6 +46,7 @@ export default defineComponent({
       required: true,
     },
   },
+  emits: ['jump', 'remove', 'toggle'],
   setup(props, { emit }) {
     /**
      * Agreement dot: green when the observation tracks the pooled fit,

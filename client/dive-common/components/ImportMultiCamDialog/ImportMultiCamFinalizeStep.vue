@@ -70,6 +70,7 @@ export default defineComponent({
       :key="displayKeysKey"
       v-model="defaultDisplay"
       label="Reference Camera"
+      density="comfortable"
     >
       <v-radio
         v-for="cameraKey in displayKeys"

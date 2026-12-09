@@ -1,6 +1,6 @@
 import type { AxiosProgressEvent } from 'axios';
 import girderRest from 'platform/web-girder/plugins/girder';
-import type { GirderModel } from '@girder/components/src';
+import type { GirderModel } from '@girder/components';
 import type { Pipe, PipelineParams } from 'dive-common/apispec';
 import type { StitchedSide } from 'vue-media-annotator/stitchedStereo';
 import { resolveDatasetFolderId } from './multicamResolve';

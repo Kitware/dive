@@ -1,4 +1,4 @@
-import { UploadManager, Location } from '@girder/components/src';
+import { UploadManager, Location } from '@girder/components';
 import {
   calibrationFileTypes, metadataFileTypes, inputAnnotationFileTypes, inputAnnotationTypes,
   getImageSequenceFileAccept, getLargeImageAllowedExtensions, getLargeImageFileAccept,

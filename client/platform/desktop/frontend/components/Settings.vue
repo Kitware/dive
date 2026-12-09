@@ -223,7 +223,7 @@ export default defineComponent({
         <v-alert
           v-if="!!viameOverride"
           density="compact"
-          text
+          variant="tonal"
           class="mx-4"
           :type="'info'"
         >
@@ -232,7 +232,7 @@ export default defineComponent({
 
         <v-alert
           density="compact"
-          text
+          variant="tonal"
           :type="smi === null ? 'info' : smi.exitCode === 0 ? 'success' : 'warning'"
           class="mx-4"
           data-testid="desktop-settings-gpu-alert"
@@ -254,7 +254,7 @@ export default defineComponent({
 
         <v-alert
           density="compact"
-          text
+          variant="tonal"
           class="mx-4"
           data-testid="desktop-settings-viame-alert"
           :type="settingsAreValid
@@ -278,7 +278,7 @@ export default defineComponent({
         <v-alert
           v-if="readonlyMode"
           density="compact"
-          text
+          variant="tonal"
           class="mx-4"
           :type="'warning'"
         >
@@ -309,8 +309,9 @@ export default defineComponent({
           <v-icon
             v-if="autoDiscoverState.loading.value || autoDiscoverState.count.value === 0"
             class="pr-2"
+            :class="{ 'mdi-spin': autoDiscoverState.loading.value }"
           >
-            mdi-autorenew {{ autoDiscoverState.loading.value ? 'mdi-spin' : '' }}
+            mdi-autorenew
           </v-icon>
           <v-icon
             v-else-if="autoDiscoverState.count.value > 0"

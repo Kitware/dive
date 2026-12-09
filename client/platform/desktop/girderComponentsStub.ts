@@ -1,5 +1,5 @@
 /**
- * Desktop stand-in for `@girder/components/src` (aliased in electron.vite.config.ts).
+ * Desktop stand-in for `@girder/components` (aliased in electron.vite.config.ts).
  *
  * Desktop never talks to Girder, but shared code reaches GWC: today only
  * JobConfigFilterTranscodeDialog, which renders GirderFileManager and lazily loads

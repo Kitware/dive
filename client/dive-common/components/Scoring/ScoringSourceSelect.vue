@@ -40,6 +40,7 @@ export default defineComponent({
       default: 'Annotation source',
     },
   },
+  emits: ['update:source'],
   setup(props, { emit }) {
     const scoring = useScoring();
     const { openFromDisk } = useApi();
@@ -111,6 +112,7 @@ export default defineComponent({
     <v-select
       :model-value="selected"
       :items="items"
+      item-title="text"
       density="compact"
       variant="outlined"
       hide-details
@@ -132,7 +134,7 @@ export default defineComponent({
   min-width: 170px;
 }
 
-.source-select :deep(.v-select__selection) {
+.source-select :deep(.v-select__selection-text) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

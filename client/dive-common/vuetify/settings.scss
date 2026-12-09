@@ -15,6 +15,15 @@
     'xl': 1904px,
     'xxl': 2560px,
   ),
+  // G-19: v2 container widths and gutter. v4 derives max-widths from the
+  // breakpoints (lg 1100px) and pads 16px; v2 used 900/1185/1785 and 12px.
+  $container-max-widths: (
+    'md': 900px,
+    'lg': 1185px,
+    'xl': 1785px,
+    'xxl': 1785px,
+  ),
+  $container-padding-x: 12px,
 
   // G-15: the MD3 type classes DIVE uses (renamed on main in P0-12) keep their
   // Vuetify 2 metrics. This replaces P0-12's v4-typography-shim.scss.
@@ -47,4 +56,35 @@
   // G-11: v2 buttons were upper-case with wide letter-spacing.
   $button-text-transform: uppercase,
   $button-text-letter-spacing: .0892857143em,
+
+  // G-20: v2 disabled buttons: greyed out (not faded primary) with 30% text.
+  // Non-colored disabled puts the rules in the trumps layer so they beat the
+  // `bg-*` utility a `color` prop adds. Filled buttons get v2's translucent 12%
+  // background in v2-compat.scss instead of v4's opaque `surface`.
+  $button-colored-disabled: false,
+  $button-disabled-opacity: .3,
+  $button-disabled-overlay: 0,
+
+  // G-21: v2 data-table metrics: 48px rows and header (dense: 32px), 12px
+  // bold header text. v4 uses 52 / 56px and 500-weight header text.
+  $table-row-height: 48px,
+  $table-header-height: 48px,
+  $table-header-font-weight: 700,
+  $table-header-font-size: .75rem,
+
+  // G-2: v2 buttons were 4px-radius rectangles; v4 draws them fully rounded.
+  // A `rounded-*` class still wins.
+  $button-border-radius: 4px,
+
+  // G-3: v2 VIcon's SIZE_MAP, fixed px for the size names. v4 sizes them in em
+  // of the parent's font.
+  $icon-sizes: (
+    'x-small': 12px,
+    'small': 16px,
+    'large': 36px,
+    'x-large': 40px,
+  ),
+
+  // G-24: v2 `.v-card__title` padding was 16px all round; v4's is .5rem 1rem.
+  $card-title-padding: 16px,
 );

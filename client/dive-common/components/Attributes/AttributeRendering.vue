@@ -216,14 +216,18 @@ export default defineComponent({
     <v-expansion-panels>
       <v-expansion-panel>
         <v-expansion-panel-title>
-          <h3>
+          <h3 class="d-inline-flex align-center">
             Main Settings
             <v-tooltip
               open-delay="100"
               location="bottom"
             >
               <template #activator="{ props }">
-                <v-icon v-bind="props">
+                <v-icon
+                  size="small"
+                  class="ml-1"
+                  v-bind="props"
+                >
                   mdi-information
                 </v-icon>
               </template>
@@ -239,7 +243,7 @@ export default defineComponent({
           </h3>
         </v-expansion-panel-title>
         <v-expansion-panel-text>
-          <v-row class="my-2 border">
+          <v-row class="my-2 attribute-border">
             <v-switch
               v-model="mainSettings.selected"
               label="Selected Track"
@@ -269,7 +273,8 @@ export default defineComponent({
                 <v-chip
                   closable
                   :color="typeStylingRef.color(item)"
-                  text-color="gray"
+                  variant="flat"
+                  :style="{ color: 'gray' }"
                   @click:close="deleteChip(item)"
                 >
                   {{ item }}
@@ -290,14 +295,18 @@ export default defineComponent({
       </v-expansion-panel>
       <v-expansion-panel>
         <v-expansion-panel-title>
-          <h3>
+          <h3 class="d-inline-flex align-center">
             Layout
             <v-tooltip
               open-delay="100"
               location="bottom"
             >
               <template #activator="{ props }">
-                <v-icon v-bind="props">
+                <v-icon
+                  size="small"
+                  class="ml-1"
+                  v-bind="props"
+                >
                   mdi-information
                 </v-icon>
               </template>
@@ -312,7 +321,7 @@ export default defineComponent({
           </h3>
         </v-expansion-panel-title>
         <v-expansion-panel-text>
-          <v-row class="my-2 border">
+          <v-row class="my-2 attribute-border">
             <v-select
               v-model="layoutSettings.location"
               :items="dropdownOptions.locationOptions"
@@ -340,14 +349,18 @@ export default defineComponent({
 
       <v-expansion-panel>
         <v-expansion-panel-title>
-          <h3>
+          <h3 class="d-inline-flex align-center">
             Display Name
             <v-tooltip
               open-delay="100"
               location="bottom"
             >
               <template #activator="{ props }">
-                <v-icon v-bind="props">
+                <v-icon
+                  size="small"
+                  class="ml-1"
+                  v-bind="props"
+                >
                   mdi-information
                 </v-icon>
               </template>
@@ -362,7 +375,7 @@ export default defineComponent({
           </h3>
         </v-expansion-panel-title>
         <v-expansion-panel-text>
-          <v-row class="mb-2 border">
+          <v-row class="mb-2 attribute-border">
             <v-text-field
               v-model="displayNameSettings.displayName"
               label="Display Name"
@@ -393,14 +406,18 @@ export default defineComponent({
       </v-expansion-panel>
       <v-expansion-panel>
         <v-expansion-panel-title>
-          <h3>
+          <h3 class="d-inline-flex align-center">
             Value
             <v-tooltip
               open-delay="100"
               location="bottom"
             >
               <template #activator="{ props }">
-                <v-icon v-bind="props">
+                <v-icon
+                  size="small"
+                  class="ml-1"
+                  v-bind="props"
+                >
                   mdi-information
                 </v-icon>
               </template>
@@ -414,7 +431,7 @@ export default defineComponent({
           </h3>
         </v-expansion-panel-title>
         <v-expansion-panel-text>
-          <v-row class="mb-2 border">
+          <v-row class="mb-2 attribute-border">
             <v-text-field
               v-model.number="valueSettings.valueTextSize"
               type="number"
@@ -440,14 +457,18 @@ export default defineComponent({
       </v-expansion-panel>
       <v-expansion-panel v-if="layoutSettings.layout === 'vertical'">
         <v-expansion-panel-title>
-          <h3>
+          <h3 class="d-inline-flex align-center">
             Dimensions
             <v-tooltip
               open-delay="100"
               location="bottom"
             >
               <template #activator="{ props }">
-                <v-icon v-bind="props">
+                <v-icon
+                  size="small"
+                  class="ml-1"
+                  v-bind="props"
+                >
                   mdi-information
                 </v-icon>
               </template>
@@ -463,7 +484,7 @@ export default defineComponent({
           </h3>
         </v-expansion-panel-title>
         <v-expansion-panel-text>
-          <v-row class="border mb-2">
+          <v-row class="attribute-border mb-2">
             <v-row density="compact">
               <v-select
                 v-model="verticalDimensions.displayWidthType"
@@ -499,14 +520,18 @@ export default defineComponent({
       </v-expansion-panel>
       <v-expansion-panel v-if="layoutSettings.layout === 'vertical'">
         <v-expansion-panel-title>
-          <h3>
+          <h3 class="d-inline-flex align-center">
             Box
             <v-tooltip
               open-delay="100"
               location="bottom"
             >
               <template #activator="{ props }">
-                <v-icon v-bind="props">
+                <v-icon
+                  size="small"
+                  class="ml-1"
+                  v-bind="props"
+                >
                   mdi-information
                 </v-icon>
               </template>
@@ -517,7 +542,7 @@ export default defineComponent({
           </h3>
         </v-expansion-panel-title>
         <v-expansion-panel-text>
-          <v-row class="my-2 border">
+          <v-row class="my-2 attribute-border">
             <v-row density="compact">
               <v-switch
                 v-model="boxSettings.box"
@@ -604,6 +629,7 @@ export default defineComponent({
           </v-btn>
           <v-btn
             color="primary"
+            variant="elevated"
             @click="saveEditingColor"
           >
             Save
@@ -629,7 +655,8 @@ export default defineComponent({
     border: 2px solid white
   }
 }
-.border {
+// Not `.border`: v4's `border` utility class is !important and wins over it.
+.attribute-border {
   border: 2px solid gray;
 }
 

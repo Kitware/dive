@@ -66,6 +66,7 @@ export default defineComponent({
       default: false,
     },
   },
+  emits: ['update:collapsed', 'select-group'],
   setup(_, { emit }) {
     const handler = useHandler();
     const currentView = ref('Detections');
@@ -228,10 +229,9 @@ export default defineComponent({
 <template>
   <v-col
     data-testid="controls-container"
-    dense
     :style="bottomLayout
       ? 'position: relative; padding: 0px; margin: 0px; width: 100%; height: 100%; display: flex; flex-direction: column; min-height: 0;'
-      : 'position: absolute; bottom: 0px; padding: 0px; margin: 0px;'"
+      : 'position: absolute; bottom: 0px; padding: 0px; margin: 0px; width: 100%;'"
   >
     <Controls
       :is-default-image="isDefaultImage"
@@ -261,8 +261,8 @@ export default defineComponent({
 
           <v-menu
             v-model="activeCountSettings"
-            :nudge-top="28"
-            location="top"
+            location="top start"
+            :offset="8"
             :close-on-content-click="false"
             open-on-hover
             open-delay="750"
@@ -292,16 +292,21 @@ export default defineComponent({
                 Count Settings
               </v-card-title>
               <v-card-text>
-                <v-row>
-                  <v-col class="py-1">
+                <v-row
+                  class="align-center"
+                  density="compact"
+                >
+                  <v-col
+                    cols="10"
+                    class="py-1"
+                  >
                     <v-btn size="small" @click="toggleCountView()">
                       Swap to {{ countView === 'detections' ? 'Tracks' : 'Detections' }}
                     </v-btn>
                   </v-col>
                   <v-col
                     cols="2"
-                    class="py-1"
-                    align="right"
+                    class="py-1 d-flex align-center justify-end"
                   >
                     <v-tooltip
                       open-delay="200"
@@ -319,8 +324,14 @@ export default defineComponent({
                     </v-tooltip>
                   </v-col>
                 </v-row>
-                <v-row>
-                  <v-col class="py-1">
+                <v-row
+                  class="align-center"
+                  density="compact"
+                >
+                  <v-col
+                    cols="10"
+                    class="py-1"
+                  >
                     <v-switch
                       v-model="clientSettings.timelineCountSettings.totalCount"
                       label="Show Total Count"
@@ -331,8 +342,7 @@ export default defineComponent({
                   </v-col>
                   <v-col
                     cols="2"
-                    class="py-1"
-                    align="right"
+                    class="py-1 d-flex align-center justify-end"
                   >
                     <v-tooltip
                       open-delay="200"
@@ -388,100 +398,138 @@ export default defineComponent({
         </div>
       </template>
       <template #middle>
-        <div data-testid="controls-middle-content" :class="{ 'middle-content-bottom': bottomLayout }">
+        <div
+          data-testid="controls-middle-content"
+          class="d-inline-flex align-center"
+          :class="{ 'middle-content-bottom': bottomLayout }"
+        >
           <file-name-time-display
             v-if="datasetType === 'image-sequence' || datasetType === 'large-image' || datasetType === 'multi'"
             :class="bottomLayout ? 'filename-toolbar' : 'text-middle px-3'"
             display-type="filename"
             :truncate-filename="bottomLayout"
           />
-          <span v-else-if="datasetType === 'video'">
-            <span class="mr-2">
+          <span
+            v-else-if="datasetType === 'video'"
+            class="video-media-controls"
+            :class="{ 'video-media-controls--bottom': bottomLayout && wrapBottomControls }"
+          >
+            <span class="volume-control">
               <v-menu
                 :close-on-content-click="false"
-                location="top"
-                offset-y
-                nudge-left="3"
+                location="top start"
                 open-on-hover
                 close-delay="500"
                 open-delay="250"
               >
                 <template #activator="{ props }">
-                  <v-icon
+                  <v-btn
+                    icon
+                    size="small"
+                    :title="volume === 0 ? 'Unmute' : 'Mute'"
                     v-bind="props"
                     @click="(!volume && setVolume(1)) || (volume && setVolume(0))"
                   >
-                    {{ volume === 0 ? 'mdi-volume-off' : 'mdi-volume-medium' }}
-                  </v-icon>
+                    <v-icon>
+                      {{ volume === 0 ? 'mdi-volume-off' : 'mdi-volume-medium' }}
+                    </v-icon>
+                  </v-btn>
                 </template>
-                <v-card data-testid="controls-volume-menu" style="overflow:hidden; width:60px;">
+                <v-card
+                  data-testid="controls-volume-menu"
+                  class="media-slider-card"
+                >
                   <v-slider
+                    class="media-slider"
                     :model-value="volume"
                     min="0"
                     max="1.0"
                     step="0.05"
                     direction="vertical"
-                    @change="setVolume"
+                    hide-details
+                    @update:model-value="setVolume"
                   />
-                  <v-row density="compact" class="align-center">
-                    <b class="ma-auto">{{ volume * 100 }}%</b>
-                  </v-row>
+                  <b class="media-slider-label">{{ volume * 100 }}%</b>
                 </v-card>
               </v-menu>
             </span>
-            <span class="mr-2">
+            <span class="speed-control">
               <v-menu
                 :close-on-content-click="false"
-                location="top"
-                offset-y
-                nudge-left="3"
+                location="top start"
                 open-on-hover
                 close-delay="500"
                 open-delay="250"
-                rounded="lg"
               >
                 <template #activator="{ props }">
                   <v-badge
                     :model-value="speed != 1.0"
                     color="#0277bd88"
+                    text-color="white"
                     :content="`${speed}X`"
-                    offset-y="5px"
-                    overlap
+                    location="top end"
+                    floating
                   >
-                    <v-icon
+                    <v-btn
+                      icon
+                      size="small"
+                      title="Reset playback speed"
                       v-bind="props"
                       @click="setSpeed(1)"
                     >
-                      mdi-speedometer
-                    </v-icon>
+                      <v-icon>mdi-speedometer</v-icon>
+                    </v-btn>
                   </v-badge>
                 </template>
-                <v-card data-testid="controls-speed-menu" style="overflow:hidden; width:60px;">
+                <v-card
+                  data-testid="controls-speed-menu"
+                  class="media-slider-card"
+                  rounded="lg"
+                >
                   <v-slider
+                    class="media-slider"
                     :model-value="ticks.indexOf(speed)"
                     min="0"
                     :max="ticks.length - 1"
                     step="1"
-                    ticks="always"
+                    show-ticks="always"
                     :tick-size="4"
-                    style="font-size:0.75em;"
                     direction="vertical"
                     hide-details
                     @update:model-value="setSpeed(ticks[$event])"
                   />
-                  <v-row density="compact" class="align-center">
-                    <b class="ma-auto">{{ speed }}x</b>
-                  </v-row>
+                  <b class="media-slider-label">{{ speed }}x</b>
                 </v-card>
               </v-menu>
             </span>
             <file-name-time-display
-              class="text-middle pl-2"
+              class="text-middle video-time-display"
+              :class="{ 'video-time-display--bottom': bottomLayout && wrapBottomControls }"
               display-type="time"
             />
+            <v-tooltip
+              v-if="!bottomLayout || !wrapBottomControls"
+              open-delay="200"
+              location="bottom"
+            >
+              <template #activator="{ props }">
+                <v-icon
+                  size="small"
+                  class="video-info-icon"
+                  v-bind="props"
+                >
+                  mdi-information
+                </v-icon>
+              </template>
+              <span>
+                annotation framerate may be downsampled.
+                <br>
+                frame numbers start at zero.
+              </span>
+            </v-tooltip>
           </span>
           <v-tooltip
-            v-if="!bottomLayout || !wrapBottomControls"
+            v-if="datasetType !== 'video' && (!bottomLayout || !wrapBottomControls)"
             open-delay="200"
             location="bottom"
           >
@@ -583,7 +631,7 @@ export default defineComponent({
 }
 .middle-content-bottom {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   white-space: nowrap;
   overflow-x: hidden;
   overflow-y: visible;
@@ -593,5 +641,89 @@ export default defineComponent({
   flex: 1 1 auto;
   min-width: 0;
   max-width: 100%;
+}
+
+.video-media-controls {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.volume-control {
+  display: inline-flex;
+  padding-left: 16px;
+}
+
+.speed-control {
+  display: inline-flex;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  justify-content: center;
+  align-items: center;
+  overflow: visible;
+}
+
+.speed-control :deep(.v-badge) {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  width: 28px;
+  height: 28px;
+  overflow: visible;
+}
+
+.speed-control :deep(.v-badge__wrapper) {
+  width: 28px;
+  height: 28px;
+  justify-content: center;
+  align-items: center;
+  overflow: visible;
+}
+
+.speed-control :deep(.v-badge__badge) {
+  min-width: 32px;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.video-time-display {
+  margin-left: 28px;
+}
+
+.video-time-display--bottom {
+  margin-left: 4px;
+}
+
+.video-media-controls--bottom .volume-control {
+  padding-left: 6px;
+}
+
+.video-media-controls--bottom .speed-control {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+}
+
+.video-info-icon {
+  margin-left: 4px;
+}
+
+.media-slider-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow: visible;
+  width: 56px;
+  padding: 12px 16px 8px;
+}
+
+.media-slider-label {
+  font-size: 11px;
+  margin-top: 4px;
+}
+
+.media-slider-card :deep(.media-slider.v-input--vertical > .v-input__control) {
+  min-height: 140px;
 }
 </style>

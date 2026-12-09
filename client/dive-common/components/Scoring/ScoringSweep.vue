@@ -201,11 +201,12 @@ export default defineComponent({
         <v-select
           v-model="selectedMetrics"
           :items="metricItems"
+          item-title="text"
           density="compact"
           variant="outlined"
           hide-details
           multiple
-          small-chips
+          chips
           closable-chips
           label="Metrics"
           class="metric-select"
@@ -249,6 +250,7 @@ export default defineComponent({
             <v-select
               v-model="estimator"
               :items="estimatorItems"
+              item-title="text"
               density="compact"
               hide-details
               class="estimator-select"

@@ -1202,7 +1202,7 @@ export default defineComponent({
       :disabled="!hasTransform"
       :color="fitQualityColor"
       label="Link pan/zoom"
-      dense
+      density="compact"
       hide-details
       class="mt-1"
       @update:model-value="setLinkedNav"

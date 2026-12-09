@@ -29,6 +29,7 @@ export default defineComponent({
       default: false,
     },
   },
+  emits: ['abort', 'finalize-import'],
   setup(props) {
     const argCopy = ref(cloneDeep(props.importData));
     const duplicates = ref(locateDuplicates(props.importData.jsonConfig));
@@ -128,10 +129,10 @@ export default defineComponent({
     style="overflow-x: hidden;"
     data-testid="dialog-desktop-import"
   >
-    <v-card-title class="text-headline-small">
+    <v-card-title class="text-headline-small pt-4 px-6 pb-2">
       Import new {{ MediaTypes[argCopy.jsonConfig.type] }}
     </v-card-title>
-    <v-card-text>
+    <v-card-text class="pt-0">
       <v-alert
         v-if="duplicates.length"
         type="warning"
@@ -217,6 +218,8 @@ export default defineComponent({
           <v-select
             v-model="argCopy.jsonConfig.fps"
             :items="sortedFpsOptions"
+            item-title="text"
+            item-value="value"
             type="number"
             required
             variant="outlined"
@@ -224,7 +227,7 @@ export default defineComponent({
             label="Annotation FPS"
             hint="downsampling rate"
             persistent-hint
-            class="shrink"
+            class="flex-grow-0 flex-shrink-1"
             @update:model-value="updateClientSettingFPS"
           />
         </v-col>

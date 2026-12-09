@@ -71,6 +71,7 @@ export default defineComponent({
       default: null,
     },
   },
+  emits: ['large-image-warning', 'load-error'],
   setup(props, { emit }) {
     const loadingVideo = ref(false);
     const loadingImage = ref(true);

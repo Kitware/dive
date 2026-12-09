@@ -1,5 +1,7 @@
 <script lang="ts">
-import { defineComponent, computed } from 'vue';
+import {
+  defineComponent, computed, type ComponentPublicInstance, type PropType,
+} from 'vue';
 import { clientSettings } from 'dive-common/store/settings';
 import TrackItem from '../TrackItem.vue';
 import DeleteAllScopeDialog from '../../DeleteAllScopeDialog.vue';
@@ -22,10 +24,14 @@ export default defineComponent({
     lockTypes: { type: Boolean, required: true },
     disabled: { type: Boolean, required: true },
     fps: { type: Number, default: null },
-    setVirtualListRef: { type: Function, required: true },
+    setVirtualListRef: {
+      type: Function as PropType<(instance: Element | ComponentPublicInstance | null) => void>,
+      required: true,
+    },
     mouseTrap: { type: Array, required: true },
     virtualHeight: { type: Number, required: true },
   },
+  emits: ['track-seek'],
   setup(props) {
     const readOnlyMode = useReadOnlyMode();
     const { allTypes } = useTrackFilters();
@@ -51,8 +57,8 @@ export default defineComponent({
 
 <template>
   <div data-testid="tracklist" class="d-flex flex-column">
-    <v-subheader data-testid="tracklist-header" class="flex-grow-1 trackHeader px-2">
-      <v-container class="py-2">
+    <div data-testid="tracklist-header" class="flex-grow-1 trackHeader px-2">
+      <v-container class="py-2 px-3">
         <v-row data-testid="tracklist-toolbar" class="align-center">
           Tracks ({{ filteredTracks.length }})
           <v-spacer />
@@ -65,6 +71,7 @@ export default defineComponent({
                 data-testid="tracklist-delete-btn"
                 :disabled="filteredTracks.length === 0 || readOnlyMode"
                 icon
+                variant="text"
                 size="small"
                 class="mr-2"
                 v-bind="props"
@@ -103,7 +110,7 @@ export default defineComponent({
           </v-tooltip>
         </v-row>
       </v-container>
-    </v-subheader>
+    </div>
     <datalist id="allTypesOptions">
       <option
         v-for="type in allTypes"
@@ -121,7 +128,6 @@ export default defineComponent({
       :items="virtualListItems"
       :item-height="data.itemHeight"
       :height="virtualHeight"
-      bench="1"
     >
       <template #default="{ item, index }">
         <track-item

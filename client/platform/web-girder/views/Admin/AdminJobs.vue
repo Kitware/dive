@@ -6,13 +6,15 @@ import {
 import {
   cancelJob, deleteJob, getJobTypesStatus, getRecentJobs,
 } from 'platform/web-girder/api/admin.service';
-import type { GirderJob } from '@girder/components/src';
-import JobProgress from '@girder/components/src/components/Job/JobProgress.vue';
-import { all, getByValue, Status } from '@girder/components/src/components/Job/status';
+import type { DataTableHeader } from 'vuetify';
+import JobProgress from 'platform/web-girder/components/job/JobProgress.vue';
+import {
+  all, getByValue, type GirderJob, type Status,
+} from 'platform/web-girder/components/job/status';
 import moment from 'moment';
 import { isObject } from 'lodash';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
-import girderRest from 'platform/web-girder/plugins/girder';
+import notificationBus from 'platform/web-girder/plugins/notifications';
 import { useJobs } from 'platform/web-girder/store/useJobs';
 
 const JobStatus = all();
@@ -68,16 +70,16 @@ export default defineComponent({
     const filterTypes: Ref<string[]> = ref(jobTypes.value);
     const trainingInputList: Ref<[string, number][]> = ref([]);
     const trainingListDialog = ref(false);
-    const headers: Ref<{text: string; value: string}[]> = ref([
-      { text: 'Title', value: 'title' },
-      { text: 'Type', value: 'type' },
-      { text: 'Login', value: 'login' },
-      { text: 'User Dir', value: 'userDir' },
-      { text: 'Created', value: 'created' },
-      { text: 'Updated', value: 'modified' },
-      { text: 'Status', value: 'status' },
-      { text: 'Info', value: 'params' },
-      { text: 'Actions', value: 'actions' },
+    const headers: Ref<DataTableHeader[]> = ref([
+      { title: 'Title', key: 'title' },
+      { title: 'Type', key: 'type' },
+      { title: 'Login', key: 'login' },
+      { title: 'User Dir', key: 'userDir' },
+      { title: 'Created', key: 'created' },
+      { title: 'Updated', key: 'modified' },
+      { title: 'Status', key: 'status' },
+      { title: 'Info', key: 'params' },
+      { title: 'Actions', key: 'actions' },
     ]);
     const initTypes = async () => {
       const typesAndStatus = (await getJobTypesStatus());
@@ -149,6 +151,7 @@ export default defineComponent({
           login: params?.user_login || 'Unknown',
           userDir: params?.user_id || params?.userId || 'Unknown',
           created: moment(item.created).format('MM/DD/YY @ h:mm a'),
+          updated: item.updated,
           modified: moment(item.updated).format('MM/DD/YY @ h:mm a'),
           status: item.status,
           params,
@@ -161,14 +164,14 @@ export default defineComponent({
     onMounted(async () => {
       pollTimer = window.setInterval(refreshInBackground, AdminJobPollMs);
       document.addEventListener('visibilitychange', refreshInBackground);
-      girderRest.$on('notifications:connected', refreshInBackground);
+      notificationBus.on('start', refreshInBackground);
       await initTypes();
       await getData();
     });
     onBeforeUnmount(() => {
       window.clearInterval(pollTimer);
       document.removeEventListener('visibilitychange', refreshInBackground);
-      girderRest.$off('notifications:connected', refreshInBackground);
+      notificationBus.off('start', refreshInBackground);
     });
 
     watch(() => jobs.runningJobIds.value, async (current: boolean, prev: boolean) => {
@@ -178,7 +181,9 @@ export default defineComponent({
     });
 
     const formatStatus = (status: number, updated: string) => {
-      const statusDef = getByValue(status);
+      const statusDef = getByValue(status) ?? {
+        text: 'Unknown', value: status, icon: 'mdi-help', color: 'grey',
+      };
       return {
         statusText: statusDef.text,
         statusColor: statusDef.color,
@@ -247,6 +252,7 @@ export default defineComponent({
             v-model="filterTypes"
             :items="jobTypes"
             chips
+            closable-chips
             label="Job Types"
             multiple
             variant="outlined"
@@ -264,6 +270,7 @@ export default defineComponent({
             v-model="filterStatus"
             :items="jobStatusList"
             chips
+            closable-chips
             label="Job Statuses"
             multiple
             variant="outlined"
@@ -273,6 +280,7 @@ export default defineComponent({
               <v-chip
                 v-bind="props"
                 :color="getJobStatusColor(item)"
+                variant="flat"
               >
                 <strong>{{ item }}</strong>&nbsp;
               </v-chip>
@@ -282,13 +290,12 @@ export default defineComponent({
         <v-data-table
           :headers="headers"
           :items="data"
-          item-key="Title"
           :items-per-page="-1"
           hide-default-footer
           data-testid="girder-admin-jobs-table"
           class="elevation-1"
         >
-          <template #item.userDir="{ item }">
+          <template #[`item.userDir`]="{ item }">
             <div v-if="item.userDir === 'Unknown'">
               Unknown
             </div>
@@ -313,13 +320,13 @@ export default defineComponent({
               <span>Launch User Directory</span>
             </v-tooltip>
           </template>
-          <template #item.type="{ item }">
+          <template #[`item.type`]="{ item }">
             {{ item.type }}
           </template>
-          <template #item.status="{ item }">
+          <template #[`item.status`]="{ item }">
             <JobProgress :formatted-job="formatStatus(item.status, item.updated)" />
           </template>
-          <template #item.params="{ item }">
+          <template #[`item.params`]="{ item }">
             <div v-if="item.type === 'training' && item.params.dataset_input_list">
               <v-tooltip
                 location="bottom"
@@ -363,7 +370,7 @@ export default defineComponent({
               </v-tooltip>
             </div>
           </template>
-          <template #item.actions="{ item }">
+          <template #[`item.actions`]="{ item }">
             <v-tooltip location="bottom">
               <template #activator="{ props }">
                 <v-btn

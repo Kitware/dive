@@ -9,6 +9,7 @@ export default defineComponent({
       required: true,
     },
   },
+  emits: ['click'],
 });
 </script>
 

@@ -8,6 +8,7 @@ import ScoringSourceSelect from './ScoringSourceSelect.vue';
 export default defineComponent({
   name: 'ScoringPairsTable',
   components: { ScoringSourceSelect },
+  emits: ['open-viewer'],
   setup(_, { emit }) {
     const api = useApi();
     const scoring = useScoring();
@@ -77,6 +78,7 @@ export default defineComponent({
         v-else
         v-model="toAdd"
         :items="addable"
+        item-title="text"
         label="Add a sequence"
         density="compact"
         variant="outlined"

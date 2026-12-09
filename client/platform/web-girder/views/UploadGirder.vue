@@ -1,6 +1,6 @@
 <script>
 import { defineComponent } from 'vue';
-import { mixins } from '@girder/components/src';
+import { formatSize, usefileUploader } from '@girder/components';
 import { clone } from 'lodash';
 import { getResponseError } from 'vue-media-annotator/utils';
 import {
@@ -11,11 +11,10 @@ import {
   makeViameFolder, postProcess, uploadAndSetMetadataFile,
 } from 'platform/web-girder/api';
 import { GirderUploadManager } from 'platform/web-girder/utils';
+import { useGirderRest } from 'platform/web-girder/plugins/girder';
 
 export default defineComponent({
   name: 'GirderUpload',
-  mixins: [mixins.fileUploader, mixins.sizeFormatter, mixins.progressReporter],
-  inject: ['girderRest'],
   props: {
     location: {
       type: Object,
@@ -29,6 +28,21 @@ export default defineComponent({
       type: /** @type {import('vue').PropType<string | null>} */ (String),
       default: null,
     },
+  },
+  emits: ['filesChanged', 'done', 'error', 'abort', 'remove-upload', 'update:uploading'],
+  setup(_props, { emit }) {
+    // girder_web_components' Vue 3 replacement for its Vue 2 fileUploader mixin:
+    // same state (files, uploading, indeterminate, errorMessage), totals and
+    // start()/setFiles(). Upload.vue reads totalProgress/totalSize/
+    // totalProgressPercent/formatSize through its template ref, so they stay
+    // on the instance.
+    const uploader = usefileUploader({
+      girderRest: useGirderRest(),
+      onFilesChanged: (files) => emit('filesChanged', files),
+      onError: (event) => emit('error', event),
+      onDone: (results) => emit('done', results),
+    });
+    return { ...uploader, formatSize };
   },
   computed: {
     uploadEnabled() {
@@ -164,7 +178,7 @@ export default defineComponent({
     },
     async uploadFiles(name, folder, files, uploaded, skipTranscoding = false, stitchedSide = undefined, jobDatasetId = undefined) {
       let jobIds = [];
-      // function called after mixins upload finishes
+      // called by usefileUploader's start() once every file is uploaded
       const postUpload = async (data) => {
         uploaded.push({
           folder,
@@ -187,9 +201,9 @@ export default defineComponent({
           throw err;
         }
       };
-      // Sets the files used by the fileUploader mixin
+      // Sets the files usefileUploader uploads
       this.setFiles(files);
-      // Upload Mixin function to start uploading
+      // usefileUploader: upload this.files
       await this.start({
         dest: folder,
         postUpload,
@@ -231,11 +245,9 @@ export default defineComponent({
 
 <template>
   <div>
-    <!-- errorMessage is provided by the fileUploader mixin -->
+    <!-- errorMessage comes from GWC's usefileUploader -->
     <div v-if="errorMessage || preUploadErrorMessage">
       <v-alert
-        :value="true"
-        dark="dark"
         type="error"
         class="my-3"
       >
@@ -243,9 +255,8 @@ export default defineComponent({
         <v-btn
           v-if="preUploadErrorMessage || pendingUploads[0].uploading"
           class="ml-3"
-          dark="dark"
-          small="small"
-          outlined="outlined"
+          size="small"
+          variant="outlined"
           @click="abort(pendingUploads[0])"
         >
           Abort

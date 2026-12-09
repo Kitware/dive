@@ -18,6 +18,7 @@ export default defineComponent({
   name: 'DesktopImportStereoBatchDialog',
   components: { ImportMultiCamBatchDialog },
 
+  emits: ['abort'],
   setup() {
     async function chooseAndScan() {
       const ret = await api.openFromDisk('image-sequence', true);

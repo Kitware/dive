@@ -32,6 +32,7 @@ export default defineComponent({
       default: () => ({}),
     },
   },
+  emits: ['saved'],
   setup(props, { emit }) {
     const { saveConfig, bulkSetTrainingSplitUnderFolders } = useApi();
     const { prompt } = usePrompt();
@@ -73,7 +74,6 @@ export default defineComponent({
 <template>
   <v-menu
     v-bind="menuOptions"
-    offset-y
   >
     <template #activator="{ props }">
       <slot
@@ -107,21 +107,24 @@ export default defineComponent({
         :key="option.value"
         @click="apply(option.value)"
       >
-        <v-list-item-icon class="mr-2">
-          <v-icon :color="option.color">
+        <template #prepend>
+          <v-icon
+            class="mr-2"
+            :color="option.color"
+          >
             mdi-circle
           </v-icon>
-        </v-list-item-icon>
-
+        </template>
         <v-list-item-title>{{ option.text }}</v-list-item-title>
         <v-list-item-subtitle>{{ option.hint }}</v-list-item-subtitle>
       </v-list-item>
       <v-divider />
       <v-list-item @click="apply(null)">
-        <v-list-item-icon class="mr-2">
-          <v-icon>mdi-close-circle-outline</v-icon>
-        </v-list-item-icon>
-
+        <template #prepend>
+          <v-icon class="mr-2">
+            mdi-close-circle-outline
+          </v-icon>
+        </template>
         <v-list-item-title>Clear split</v-list-item-title>
       </v-list-item>
     </v-list>

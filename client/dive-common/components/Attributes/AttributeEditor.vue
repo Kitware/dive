@@ -2,6 +2,7 @@
 import {
   computed, defineComponent, PropType, reactive, Ref, ref, watch,
 } from 'vue';
+import type { VForm } from 'vuetify/components';
 import { Attribute } from 'vue-media-annotator/use/AttributeTypes';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 import { useTrackStyleManager } from 'vue-media-annotator/provides';
@@ -30,6 +31,7 @@ export default defineComponent({
       default: '',
     },
   },
+  emits: ['save', 'delete', 'close'],
   setup(props, { emit }) {
     const { prompt } = usePrompt();
     const trackStyleManager = useTrackStyleManager();
@@ -39,7 +41,8 @@ export default defineComponent({
       name: props.selectedAttribute.name,
       belongs: props.selectedAttribute.belongs,
       datatype: props.selectedAttribute.datatype,
-      areSettingsValid: false,
+      // VForm reports null until every field has been validated.
+      areSettingsValid: null as boolean | null,
       editor: props.selectedAttribute.editor,
       values: props.selectedAttribute.values ? props.selectedAttribute.values : [],
     });
@@ -52,7 +55,7 @@ export default defineComponent({
     let values: string[] = props.selectedAttribute.values ? props.selectedAttribute.values : [];
     let addNew = !props.selectedAttribute.key.length;
 
-    const form: Ref<HTMLFormElement | null> = ref(null);
+    const form: Ref<VForm | null> = ref(null);
     const colorEditor = ref(false);
     const textValues = computed({
       get: () => {
@@ -84,8 +87,11 @@ export default defineComponent({
     }
 
     async function submit(close = true) {
-      if (form.value && !form.value.validate()) {
-        return;
+      if (form.value) {
+        const { valid } = await form.value.validate();
+        if (!valid) {
+          return;
+        }
       }
 
       const data = {
@@ -163,7 +169,7 @@ export default defineComponent({
         && parseFloat(v) < (baseSettings.editor.range[1] - baseSettings.editor.range[0]))
         || 'Steps should be smaller than the range',
     ]);
-    const numericChange = (type: 'combo' | 'slider') => {
+    const numericChange = (type: string | null) => {
       if (type === 'combo') {
         baseSettings.editor = {
           type: 'combo',
@@ -256,23 +262,34 @@ export default defineComponent({
 
 <template>
   <v-card data-testid="dialog-attribute-editor" class="attribute-settings">
-    <v-card-title class="pb-0">
+    <v-card-title class="pb-0 pt-4 px-6 attribute-settings-title">
       Attributes
-      <v-card-text>
-        <v-card-title class="text-title-large">
-          <v-tabs v-model="currentTab">
-            <v-tab> Main </v-tab>
-            <v-tab> Rendering </v-tab>
-            <v-tab v-if="['text', 'number'].includes(baseSettings.datatype)">
+      <v-card-text class="w-100 pt-0 pb-5">
+        <v-card-title class="text-title-large py-4">
+          <v-tabs
+            v-model="currentTab"
+            color="primary"
+          >
+            <v-tab value="Main">
+              Main
+            </v-tab>
+            <v-tab value="Rendering">
+              Rendering
+            </v-tab>
+            <v-tab
+              v-if="['text', 'number'].includes(baseSettings.datatype)"
+              value="ValueColors"
+            >
               Value Colors
             </v-tab>
           </v-tabs>
         </v-card-title>
-        <v-tabs-items v-model="currentTab">
-          <v-tab-item>
+        <v-tabs-window v-model="currentTab">
+          <v-tabs-window-item value="Main">
             <v-alert
               v-if="error || !addNew"
               :type="error ? 'error' : 'info'"
+              class="mb-4"
             >
               <div style="word-break: break-word;">
                 {{
@@ -288,6 +305,7 @@ export default defineComponent({
             >
               <v-text-field
                 v-model="baseSettings.name"
+                density="comfortable"
                 label="Name"
                 :rules="nameRules"
                 required
@@ -295,10 +313,11 @@ export default defineComponent({
               <v-select
                 :model-value="baseSettings.datatype"
                 :items="[
-                  { text: 'Boolean', value: 'boolean' },
-                  { text: 'Number', value: 'number' },
-                  { text: 'Text', value: 'text' },
+                  { title: 'Boolean', value: 'boolean' },
+                  { title: 'Number', value: 'number' },
+                  { title: 'Text', value: 'text' },
                 ]"
+                density="comfortable"
                 label="Datatype"
                 @update:model-value="typeChange"
               />
@@ -419,8 +438,8 @@ export default defineComponent({
               </v-col>
               <v-spacer />
             </v-row>
-          </v-tab-item>
-          <v-tab-item>
+          </v-tabs-window-item>
+          <v-tabs-window-item value="Rendering">
             <v-switch
               v-model="attributeRendering"
               label="Rendering"
@@ -430,20 +449,26 @@ export default defineComponent({
               v-model="renderingVals"
               :attribute="selectedAttribute"
             />
-          </v-tab-item>
-          <v-tab-item v-if="baseSettings.datatype === 'text'">
+          </v-tabs-window-item>
+          <v-tabs-window-item
+            v-if="baseSettings.datatype === 'text'"
+            value="ValueColors"
+          >
             <attribute-value-colors
               :attribute="selectedAttribute"
               @save="colorSettings.attributeColors = $event"
             />
-          </v-tab-item>
-          <v-tab-item v-else-if="baseSettings.datatype === 'number'">
+          </v-tabs-window-item>
+          <v-tabs-window-item
+            v-else-if="baseSettings.datatype === 'number'"
+            value="ValueColors"
+          >
             <attribute-number-value-colors
               :attribute="selectedAttribute"
               @save="colorSettings.attributeColors = $event"
             />
-          </v-tab-item>
-        </v-tabs-items>
+          </v-tabs-window-item>
+        </v-tabs-window>
         <v-card-actions>
           <v-row>
             <v-tooltip
@@ -455,6 +480,7 @@ export default defineComponent({
                   <v-btn
                     class="hover-show-child"
                     color="error"
+                    variant="elevated"
                     :disabled="!selectedAttribute.key.length"
                     @click.prevent="deleteAttribute"
                   >
@@ -478,7 +504,8 @@ export default defineComponent({
             </v-btn>
             <v-btn
               color="primary"
-              :disabled="!baseSettings.areSettingsValid
+              variant="elevated"
+              :disabled="baseSettings.areSettingsValid === false
                 || (!baseSettings.name || baseSettings.name.includes(' '))"
               @click.prevent="submit"
             >
@@ -493,6 +520,14 @@ export default defineComponent({
 
 <style lang="scss">
 .attribute-settings {
+  // v2 v-card-title was a wrapping flex row; v4's is nowrap + ellipsis, and this
+  // title wraps the whole editor body.
+  .attribute-settings-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    white-space: normal;
+  }
   .v-textarea textarea {
     line-height: 24px;
   }

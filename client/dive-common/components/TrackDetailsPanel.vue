@@ -64,6 +64,7 @@ export default defineComponent({
       default: false,
     },
   },
+  emits: ['back', 'track-seek', 'toggle-merge', 'create-group', 'commit-merge', 'delete-selected-tracks'],
   setup(props) {
     const readOnlyMode = useReadOnlyMode();
     const attributes = useAttributes();
@@ -338,7 +339,9 @@ export default defineComponent({
     class="d-flex flex-column fill-height overflow-hidden"
     @click="resetEditIndividual"
   >
-    <v-subheader data-testid="trackdetails-header" class="pl-2 d-flex align-center">
+    <!-- Plain div: v-list-subheader wraps children in a block __text node, which
+         stacks the title and trailing swap button onto separate lines. -->
+    <div data-testid="trackdetails-header" class="trackdetails-header pl-2 d-flex align-center">
       <span>{{
         multiSelectInProgress
           ? (editingGroupIdRef !== null ? 'Editing Group' : 'Merge Candidates')
@@ -346,24 +349,22 @@ export default defineComponent({
       }}</span>
       <v-spacer />
       <slot name="header-trailing" />
-    </v-subheader>
+    </div>
     <div
       v-if="!selectedTrackList.length"
       data-testid="trackdetails-empty"
       class="ml-4 text-body-small "
     >
       <p>No track or group selected.</p>
-      <p>
-        This panel is used for:
-        <ul>
-          <li>Setting attributes on tracks and keyframes</li>
-          <li>Merging several tracks together</li>
-          <li>Viewing and managing class types and conficence values</li>
-          <li v-if="!multiCam">
-            Creating and editing track groups
-          </li>
-        </ul>
-      </p>
+      <p>This panel is used for:</p>
+      <ul>
+        <li>Setting attributes on tracks and keyframes</li>
+        <li>Merging several tracks together</li>
+        <li>Viewing and managing class types and conficence values</li>
+        <li v-if="!multiCam">
+          Creating and editing track groups
+        </li>
+      </ul>
       <p>Select a track or group to populate this editor.</p>
       <span
         style="text-decoration: underline; cursor: pointer;"
@@ -434,9 +435,9 @@ export default defineComponent({
           <v-spacer />
           Cancel (esc)
         </v-btn>
-        <v-subheader class="pl-0">
+        <v-list-subheader class="pl-0">
           Group Members:
-        </v-subheader>
+        </v-list-subheader>
       </div>
       <datalist id="allTypesOptions">
         <option
@@ -477,7 +478,7 @@ export default defineComponent({
               :color="typeStylingRef.color(pair[0])"
               :lock-types="lockTypes"
               :disabled="disabled"
-              class="grow"
+              class="flex-grow-1 flex-shrink-0"
               @seek="$emit('track-seek', $event)"
             />
             <tooltip-btn
@@ -520,7 +521,7 @@ export default defineComponent({
           v-if="!multiSelectInProgress && !multiCam"
           data-testid="trackdetails-merge-btn"
           color="primary-lighten-1"
-          class="mx-2 mb-2 grow"
+          class="mx-2 mb-2 flex-grow-1 flex-shrink-0"
           :disabled="readOnlyMode || disabled"
           variant="flat"
           size="x-small"
@@ -539,7 +540,7 @@ export default defineComponent({
           v-if="!multiSelectInProgress && !multiCam"
           data-testid="trackdetails-create-group-btn"
           color="primary-darken-1"
-          class="mx-2 mb-2 grow"
+          class="mx-2 mb-2 flex-grow-1 flex-shrink-0"
           :disabled="readOnlyMode || disabled"
           variant="flat"
           size="x-small"
@@ -561,7 +562,7 @@ export default defineComponent({
           size="x-small"
           variant="flat"
           :disabled="multiSelectList.length < 2 || readOnlyMode || disabled"
-          class="mx-2 mb-2 grow"
+          class="mx-2 mb-2 flex-grow-1 flex-shrink-0"
           @click="$emit('commit-merge')"
         >
           <v-icon
@@ -583,7 +584,7 @@ export default defineComponent({
           v-if="multiSelectInProgress && (editingGroupIdRef === null)"
           data-testid="trackdetails-abort-merge-btn"
           color="error"
-          class="mx-2 mb-2 grow"
+          class="mx-2 mb-2 flex-grow-1 flex-shrink-0"
           :disabled="readOnlyMode || disabled"
           variant="flat"
           size="x-small"
@@ -596,7 +597,7 @@ export default defineComponent({
           v-if="editingMultiTrack"
           data-testid="trackdetails-delete-selected-btn"
           color="error"
-          class="mx-2 mb-2 grow"
+          class="mx-2 mb-2 flex-grow-1 flex-shrink-0"
           :disabled="readOnlyMode || disabled"
           variant="flat"
           size="x-small"
@@ -693,6 +694,14 @@ export default defineComponent({
 
 <style lang="scss" scoped>
 @import 'vue-media-annotator/components/styles/common.scss';
+/* Vuetify 2's v-subheader look; v-list-subheader wraps children and breaks trailing actions. */
+.trackdetails-header {
+  flex: 0 0 auto;
+  min-height: 40px;
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: color-mix(in srgb, rgb(var(--v-theme-on-surface)) calc(var(--v-medium-emphasis-opacity) * 100%), transparent);
+}
 .track-details {
   min-height: 85px;
 }

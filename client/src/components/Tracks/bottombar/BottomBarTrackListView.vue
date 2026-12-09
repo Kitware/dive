@@ -1,5 +1,7 @@
 <script lang="ts">
-import { defineComponent, computed, mergeProps } from 'vue';
+import {
+  defineComponent, computed, mergeProps, type ComponentPublicInstance, type PropType,
+} from 'vue';
 import { clientSettings } from 'dive-common/store/settings';
 import TrackItem from '../TrackItem.vue';
 import DeleteAllScopeDialog from '../../DeleteAllScopeDialog.vue';
@@ -22,13 +24,17 @@ export default defineComponent({
     lockTypes: { type: Boolean, required: true },
     disabled: { type: Boolean, required: true },
     fps: { type: Number, default: null },
-    setVirtualListRef: { type: Function, required: true },
+    setVirtualListRef: {
+      type: Function as PropType<(instance: Element | ComponentPublicInstance | null) => void>,
+      required: true,
+    },
     mouseTrap: { type: Array, required: true },
     virtualHeight: { type: Number, required: true },
     sortKey: { type: String, required: true },
     handleSort: { type: Function, required: true },
     sortIcon: { type: Function, required: true },
   },
+  emits: ['track-seek'],
   setup(props) {
     const readOnlyMode = useReadOnlyMode();
     const { allTypes } = useTrackFilters();
@@ -66,8 +72,6 @@ export default defineComponent({
         <v-menu
           v-model="data.columnSettingsActive"
           :close-on-content-click="false"
-          :nudge-bottom="28"
-          class="track-settings-menu-content"
         >
           <template #activator="{ props: menuProps }">
             <v-tooltip
@@ -107,6 +111,7 @@ export default defineComponent({
               data-testid="tracklist-delete-btn"
               :disabled="filteredTracks.length === 0 || readOnlyMode"
               icon
+              variant="text"
               size="small"
               class="mr-2"
               v-bind="props"
@@ -283,7 +288,6 @@ export default defineComponent({
       :items="virtualListItems"
       :item-height="data.itemHeight"
       :height="virtualHeight"
-      bench="1"
     >
       <template #default="{ item, index }">
         <track-item

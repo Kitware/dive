@@ -65,6 +65,7 @@ export default defineComponent({
       default: () => [],
     },
   },
+  emits: ['open-viewer'],
   setup(props, { emit }) {
     const api = useApi();
     // Coming back to the page resumes where it was left, unless the library
@@ -91,19 +92,6 @@ export default defineComponent({
     const pageTypeInput = ref('');
     const showSettings = ref(false);
     const hoveredEntryKeys = ref(new Set<string>());
-    const typeField = ref<{ isMenuActive: boolean; activateMenu(): void; blur(): void } | null>(null);
-
-    /** The type field's arrow opens its list, and closes it again on a second press. */
-    function toggleTypeMenu() {
-      const field = typeField.value;
-      if (!field) return;
-      if (field.isMenuActive) {
-        field.isMenuActive = false;
-        field.blur();
-      } else {
-        field.activateMenu();
-      }
-    }
     const gridActive = computed(() => view.value === 'results' && !resuming.value);
     const cellScale = computed(() => cellScaleFor(review.grid.columns, review.grid.rows));
     const footerPx = computed(() => Math.round(CELL_FOOTER_BASE_PX * cellScale.value));
@@ -428,8 +416,6 @@ export default defineComponent({
       review,
       view,
       opening,
-      typeField,
-      toggleTypeMenu,
       grid,
       cells,
       cellScale,
@@ -479,6 +465,7 @@ export default defineComponent({
       >
         <v-btn
           size="small"
+          height="28"
           value="results"
         >
           <v-icon
@@ -491,6 +478,7 @@ export default defineComponent({
         </v-btn>
         <v-btn
           size="small"
+          height="28"
           value="datasets"
         >
           <v-icon
@@ -515,12 +503,14 @@ export default defineComponent({
         >
           <v-btn
             size="small"
+            height="28"
             value="type"
           >
             Type
           </v-btn>
           <v-btn
             size="small"
+            height="28"
             value="attribute"
           >
             Attribute
@@ -529,15 +519,14 @@ export default defineComponent({
 
         <template v-if="review.query.mode === 'type'">
           <v-autocomplete
-            ref="typeField"
             :model-value="review.query.type"
             :items="typeItems"
+            item-title="text"
             density="compact"
             variant="outlined"
             hide-details
             class="query-field type-field mr-2"
             @update:model-value="review.query.type = $event || ''"
-            @click:append="toggleTypeMenu"
           />
           <div class="d-flex align-center threshold-field mr-2">
             <span class="text-body-small text-grey mr-2 text-no-wrap">Min confidence</span>
@@ -560,7 +549,7 @@ export default defineComponent({
               variant="outlined"
               hide-details
               class="threshold-number ml-2"
-              @change="review.query.threshold = Math.min(1, Math.max(0, Number($event) || 0))"
+              @change="review.query.threshold = Math.min(1, Math.max(0, Number(($event.target as HTMLInputElement).value) || 0))"
             />
           </div>
         </template>
@@ -588,6 +577,7 @@ export default defineComponent({
           <v-select
             :model-value="review.query.attributeScope"
             :items="scopeOptions"
+            item-title="text"
             density="compact"
             variant="outlined"
             hide-details
@@ -620,8 +610,9 @@ export default defineComponent({
       <v-tooltip location="bottom">
         <template #activator="{ props }">
           <v-badge
-            overlap
+            floating
             location="bottom end"
+            color="primary"
             :content="review.pendingCount.value"
             :model-value="review.pendingCount.value > 0"
             offset-x="14"
@@ -672,6 +663,7 @@ export default defineComponent({
         <v-select
           :model-value="review.sort.value"
           :items="sortOptions"
+          item-title="text"
           density="compact"
           variant="outlined"
           hide-details
@@ -681,7 +673,7 @@ export default defineComponent({
         />
       </template>
       <v-menu
-        offset-y
+        location="bottom"
         :close-on-content-click="false"
       >
         <template #activator="{ props }">
@@ -913,8 +905,10 @@ export default defineComponent({
 $toolbar-font: 0.75rem;
 
 .review-page {
+  // v2 filled the positioned .v-main__wrap; v3's v-main is unpositioned and
+  // offsets its content by padding, so inset by the same layout variables.
   position: absolute;
-  inset: 0;
+  inset: var(--v-layout-top, 0) var(--v-layout-right, 0) var(--v-layout-bottom, 0) var(--v-layout-left, 0);
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -924,6 +918,11 @@ $toolbar-font: 0.75rem;
 .review-toolbar {
   flex: 0 0 auto;
   gap: 4px 0;
+}
+
+// v2's dense v-btn-toggle padded its buttons 0 8px; v3 groups keep v-btn's 12px.
+.review-toolbar .v-btn-group .v-btn {
+  padding: 0 8px;
 }
 
 .review-body {
@@ -939,10 +938,10 @@ $toolbar-font: 0.75rem;
   font-size: $toolbar-font;
 
   :deep(input),
-  :deep(.v-select__selection),
-  :deep(.v-select__selection--comma),
-  :deep(.v-label),
-  :deep(.v-list-item__title) {
+  :deep(.v-select__selection-text),
+  :deep(.v-autocomplete__selection-text),
+  :deep(.v-combobox__selection-text),
+  :deep(.v-label) {
     font-size: $toolbar-font;
     font-weight: 500;
     letter-spacing: 0.0892857143em;

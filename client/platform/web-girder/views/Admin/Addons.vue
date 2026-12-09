@@ -3,18 +3,20 @@ import {
   computed,
   defineComponent, ref, Ref,
 } from 'vue';
+import type { DataTableHeader } from 'vuetify';
 import { getAddons, postAddons } from 'platform/web-girder/api/configuration.service';
 
 export default defineComponent({
   name: 'AddOns',
+  emits: ['addon-job-run'],
   setup(props, { emit }) {
     const table: Ref<[string, string, string, boolean][]> = ref([]);
     const forceDownload = ref(false);
     const selected: Ref<{Name: string; Description: string; Installed: boolean}[]> = ref([]);
-    const headers: Ref<{text: string; value: string}[]> = ref([
-      { text: 'Name', value: 'Name' },
-      { text: 'Description', value: 'Description' },
-      { text: 'Installed', value: 'Installed' },
+    const headers: Ref<DataTableHeader[]> = ref([
+      { title: 'Name', key: 'Name' },
+      { title: 'Description', key: 'Description' },
+      { title: 'Installed', key: 'Installed' },
     ]);
     // First we get the Addons from the /dive_configuration/addons endpoint
     const getData = async () => {
@@ -67,15 +69,15 @@ export default defineComponent({
           v-model="selected"
           :headers="headers"
           :items="data"
-          :single-select="false"
-          item-key="Name"
+          item-value="Name"
+          return-object
           :items-per-page="-1"
           hide-default-footer
           data-testid="girder-admin-addons-table"
           show-select
           class="elevation-1"
         >
-          <template #item.Installed="{ item }">
+          <template #[`item.Installed`]="{ item }">
             <v-icon
               size="large"
               :color="item.Installed ? 'success' : 'error'"

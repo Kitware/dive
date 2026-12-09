@@ -22,10 +22,7 @@
     "lint": "eslint --ext .js,.ts,.vue --report-unused-disable-directives src/ dive-common/ platform/",
     "lint:templates": "eslint --ext vue src/ dive-common/ platform/",
     "test": "vitest run src/ dive-common/ platform/",
-    "typecheck": "vue-tsc --noEmit -p tsconfig.typecheck.json",
-    "inventory:vue3": "node scripts/vue3-inventory.mjs",
-    "parity:baseline": "cross-env PARITY_MODE=baseline playwright test -c parity/playwright.config.ts",
-    "parity:check": "cross-env PARITY_MODE=check playwright test -c parity/playwright.config.ts"
+    "typecheck": "vue-tsc --noEmit -p tsconfig.typecheck.json"
   },
   "files": [
     "/src",
@@ -36,7 +33,7 @@
   },
   "dependencies": {
     "@flatten-js/interval-tree": "^1.0.11",
-    "@girder/components": "github:girder/girder_web_components#girder-5-axios-upgrade",
+    "@girder/components": "github:girder/girder_web_components#girder-5-vuetify-4",
     "@huggingface/transformers": "^4.2.0",
     "@mdi/font": "^6.2.95",
     "@sentry/vue": "^11.24.0",
@@ -61,8 +58,6 @@
   },
   "devDependencies": {
     "@babel/preset-env": "^7.26.0",
-    "@fontsource/roboto": "^5.2.6",
-    "@playwright/test": "^1.56.1",
     "@types/body-parser": "^1.19.0",
     "@types/cors": "^2.8.9",
     "@types/csv-parse": "^1.2.2",
@@ -76,7 +71,6 @@
     "@types/mock-fs": "^4.13.1",
     "@types/mousetrap": "^1.6.3",
     "@types/node": "^25.6.0",
-    "@types/pixelmatch": "^5.2.6",
     "@types/pngjs": "^6.0.5",
     "@types/proper-lockfile": "^4.1.1",
     "@types/pump": "^1.1.0",
@@ -112,7 +106,6 @@
     "jsdom": "~29.1.1",
     "mime-types": "^2.1.27",
     "mock-fs": "^5.2.0",
-    "pixelmatch": "^5.3.0",
     "proper-lockfile": "^4.1.1",
     "pump": "^3.0.0",
     "range-parser": "^1.2.1",
@@ -202,8 +195,7 @@
       },
       {
         "files": [
-          "**/*.spec.ts",
-          "parity/**/*.ts"
+          "**/*.spec.ts"
         ],
         "rules": {
           "import/no-extraneous-dependencies": [
@@ -212,15 +204,6 @@
               "devDependencies": true
             }
           ]
-        }
-      },
-      {
-        "files": [
-          "parity/**/*.ts"
-        ],
-        "rules": {
-          "no-await-in-loop": "off",
-          "no-restricted-syntax": "off"
         }
       }
     ],

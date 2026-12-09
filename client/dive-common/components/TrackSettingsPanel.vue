@@ -182,7 +182,7 @@ export default defineComponent({
           v-if="samGpuChecked && !samGpuAvailable"
           type="warning"
           density="compact"
-          text
+          variant="tonal"
           class="mb-4"
         >
           No hardware GPU adapter was detected in this browser, so segmentation
@@ -192,6 +192,7 @@ export default defineComponent({
         <v-select
           v-model="clientSettings.trackSettings.newTrackSettings.segmentationModel"
           :items="[{ text: 'SAM2.1 Tiny', value: 'sam2' }, { text: 'SAM2.1 Small', value: 'sam2-small' }]"
+          item-title="text"
           label="Segmentation model"
           :hint="help.segmentationModel"
           persistent-hint
@@ -201,6 +202,7 @@ export default defineComponent({
         <v-select
           v-model="clientSettings.trackSettings.newTrackSettings.segmentationDevice"
           :items="segmentationDevices"
+          item-title="text"
           label="Segmentation device"
           :hint="help.segmentationDevice"
           persistent-hint
@@ -288,6 +290,7 @@ export default defineComponent({
         <v-select
           v-model="clientSettings.stereoSettings.matchMethod"
           :items="stereoMatchMethods"
+          item-title="text"
           label="Stereo point matching"
           :hint="help.stereoMatchMethod"
           persistent-hint

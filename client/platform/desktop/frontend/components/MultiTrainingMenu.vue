@@ -130,19 +130,19 @@ export default defineComponent({
 
     const headersTmpl: DataTableHeader[] = [
       {
-        text: 'Dataset',
-        value: 'name',
+        title: 'Dataset',
+        key: 'name',
         sortable: true,
       },
       {
-        text: 'Type',
-        value: 'type',
+        title: 'Type',
+        key: 'type',
         sortable: true,
         width: 160,
       },
       {
-        text: 'fps',
-        value: 'fps',
+        title: 'fps',
+        key: 'fps',
         sortable: true,
         width: 80,
       },
@@ -235,36 +235,36 @@ export default defineComponent({
 
     const resumableHeaders: DataTableHeader[] = [
       {
-        text: 'Name',
-        value: 'title',
+        title: 'Name',
+        key: 'title',
         sortable: true,
       },
       {
-        text: 'Configuration',
-        value: 'config',
+        title: 'Configuration',
+        key: 'config',
         sortable: true,
       },
       {
-        text: 'Datasets',
-        value: 'datasetCount',
+        title: 'Datasets',
+        key: 'datasetCount',
         sortable: false,
         width: 100,
       },
       {
-        text: 'Started',
-        value: 'started',
+        title: 'Started',
+        key: 'started',
         sortable: true,
         width: 200,
       },
       {
-        text: 'Resume',
-        value: 'resume',
+        title: 'Resume',
+        key: 'resume',
         sortable: false,
         width: 90,
       },
       {
-        text: 'Discard',
-        value: 'discard',
+        title: 'Discard',
+        key: 'discard',
         sortable: false,
         width: 90,
       },
@@ -300,13 +300,13 @@ export default defineComponent({
       staged: {
         items: stagedItems,
         headers: headersTmpl.concat({
-          text: 'Split',
-          value: 'trainingSplit',
+          title: 'Split',
+          key: 'trainingSplit',
           sortable: true,
           width: 110,
         }, {
-          text: 'Exclude',
-          value: 'action',
+          title: 'Exclude',
+          key: 'action',
           sortable: false,
           width: 80,
         }),
@@ -363,14 +363,16 @@ export default defineComponent({
                   <v-list-item
                     v-bind="mergeProps(itemProps, tooltipProps)"
                   >
-                    <v-list-item-title>{{ simplifyTrainingName(item.name) }}</v-list-item-title>
+                    <template #title>
+                      {{ simplifyTrainingName(item.name) }}
+                    </template>
                   </v-list-item>
                 </template>
                 <span>{{ item.description }}</span>
               </v-tooltip>
             </template>
-            <template #selection="{ item }">
-              {{ simplifyTrainingName(item.name) }}
+            <template #selection="{ internalItem }">
+              {{ simplifyTrainingName(internalItem.title) }}
             </template>
           </v-select>
         </v-col>
@@ -399,7 +401,7 @@ export default defineComponent({
         <v-checkbox
           v-model="data.annotatedFramesOnly"
           label="Use annotated frames only"
-          dense
+          density="compact"
           hint="Train only on frames with groundtruth and ignore frames without annotations"
           persistent-hint
           class="py-0 my-0"

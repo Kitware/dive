@@ -21,12 +21,11 @@ export default defineComponent({
     v-if="brandData.alertMessage"
     v-model="dialog"
     max-width="600px"
-    overlay-opacity="0.90"
+    opacity="0.90"
   >
     <template #activator="{ props }">
       <v-btn
         icon
-        dark
         color="warning"
         variant="text"
         data-testid="topbar-alert-btn"

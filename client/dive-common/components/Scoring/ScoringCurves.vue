@@ -178,7 +178,7 @@ export default defineComponent({
         v-model="mode"
         density="compact"
         mandatory
-        group
+        variant="text"
       >
         <v-btn
           value="overall"
@@ -211,7 +211,7 @@ export default defineComponent({
         density="compact"
         hide-details
         class="threshold-slider"
-        @change="applied = false"
+        @update:model-value="applied = false"
       />
       <v-text-field
         v-model.number="threshold"

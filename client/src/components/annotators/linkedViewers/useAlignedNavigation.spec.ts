@@ -246,7 +246,11 @@ describe('useAlignedNavigation', () => {
       ir: [[1, 0, 100], [0, 1, 0], [0, 0, 1]],
     });
     alignedView.setEnabled(true);
+    // Let the activation snap (nextTick + animation frame) finish before
+    // moving the panes, as the snap re-fits the reference pane.
     await nextTick();
+    await nextTick();
+    await new Promise<void>((resolve) => { window.requestAnimationFrame(() => resolve()); });
 
     // A good aligned view: both panes centered in the shared reference space.
     eo.center({ x: 500, y: 300 });

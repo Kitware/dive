@@ -2,7 +2,7 @@
 import {
   computed, defineComponent, ref, watch,
 } from 'vue';
-import { GirderFileManager, GirderModelType } from '@girder/components/src';
+import { GirderFileManager, GirderModelType } from '@girder/components';
 import type { ScoringDatasetSummary } from 'dive-common/scoring/types';
 import { useGirderRest } from 'platform/web-girder/plugins/girder';
 import {
@@ -133,7 +133,7 @@ export default defineComponent({
   <v-dialog
     :model-value="scoringDatasetPickerState.open"
     max-width="800"
-    :overlay-opacity="0.95"
+    :opacity="0.95"
     @update:model-value="onDialogInput"
   >
     <v-card v-if="location">

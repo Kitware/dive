@@ -1,12 +1,14 @@
 <template>
   <v-app>
-    <router-view :key="accountId" />
+    <router-view :key="sessionKey" />
     <ScoringDatasetPickerDialog />
   </v-app>
 </template>
 
 <script lang="ts">
-import { computed, defineComponent, watch } from 'vue';
+import {
+  computed, defineComponent, ref, watch,
+} from 'vue';
 import { clearReviewSession } from 'dive-common/review/reviewSession';
 import { provideApi } from 'dive-common/apispec';
 import { useRoute } from 'vue-router';
@@ -75,9 +77,16 @@ export default defineComponent({
   setup() {
     const girderRest = useGirderRest();
     const accountId = computed(() => girderRest.user?._id || '');
-    watch(accountId, () => {
+    // Remount when the signed-in account changes, but not on logout. Keying on
+    // '' would destroy/recreate the current heavy route before /login navigation
+    // finishes and queue API calls behind the background token revoke.
+    const sessionKey = ref(accountId.value);
+    watch(accountId, (next) => {
       clearReviewSession();
       clearMultiCamMetaCache();
+      if (next) {
+        sessionKey.value = next;
+      }
     });
     const route = useRoute();
     const { loadDataset } = useDataset();
@@ -139,7 +148,7 @@ export default defineComponent({
       saveScoringExport,
       exportScoringPdf,
     });
-    return { accountId };
+    return { sessionKey };
   },
 });
 </script>

@@ -68,7 +68,7 @@ export default defineComponent({
   <div>
     <v-menu
       v-model="active"
-      :nudge-bottom="28"
+      location="bottom start"
       :close-on-content-click="false"
       min-width="380"
       max-width="calc(100vw - 24px)"
@@ -95,8 +95,9 @@ export default defineComponent({
         border
         class="pa-2 pr-4"
         color="blue-grey-darken-3"
+        min-width="380"
       >
-        <v-card-title>
+        <v-card-title class="py-4">
           Type Settings
         </v-card-title>
         <v-card-text>
@@ -128,10 +129,10 @@ export default defineComponent({
             </v-col>
           </v-row>
           <v-row>
-            <v-col class="py-1">
+            <v-col class="py-0">
               <v-switch
                 v-model="clientSettings.typeSettings.showEmptyTypes"
-                class="my-0 ml-1 pt-0"
+                class="my-0 ml-1 pt-0 type-settings-switch"
                 density="compact"
                 label="Show Empty"
                 hide-details
@@ -139,8 +140,7 @@ export default defineComponent({
             </v-col>
             <v-col
               cols="2"
-              class="py-1"
-              align="right"
+              class="py-0 d-flex align-center justify-end"
             >
               <v-tooltip
                 open-delay="200"
@@ -160,19 +160,18 @@ export default defineComponent({
             </v-col>
           </v-row>
           <v-row>
-            <v-col class="py-1">
+            <v-col class="py-0">
               <v-switch
                 v-model="clientSettings.typeSettings.lockTypes"
                 label="Lock Types"
-                class="my-0 ml-1 pt-0"
+                class="my-0 ml-1 pt-0 type-settings-switch"
                 density="compact"
                 hide-details
               />
             </v-col>
             <v-col
               cols="2"
-              class="py-1"
-              align="right"
+              class="py-0 d-flex align-center justify-end"
             >
               <v-tooltip
                 open-delay="200"
@@ -191,11 +190,11 @@ export default defineComponent({
             </v-col>
           </v-row>
           <v-row>
-            <v-col class="py-1">
+            <v-col class="py-0">
               <v-switch
                 v-model="clientSettings.typeSettings.preventCascadeTypes"
                 label="Prevent Cascade Types"
-                class="my-0 ml-1 pt-0"
+                class="my-0 ml-1 pt-0 type-settings-switch"
                 density="compact"
                 hide-details
                 :disabled="hierarchyActive"
@@ -209,8 +208,7 @@ export default defineComponent({
             </v-col>
             <v-col
               cols="2"
-              class="py-1"
-              align="right"
+              class="py-0 d-flex align-center justify-end"
             >
               <v-tooltip
                 open-delay="200"
@@ -229,19 +227,18 @@ export default defineComponent({
             </v-col>
           </v-row>
           <v-row>
-            <v-col class="py-1">
+            <v-col class="py-0">
               <v-switch
                 v-model="clientSettings.typeSettings.filterTypesByFrame"
                 label="Filter Types by Frame"
-                class="my-0 ml-1 pt-0"
+                class="my-0 ml-1 pt-0 type-settings-switch"
                 density="compact"
                 hide-details
               />
             </v-col>
             <v-col
               cols="2"
-              class="py-1"
-              align="right"
+              class="py-0 d-flex align-center justify-end"
             >
               <v-tooltip
                 open-delay="200"
@@ -261,19 +258,18 @@ export default defineComponent({
             </v-col>
           </v-row>
           <v-row>
-            <v-col class="py-1">
+            <v-col class="py-0">
               <v-switch
                 v-model="clientSettings.typeSettings.showTotalCount"
                 label="Show Total Count"
-                class="my-0 ml-1 pt-0"
+                class="my-0 ml-1 pt-0 type-settings-switch"
                 density="compact"
                 hide-details
               />
             </v-col>
             <v-col
               cols="2"
-              class="py-1"
-              align="right"
+              class="py-0 d-flex align-center justify-end"
             >
               <v-tooltip
                 open-delay="200"
@@ -293,19 +289,18 @@ export default defineComponent({
             </v-col>
           </v-row>
           <v-row>
-            <v-col class="py-1">
+            <v-col class="py-0">
               <v-switch
                 v-model="clientSettings.typeSettings.showFrameCount"
                 label="Show Frame Count"
-                class="my-0 ml-1 pt-0"
+                class="my-0 ml-1 pt-0 type-settings-switch"
                 density="compact"
                 hide-details
               />
             </v-col>
             <v-col
               cols="2"
-              class="py-1"
-              align="right"
+              class="py-0 d-flex align-center justify-end"
             >
               <v-tooltip
                 open-delay="200"
@@ -325,19 +320,18 @@ export default defineComponent({
             </v-col>
           </v-row>
           <v-row>
-            <v-col class="py-1">
+            <v-col class="py-0">
               <v-switch
                 v-model="clientSettings.typeSettings.maxCountButton"
                 label="Show Max Count Button"
-                class="my-0 ml-1 pt-0"
+                class="my-0 ml-1 pt-0 type-settings-switch"
                 density="compact"
                 hide-details
               />
             </v-col>
             <v-col
               cols="2"
-              class="py-1"
-              align="right"
+              class="py-0 d-flex align-center justify-end"
             >
               <v-tooltip
                 open-delay="200"
@@ -369,8 +363,7 @@ export default defineComponent({
             </v-col>
             <v-col
               cols="2"
-              class="py-1"
-              align="right"
+              class="py-0 d-flex align-center justify-end"
             >
               <v-tooltip
                 open-delay="200"
@@ -407,8 +400,7 @@ export default defineComponent({
             </v-col>
             <v-col
               cols="2"
-              class="py-1"
-              align="right"
+              class="py-0 d-flex align-center justify-end"
             >
               <v-tooltip
                 open-delay="200"
@@ -441,3 +433,10 @@ export default defineComponent({
     </v-dialog>
   </div>
 </template>
+
+<style scoped>
+/* v2 dense switch rows were 32px; v3 compact switches are 40px. */
+.type-settings-switch {
+  --v-input-control-height: 32px;
+}
+</style>

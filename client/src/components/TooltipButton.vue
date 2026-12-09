@@ -3,7 +3,6 @@ import { defineComponent, PropType } from 'vue';
 
 export default defineComponent({
   name: 'TooltipButton',
-
   props: {
     icon: {
       type: String as PropType<string>,
@@ -38,6 +37,8 @@ export default defineComponent({
       default: false,
     },
   },
+
+  emits: ['click'],
 });
 </script>
 
@@ -59,7 +60,8 @@ export default defineComponent({
         v-bind="props"
         @click="$emit('click', $event)"
       >
-        <v-icon>
+        <!-- v2 drew an x-small icon button's icon at 18px, small and default at 24px. -->
+        <v-icon :size="size === 'x-small' ? 18 : undefined">
           {{ icon }}
         </v-icon>
       </v-btn>
