@@ -27,6 +27,10 @@ jobs:
         cache-dependency-path: client/package-lock.json
     -
       name: npm install
+      # onnxruntime-node's postinstall downloads extra binaries from external hosts and
+      # flakes with ETIMEDOUT; CI doesn't need them (the app uses onnxruntime-web).
+      env:
+        ONNXRUNTIME_NODE_INSTALL: skip
       run: npm ci
     -
       name: Lint
