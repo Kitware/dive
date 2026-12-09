@@ -87,10 +87,13 @@ export default defineComponent({
       end() { data.dragging = false; },
     };
     function input(value: number) {
-      if (mediaController.frame.value !== value) {
-        mediaController.seek(value);
+      // Match Timeline.vue: always seek whole frames. Without step=1 the
+      // v-slider emits floats on click/drag, which image seek uses as-is.
+      const frame = Math.round(value);
+      if (mediaController.frame.value !== frame) {
+        mediaController.seek(frame);
       }
-      data.frame = value;
+      data.frame = frame;
     }
 
     /**
@@ -307,6 +310,7 @@ export default defineComponent({
           hide-details
           :min="0"
           :max="mediaController.maxFrame.value"
+          step="1"
           :model-value="data.frame"
           @start="dragHandler.start"
           @end="dragHandler.end"
