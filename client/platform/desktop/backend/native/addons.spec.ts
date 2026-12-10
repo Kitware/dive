@@ -7,7 +7,8 @@ import { spawn } from 'child_process';
 import type { Settings } from 'platform/desktop/constants';
 import { runElevatedInstaller } from './addonsElevation';
 import {
-  CATALOG_URL, cancelAddon, forgetLatestCatalog, getAddons, installAddon, markerPath, readAddonCatalog,
+  CATALOG_URL, cancelAddon, forgetLatestCatalog, getAddons, installAddon, markerPath, progressOutput,
+  readAddonCatalog,
 } from './addons';
 
 vi.mock('./addonsElevation', () => ({ runElevatedInstaller: vi.fn() }));
@@ -249,4 +250,11 @@ it('passes cancellation through Windows elevation', async () => {
   expect(await fs.pathExists(file)).toBe(true);
   finish(130);
   await vi.waitFor(async () => expect((await getAddons(settings)).job).toMatchObject({ cancelled: true, running: false }));
+});
+
+it('keeps the download source on the same log line as the add-on name', () => {
+  const state = { log: '' } as Parameters<typeof progressOutput>[0];
+  const output = progressOutput(state);
+  output.append(Buffer.from('Downloading FISH\n  from https://example.test/fish.zip\nInstalling FISH\n  from the archive\n'));
+  expect(state.log).toBe('Downloading FISH from https://example.test/fish.zip\nInstalling FISH\n  from the archive\n');
 });
