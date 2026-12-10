@@ -227,7 +227,6 @@ export default defineComponent({
     },
   },
 
-  // TODO: remove this in vue 3
   emits: ['cancel-auto-populate', 'change-camera', 'large-image-warning', 'load-error', 'new-annotation-geometry', 'open-external-link', 'return-to-current-annotations', 'stereo-annotation-complete', 'stereo-annotation-reset', 'stereo-segmentation-finalize', 'stereo-track-linked', 'text-query-all-frames', 'text-query-init', 'text-query-submit', 'update:set'],
   setup(props, { emit }) {
     const { prompt, visible } = usePrompt();

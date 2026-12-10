@@ -316,7 +316,6 @@ export default defineComponent({
         @edit-start="editingCount += 1"
         @edit-end="editingCount = Math.max(0, editingCount - 1)"
       >
-        <!-- vue3: $scopedSlots → $slots (actions is a scoped slot, so 2.7 $slots lacks it) -->
         <template
           v-if="$slots.actions"
           #actions="scope"

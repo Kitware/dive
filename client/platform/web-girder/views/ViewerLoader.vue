@@ -86,7 +86,6 @@ export default defineComponent({
     ...context.getComponents(),
   },
 
-  // TODO: This will require an import from vue-router for Vue3 compatibility
   async beforeRouteLeave(to, from, next) {
     if (await this.viewerRef.navigateAwayGuard()) {
       next();
