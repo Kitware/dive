@@ -372,7 +372,7 @@ export default defineComponent({
           <v-card
             border
             flat
-            class="mt-3"
+            class="girder-data-browser-snippet mt-3"
           >
             <GirderFileManager
               new-folder-enabled
@@ -424,6 +424,8 @@ export default defineComponent({
     </v-dialog>
   </div>
 </template>
+
+<style lang="scss" src="dive-common/girderDataBrowser.scss"></style>
 
 <style scoped>
 .destination-path-btn {
