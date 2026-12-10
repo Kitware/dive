@@ -166,6 +166,11 @@ export default defineComponent({
       type: Boolean,
       default: false,
     },
+    /** Why the host forced read-only (e.g. a running pipeline, view-only access). */
+    readOnlyReason: {
+      type: String,
+      default: '',
+    },
     currentSet: {
       type: String,
       default: '',
@@ -238,6 +243,11 @@ export default defineComponent({
     const playbackComponent = ref(undefined as ComponentPublicInstance | undefined);
     const readonlyState = computed(() => props.readOnlyMode
     || props.revision !== undefined || !!(props.comparisonSets && props.comparisonSets.length));
+    const readonlyReason = computed(() => {
+      if (props.revision !== undefined) return 'Viewing a previous revision';
+      if (props.comparisonSets && props.comparisonSets.length) return 'Comparing annotation sets';
+      return props.readOnlyReason;
+    });
     const sets: Ref<string[]> = ref([]);
     const displayComparisons = ref(props.comparisonSets.length
       ? props.comparisonSets.slice(0, 1) : props.comparisonSets);
@@ -2365,7 +2375,9 @@ export default defineComponent({
     ));
     const saveTooltipText = computed(() => {
       if (readonlyState.value) {
-        return 'Read only mode, cannot save changes';
+        return readonlyReason.value
+          ? `Read only mode (${readonlyReason.value}), cannot save changes`
+          : 'Read only mode, cannot save changes';
       }
       if (saveInProgress.value) {
         return 'Saving changes...';
@@ -2635,6 +2647,7 @@ export default defineComponent({
       saveAttributeHandler,
       deleteAttributeHandler,
       saveTooltipText,
+      readonlyReason,
       showMultiCamToolbar,
       displayedCameras,
       seekToFrame,
@@ -2820,7 +2833,10 @@ export default defineComponent({
                 >mdi-information-outline</v-icon>
               </v-chip>
             </template>
-            <span>Read Only Mode: Editing, Deleting and Importing actions are disabled</span>
+            <span>
+              Read Only Mode<template v-if="readonlyReason"> ({{ readonlyReason }})</template>:
+              Editing, Deleting and Importing actions are disabled
+            </span>
           </v-tooltip>
         </div>
       </span>

@@ -372,6 +372,12 @@ export default defineComponent({
       }
     }
 
+    const readOnlyReason = computed(() => {
+      if (!canWrite.value) return 'view-only access';
+      if (jobs.getDatasetRunningState(props.id)) return 'a pipeline is running';
+      return '';
+    });
+
     watch(() => props.id, (datasetId) => {
       loadAccessLevel(datasetId);
       selectedCamera.value = '';
@@ -589,6 +595,7 @@ export default defineComponent({
 
     return {
       canWrite,
+      readOnlyReason,
       buttonOptions,
       brandData,
       context,
@@ -661,6 +668,7 @@ export default defineComponent({
       :revision="revisionNum"
       :current-set="set"
       :read-only-mode="!!jobs.getDatasetRunningState(id) || !canWrite"
+      :read-only-reason="readOnlyReason"
       :comparison-sets="comparisonSets"
       :annotation-source-label="annotationSourceLabel"
       :annotation-source-returnable="annotationSourceReturnable"
