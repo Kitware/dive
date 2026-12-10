@@ -227,7 +227,11 @@ export class InteractiveServiceManager extends EventEmitter {
         `--stereo-config "${stereoConfig}"`,
       ].join(' ');
 
-      const command = `${viameConstants.setupScriptAbs} && ${pyCommand}`;
+      // stdout carries the service's JSON-lines protocol, so keep the setup
+      // script off it: setup_viame.bat has no `@echo off`, and cmd would echo
+      // every one of its SET/REM lines into the response stream.
+      const nullDevice = process.platform === 'win32' ? 'NUL' : '/dev/null';
+      const command = `${viameConstants.setupScriptAbs} >${nullDevice} && ${pyCommand}`;
 
       // eslint-disable-next-line no-console
       console.log('[Interactive] Starting interactive service...');
@@ -327,9 +331,20 @@ export class InteractiveServiceManager extends EventEmitter {
 
   /** Route an incoming JSON line to its pending request, or emit async events. */
   private handleResponse(line: string): void {
+    const text = line.trim();
+    if (!text) {
+      return;
+    }
+    // Anything that is not a JSON object is stray output (a library printing
+    // to stdout, say) rather than a malformed response: log it as plain text.
+    if (!text.startsWith('{')) {
+      // eslint-disable-next-line no-console
+      console.log(`[Interactive] ${text}`);
+      return;
+    }
     let response: ServiceResponse;
     try {
-      response = JSON.parse(line) as ServiceResponse;
+      response = JSON.parse(text) as ServiceResponse;
     } catch (err) {
       console.error('[Interactive] Failed to parse response:', line, err);
       return;
