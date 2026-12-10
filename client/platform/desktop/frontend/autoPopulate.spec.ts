@@ -216,6 +216,32 @@ it('replaces the head/tail it derived itself after another click, but never one 
   expect(h.track.getFeature(0)[0]?.head).toEqual([3, 3]);
 });
 
+it('re-derives an untouched automatic head/tail when an existing detection is segmented again', async () => {
+  const oldMask = [{ exterior: [[0, 0], [10, 0], [10, 10]] as [number, number][], holes: [] }];
+  const newMask = [{ exterior: [[20, 20], [40, 20], [40, 30]] as [number, number][], holes: [] }];
+  // The line the old mask yields; stored the other way round, as the user may have flipped it.
+  const derive = (polygon: [number, number][]) => (polygon === oldMask[0].exterior
+    ? { success: true, head: [1, 1] as [number, number], tail: [9, 9] as [number, number] }
+    : { success: true, head: [21, 21] as [number, number], tail: [39, 29] as [number, number] });
+  const resegment = (h: ReturnType<typeof harness>) => populateAnnotation({
+    camera: 'singleCam', trackId: 1, frameNum: 0, source: 'mask', polygons: newMask, maskBounds: [20, 20, 40, 30], replaces: oldMask,
+  }, { mask: false, points: true }, h.services);
+
+  const untouched = harness();
+  untouched.services.keypoints.mockImplementation(((polygon: [number, number][]) => Promise.resolve(derive(polygon))) as never);
+  untouched.track.setFeature({ frame: 0, keyframe: true, bounds: [0, 0, 40, 30] }, headTailFeatures([[9, 9.4], [1.3, 1]]));
+  expect(await resegment(untouched)).toBe('applied');
+  // The head stays on the end it was on, and the box drops the old line.
+  expect(untouched.track.getFeature(0)[0]).toMatchObject({ head: [39, 29], tail: [21, 21], bounds: [20, 20, 40, 30] });
+
+  const moved = harness();
+  moved.services.keypoints.mockImplementation(((polygon: [number, number][]) => Promise.resolve(derive(polygon))) as never);
+  moved.track.setFeature({ frame: 0, keyframe: true, bounds: [0, 0, 40, 30] }, headTailFeatures([[1, 1], [5, 9]]));
+  expect(await resegment(moved)).toBe('applied');
+  expect(moved.track.getFeature(0)[0]).toMatchObject({ head: [1, 1], tail: [5, 9], bounds: [0, 0, 40, 30] });
+  expect(moved.services.keypoints).toHaveBeenCalledTimes(1);
+});
+
 it('segments from given prompt points, boxes the mask, and reports it even when nothing is stored', async () => {
   const h = harness();
   const onMask = vi.fn();
