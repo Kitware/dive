@@ -580,9 +580,9 @@ describe('auto-populate of point-segmented masks', () => {
     frames: new Map([[0, { polygon, bounds: null, frameNum: 0 }]]),
   });
 
-  it('emits the mask of a brand-new detection on every click, but not on restore, confirm or a refinement of an existing one', () => {
+  it('emits the mask of a brand-new detection on every click, but not on restore, confirm or a refinement of an existing one without head/tail', () => {
     const recipe = new SegmentationPointClick();
-    const { modeManager: manager, newGeometryEvents } = makeHarness(undefined, [recipe]);
+    const { cameraStore, modeManager: manager, newGeometryEvents } = makeHarness(undefined, [recipe]);
     const fresh = manager.handler.trackAdd();
     const click = () => recipe.bus.$emit('prediction-ready', {
       polygon, bounds: null, frameNum: 0, controlPoints: { points: [[5, 5]], labels: [1] },
@@ -594,7 +594,8 @@ describe('auto-populate of point-segmented masks', () => {
     const event = {
       camera: 'left', trackId: fresh, frameNum: 0, source: 'mask', polygons: [{ exterior: polygon, holes: [] }],
     };
-    expect(newGeometryEvents).toEqual([event, event]);
+    expect(newGeometryEvents).toMatchObject([event, event]);
+    expect(newGeometryEvents).toHaveLength(2);
 
     manager.handler.trackAdd();
     manager.handler.updateRectBounds(0, 0, [0, 0, 10, 10]);
@@ -602,6 +603,25 @@ describe('auto-populate of point-segmented masks', () => {
     click();
     confirm(recipe);
     expect(newGeometryEvents).toEqual([]);
+
+    // An existing detection with a head/tail line: the line may need to follow
+    // the new mask, so the mask it replaces goes along; the box keeps the line.
+    const lined = manager.handler.trackAdd();
+    manager.handler.updateRectBounds(0, 0, [0, 0, 10, 10]);
+    cameraStore.getTrack(lined, 'left').setFeature({ frame: 0, keyframe: true }, [
+      { type: 'Feature', properties: { key: 'old' }, geometry: { type: 'Polygon', coordinates: [[[0, 0], [4, 0], [4, 4], [0, 0]]] } },
+      ...headTailFeatures([[30, 40], [1, 1]]),
+    ]);
+    newGeometryEvents.length = 0;
+    click();
+    expect(newGeometryEvents).toMatchObject([{
+      trackId: lined, source: 'mask', replaces: [{ exterior: [[0, 0], [4, 0], [4, 4], [0, 0]], holes: [] }],
+    }]);
+    const [feature] = cameraStore.getTrack(lined, 'left').getFeature(0);
+    const { maskBounds } = newGeometryEvents[0] as { maskBounds: number[] };
+    expect(feature?.bounds).toEqual([
+      Math.min(maskBounds[0], 1), Math.min(maskBounds[1], 1), Math.max(maskBounds[2], 30), Math.max(maskBounds[3], 40),
+    ]);
   });
 });
 
@@ -923,6 +943,37 @@ it.each(['Detection', 'Track'] as const)('toolbar creation uses the configured %
     const track = cameraStore.getTrack(id, 'left');
     expect(track.confidencePairs[0][0]).toBe('toolbar-type');
     expect(track.features[0].interpolate).toBe(mode === 'Track');
+  } finally {
+    clientSettings.trackSettings.newTrackSettings = previous;
+  }
+});
+
+it('offers the frames a new keyframe interpolates across for auto-populate, with their interpolated boxes', () => {
+  const previous = JSON.parse(JSON.stringify(clientSettings.trackSettings.newTrackSettings));
+  try {
+    const settings = clientSettings.trackSettings.newTrackSettings;
+    settings.mode = 'Track';
+    settings.modeSettings.Track.interpolate = true;
+    const { modeManager, newGeometryEvents } = makeHarness();
+    modeManager.handler.setAnnotationState({ editing: 'rectangle' });
+    const trackId = modeManager.selectedTrackId.value!;
+    modeManager.handler.updateRectBounds(0, 0, [0, 0, 10, 10]);
+    expect(newGeometryEvents).toMatchObject([{ frameNum: 0, source: 'box' }]);
+    expect(newGeometryEvents[0].interpolated).toBeUndefined();
+    newGeometryEvents.length = 0;
+    modeManager.handler.updateRectBounds(4, 0, [40, 0, 50, 10]);
+    expect(newGeometryEvents).toEqual([
+      {
+        camera: 'left', trackId, frameNum: 4, source: 'box', bounds: [40, 0, 50, 10],
+      },
+      ...[1, 2, 3].map((frameNum) => ({
+        camera: 'left', trackId, frameNum, interpolated: true, source: 'box', bounds: [10 * frameNum, 0, 10 + 10 * frameNum, 10],
+      })),
+    ]);
+    // Adjusting a keyframe, or drawing with interpolation off, adds none.
+    newGeometryEvents.length = 0;
+    modeManager.handler.updateRectBounds(4, 0, [44, 0, 54, 10]);
+    expect(newGeometryEvents).toEqual([]);
   } finally {
     clientSettings.trackSettings.newTrackSettings = previous;
   }
