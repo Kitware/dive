@@ -250,3 +250,14 @@ it('passes cancellation through Windows elevation', async () => {
   finish(130);
   await vi.waitFor(async () => expect((await getAddons(settings)).job).toMatchObject({ cancelled: true, running: false }));
 });
+
+it('notifies the caller only when an installation succeeds', async () => {
+  const installed = vi.fn();
+  await installAddon(settings, { name: 'FISH' }, installed);
+  child.emit('close', 1);
+  await Promise.resolve();
+  expect(installed).not.toHaveBeenCalled();
+  await installAddon(settings, { name: 'FISH' }, installed);
+  child.emit('close', 0);
+  await vi.waitFor(() => expect(installed).toHaveBeenCalledTimes(1));
+});
