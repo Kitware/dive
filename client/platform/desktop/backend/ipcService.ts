@@ -36,6 +36,7 @@ import type { AddonInstallRequest } from '../addons';
 import { listen } from './server';
 import {
   getInteractiveServiceManager,
+  reloadInteractiveServiceIfModelsChanged,
 } from './native/interactive';
 import * as videoSearch from './native/videoSearch';
 import {
@@ -96,7 +97,13 @@ function getDiveVersion() {
 
 export default function register() {
   ipcMain.handle('desktop:addons-list', () => getAddons(settings.get()));
-  ipcMain.handle('desktop:addons-install', (_, request: AddonInstallRequest) => installAddon(settings.get(), request));
+  // A newly installed SAM add-on replaces the models a running interactive
+  // service was launched with, so let it reload rather than wait for a restart.
+  ipcMain.handle('desktop:addons-install', (_, request: AddonInstallRequest) => installAddon(
+    settings.get(),
+    request,
+    reloadInteractiveServiceIfModelsChanged,
+  ));
   ipcMain.handle('desktop:addons-cancel', () => cancelAddon());
   /**
    * Platform-agnostic methods
