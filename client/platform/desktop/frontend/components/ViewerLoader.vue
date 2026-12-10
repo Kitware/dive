@@ -281,6 +281,14 @@ export default defineComponent({
       }
       return results;
     });
+    // Revisions are explained by Viewer itself; give the other locks a reason.
+    const readOnlyReason = computed(() => {
+      if (settings.value?.overrides?.readonlyMode) return 'forced by DIVE_READONLY_MODE';
+      if (settings.value?.readonlyMode) return 'enabled in Settings';
+      if (scoringPreviewFile.value) return 'previewing scoring results';
+      if (runningPipelines.value.length > 0) return 'a pipeline is running';
+      return '';
+    });
 
     let loadFailed = false;
     async function handleLoadError(message: string, largeImage?: boolean) {
@@ -2595,6 +2603,7 @@ export default defineComponent({
       changeCamera,
       readOnlyMode,
       runningPipelines,
+      readOnlyReason,
       largeImageWarning,
       handleLoadError,
       timeFilter,
@@ -2643,6 +2652,7 @@ export default defineComponent({
       :id="id"
       ref="viewerRef"
       :read-only-mode="readOnlyMode || runningPipelines.length > 0"
+      :read-only-reason="readOnlyReason"
       :revision="revisionNum"
       :annotation-source-label="annotationSourceLabel"
       :annotation-source-returnable="annotationSourceReturnable"
