@@ -361,38 +361,40 @@ export default defineComponent({
         <table
           class="key-value-table"
         >
-          <tr v-if="argCopy.jsonConfig.type == 'video'">
-            <td>Video</td>
-            <td>{{ argCopy.jsonConfig.originalVideoFile }}</td>
-          </tr>
-          <tr>
-            <td>Source</td>
-            <td>
-              <pre>{{ argCopy.jsonConfig.imageListPath || argCopy.jsonConfig.originalBasePath }}</pre>
-            </td>
-          </tr>
-          <tr>
-            <td>Annotation FPS</td>
-            <td>
-              {{ argCopy.jsonConfig.fps }}
-              <span
-                v-if="argCopy.jsonConfig.type === 'video'"
-                class="pl-2"
-              >
-                <b>Note</b> video downsampled annotation framerate is different than raw video FPS
-              </span>
-            </td>
-          </tr>
-          <tr v-if="argCopy.jsonConfig.type == 'video'">
-            <td>Raw FPS</td>
-            <td>
-              {{ argCopy.jsonConfig.originalFps }}
-            </td>
-          </tr>
-          <tr v-if="argCopy.jsonConfig.type == 'image-sequence'">
-            <td>Image Count</td>
-            <td>{{ argCopy.jsonConfig.originalImageFiles.length }}</td>
-          </tr>
+          <tbody>
+            <tr v-if="argCopy.jsonConfig.type == 'video'">
+              <td>Video</td>
+              <td>{{ argCopy.jsonConfig.originalVideoFile }}</td>
+            </tr>
+            <tr>
+              <td>Source</td>
+              <td>
+                <pre>{{ argCopy.jsonConfig.imageListPath || argCopy.jsonConfig.originalBasePath }}</pre>
+              </td>
+            </tr>
+            <tr>
+              <td>Annotation FPS</td>
+              <td>
+                {{ argCopy.jsonConfig.fps }}
+                <span
+                  v-if="argCopy.jsonConfig.type === 'video'"
+                  class="pl-2"
+                >
+                  <b>Note</b> video downsampled annotation framerate is different than raw video FPS
+                </span>
+              </td>
+            </tr>
+            <tr v-if="argCopy.jsonConfig.type == 'video'">
+              <td>Raw FPS</td>
+              <td>
+                {{ argCopy.jsonConfig.originalFps }}
+              </td>
+            </tr>
+            <tr v-if="argCopy.jsonConfig.type == 'image-sequence'">
+              <td>Image Count</td>
+              <td>{{ argCopy.jsonConfig.originalImageFiles.length }}</td>
+            </tr>
+          </tbody>
         </table>
       </div>
       <div
