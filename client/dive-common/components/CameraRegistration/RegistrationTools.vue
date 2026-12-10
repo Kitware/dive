@@ -1207,7 +1207,7 @@ export default defineComponent({
         v-if="skippedCount"
         class="text-body-small text-grey d-block mt-1"
       >
-        {{ skippedCount }} frame(s) rejected by the matcher are hidden
+        {{ skippedCount }} frame(s) skipped by the auto-register job are hidden
       </span>
     </template>
 
