@@ -122,6 +122,25 @@ interface PendingRequest {
   timeout: NodeJS.Timeout;
 }
 
+/**
+ * Add-on provided pipeline configs. Which of them exist decides the models
+ * the service loads: the point segmenter (SAM2, else SAM3, else the core
+ * fallback) and whether a text-query model is available.
+ */
+const INTERACTIVE_MODEL_CONFIGS = [
+  'interactive_segmenter_sam2.conf',
+  'interactive_segmenter_sam3.conf',
+  'interactive_sam3_segmenter.conf',
+];
+
+/** The add-on provided interactive configs present in an installation. */
+export function installedInteractiveModels(viamePath: string): string {
+  const pipelines = npath.join(viamePath, 'configs', 'pipelines');
+  return INTERACTIVE_MODEL_CONFIGS
+    .filter((name) => fs.existsSync(npath.join(pipelines, name)))
+    .join(',');
+}
+
 export class InteractiveServiceManager extends EventEmitter {
   private process: ChildProcess | null = null;
 
@@ -134,6 +153,9 @@ export class InteractiveServiceManager extends EventEmitter {
   private startPromise: Promise<void> | null = null;
 
   private settings: Settings | null = null;
+
+  /** installedInteractiveModels() as of the running process's launch. */
+  private launchedModels: string | null = null;
 
   private requestCounter = 0;
 
@@ -215,6 +237,7 @@ export class InteractiveServiceManager extends EventEmitter {
         .find((candidate) => fs.existsSync(candidate))
         ?? npath.join(pipelines, 'interactive_segmenter_default.conf');
       const stereoConfig = npath.join(pipelines, 'interactive_stereo_default.conf');
+      this.launchedModels = installedInteractiveModels(settings.viamePath);
 
       // -s: ignore the per-user site-packages dir so a stray package in
       // ~/.local (e.g. a conflicting "coverage" that breaks numba import and
@@ -809,6 +832,29 @@ export class InteractiveServiceManager extends EventEmitter {
     this.emit('shutdown');
   }
 
+  /**
+   * Stop the service when the installed SAM add-ons no longer match the ones
+   * it was launched with. The configs are chosen at launch, so a process
+   * started on the core fallback would otherwise keep using it after a SAM
+   * add-on is installed. It is not restarted here: the next segmentation or
+   * stereo request starts it again, on the new configs.
+   */
+  async reloadIfModelsChanged(): Promise<boolean> {
+    if (this.isStarting && this.startPromise) {
+      await this.startPromise.catch(() => { /* A failed start leaves nothing to reload. */ });
+    }
+    if (!this.process || !this.settings || this.launchedModels === null) {
+      return false;
+    }
+    if (installedInteractiveModels(this.settings.viamePath) === this.launchedModels) {
+      return false;
+    }
+    // eslint-disable-next-line no-console
+    console.log('[Interactive] Installed add-ons changed; the service will reload on next use.');
+    await this.shutdown();
+    return true;
+  }
+
   async shutdown(): Promise<void> {
     if (!this.process) {
       return;
@@ -852,6 +898,11 @@ export function getInteractiveServiceManager(): InteractiveServiceManager {
     serviceManager = new InteractiveServiceManager();
   }
   return serviceManager;
+}
+
+/** Stop a running service whose models were superseded by an add-on install. */
+export async function reloadInteractiveServiceIfModelsChanged(): Promise<boolean> {
+  return serviceManager ? serviceManager.reloadIfModelsChanged() : false;
 }
 
 export async function shutdownInteractiveService(): Promise<void> {
