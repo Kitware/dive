@@ -272,7 +272,8 @@ export default defineComponent({
   <div>
     <v-dialog
       v-model="value"
-      width="67%"
+      width="640"
+      max-width="95%"
     >
       <v-card data-testid="dialog-job-config" border>
         <v-card-title>
@@ -428,8 +429,16 @@ export default defineComponent({
 .destination-path-btn {
   max-width: 100%;
 }
+/* Let the content span the whole button so the label fills the space and the
+   trailing folder icon sits flush right instead of the label truncating early. */
+.destination-path-btn :deep(.v-btn__content) {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+}
 .destination-path-label {
-  max-width: calc(100% - 72px);
+  flex: 1 1 auto;
+  min-width: 0;
   text-align: left;
 }
 </style>
