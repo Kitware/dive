@@ -2482,12 +2482,25 @@ export default defineComponent({
     }
 
     /** A brand-new box or line just got drawn, or a brand-new mask point-segmented. */
+    let interpolatedAutoPopulate: Promise<unknown> = Promise.resolve();
+
     function handleNewAnnotationGeometry(params: NewAnnotationGeometryParams) {
       const { autoPopulateMask, autoPopulatePoints } = clientSettings.trackSettings.newTrackSettings;
       if (!autoPopulateMask && !autoPopulatePoints) return;
       if (params.source === 'mask' && !autoPopulatePoints) return;
       const key = autoPopulateKey(params.camera, params.trackId, params.frameNum);
-      const job: Promise<AutoPopulateOutcome> = autoPopulateGeometry(params).finally(() => {
+      // A keyframe can bring a long run of interpolated frames with it. Those
+      // go to the service one at a time, so none waits out its request timeout
+      // behind the rest.
+      const run = () => autoPopulateGeometry(params);
+      let started: Promise<AutoPopulateOutcome>;
+      if (params.interpolated) {
+        started = interpolatedAutoPopulate.then(run, run);
+        interpolatedAutoPopulate = started;
+      } else {
+        started = run();
+      }
+      const job: Promise<AutoPopulateOutcome> = started.finally(() => {
         if (pendingAutoPopulate.get(key) === job) pendingAutoPopulate.delete(key);
       });
       pendingAutoPopulate.set(key, job);
