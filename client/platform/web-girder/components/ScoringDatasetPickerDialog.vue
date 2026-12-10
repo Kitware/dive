@@ -151,7 +151,7 @@ export default defineComponent({
         <v-card
           border
           flat
-          class="mt-3"
+          class="girder-data-browser-snippet mt-3"
         >
           <GirderFileManager
             root-location-disabled
@@ -206,3 +206,5 @@ export default defineComponent({
     </v-card>
   </v-dialog>
 </template>
+
+<style lang="scss" src="dive-common/girderDataBrowser.scss"></style>
