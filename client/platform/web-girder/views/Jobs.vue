@@ -129,7 +129,7 @@ export default defineComponent({
               v-bind="attrs"
               x-small
               depressed
-              :href="`/girder/#job/${item._id}`"
+              :to="{ name: 'job', params: { jobId: item._id } }"
               color="info"
               class="mr-2"
               v-on="on"
