@@ -125,15 +125,29 @@ export default function useWebSegmentation(
     return result === 'changed' ? null : polygons;
   }
 
+  let interpolatedQueue: Promise<unknown> = Promise.resolve();
+
   function handleNewAnnotationGeometry(params: NewAnnotationGeometryParams) {
     if ((!settings().autoPopulateMask && !settings().autoPopulatePoints)
       || (params.source === 'mask' && !settings().autoPopulatePoints)) return;
     const key = keyOf(params);
     jobCount.value += 1;
     const generation = epoch;
-    const job = populate(params).catch((err) => {
+    // Interpolated frames run one at a time, after the frame that was drawn.
+    const run = () => (epoch === generation ? populate(params) : Promise.resolve(null));
+    let started: Promise<SegmentationPolygon[] | null>;
+    if (params.interpolated) {
+      started = interpolatedQueue.then(run, run);
+      interpolatedQueue = started;
+    } else {
+      started = run();
+    }
+    const job = started.catch((err) => {
       if (epoch !== generation) return null;
       const message = (err as Error).message || '';
+      // Off-screen video frames have no pixels to read here; only frames of
+      // an image sequence can be segmented without being displayed.
+      if (params.interpolated && /not ready for segmentation/i.test(message)) return [];
       if (!/cancelled|model changed/i.test(message)) {
         onError(`Auto-populate: ${message}`);
       }
