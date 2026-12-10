@@ -377,10 +377,6 @@ export default defineComponent({
   background-color: rgb(var(--v-theme-secondary-darken-2));
   font-size: 12px;
   font-weight: 700;
-
-  > .v-divider {
-    margin: 12px 26px 12px 14px;
-  }
 }
 
 /* Vuetify 2 GWC row look: icon centred with the name, a separator after the
@@ -391,7 +387,8 @@ export default defineComponent({
   white-space: nowrap;
 }
 
-.girder-data-browser-snippet :deep(tbody td:first-child .v-checkbox) {
+.girder-data-browser-snippet :deep(tbody td:first-child .v-checkbox),
+.girder-data-browser-snippet :deep(.data-table-header .v-checkbox) {
   /* Size to the box (v4 lets the control overflow a narrow input), so the
    * border lands to the right of it. */
   display: inline-flex;
@@ -403,6 +400,12 @@ export default defineComponent({
   vertical-align: middle;
   align-items: center;
   border-right: 1.5px solid gray;
+}
+
+/* Same box as the rows' checkbox (and the same 16px left inset), so the header
+ * and row separators share an x position; the margin spaces the breadcrumb. */
+.girder-data-browser-snippet :deep(.data-table-header .v-checkbox) {
+  margin-right: 26px;
 }
 
 .girder-data-browser-snippet :deep(.select-cursor) {

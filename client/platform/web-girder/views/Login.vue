@@ -118,5 +118,10 @@ export default defineComponent({
   .v-tabs {
     background-color: rgb(var(--v-theme-primary));
   }
+
+  /* GWC's Vuetify 4 build hardcodes `rounded` on its buttons; v2 was square. */
+  .v-btn {
+    border-radius: 4px;
+  }
 }
 </style>
