@@ -3,7 +3,7 @@ import { headTailFeatures } from 'vue-media-annotator/headTail';
 import { SegmentationPolygonKey } from 'dive-common/recipes/segmentationpointclick';
 import type { NewAnnotationGeometryParams } from 'dive-common/use/useModeManager';
 import {
-  autoPopulatePrompt, autoPopulateTarget, boundsIoU, closedRing, orientLineLike, polygonBounds,
+  autoPopulatePrompt, autoPopulateTarget, boundsEnclosing, boundsIoU, closedRing, orientLineLike, polygonBounds,
   MAPPED_BOX_MIN_IOU,
 } from 'dive-common/use/autoPopulate';
 import type {
@@ -37,6 +37,37 @@ export interface AutoPopulateOptions {
 function sameLine(a: [number, number][] | null | undefined, b: [number, number][] | null | undefined): boolean {
   return !!a && !!b && a.length === b.length
     && a.every((p, i) => p[0] === b[i][0] && p[1] === b[i][1]);
+}
+
+/** How far a stored head/tail may sit from a re-derived one and still be the same line. */
+const SAME_LINE_TOLERANCE = 1.5;
+
+/** The same two endpoints, in either order, allowing for stored-coordinate rounding. */
+function nearlySameLine(a: [number, number][], b: [number, number][]): boolean {
+  const near = (p: [number, number], q: [number, number]) => Math.hypot(p[0] - q[0], p[1] - q[1]) <= SAME_LINE_TOLERANCE;
+  return a.length === 2 && b.length === 2
+    && ((near(a[0], b[0]) && near(a[1], b[1])) || (near(a[0], b[1]) && near(a[1], b[0])));
+}
+
+/**
+ * Whether a detection's head/tail is still the one its previous mask yields,
+ * i.e. it was derived automatically and never moved since. This needs no
+ * record of who placed it, so it also holds for annotations loaded from disk.
+ */
+async function lineDerivedFrom(
+  line: [number, number][],
+  mask: SegmentationPolygon[],
+  services: AutoPopulateServices,
+): Promise<boolean> {
+  const polygons = mask.filter((polygon) => polygon.exterior.length >= 3);
+  if (!polygons.length) return false;
+  try {
+    const keypoints = await services.keypoints(polygons[0].exterior, polygons);
+    return !!keypoints.success && !!keypoints.head && !!keypoints.tail
+      && nearlySameLine(line, [keypoints.head, keypoints.tail]);
+  } catch {
+    return false;
+  }
 }
 
 async function predictMask(
@@ -85,8 +116,16 @@ export default async function populateAnnotation(
   const features = feature.geometry?.features ?? [];
   const hasPolygon = features.some((f) => f.geometry.type === 'Polygon');
   const currentLine = feature.head && feature.tail ? [feature.head, feature.tail] : null;
-  const hasLine = features.some((f) => f.geometry.type === 'LineString')
+  let hasLine = features.some((f) => f.geometry.type === 'LineString')
     && !sameLine(currentLine, options.ownLine);
+  const replaces = params.source === 'mask' ? params.replaces : undefined;
+  if (replaces && hasLine && options.points && currentLine) {
+    // Re-segmenting an existing detection: its head/tail follows the new mask
+    // only if it is still the automatic one for the mask being replaced.
+    const derived = await lineDerivedFrom(currentLine, replaces, services);
+    if (!currentTarget()) return 'changed';
+    hasLine = !derived;
+  }
   // Geometry can only be stored on a keyframe. An interpolated frame becomes
   // one, keeping the box interpolation gave it, on the first write to it.
   const keyframe = () => {
@@ -124,8 +163,14 @@ export default async function populateAnnotation(
         throw new Error(keypoints.error || 'No head/tail points were returned.');
       }
       if (!pointsTarget()) return 'changed';
-      const line = orientLineLike([keypoints.head, keypoints.tail], options.orientLike ?? []);
-      track.setFeature(keyframe(), headTailFeatures(line));
+      // A replaced line keeps the head on the end it was already on.
+      const line = orientLineLike([keypoints.head, keypoints.tail], options.orientLike ?? (replaces && currentLine) ?? []);
+      track.setFeature({
+        ...keyframe(),
+        // The box was grown around the line being replaced; fit it to the new one.
+        ...(params.source === 'mask' && params.maskBounds
+          ? { bounds: boundsEnclosing(params.maskBounds, line) } : {}),
+      }, headTailFeatures(line));
       options.onLine?.(line);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
