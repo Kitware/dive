@@ -70,6 +70,14 @@ export default {
         <v-card-actions>
           <v-spacer />
           <v-btn
+            data-testid="dialog-help-dismiss"
+            variant="text"
+            class="ma-2"
+            @click="dialog = false"
+          >
+            Dismiss
+          </v-btn>
+          <v-btn
             variant="flat"
             :href="userGuideLink"
             target="_blank"
