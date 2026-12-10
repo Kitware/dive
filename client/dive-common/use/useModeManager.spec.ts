@@ -580,9 +580,9 @@ describe('auto-populate of point-segmented masks', () => {
     frames: new Map([[0, { polygon, bounds: null, frameNum: 0 }]]),
   });
 
-  it('emits the mask of a brand-new detection on every click, but not on restore, confirm or a refinement of an existing one', () => {
+  it('emits the mask of a brand-new detection on every click, but not on restore, confirm or a refinement of an existing one without head/tail', () => {
     const recipe = new SegmentationPointClick();
-    const { modeManager: manager, newGeometryEvents } = makeHarness(undefined, [recipe]);
+    const { cameraStore, modeManager: manager, newGeometryEvents } = makeHarness(undefined, [recipe]);
     const fresh = manager.handler.trackAdd();
     const click = () => recipe.bus.$emit('prediction-ready', {
       polygon, bounds: null, frameNum: 0, controlPoints: { points: [[5, 5]], labels: [1] },
@@ -594,7 +594,8 @@ describe('auto-populate of point-segmented masks', () => {
     const event = {
       camera: 'left', trackId: fresh, frameNum: 0, source: 'mask', polygons: [{ exterior: polygon, holes: [] }],
     };
-    expect(newGeometryEvents).toEqual([event, event]);
+    expect(newGeometryEvents).toMatchObject([event, event]);
+    expect(newGeometryEvents).toHaveLength(2);
 
     manager.handler.trackAdd();
     manager.handler.updateRectBounds(0, 0, [0, 0, 10, 10]);
@@ -602,6 +603,25 @@ describe('auto-populate of point-segmented masks', () => {
     click();
     confirm(recipe);
     expect(newGeometryEvents).toEqual([]);
+
+    // An existing detection with a head/tail line: the line may need to follow
+    // the new mask, so the mask it replaces goes along; the box keeps the line.
+    const lined = manager.handler.trackAdd();
+    manager.handler.updateRectBounds(0, 0, [0, 0, 10, 10]);
+    cameraStore.getTrack(lined, 'left').setFeature({ frame: 0, keyframe: true }, [
+      { type: 'Feature', properties: { key: 'old' }, geometry: { type: 'Polygon', coordinates: [[[0, 0], [4, 0], [4, 4], [0, 0]]] } },
+      ...headTailFeatures([[30, 40], [1, 1]]),
+    ]);
+    newGeometryEvents.length = 0;
+    click();
+    expect(newGeometryEvents).toMatchObject([{
+      trackId: lined, source: 'mask', replaces: [{ exterior: [[0, 0], [4, 0], [4, 4], [0, 0]], holes: [] }],
+    }]);
+    const [feature] = cameraStore.getTrack(lined, 'left').getFeature(0);
+    const { maskBounds } = newGeometryEvents[0] as { maskBounds: number[] };
+    expect(feature?.bounds).toEqual([
+      Math.min(maskBounds[0], 1), Math.min(maskBounds[1], 1), Math.max(maskBounds[2], 30), Math.max(maskBounds[3], 40),
+    ]);
   });
 });
 
