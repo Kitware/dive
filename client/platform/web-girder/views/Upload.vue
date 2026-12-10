@@ -1080,7 +1080,7 @@ export default defineComponent({
             class="pa-4 my-4"
             :data-testid="'girder-upload-row-' + i"
           >
-            <v-row class="align-center">
+            <v-row class="align-center mb-3">
               <v-col class="py-0">
                 <v-text-field
                   :model-value="getFilenameInputValue(pendingUpload)"
@@ -1096,7 +1096,7 @@ export default defineComponent({
               </v-col>
               <v-col
                 cols="3"
-                class="py-0"
+                class="py-0 pb-3"
               >
                 <v-select
                   v-model="pendingUpload.fps"
@@ -1135,7 +1135,7 @@ export default defineComponent({
               density="compact"
               variant="outlined"
               type="error"
-              class="mt-4 mb-0 text-body-medium"
+              class="mt-4 mb-4 text-body-medium"
             >
               {{ pendingUpload.error }}
             </v-alert>
@@ -1150,7 +1150,7 @@ export default defineComponent({
             >
               <!-- pb-3 offsets the row's negative bottom margin so the card encloses the hint. -->
               <v-col class="pt-0 pb-3 mx-2">
-                <v-row>
+                <div class="mb-2">
                   <v-file-input
                     v-model="pendingUpload.mediaList"
                     multiple
@@ -1171,9 +1171,14 @@ export default defineComponent({
                     "
                     :rules="[mediaFilesRequiredRule]"
                     :accept="mediaSlotAccept(pendingUpload)"
-                  />
-                </v-row>
-                <v-row>
+                  >
+                    <template #selection="{ fileNames }">
+                      <span v-if="fileNames.length > 3">{{ fileNames.length }} files selected</span>
+                      <span v-else>{{ fileNames.join(', ') }}</span>
+                    </template>
+                  </v-file-input>
+                </div>
+                <div class="mb-2">
                   <v-file-input
                     v-model="pendingUpload.annotationFile"
                     show-size
@@ -1184,8 +1189,8 @@ export default defineComponent({
                     :disabled="pendingUpload.uploading"
                     :accept="filterFileUpload('annotation')"
                   />
-                </v-row>
-                <v-row>
+                </div>
+                <div class="mb-2">
                   <v-file-input
                     v-model="pendingUpload.configFile"
                     show-size
@@ -1195,8 +1200,8 @@ export default defineComponent({
                     :disabled="pendingUpload.uploading"
                     :accept="filterFileUpload('config')"
                   />
-                </v-row>
-                <v-row>
+                </div>
+                <div class="mb-2">
                   <v-file-input
                     v-model="pendingUpload.speciesFile"
                     show-size
@@ -1207,15 +1212,12 @@ export default defineComponent({
                     :disabled="pendingUpload.uploading"
                     :accept="filterFileUpload('species')"
                   />
-                </v-row>
+                </div>
                 <!--
                   no-gutters drops the row's negative bottom margin, which would otherwise crop
                   the persistent hint against the card edge and the upload progress line.
                 -->
-                <v-row
-                  no-gutters
-                  class="mt-3"
-                >
+                <div class="mb-1">
                   <v-file-input
                     v-model="pendingUpload.metadataFile"
                     show-size
@@ -1227,7 +1229,7 @@ export default defineComponent({
                     :disabled="pendingUpload.uploading"
                     :accept="filterFileUpload('metadata')"
                   />
-                </v-row>
+                </div>
               </v-col>
             </v-row>
             <v-row

@@ -196,7 +196,7 @@ export default defineComponent({
         Forcing Transcoding on video.
         Dataset will not be available until transcoding is complete.
       </v-alert>
-      <v-row class="d-flex my-2 mt-7">
+      <v-row class="d-flex mt-7 mb-4">
         <v-col
           cols="9"
           data-testid="desktop-import-name"
@@ -234,7 +234,7 @@ export default defineComponent({
       </v-row>
       <v-row
         v-if="!argCopy.jsonConfig.multiCam"
-        class="d-flex my-2 mt-2"
+        class="d-flex mt-2 mb-4"
       >
         <v-col data-testid="desktop-import-annotation-file">
           <v-text-field
@@ -334,13 +334,13 @@ export default defineComponent({
           persistent-hint
           variant="outlined"
           density="compact"
-          class="mb-0"
+          class="mt-3 mb-3"
         />
         <v-chip
           v-if="argCopy.globPattern"
           :color="filteredImages.length ? 'success' : 'error'"
           variant="outlined"
-          class="ml-3"
+          class="mb-3"
         >
           "{{ argCopy.globPattern }}" matches {{ filteredImages.length }}
           out of {{ argCopy.jsonConfig.originalImageFiles.length }} images
@@ -349,6 +349,7 @@ export default defineComponent({
           v-if="argCopy.jsonConfig.type === 'video'"
           v-model="argCopy.forceMediaTranscode"
           :disabled="importData.mediaConvertList.length !== 0"
+          class="mt-3"
           label="Force Media Transcoding"
           hint="Transcode media to correct display and
             frame timing errors"

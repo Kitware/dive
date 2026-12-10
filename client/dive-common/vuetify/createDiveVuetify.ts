@@ -125,7 +125,12 @@ export const diveVuetifyOptions: VuetifyOptions = {
     defaultSet: 'mdi',
     // G-26: v2's alert icons (`$warning`/`$error`); v4 uses alert-circle / close-circle.
     aliases: {
-      ...mdiAliases, ...girderIconAliases, warning: 'mdi-exclamation', error: 'mdi-alert',
+      ...mdiAliases,
+      ...girderIconAliases,
+      warning: 'mdi-exclamation',
+      error: 'mdi-alert',
+      // v2's clear icon was a plain X; v4 defaults to the filled close-circle.
+      clear: 'mdi-close',
     },
     sets: { mdi },
   },
@@ -147,12 +152,13 @@ export const diveVuetifyOptions: VuetifyOptions = {
   defaults: {
     // G-1: v2 icons were 24px; v4 sizes them in em.
     VIcon: { size: 24 },
-    VTextField: { density: 'compact', variant: 'underlined' },
+    // persistentClear: v2 showed the clear X whenever a value was set; v4 only on hover/focus.
+    VTextField: { density: 'compact', variant: 'underlined', persistentClear: true },
     VSelect: { density: 'compact', variant: 'underlined' },
     VCombobox: { density: 'compact', variant: 'underlined' },
     VAutocomplete: { density: 'compact', variant: 'underlined' },
     VTextarea: { variant: 'underlined' },
-    VFileInput: { density: 'compact', variant: 'underlined' },
+    VFileInput: { density: 'compact', variant: 'underlined', persistentClear: true },
     // G-18: v2 drew a checked v-checkbox in primary on DIVE's dark app (v4 uses
     // the text color) and DIVE's checkboxes were mostly `dense`, whose glyph was
     // 20px. The nested VIcon default reaches only icons inside a v-checkbox, so
