@@ -15,6 +15,7 @@ export default defineComponent({
       required: true,
     },
   },
+  emits: ['add-new'],
   setup(props, { emit }) {
     const newSetName = ref('');
     const alphaNumeric = /^[a-zA-Z0-9_]*$/;
@@ -64,9 +65,9 @@ export default defineComponent({
         :rules="nameRules"
         label="name"
         placeholder="Choose a Camera Name"
-        outlined
+        variant="outlined"
         persistent-hint
-        dense
+        density="compact"
         hide-details="auto"
       />
       <v-btn

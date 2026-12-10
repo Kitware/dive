@@ -135,7 +135,7 @@ export const trackIdPassesFilter = (
     const filter = trackFilters[i];
     // Attribute type filters apply to the type the UI resolved for display, not
     // necessarily confidencePairs[0] (which can be a hierarchy ancestor).
-    const appliesToDisplayType = filter.typeFilter.length === 0
+    const appliesToDisplayType = !filter.typeFilter?.length
       || filter.typeFilter.includes(displayType || '');
     if (appliesToDisplayType) {
       if (trackAttributes[filter.attribute] === undefined && !filter.ignoreUndefined) {
@@ -156,7 +156,7 @@ export const trackIdPassesFilter = (
       const index = track.featureIndex[k];
       const detectionAttributes = track.features[index].attributes;
       const filter = detectionFilters[i];
-      const appliesToDisplayType = filter.typeFilter.length === 0
+      const appliesToDisplayType = !filter.typeFilter?.length
         || filter.typeFilter.includes(displayType || '');
       if (detectionAttributes && appliesToDisplayType) {
         if (detectionAttributes[filter.attribute] === undefined && !filter.ignoreUndefined) {

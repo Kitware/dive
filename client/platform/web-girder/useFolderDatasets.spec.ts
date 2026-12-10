@@ -2,7 +2,7 @@ import {
   describe, expect, it, vi, afterEach,
 } from 'vitest';
 import { effectScope, ref } from 'vue';
-import type { GirderModel } from '@girder/components/src';
+import type { GirderModel } from '@girder/components';
 import type { AxiosResponse } from 'axios';
 import * as datasetService from './api/dataset.service';
 import { resolveFolderDatasets, useFolderDatasets } from './useFolderDatasets';

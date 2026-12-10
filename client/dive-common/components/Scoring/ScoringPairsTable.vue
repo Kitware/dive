@@ -8,6 +8,7 @@ import ScoringSourceSelect from './ScoringSourceSelect.vue';
 export default defineComponent({
   name: 'ScoringPairsTable',
   components: { ScoringSourceSelect },
+  emits: ['open-viewer'],
   setup(_, { emit }) {
     const api = useApi();
     const scoring = useScoring();
@@ -60,14 +61,14 @@ export default defineComponent({
     <div class="d-flex align-center mb-2 flex-wrap">
       <v-btn
         v-if="usePicker"
-        small
-        outlined
+        size="small"
+        variant="outlined"
         :loading="picking"
         @click="openPicker"
       >
         <v-icon
-          small
-          left
+          size="small"
+          start
         >
           mdi-plus
         </v-icon>
@@ -77,13 +78,14 @@ export default defineComponent({
         v-else
         v-model="toAdd"
         :items="addable"
+        item-title="text"
         label="Add a sequence"
-        dense
-        outlined
+        density="compact"
+        variant="outlined"
         hide-details
         clearable
         class="add-select"
-        @change="add"
+        @update:model-value="add"
       />
       <span class="text-body-small text-grey ml-3 hidden-md-and-down">
         Each sequence is scored against its own truth; metrics are pooled.
@@ -95,9 +97,9 @@ export default defineComponent({
     >
       No sequences yet. Add one above, or select datasets in the library and choose Score.
     </div>
-    <v-simple-table
+    <v-table
       v-else
-      dense
+      density="compact"
       class="pairs-table"
     >
       <thead>
@@ -126,15 +128,15 @@ export default defineComponent({
             />
           </td>
           <td class="px-0">
-            <v-tooltip bottom>
-              <template #activator="{ on }">
+            <v-tooltip location="bottom">
+              <template #activator="{ props }">
                 <v-btn
                   icon
-                  x-small
-                  v-on="on"
+                  size="x-small"
+                  v-bind="props"
                   @click="scoring.swapPair(i)"
                 >
-                  <v-icon small>
+                  <v-icon size="small">
                     mdi-swap-horizontal
                   </v-icon>
                 </v-btn>
@@ -153,17 +155,17 @@ export default defineComponent({
           <td class="px-0">
             <v-btn
               icon
-              x-small
+              size="x-small"
               @click="scoring.removePair(i)"
             >
-              <v-icon small>
+              <v-icon size="small">
                 mdi-close
               </v-icon>
             </v-btn>
           </td>
         </tr>
       </tbody>
-    </v-simple-table>
+    </v-table>
   </div>
 </template>
 

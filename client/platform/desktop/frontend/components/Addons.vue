@@ -2,7 +2,9 @@
 import {
   computed, onMounted, onBeforeUnmount, ref,
 } from 'vue';
+import type { DataTableHeader } from 'vuetify';
 import type { AddonCatalog, AddonJob, ViameAddon } from 'platform/desktop/addons';
+import { invoke as ipcInvoke } from 'platform/desktop/frontend/ipc';
 import NavigationBar from './NavigationBar.vue';
 import { viamePathValid } from '../store/settings';
 
@@ -18,13 +20,13 @@ const cancelling = ref(false);
 const search = ref('');
 const busy = computed(() => starting.value || !!catalog.value?.job?.running);
 const canInstall = computed(() => !!catalog.value?.installerAvailable && !catalog.value?.readOnly && !busy.value);
-const headers = [
-  { text: 'Add-on', value: 'name' }, { text: 'Description', value: 'description' },
+const headers: DataTableHeader[] = [
+  { title: 'Add-on', key: 'name' }, { title: 'Description', key: 'description' },
   {
-    text: 'Status', value: 'status', align: 'center', class: 'addon-status-header',
+    title: 'Status', key: 'status', align: 'center', headerProps: { class: 'addon-status-header' },
   },
   {
-    text: 'Actions', value: 'actions', sortable: false, align: 'center',
+    title: 'Actions', key: 'actions', sortable: false, align: 'center',
   },
 ];
 async function refresh(silent = false) {
@@ -38,7 +40,7 @@ async function refresh(silent = false) {
   refreshing = true;
   if (!silent) loading.value = true;
   try {
-    catalog.value = await window.diveDesktop.invoke<AddonCatalog>('desktop:addons-list');
+    catalog.value = await ipcInvoke<AddonCatalog>('desktop:addons-list');
     if (catalog.value.job?.running && !cancelDismissed.value) showProgress.value = true;
     if (cancelDismissed.value && catalog.value.job?.error) error.value = catalog.value.job.error;
   } catch (err) {
@@ -64,7 +66,7 @@ async function install(addon: ViameAddon, fromFile = false) {
     }
     if (catalog.value) catalog.value.job = null;
     showProgress.value = true;
-    const job = await window.diveDesktop.invoke<AddonJob>('desktop:addons-install', {
+    const job = await ipcInvoke<AddonJob>('desktop:addons-install', {
       name: addon.name, archive,
     });
     if (catalog.value) catalog.value.job = job;
@@ -77,7 +79,7 @@ async function cancel() {
   showProgress.value = false;
   error.value = '';
   try {
-    const job = await window.diveDesktop.invoke<AddonJob | null>('desktop:addons-cancel');
+    const job = await ipcInvoke<AddonJob | null>('desktop:addons-cancel');
     if (catalog.value) catalog.value.job = job;
   } catch (err) {
     error.value = (err as Error).message;
@@ -108,7 +110,7 @@ onBeforeUnmount(() => {
         </h1>
         <v-spacer />
         <v-btn v-if="viamePathValid" :loading="loading" data-testid="desktop-addons-refresh-btn" @click="refresh()">
-          <v-icon left>
+          <v-icon start>
             mdi-refresh
           </v-icon>Refresh
         </v-btn>
@@ -152,25 +154,25 @@ onBeforeUnmount(() => {
           :items="catalog ? catalog.addons : []"
           :search="search"
           :loading="loading"
-          item-key="name"
+          item-value="name"
           :items-per-page="-1"
           no-data-text="No add-ons available in this VIAME installation's catalog."
           data-testid="desktop-addons-table"
         >
           <template #[`item.status`]="{ item }">
-            <v-chip small :color="item.status === 'installed' ? 'success' : undefined">
+            <v-chip size="small" :color="item.status === 'installed' ? 'success' : undefined">
               {{ item.status }}
             </v-chip>
           </template>
           <template #[`item.actions`]="{ item, index }">
             <div class="addon-actions" :data-testid="'desktop-addons-row-' + index">
               <div>
-                <v-btn small block :disabled="!canInstall" @click="install(item)">
+                <v-btn size="small" block :disabled="!canInstall" @click="install(item)">
                   Download and Install
                 </v-btn>
               </div>
               <div>
-                <v-btn small block :disabled="!canInstall" @click="install(item, true)">
+                <v-btn size="small" block :disabled="!canInstall" @click="install(item, true)">
                   Import Local ZIP
                 </v-btn>
               </div>
@@ -208,7 +210,7 @@ onBeforeUnmount(() => {
                   </div>
                   <v-progress-linear
                     aria-label="Download progress"
-                    :value="catalog.job.downloadProgress || 0"
+                    :model-value="catalog.job.downloadProgress || 0"
                     :indeterminate="catalog.job.running && catalog.job.phase === 'download' && catalog.job.downloadProgress === undefined"
                     :color="catalog.job.error ? 'error' : 'primary'"
                   />
@@ -217,7 +219,7 @@ onBeforeUnmount(() => {
                   <div>{{ catalog.job.phase === 'verify' ? 'Verifying archive' : 'Install' }} <span v-if="catalog.job.installProgress !== undefined">{{ Math.floor(catalog.job.installProgress) }}%</span></div>
                   <v-progress-linear
                     aria-label="Install progress"
-                    :value="catalog.job.installProgress || 0"
+                    :model-value="catalog.job.installProgress || 0"
                     :indeterminate="catalog.job.running && (catalog.job.phase === 'verify' || (catalog.job.phase === 'install' && catalog.job.installProgress === undefined))"
                     :color="catalog.job.error ? 'error' : 'primary'"
                   />
@@ -252,8 +254,8 @@ onBeforeUnmount(() => {
 
 <style scoped>
 /* Keep the label centered independently of the optional sorting arrow. */
-:deep(.addon-status-header) { position: relative; }
-:deep(.addon-status-header .v-data-table-header__icon) { position: absolute; top: 50%; margin-top: -9px; margin-left: 4px; }
+:deep(.addon-status-header .v-data-table-header__content) { position: relative; }
+:deep(.addon-status-header .v-data-table-header__sort-icon) { position: absolute; top: 50%; left: 100%; margin-top: -9px; margin-left: 4px; }
 .addon-actions { display: grid; grid-template-columns: minmax(210px, 1fr) minmax(170px, 1fr); gap: 12px; align-items: center; padding: 8px 0; }
 .addon-output { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 300px; overflow-y: auto; }
 </style>

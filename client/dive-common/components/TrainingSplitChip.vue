@@ -26,9 +26,8 @@ export default defineComponent({
   <v-chip
     v-if="option"
     :color="option.color"
-    :x-small="xSmall"
-    :small="!xSmall"
-    outlined
+    :size="xSmall ? 'x-small' : 'small'"
+    variant="outlined"
     label
     class="training-split-chip"
   >

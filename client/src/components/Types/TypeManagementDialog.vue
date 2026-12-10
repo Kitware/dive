@@ -8,6 +8,7 @@ import TypeEditor from './TypeEditor.vue';
 export default defineComponent({
   name: 'TypeManagementDialog',
   components: { TypeEditor },
+  emits: ['close'],
   setup() {
     const filters = useTrackFilters();
     const styles = useTrackStyleManager();
@@ -130,7 +131,7 @@ export default defineComponent({
 
 <template>
   <v-card data-testid="typelist-manage-dialog">
-    <v-card-title>
+    <v-card-title class="d-flex align-center">
       Manage Types
       <v-spacer />
       <v-btn icon aria-label="Close type manager" @click="$emit('close')">
@@ -148,17 +149,17 @@ export default defineComponent({
       </p>
       <v-text-field v-model="query" label="Search types" prepend-inner-icon="mdi-magnify" clearable />
       <div v-if="parentTypes.size" class="d-flex align-center mb-2">
-        <v-btn small text @click="expandAll">
+        <v-btn size="small" variant="text" @click="expandAll">
           Expand All
         </v-btn>
-        <v-btn small text :disabled="searching" @click="collapseAll">
+        <v-btn size="small" variant="text" :disabled="searching" @click="collapseAll">
           Collapse All
         </v-btn>
         <span v-if="searching" class="text-body-small ml-2">
           Matching branches expand while searching.
         </span>
       </div>
-      <v-simple-table fixed-header height="450">
+      <v-table fixed-header height="450">
         <thead>
           <tr>
             <th>Type / hierarchy</th>
@@ -180,13 +181,13 @@ export default defineComponent({
                 <v-btn
                   v-if="row.hasChildren"
                   icon
-                  small
+                  size="small"
                   :disabled="searching"
                   :aria-label="`${row.expanded ? 'Collapse' : 'Expand'} ${row.type}`"
                   :aria-expanded="String(row.expanded)"
                   @click="toggleBranch(row.type)"
                 >
-                  <v-icon small>
+                  <v-icon size="small">
                     {{ row.expanded ? 'mdi-chevron-down' : 'mdi-chevron-right' }}
                   </v-icon>
                 </v-btn>
@@ -215,7 +216,7 @@ export default defineComponent({
                 :title="`Edit ${row.type} or change parent`"
                 @click="editing = row.type"
               >
-                <v-icon small>
+                <v-icon size="small">
                   mdi-pencil
                 </v-icon>
               </v-btn>
@@ -226,7 +227,7 @@ export default defineComponent({
                 :title="`Delete ${row.type}`"
                 @click="requestDelete(row.type)"
               >
-                <v-icon small>
+                <v-icon size="small">
                   mdi-delete
                 </v-icon>
               </v-btn>
@@ -238,15 +239,15 @@ export default defineComponent({
             </td>
           </tr>
         </tbody>
-      </v-simple-table>
+      </v-table>
     </v-card-text>
     <v-card-actions>
       <v-spacer />
-      <v-btn text @click="$emit('close')">
+      <v-btn variant="text" @click="$emit('close')">
         Done
       </v-btn>
     </v-card-actions>
-    <v-dialog :value="editing !== null" max-width="550" @input="!$event && (editing = null)">
+    <v-dialog :model-value="editing !== null" max-width="550" @update:model-value="!$event && (editing = null)">
       <TypeEditor
         v-if="editing !== null"
         :selected-type="editing"
@@ -255,7 +256,7 @@ export default defineComponent({
         @close="editing = null"
       />
     </v-dialog>
-    <v-dialog :value="deleting !== null" max-width="600" @input="!$event && (deleting = null)">
+    <v-dialog :model-value="deleting !== null" max-width="600" @update:model-value="!$event && (deleting = null)">
       <v-card>
         <v-card-title>Delete type “{{ deleting }}”?</v-card-title>
         <v-card-text>
@@ -302,13 +303,13 @@ export default defineComponent({
           <p v-else>
             No tracks use this type directly.
           </p>
-          <v-alert v-if="error" type="error" dense>
+          <v-alert v-if="error" type="error" density="compact">
             {{ error }}
           </v-alert>
         </v-card-text>
         <v-card-actions>
           <v-spacer />
-          <v-btn text @click="deleting = null">
+          <v-btn variant="text" @click="deleting = null">
             Cancel
           </v-btn>
           <v-btn color="error" :disabled="readOnly || (deleteCount > 0 && !disposition)" @click="confirmDelete">

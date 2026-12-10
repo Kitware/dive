@@ -72,20 +72,19 @@ export default defineComponent({
 
 <template>
   <span class="dataset-source-info">
-    <v-tooltip bottom>
-      <template #activator="{ on, attrs }">
+    <v-tooltip location="bottom">
+      <template #activator="{ props }">
         <v-btn
           icon
-          small
-          v-bind="attrs"
+          size="small"
           class="dataset-source-info-btn"
           aria-label="Dataset source locations"
-          v-on="on"
+          v-bind="props"
           @click.stop="openDialog"
         >
           <v-icon
-            small
-            color="grey lighten-1"
+            size="small"
+            color="grey-lighten-1"
           >
             mdi-information-outline
           </v-icon>
@@ -98,7 +97,7 @@ export default defineComponent({
       v-model="dialog"
       max-width="720"
     >
-      <v-card outlined>
+      <v-card border>
         <v-card-title class="text-title-large">
           Dataset Locations
           <span
@@ -121,16 +120,16 @@ export default defineComponent({
           <v-alert
             v-else-if="error"
             type="error"
-            dense
-            text
+            density="compact"
+            variant="tonal"
           >
             {{ error }}
           </v-alert>
           <v-alert
             v-if="openPathError"
             type="warning"
-            dense
-            text
+            density="compact"
+            variant="tonal"
             class="mb-2"
           >
             {{ openPathError }}
@@ -139,105 +138,107 @@ export default defineComponent({
             v-if="info && !loading && !error"
             class="key-value-table"
           >
-            <tr>
-              <td>Project Directory</td>
-              <td>
-                <pre class="path-text">{{ info.projectDirectory }}</pre>
-                <span
-                  class="open-link"
-                  @click="openPath(info.projectDirectory)"
-                >
-                  <span class="text-decoration-underline">show in file manager</span>
-                  <v-icon
-                    small
-                    class="mx-1"
+            <tbody>
+              <tr>
+                <td>Project Directory</td>
+                <td>
+                  <pre class="path-text">{{ info.projectDirectory }}</pre>
+                  <span
+                    class="open-link"
+                    @click="openPath(info.projectDirectory)"
                   >
-                    mdi-folder-open
-                  </v-icon>
-                </span>
-              </td>
-            </tr>
-            <tr v-if="info.mediaSource">
-              <td>{{ info.mediaSource.label }}</td>
-              <td>
-                <pre class="path-text">{{ info.mediaSource.path }}</pre>
-                <span
-                  class="open-link"
-                  @click="openPath(info.mediaSource.path)"
-                >
-                  <span class="text-decoration-underline">show in file manager</span>
-                  <v-icon
-                    small
-                    class="mx-1"
+                    <span class="text-decoration-underline">show in file manager</span>
+                    <v-icon
+                      size="small"
+                      class="mx-1"
+                    >
+                      mdi-folder-open
+                    </v-icon>
+                  </span>
+                </td>
+              </tr>
+              <tr v-if="info.mediaSource">
+                <td>{{ info.mediaSource.label }}</td>
+                <td>
+                  <pre class="path-text">{{ info.mediaSource.path }}</pre>
+                  <span
+                    class="open-link"
+                    @click="openPath(info.mediaSource.path)"
                   >
-                    mdi-folder-open
-                  </v-icon>
-                </span>
-              </td>
-            </tr>
-            <tr v-if="info.sourceFolder">
-              <td>{{ info.sourceFolder.label }}</td>
-              <td>
-                <pre class="path-text">{{ info.sourceFolder.path }}</pre>
-                <span
-                  class="open-link"
-                  @click="openPath(info.sourceFolder.path)"
-                >
-                  <span class="text-decoration-underline">show in file manager</span>
-                  <v-icon
-                    small
-                    class="mx-1"
+                    <span class="text-decoration-underline">show in file manager</span>
+                    <v-icon
+                      size="small"
+                      class="mx-1"
+                    >
+                      mdi-folder-open
+                    </v-icon>
+                  </span>
+                </td>
+              </tr>
+              <tr v-if="info.sourceFolder">
+                <td>{{ info.sourceFolder.label }}</td>
+                <td>
+                  <pre class="path-text">{{ info.sourceFolder.path }}</pre>
+                  <span
+                    class="open-link"
+                    @click="openPath(info.sourceFolder.path)"
                   >
-                    mdi-folder-open
-                  </v-icon>
-                </span>
-              </td>
-            </tr>
-            <tr
-              v-for="camera in info.cameraSourceFolders"
-              :key="camera.name"
-            >
-              <td>{{ camera.name }} Source Media</td>
-              <td>
-                <pre class="path-text">{{ camera.path }}</pre>
-                <span
-                  class="open-link"
-                  @click="openPath(camera.path)"
-                >
-                  <span class="text-decoration-underline">show in file manager</span>
-                  <v-icon
-                    small
-                    class="mx-1"
+                    <span class="text-decoration-underline">show in file manager</span>
+                    <v-icon
+                      size="small"
+                      class="mx-1"
+                    >
+                      mdi-folder-open
+                    </v-icon>
+                  </span>
+                </td>
+              </tr>
+              <tr
+                v-for="camera in info.cameraSourceFolders"
+                :key="camera.name"
+              >
+                <td>{{ camera.name }} Source Media</td>
+                <td>
+                  <pre class="path-text">{{ camera.path }}</pre>
+                  <span
+                    class="open-link"
+                    @click="openPath(camera.path)"
                   >
-                    mdi-folder-open
-                  </v-icon>
-                </span>
-              </td>
-            </tr>
-            <tr v-if="info.sourceCalibration">
-              <td>Source Calibration</td>
-              <td>
-                <pre class="path-text">{{ info.sourceCalibration }}</pre>
-                <span
-                  class="open-link"
-                  @click="openPath(info.sourceCalibration)"
-                >
-                  <span class="text-decoration-underline">show in file manager</span>
-                  <v-icon
-                    small
-                    class="mx-1"
+                    <span class="text-decoration-underline">show in file manager</span>
+                    <v-icon
+                      size="small"
+                      class="mx-1"
+                    >
+                      mdi-folder-open
+                    </v-icon>
+                  </span>
+                </td>
+              </tr>
+              <tr v-if="info.sourceCalibration">
+                <td>Source Calibration</td>
+                <td>
+                  <pre class="path-text">{{ info.sourceCalibration }}</pre>
+                  <span
+                    class="open-link"
+                    @click="openPath(info.sourceCalibration)"
                   >
-                    mdi-folder-open
-                  </v-icon>
-                </span>
-              </td>
-            </tr>
+                    <span class="text-decoration-underline">show in file manager</span>
+                    <v-icon
+                      size="small"
+                      class="mx-1"
+                    >
+                      mdi-folder-open
+                    </v-icon>
+                  </span>
+                </td>
+              </tr>
+            </tbody>
           </table>
         </v-card-text>
         <v-card-actions>
           <v-spacer />
           <v-btn
-            text
+            variant="text"
             @click="dialog = false"
           >
             Close
@@ -269,7 +270,7 @@ export default defineComponent({
 }
 
 .open-link {
-  color: var(--v-primary-lighten3);
+  color: rgb(var(--v-theme-primary-lighten-3));
   cursor: pointer;
   display: inline-flex;
   align-items: center;

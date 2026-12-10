@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import {
   computed,
+  mergeProps,
   onBeforeMount,
   ref,
   Ref,
   watch,
 } from 'vue';
 import { DataTableHeader } from 'vuetify';
-import { useRoute, useRouter } from 'vue-router/composables';
+import { useRoute, useRouter } from 'vue-router';
 import { Pipe, Pipelines, useApi } from 'dive-common/apispec';
 import { parentDatasetId } from 'dive-common/compositeDatasetId';
 import {
@@ -53,7 +54,7 @@ const pipelineTypes = computed(() => (
 const selectedPipeline: Ref<Pipe | null> = ref(null);
 const pipesForSelectedType = computed(() => {
   if (!selectedPipelineType.value) {
-    return null;
+    return [];
   }
   return unsortedPipelines.value[selectedPipelineType.value].pipes;
 });
@@ -63,40 +64,40 @@ watch(selectedPipelineType, () => {
 
 const headersTmpl: DataTableHeader[] = [
   {
-    text: 'Dataset',
-    value: 'name',
+    title: 'Dataset',
+    key: 'name',
     sortable: true,
   },
   {
-    text: 'Type',
-    value: 'type',
+    title: 'Type',
+    key: 'type',
     sortable: true,
     width: 160,
   },
   {
-    text: 'fps',
-    value: 'fps',
+    title: 'fps',
+    key: 'fps',
     sortable: true,
     width: 80,
   },
 ];
 const stagedDatasetHeaders: DataTableHeader[] = headersTmpl.concat([
   {
-    text: 'Remove',
-    value: 'remove',
+    title: 'Remove',
+    key: 'remove',
     sortable: false,
     width: 80,
   },
 ]);
 const createNewDatasetHeaders: DataTableHeader[] = headersTmpl.concat([
   {
-    text: 'Output Dataset Name',
-    value: 'output',
+    title: 'Output Dataset Name',
+    key: 'output',
     sortable: false,
   },
   {
-    text: 'Remove',
-    value: 'remove',
+    title: 'Remove',
+    key: 'remove',
     sortable: false,
     width: 80,
   },
@@ -250,11 +251,11 @@ onBeforeMount(async () => {
             <v-select
               v-model="selectedPipelineType"
               :items="pipelineTypes"
-              item-text="text"
+              item-title="text"
               item-value="value"
-              outlined
+              variant="outlined"
               persistent-hint
-              dense
+              density="compact"
               label="Pipeline Type"
               hint="Select which type of pipeline to run"
             />
@@ -265,37 +266,34 @@ onBeforeMount(async () => {
               :items="pipesForSelectedType"
               :disabled="!selectedPipelineType"
               return-object
-              item-text="name"
-              outlined
+              item-title="name"
+              variant="outlined"
               persistent-hint
-              dense
+              density="compact"
               label="Pipeline"
               hint="Select the pipeline to run"
             >
-              <template #item="{ item, on, attrs }">
+              <template #item="{ item, props: itemProps }">
                 <v-tooltip
-                  left
+                  location="left"
                   :open-delay="250"
                   :disabled="!item.metadata?.description"
                   max-width="300"
                   content-class="pipeline-description-tooltip"
                 >
-                  <template #activator="{ on: tooltipOn, attrs: tooltipAttrs }">
+                  <template #activator="{ props: tooltipProps }">
                     <v-list-item
-                      v-bind="{ ...attrs, ...tooltipAttrs }"
-                      v-on="{ ...on, ...tooltipOn }"
+                      v-bind="mergeProps(itemProps, tooltipProps)"
                     >
-                      <v-list-item-content>
-                        <v-list-item-title>
-                          {{ item.name }}
-                          <span
-                            v-if="isPipelineItemDisabledForCalibration(item)"
-                            class="ml-2"
-                          >
-                            <PipelineCalibrationWarningIcon small />
-                          </span>
-                        </v-list-item-title>
-                      </v-list-item-content>
+                      <template #title>
+                        {{ item.name }}
+                        <span
+                          v-if="isPipelineItemDisabledForCalibration(item)"
+                          class="ml-2"
+                        >
+                          <PipelineCalibrationWarningIcon small />
+                        </span>
+                      </template>
                     </v-list-item>
                   </template>
                   <span>{{ item.metadata?.description }}</span>
@@ -329,13 +327,13 @@ onBeforeMount(async () => {
         Selected datasets
       </v-card-title>
       <v-data-table
-        dense
         v-bind="{
           headers: selectedPipeline && pipelineCreatesNewDataset(selectedPipeline)
             ? createNewDatasetHeaders : stagedDatasetHeaders,
           items: stagedDatasets,
         }"
-        :items-per-page.sync="clientSettings.rowsPerPage"
+        v-model:items-per-page="clientSettings.rowsPerPage"
+        density="compact"
         hide-default-footer
         :hide-default-header="stagedDatasets.length === 0"
         no-data-text="Add datasets from the list above."
@@ -343,7 +341,7 @@ onBeforeMount(async () => {
         <template #[`item.remove`]="{ item }">
           <v-btn
             color="error"
-            x-small
+            size="x-small"
             @click="toggleStaged(item)"
           >
             <v-icon>mdi-minus</v-icon>

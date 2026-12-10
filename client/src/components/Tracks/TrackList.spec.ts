@@ -1,5 +1,5 @@
 import {
-  defineComponent, h, nextTick, ref, Ref,
+  nextTick, ref, Ref,
 } from 'vue';
 import { shallowMount } from 'vue-media-annotator/testing/testUtils';
 import Track from '../../track';
@@ -91,30 +91,15 @@ function mountList(
     getTrackProjection: (id: number) => byId.get(id),
     getAnyPossibleTrack: (id: number) => byId.get(id),
   };
-  // `@vue/test-utils` types a mount target as a Vue 2 constructor, which a `defineComponent`
-  // SFC is not, so the list renders from a host that captures the real instance. It stays
-  // unstubbed to keep shallow semantics for its own children.
-  let child: InstanceType<typeof TrackList> | undefined;
-  const Host = defineComponent({
-    setup: () => () => h(TrackList, {
-      props: {
-        compact: true,
-        newTrackMode: 'Track',
-        newTrackType: 'unknown',
-        hotkeysDisabled: false,
-      },
-      ref: (instance) => {
-        if (instance && !(instance instanceof Element)) {
-          child = instance as InstanceType<typeof TrackList>;
-        }
-      },
-    }),
+  const wrapper = shallowMount(TrackList, {
+    props: {
+      compact: true,
+      newTrackMode: 'Track',
+      newTrackType: 'unknown',
+      hotkeysDisabled: false,
+    },
   });
-  const wrapper = shallowMount(Host, { global: { stubs: { TrackList: false } } });
-  if (!child) {
-    throw new Error('TrackList did not mount');
-  }
-  return { wrapper, vm: child };
+  return { wrapper, vm: wrapper.vm as unknown as InstanceType<typeof TrackList> };
 }
 
 describe('TrackList hierarchy display', () => {

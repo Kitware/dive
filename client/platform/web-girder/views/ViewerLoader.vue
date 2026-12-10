@@ -23,8 +23,9 @@ import { parentDatasetId } from 'dive-common/compositeDatasetId';
 import { getMultiCamCameraCount } from 'dive-common/pipelineMenuFilters';
 import { webExcludedPipelineTerms } from 'dive-common/constants';
 import { convertLargeImage } from 'platform/web-girder/api/rpc.service';
-import type { RawLocation } from 'vue-router';
-import { useRouter, useRoute } from 'vue-router/composables';
+import girderRest from 'platform/web-girder/plugins/girder';
+import type { RouteLocationRaw } from 'vue-router';
+import { useRouter, useRoute } from 'vue-router';
 import { ANNOTATION_SOURCE_QUERY } from 'dive-common/scoring/viewerNavigation';
 import { parseViewerFocus } from 'dive-common/review/viewerNavigation';
 import useStereoOnnxWeb from 'platform/web-girder/useStereoOnnxWeb';
@@ -44,17 +45,15 @@ import ViewerAlert from './ViewerAlert.vue';
 import RevisionHistory from './RevisionHistory.vue';
 import AnnotationSets from './AnnotationSets.vue';
 
+// v2 `outlined` + `text` + `depressed` was a transparent button with a border.
 const buttonOptions = {
-  text: true,
-  color: 'grey lighten-1',
-  outlined: true,
-  depressed: true,
+  variant: 'outlined',
+  color: 'grey-lighten-1',
   class: ['mx-1'],
 };
 
 const menuOptions = {
-  offsetY: true,
-  bottom: true,
+  location: 'bottom',
 };
 
 context.register({
@@ -88,7 +87,6 @@ export default defineComponent({
     ...context.getComponents(),
   },
 
-  // TODO: This will require an import from vue-router for Vue3 compatibility
   async beforeRouteLeave(to, from, next) {
     if (await this.viewerRef.navigateAwayGuard()) {
       next();
@@ -315,7 +313,7 @@ export default defineComponent({
     const jobs = useJobs();
     const { locationRoute } = useLocation();
     const revisionNum = computed(() => {
-      const parsed = Number.parseInt(props.revision, 10);
+      const parsed = Number.parseInt(props.revision ?? '', 10);
       if (Number.isNaN(parsed)) return undefined;
       return parsed;
     });
@@ -361,7 +359,27 @@ export default defineComponent({
     const pipelineDatasetIds = computed(() => [modifiedId.value]);
     const exportDatasetIds = computed(() => [props.id]);
 
+    // Girder AccessType.WRITE. Users below it can't save (the server 403s), so
+    // open the dataset read-only. Defaults to writable if the lookup fails.
+    const GIRDER_ACCESS_WRITE = 1;
+    const canWrite = ref(true);
+    async function loadAccessLevel(datasetId: string) {
+      try {
+        const { data } = await girderRest.get(`folder/${parentDatasetId(datasetId)}`);
+        canWrite.value = (data?._accessLevel ?? GIRDER_ACCESS_WRITE) >= GIRDER_ACCESS_WRITE;
+      } catch (e) {
+        canWrite.value = true;
+      }
+    }
+
+    const readOnlyReason = computed(() => {
+      if (!canWrite.value) return 'view-only access';
+      if (jobs.getDatasetRunningState(props.id)) return 'a pipeline is running';
+      return '';
+    });
+
     watch(() => props.id, (datasetId) => {
+      loadAccessLevel(datasetId);
       selectedCamera.value = '';
       loadDataset(datasetId).catch((reason) => {
         reportHandledPromiseRejection('ViewerLoader: loadDataset', reason);
@@ -560,7 +578,7 @@ export default defineComponent({
           positiveButton: 'Okay',
         });
       }
-      router.push(locationRoute.value as RawLocation);
+      router.push(locationRoute.value as RouteLocationRaw);
     }
 
     const annotationSourceLabel = computed(() => {
@@ -576,6 +594,8 @@ export default defineComponent({
     }
 
     return {
+      canWrite,
+      readOnlyReason,
       buttonOptions,
       brandData,
       context,
@@ -647,7 +667,8 @@ export default defineComponent({
       ref="viewerRef"
       :revision="revisionNum"
       :current-set="set"
-      :read-only-mode="!!jobs.getDatasetRunningState(id)"
+      :read-only-mode="!!jobs.getDatasetRunningState(id) || !canWrite"
+      :read-only-reason="readOnlyReason"
       :comparison-sets="comparisonSets"
       :annotation-source-label="annotationSourceLabel"
       :annotation-source-returnable="annotationSourceReturnable"
@@ -670,30 +691,31 @@ export default defineComponent({
     >
       <template #title>
         <ViewerAlert />
-        <NavigationTitle :name="brandData.name" />
-        <v-tabs
-          icons-and-text
-          hide-slider
-          class="mx-2"
-          style="flex-basis:0; flex-grow:0;"
-          data-testid="topbar-nav-tabs"
-        >
-          <v-tab
-            :to="locationRoute"
-            data-testid="topbar-data-tab"
+        <div class="dive-nav-brand">
+          <NavigationTitle :name="brandData.name" />
+          <v-tabs
+            stacked
+            hide-slider
+            class="viewer-nav-tabs"
+            data-testid="topbar-nav-tabs"
           >
-            Data
-            <v-icon>mdi-database</v-icon>
-          </v-tab>
-          <JobsTab />
-          <v-tab
-            :to="{ name: 'review', query: { fromDataset: id } }"
-            data-testid="topbar-review-tab"
-          >
-            Review
-            <v-icon>mdi-view-grid-outline</v-icon>
-          </v-tab>
-        </v-tabs>
+            <v-tab
+              :to="locationRoute"
+              data-testid="topbar-data-tab"
+            >
+              Data
+              <v-icon>mdi-database</v-icon>
+            </v-tab>
+            <JobsTab />
+            <v-tab
+              :to="{ name: 'review', query: { fromDataset: id } }"
+              data-testid="topbar-review-tab"
+            >
+              Review
+              <v-icon>mdi-view-grid-outline</v-icon>
+            </v-tab>
+          </v-tabs>
+        </div>
       </template>
       <template #title-right>
         <RunPipelineMenu
@@ -708,7 +730,7 @@ export default defineComponent({
           }"
           :selected-dataset-ids="pipelineDatasetIds"
           :running-pipelines="runningPipelines"
-          :read-only-mode="revisionNum !== undefined"
+          :read-only-mode="revisionNum !== undefined || !canWrite"
           :time-filter="timeFilter"
           :exclude-pipeline-terms="webExcludedPipelineTerms"
           :jobs-disabled="jobsDisabled"
@@ -717,7 +739,7 @@ export default defineComponent({
         <ImportAnnotations
           :button-options="buttonOptions"
           :menu-options="menuOptions"
-          :read-only-mode="!!jobs.getDatasetRunningState(id) || revisionNum !== undefined"
+          :read-only-mode="!!jobs.getDatasetRunningState(id) || revisionNum !== undefined || !canWrite"
           :dataset-id="modifiedId"
           :sub-type="subTypeList[0]"
           :calibration-file="calibrationFile"
@@ -759,7 +781,7 @@ export default defineComponent({
       </template>
     </Viewer>
     <v-dialog
-      :value="!!stereoBusyMessage || !!stereoError"
+      :model-value="!!stereoBusyMessage || !!stereoError"
       persistent
       max-width="560"
     >
@@ -778,7 +800,7 @@ export default defineComponent({
             </div>
             <template v-if="stereoDownloadProgress">
               <v-progress-linear
-                :value="stereoDownloadPercent"
+                :model-value="stereoDownloadPercent"
                 color="primary"
                 height="8"
                 rounded
@@ -792,7 +814,7 @@ export default defineComponent({
           <v-alert
             v-else
             type="warning"
-            dense
+            density="compact"
             class="stereo-loading-error"
           >
             {{ stereoError }}
@@ -801,7 +823,7 @@ export default defineComponent({
         <v-card-actions v-if="stereoError">
           <v-spacer />
           <v-btn
-            text
+            variant="text"
             @click="closeStereoError"
           >
             Close
@@ -810,7 +832,7 @@ export default defineComponent({
       </v-card>
     </v-dialog>
     <v-dialog
-      :value="segmentationLoadActive"
+      :model-value="segmentationLoadActive"
       persistent
       max-width="560"
     >
@@ -820,8 +842,8 @@ export default defineComponent({
           <v-alert
             v-if="segmentationOnCpu"
             type="warning"
-            dense
-            text
+            density="compact"
+            variant="tonal"
             class="mb-3"
           >
             Running on CPU. Embedding each new frame and auto-populating
@@ -835,7 +857,7 @@ export default defineComponent({
             </div>
             <v-progress-linear
               aria-label="Segmentation model download progress"
-              :value="segmentationDownloadPercent"
+              :model-value="segmentationDownloadPercent"
               :indeterminate="false"
               color="primary"
               height="8"
@@ -847,7 +869,7 @@ export default defineComponent({
             <div>Prepare</div>
             <v-progress-linear
               aria-label="Segmentation model prepare progress"
-              :value="0"
+              :model-value="0"
               :indeterminate="segmentationPreparing"
               color="primary"
               height="8"
@@ -858,15 +880,14 @@ export default defineComponent({
         </v-card-text>
       </v-card>
     </v-dialog>
-    <v-snackbar :value="segmentationEncoding" :timeout="-1" bottom left>
+    <v-snackbar :model-value="segmentationEncoding" :timeout="-1" location="bottom left">
       <v-progress-circular indeterminate size="18" width="2" class="mr-2" />
       {{ segmentationStatus }}
     </v-snackbar>
     <v-snackbar
       v-model="stereoLengthSnackbar"
       :timeout="4000"
-      bottom
-      right
+      location="bottom right"
     >
       {{ stereoLengthMessage }}
     </v-snackbar>

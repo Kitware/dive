@@ -1,7 +1,7 @@
 <script lang="ts">
-import Vue, {
+import {
   defineComponent, reactive, computed, ref,
-  watch,
+  watch, type ComponentPublicInstance,
 } from 'vue';
 
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
@@ -76,6 +76,7 @@ export default defineComponent({
     },
   },
 
+  emits: ['track-seek'],
   setup(props) {
     const { prompt } = usePrompt();
     const readOnlyMode = useReadOnlyMode();
@@ -340,8 +341,9 @@ export default defineComponent({
     });
 
     /** Template refs cannot be passed as props (Vue unwraps them to null). */
-    function setVirtualListRef(instance: Vue | null): void {
-      virtualScroll.virtualList.value = instance;
+    function setVirtualListRef(instance: Element | ComponentPublicInstance | null): void {
+      // Bound to v-virtual-scroll, a component, so never an Element.
+      virtualScroll.virtualList.value = instance as ComponentPublicInstance | null;
     }
 
     function getItemProps(item: typeof virtualListItems.value[number]) {
@@ -561,8 +563,14 @@ export default defineComponent({
 .strcoller {
   height: 100%;
 }
-.trackHeader{
+/* Vuetify 2's v-subheader look; v4 has no standalone subheader (v-list-subheader truncates its text) */
+.trackHeader {
+  display: flex;
+  align-items: center;
   height: auto;
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: color-mix(in srgb, rgb(var(--v-theme-on-surface)) calc(var(--v-medium-emphasis-opacity) * 100%), transparent);
 }
 .compact-header {
   background-color: #262626;
@@ -682,10 +690,8 @@ export default defineComponent({
   overflow-y: auto;
   overflow-x: hidden;
 
-  .v-input--checkbox {
-    label {
-      white-space: pre-wrap;
-    }
+  .v-selection-control .v-label {
+    white-space: pre-wrap;
   }
 }
 
@@ -707,10 +713,5 @@ export default defineComponent({
   &::-webkit-scrollbar-thumb:hover {
     background: #666;
   }
-}
-
-/* Above timeline current-frame bar (z-index: 10) */
-.track-settings-menu-content {
-  z-index: 999;
 }
 </style>

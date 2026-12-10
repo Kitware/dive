@@ -1,0 +1,90 @@
+// Vuetify 4 Sass settings for DIVE. vite-plugin-vuetify compiles Vuetify's
+// component styles with this file (`styles.configFile` in both Vite configs).
+//
+// The values keep Vuetify 2's look. Each one is a row in the migration's CSS
+// change ledger.
+
+@use 'vuetify/settings' with (
+  // G-10: v2 breakpoints for the CSS media queries and container widths.
+  // Keep in step with `display.thresholds` in createDiveVuetify.ts.
+  $grid-breakpoints: (
+    'xs': 0,
+    'sm': 600px,
+    'md': 960px,
+    'lg': 1264px,
+    'xl': 1904px,
+    'xxl': 2560px,
+  ),
+  // G-19: v2 container widths and gutter. v4 derives max-widths from the
+  // breakpoints (lg 1100px) and pads 16px; v2 used 900/1185/1785 and 12px.
+  $container-max-widths: (
+    'md': 900px,
+    'lg': 1185px,
+    'xl': 1785px,
+    'xxl': 1785px,
+  ),
+  $container-padding-x: 12px,
+
+  // G-15: the MD3 type classes DIVE uses (renamed on main in P0-12) keep their
+  // Vuetify 2 metrics. This replaces P0-12's v4-typography-shim.scss.
+  //   v2 class   -> MD3 class           size  weight line-height
+  //   caption    -> body-small          12px  400    1.25rem
+  //   body-2     -> body-medium         14px  400    1.25rem
+  //   body-1     -> body-large          16px  400    1.5rem
+  //   subtitle-1 -> title-medium        16px  400    1.75rem
+  //   subtitle-2 -> title-small         14px  500    1.375rem
+  //   title, h6  -> title-large         20px  500    2rem
+  //   headline   -> headline-small      24px  400    2rem
+  //   h4         -> headline-large      34px  400    2.5rem
+  //   h3         -> display-small       48px  400    3.125rem
+  //   overline   -> label-medium (+ text-uppercase)  12px 500 2rem
+  // label-large is also the button font, which v2 set to 14px / 500.
+  $typography: (
+    'display-small': ('size': 3rem, 'weight': 400, 'line-height': 1.0416666667, 'letter-spacing': normal),
+    'headline-large': ('size': 2.125rem, 'weight': 400, 'line-height': 1.1764705882, 'letter-spacing': .0073529412em),
+    'headline-small': ('size': 1.5rem, 'weight': 400, 'line-height': 1.3333333333, 'letter-spacing': normal),
+    'title-large': ('size': 1.25rem, 'weight': 500, 'line-height': 1.6, 'letter-spacing': .0125em),
+    'title-medium': ('size': 1rem, 'weight': 400, 'line-height': 1.75, 'letter-spacing': .009375em),
+    'title-small': ('size': .875rem, 'weight': 500, 'line-height': 1.5714285714, 'letter-spacing': .0071428571em),
+    'body-large': ('size': 1rem, 'weight': 400, 'line-height': 1.5, 'letter-spacing': .03125em),
+    'body-medium': ('size': .875rem, 'weight': 400, 'line-height': 1.4285714286, 'letter-spacing': .0178571429em),
+    'body-small': ('size': .75rem, 'weight': 400, 'line-height': 1.6666666667, 'letter-spacing': .0333333333em),
+    'label-large': ('size': .875rem, 'weight': 500, 'line-height': 1.4285714286, 'letter-spacing': .0892857143em),
+    'label-medium': ('size': .75rem, 'weight': 500, 'line-height': 2.6666666667, 'letter-spacing': .1666666667em),
+  ),
+
+  // G-11: v2 buttons were upper-case with wide letter-spacing.
+  $button-text-transform: uppercase,
+  $button-text-letter-spacing: .0892857143em,
+
+  // G-20: v2 disabled buttons: greyed out (not faded primary) with 30% text.
+  // Non-colored disabled puts the rules in the trumps layer so they beat the
+  // `bg-*` utility a `color` prop adds. Filled buttons get v2's translucent 12%
+  // background in v2-compat.scss instead of v4's opaque `surface`.
+  $button-colored-disabled: false,
+  $button-disabled-opacity: .3,
+  $button-disabled-overlay: 0,
+
+  // G-21: v2 data-table metrics: 48px rows and header (dense: 32px), 12px
+  // bold header text. v4 uses 52 / 56px and 500-weight header text.
+  $table-row-height: 48px,
+  $table-header-height: 48px,
+  $table-header-font-weight: 700,
+  $table-header-font-size: .75rem,
+
+  // G-2: v2 buttons were 4px-radius rectangles; v4 draws them fully rounded.
+  // A `rounded-*` class still wins.
+  $button-border-radius: 4px,
+
+  // G-3: v2 VIcon's SIZE_MAP, fixed px for the size names. v4 sizes them in em
+  // of the parent's font.
+  $icon-sizes: (
+    'x-small': 12px,
+    'small': 16px,
+    'large': 36px,
+    'x-large': 40px,
+  ),
+
+  // G-24: v2 `.v-card__title` padding was 16px all round; v4's is .5rem 1rem.
+  $card-title-padding: 16px,
+);

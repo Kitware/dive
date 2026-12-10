@@ -16,6 +16,8 @@ export default defineComponent({
     },
   },
 
+  emits: ['delete-point', 'delete-annotation', 'add-hole', 'add-polygon'],
+
   computed: {
     disabled(): boolean {
       if (this.selectedFeatureHandle < 0 && this.editingMode === false) {
@@ -66,23 +68,22 @@ export default defineComponent({
     <!-- Add Polygon button - shown in polygon edit mode -->
     <v-tooltip
       v-if="isPolygonMode"
-      bottom
+      location="bottom"
     >
-      <template #activator="{ on, attrs }">
+      <template #activator="{ props }">
         <v-btn
-          v-bind="attrs"
           color="primary"
-          depressed
-          small
+          variant="flat"
+          size="small"
           class="mr-1"
-          v-on="on"
+          v-bind="props"
           @click="addPolygon"
         >
-          <v-icon small>
+          <v-icon size="small">
             mdi-vector-polygon
           </v-icon>
           <v-icon
-            x-small
+            size="x-small"
             class="ml-n1"
           >
             mdi-plus-circle-outline
@@ -95,23 +96,22 @@ export default defineComponent({
     <!-- Add Hole button - shown in polygon edit mode -->
     <v-tooltip
       v-if="isPolygonMode"
-      bottom
+      location="bottom"
     >
-      <template #activator="{ on, attrs }">
+      <template #activator="{ props }">
         <v-btn
-          v-bind="attrs"
           color="primary"
-          depressed
-          small
+          variant="flat"
+          size="small"
           class="mr-1"
-          v-on="on"
+          v-bind="props"
           @click="addHole"
         >
-          <v-icon small>
+          <v-icon size="small">
             mdi-vector-polygon
           </v-icon>
           <v-icon
-            x-small
+            size="x-small"
             class="ml-n1"
           >
             mdi-minus-circle-outline
@@ -124,15 +124,14 @@ export default defineComponent({
     <!-- Delete button -->
     <v-tooltip
       v-if="!disabled"
-      bottom
+      location="bottom"
     >
-      <template #activator="{ on, attrs }">
+      <template #activator="{ props }">
         <v-btn
-          v-bind="attrs"
           color="error"
-          depressed
-          small
-          v-on="on"
+          variant="flat"
+          size="small"
+          v-bind="props"
           @click="deleteSelected"
         >
           <span class="mr-1 text-body-medium font-weight-bold">DEL</span>
@@ -141,7 +140,7 @@ export default defineComponent({
           </span>
           <v-icon
             v-else
-            small
+            size="small"
           >
             {{ editModeIcon }}
           </v-icon>

@@ -2,7 +2,7 @@
 import {
   computed, defineComponent, ref, watch,
 } from 'vue';
-import { GirderFileManager, GirderModelType } from '@girder/components/src';
+import { GirderFileManager, GirderModelType } from '@girder/components';
 import type { ScoringDatasetSummary } from 'dive-common/scoring/types';
 import { useGirderRest } from 'platform/web-girder/plugins/girder';
 import {
@@ -131,10 +131,10 @@ export default defineComponent({
 
 <template>
   <v-dialog
-    :value="scoringDatasetPickerState.open"
+    :model-value="scoringDatasetPickerState.open"
     max-width="800"
-    :overlay-opacity="0.95"
-    @input="onDialogInput"
+    :opacity="0.95"
+    @update:model-value="onDialogInput"
   >
     <v-card v-if="location">
       <v-card-title>
@@ -149,9 +149,9 @@ export default defineComponent({
           are not listed as scorable sequences.
         </template>
         <v-card
-          outlined
+          border
           flat
-          class="mt-3"
+          class="girder-data-browser-snippet mt-3"
         >
           <GirderFileManager
             root-location-disabled
@@ -164,8 +164,8 @@ export default defineComponent({
               <v-chip
                 v-if="(item.meta && item.meta.annotate)"
                 color="white"
-                x-small
-                outlined
+                size="x-small"
+                variant="outlined"
                 class="mx-3"
               >
                 dataset
@@ -190,7 +190,7 @@ export default defineComponent({
       <v-card-actions>
         <v-spacer />
         <v-btn
-          text
+          variant="text"
           @click="cancel"
         >
           Cancel
@@ -206,3 +206,5 @@ export default defineComponent({
     </v-card>
   </v-dialog>
 </template>
+
+<style lang="scss" src="dive-common/girderDataBrowser.scss"></style>

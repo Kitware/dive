@@ -153,6 +153,7 @@ export default defineComponent({
       default: '',
     },
   },
+  emits: ['accept', 'add-box', 'assign', 'delete', 'edit-geometry', 'hover-change', 'open'],
   setup(props, { emit }) {
     /** Chips currently in edit mode, to outline the whole entry. */
     const editingCount = ref(0);
@@ -315,9 +316,8 @@ export default defineComponent({
         @edit-start="editingCount += 1"
         @edit-end="editingCount = Math.max(0, editingCount - 1)"
       >
-        <!-- vue3: $scopedSlots → $slots (actions is a scoped slot, so 2.7 $slots lacks it) -->
         <template
-          v-if="$scopedSlots.actions"
+          v-if="$slots.actions"
           #actions="scope"
         >
           <slot

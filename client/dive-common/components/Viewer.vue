@@ -1,10 +1,10 @@
 <script lang="ts">
 import {
   defineComponent, defineAsyncComponent, ref, toRef, computed, Ref,
-  reactive, watch, inject, provide, nextTick, onBeforeUnmount, PropType, set as VueSet,
+  reactive, watch, provide, nextTick, onBeforeUnmount, PropType,
+  ComponentPublicInstance,
 } from 'vue';
-import type { Vue } from 'vue/types/vue';
-import type Vuetify from 'vuetify/lib';
+import { useTheme } from 'vuetify';
 import { cloneDeep, debounce } from 'lodash';
 
 /* VUE MEDIA ANNOTATOR */
@@ -153,8 +153,6 @@ export default defineComponent({
     AttributeSubsection,
     AttributeEditor,
   },
-
-  // TODO: remove this in vue 3
   props: {
     id: {
       type: String,
@@ -167,6 +165,11 @@ export default defineComponent({
     readOnlyMode: {
       type: Boolean,
       default: false,
+    },
+    /** Why the host forced read-only (e.g. a running pipeline, view-only access). */
+    readOnlyReason: {
+      type: String,
+      default: '',
     },
     currentSet: {
       type: String,
@@ -228,6 +231,8 @@ export default defineComponent({
       default: null,
     },
   },
+
+  emits: ['cancel-auto-populate', 'change-camera', 'large-image-warning', 'load-error', 'new-annotation-geometry', 'open-external-link', 'return-to-current-annotations', 'stereo-annotation-complete', 'stereo-annotation-reset', 'stereo-segmentation-finalize', 'stereo-track-linked', 'text-query-all-frames', 'text-query-init', 'text-query-submit', 'update:set'],
   setup(props, { emit }) {
     const { prompt, visible } = usePrompt();
     const loadError = ref('');
@@ -235,9 +240,14 @@ export default defineComponent({
     const datasetId = toRef(props, 'id');
     const multiCamList: Ref<string[]> = ref(['singleCam']);
     const defaultCamera = ref('singleCam');
-    const playbackComponent = ref(undefined as Vue | undefined);
+    const playbackComponent = ref(undefined as ComponentPublicInstance | undefined);
     const readonlyState = computed(() => props.readOnlyMode
     || props.revision !== undefined || !!(props.comparisonSets && props.comparisonSets.length));
+    const readonlyReason = computed(() => {
+      if (props.revision !== undefined) return 'Viewing a previous revision';
+      if (props.comparisonSets && props.comparisonSets.length) return 'Comparing annotation sets';
+      return props.readOnlyReason;
+    });
     const sets: Ref<string[]> = ref([]);
     const displayComparisons = ref(props.comparisonSets.length
       ? props.comparisonSets.slice(0, 1) : props.comparisonSets);
@@ -521,7 +531,8 @@ export default defineComponent({
       segmentationRecipe,
     ];
 
-    const vuetify = inject('vuetify') as Vuetify;
+    // Vuetify 4 has no injectable instance on desktop; StyleManager only reads the theme.
+    const vuetify = { theme: useTheme() };
     const trackStyleManager = new StyleManager({ markChangesPending, vuetify });
     const groupStyleManager = new StyleManager({ markChangesPending, vuetify });
 
@@ -1325,7 +1336,7 @@ export default defineComponent({
         frames = raw;
       }
       if (imageData.value[camera] !== frames) {
-        VueSet(imageData.value, camera, frames);
+        imageData.value[camera] = frames;
       }
       previousStretchByCam[camera] = stretchKey(camera);
     }
@@ -1392,7 +1403,7 @@ export default defineComponent({
 
     watch(imageEnhancements, () => {
       const camera = selectedCamera.value;
-      VueSet(imageEnhancementsByCamera.value, camera, imageEnhancements.value);
+      imageEnhancementsByCamera.value[camera] = imageEnhancements.value;
       getDebouncedSave(camera)();
 
       const current = stretchKey(camera);
@@ -1941,33 +1952,29 @@ export default defineComponent({
           }
           // eslint-disable-next-line no-await-in-loop
           const subCameraMeta = await loadConfig(cameraId);
-          VueSet(cameraTypesByCamera.value, camera, subCameraMeta.type as DatasetType);
+          cameraTypesByCamera.value[camera] = subCameraMeta.type as DatasetType;
           if (multiCamList.value.length <= 1) {
             datasetType.value = subCameraMeta.type as DatasetType;
           }
 
-          VueSet(imageEnhancementsByCamera.value, camera, subCameraMeta.imageEnhancements
+          imageEnhancementsByCamera.value[camera] = subCameraMeta.imageEnhancements
             ? { ...subCameraMeta.imageEnhancements as ImageEnhancements }
-            : { ...defaultImageEnhancements });
-          VueSet(
-            percentileStretchSupportedByCamera.value,
-            camera,
-            resolvePercentileStretchSupported(
-              subCameraMeta,
-              isDesktopApp,
-              supportsLargeImageTileStretch,
-            ),
+            : { ...defaultImageEnhancements };
+          percentileStretchSupportedByCamera.value[camera] = resolvePercentileStretchSupported(
+            subCameraMeta,
+            isDesktopApp,
+            supportsLargeImageTileStretch,
           );
-          VueSet(rawImageData.value, camera, cloneDeep(subCameraMeta.imageData) as FrameImage[]);
+          rawImageData.value[camera] = cloneDeep(subCameraMeta.imageData) as FrameImage[];
           applyDisplayUrls(camera);
           if (subCameraMeta.videoUrl) {
-            VueSet(videoUrl.value, camera, subCameraMeta.videoUrl);
+            videoUrl.value[camera] = subCameraMeta.videoUrl;
           }
           if (subCameraMeta.nativeVideoPath) {
-            VueSet(nativeVideoPath.value, camera, subCameraMeta.nativeVideoPath);
+            nativeVideoPath.value[camera] = subCameraMeta.nativeVideoPath;
           }
           if (subCameraMeta.stitchedSide) {
-            VueSet(stitchedSideByCamera.value, camera, subCameraMeta.stitchedSide);
+            stitchedSideByCamera.value[camera] = subCameraMeta.stitchedSide;
           }
           cameraStore.addCamera(camera);
           addSaveCamera(camera);
@@ -2338,7 +2345,7 @@ export default defineComponent({
         multiSelectList,
         pendingSaveCount,
         progress,
-        revisionId: toRef(props, 'revision'),
+        revisionId: computed(() => props.revision ?? 0),
         annotationSet: toRef(props, 'currentSet'),
         annotationSets: sets,
         comparisonSets: toRef(props, 'comparisonSets'),
@@ -2368,7 +2375,9 @@ export default defineComponent({
     ));
     const saveTooltipText = computed(() => {
       if (readonlyState.value) {
-        return 'Read only mode, cannot save changes';
+        return readonlyReason.value
+          ? `Read only mode (${readonlyReason.value}), cannot save changes`
+          : 'Read only mode, cannot save changes';
       }
       if (saveInProgress.value) {
         return 'Saving changes...';
@@ -2638,6 +2647,7 @@ export default defineComponent({
       saveAttributeHandler,
       deleteAttributeHandler,
       saveTooltipText,
+      readonlyReason,
       showMultiCamToolbar,
       displayedCameras,
       seekToFrame,
@@ -2686,7 +2696,6 @@ export default defineComponent({
     />
     <v-app-bar
       data-testid="annotator-appbar"
-      app
       extension-height="56"
     >
       <slot name="title" />
@@ -2698,14 +2707,14 @@ export default defineComponent({
         {{ datasetName }}
         <v-tooltip
           v-if="currentSet || sets.length > 0 || comparisonSets.length"
-          bottom
+          location="bottom"
         >
-          <template #activator="{ on }">
+          <template #activator="{ props }">
             <v-chip
-              outlined
+              variant="outlined"
               :color="annotationSetColor(currentSet || 'default')"
-              small
-              v-on="on"
+              size="small"
+              v-bind="props"
               @click="context.toggle('AnnotationSets')"
             > {{ currentSet || 'default' }}</v-chip>
 
@@ -2720,42 +2729,42 @@ export default defineComponent({
 
         <v-tooltip
           v-if="displayComparisons && displayComparisons.length"
-          bottom
+          location="bottom"
         >
-          <template #activator="{ on: onIcon }">
+          <template #activator="{ props }">
             <v-chip
               class="pl-2"
-              small
-              outlined
+              size="small"
+              variant="outlined"
               :color="annotationSetColor(displayComparisons[0] || 'default')"
-              v-on="onIcon"
+              v-bind="props"
             > {{ displayComparisons[0] }}</v-chip>
           </template>
           Click on the {{ currentSet || 'default' }} chip to open the Comparison Menu
         </v-tooltip>
         <v-tooltip
           v-if="annotationSourceLabel"
-          bottom
+          location="bottom"
         >
-          <template #activator="{ on }">
+          <template #activator="{ props }">
             <v-chip
               class="ml-2 annotation-source-chip"
-              small
-              outlined
+              size="small"
+              variant="outlined"
               color="info"
-              v-on="on"
+              v-bind="props"
             >
               <v-icon
-                small
-                left
+                size="small"
+                start
               >
                 mdi-chart-box-outline
               </v-icon>
               {{ annotationSourceLabel }}
               <v-icon
                 v-if="annotationSourceReturnable"
-                small
-                right
+                size="small"
+                end
                 class="ml-1"
                 @click.stop="$emit('return-to-current-annotations')"
               >
@@ -2772,20 +2781,20 @@ export default defineComponent({
         </v-tooltip>
         <v-tooltip
           v-if="usesNativePlayback"
-          bottom
+          location="bottom"
           max-width="360"
         >
-          <template #activator="{ on }">
+          <template #activator="{ props }">
             <v-chip
               class="ml-2 native-playback-chip"
-              small
-              outlined
+              size="small"
+              variant="outlined"
               color="success"
-              v-on="on"
+              v-bind="props"
             >
               <v-icon
-                small
-                left
+                size="small"
+                start
               >
                 mdi-filmstrip
               </v-icon>
@@ -2808,23 +2817,26 @@ export default defineComponent({
           style="line-height:0.2em;"
         >
           <v-tooltip
-            bottom
+            location="bottom"
           >
-            <template #activator="{ on }">
+            <template #activator="{ props }">
               <v-chip
                 class="bg-warning pr-1"
                 style="white-space:nowrap;display:inline"
-                small
-                v-on="on"
+                size="small"
+                v-bind="props"
               >
                 Read Only Mode
                 <v-icon
                   class="pl-1"
-                  small
+                  size="small"
                 >mdi-information-outline</v-icon>
               </v-chip>
             </template>
-            <span>Read Only Mode: Editing, Deleting and Importing actions are disabled</span>
+            <span>
+              Read Only Mode<template v-if="readonlyReason"> ({{ readonlyReason }})</template>:
+              Editing, Deleting and Importing actions are disabled
+            </span>
           </v-tooltip>
         </div>
       </span>
@@ -2838,12 +2850,12 @@ export default defineComponent({
         -->
         <v-tooltip
           v-if="!registrationActive"
-          bottom
+          location="bottom"
         >
-          <template #activator="{ on }">
+          <template #activator="{ props }">
             <v-icon
               data-testid="annotator-sidebar-mode-btn"
-              v-on="on"
+              v-bind="props"
               @click="cycleSidebarMode"
             >
               {{ sidebarModeIcon }}
@@ -2854,8 +2866,6 @@ export default defineComponent({
 
         <EditorMenu
           ref="editorMenuRef"
-          :has-selected-track="selectedTrackId !== null"
-          :disabled="readonlyState || linkingState || !progress.loaded"
           v-bind="{
             editingMode,
             visibleModes,
@@ -2872,10 +2882,12 @@ export default defineComponent({
             autoPopulateBusy,
             autoPopulateStatus,
           }"
-          :tail-settings.sync="clientSettings.annotatorPreferences.trackTails"
-          :show-user-created-icon.sync="clientSettings.annotatorPreferences.showUserCreatedIcon"
-          :show-suppressed-tags.sync="clientSettings.annotatorPreferences.showSuppressedTags"
-          :suppression-display.sync="clientSettings.annotatorPreferences.suppressionDisplay"
+          v-model:tail-settings="clientSettings.annotatorPreferences.trackTails"
+          v-model:show-user-created-icon="clientSettings.annotatorPreferences.showUserCreatedIcon"
+          v-model:show-suppressed-tags="clientSettings.annotatorPreferences.showSuppressedTags"
+          v-model:suppression-display="clientSettings.annotatorPreferences.suppressionDisplay"
+          :has-selected-track="selectedTrackId !== null"
+          :disabled="readonlyState || linkingState || !progress.loaded"
           @set-annotation-state="handler.setAnnotationState"
           @exit-edit="handler.trackAbort"
           @cancel-auto-populate="$emit('cancel-auto-populate')"
@@ -2884,7 +2896,7 @@ export default defineComponent({
           @text-query-all-frames="$emit('text-query-all-frames', $event)"
           @open-external-link="$emit('open-external-link', $event)"
         >
-          <template slot="delete-controls">
+          <template #delete-controls>
             <delete-controls
               v-bind="{ editingMode, selectedFeatureHandle }"
               class="mr-2"
@@ -2896,26 +2908,28 @@ export default defineComponent({
           </template>
           <template
             v-if="showMultiCamToolbar && multiCamList.length > 1 && clientSettings.multiCamSettings.showToolbar"
-            slot="multicam-controls"
+            #multicam-controls
           >
             <multi-cam-toolbar />
           </template>
         </EditorMenu>
         <v-select
           v-if="showMultiCamToolbar && multiCamList.length > 1"
-          :value="selectedCamera"
+          :model-value="selectedCamera"
           :items="multiCamList"
           label="Camera"
-          class="mx-1 shrink camera-select"
+          class="mx-1 flex-grow-0 flex-shrink-1 camera-select"
           :menu-props="{ minWidth: 140 }"
-          outlined
+          variant="outlined"
           hide-details
-          dense
-          variant="default"
-          @change="changeCamera"
+          density="compact"
+          @update:model-value="changeCamera"
         >
-          <template #item="{ item }">
-            {{ item }} {{ item === defaultCamera ? '(Default)' : '' }}
+          <template #item="{ props, item }">
+            <v-list-item
+              v-bind="props"
+              :title="`${item} ${item === defaultCamera ? '(Default)' : ''}`"
+            />
           </template>
         </v-select>
         <aligned-view-toggle v-if="multiCamList.length > 1 && subType !== 'stereo'" />
@@ -2927,13 +2941,13 @@ export default defineComponent({
           class="mx-2"
         />
         <v-tooltip
-          bottom
+          location="bottom"
           :z-index="20"
         >
-          <template #activator="{ on }">
+          <template #activator="{ props }">
             <v-icon
               data-testid="annotator-context-toggle-btn"
-              v-on="on"
+              v-bind="props"
               @click="context.toggle(undefined)"
             >
               {{ context.state.active ? 'mdi-chevron-right-box' : 'mdi-chevron-left-box' }}
@@ -2945,9 +2959,9 @@ export default defineComponent({
 
       <slot name="title-right" />
       <user-guide-button annotating />
-      <v-tooltip bottom>
-        <template #activator="{ on }">
-          <span v-on="on">
+      <v-tooltip location="bottom">
+        <template #activator="{ props }">
+          <span v-bind="props">
             <v-btn
               icon
               aria-label="Undo last annotation change"
@@ -2960,9 +2974,9 @@ export default defineComponent({
         </template>
         <span>Undo last annotation change (Ctrl+Z / ⌘Z)</span>
       </v-tooltip>
-      <v-tooltip bottom>
-        <template #activator="{ on }">
-          <div v-on="on">
+      <v-tooltip location="bottom">
+        <template #activator="{ props }">
+          <div v-bind="props">
             <v-btn
               icon
               @click="showUserSettingsDialog = true"
@@ -2975,23 +2989,23 @@ export default defineComponent({
       </v-tooltip>
 
       <v-tooltip
-        bottom
+        location="bottom"
       >
-        <template #activator="{ on }">
+        <template #activator="{ props }">
           <v-badge
-            overlap
-            bottom
-            :color="readonlyState ? 'warning' : undefined"
+            floating
+            location="bottom end"
+            :color="readonlyState ? 'warning' : 'primary'"
             :icon="readonlyState ? 'mdi-exclamation-thick' : undefined"
             :content="!readonlyState ? pendingSaveCount : undefined"
-            :value="readonlyState || pendingSaveCount > 0"
+            :model-value="readonlyState || pendingSaveCount > 0"
             offset-x="14"
             offset-y="18"
           >
             <v-btn
               icon
               :disabled="readonlyState || pendingSaveCount === 0 || saveInProgress"
-              v-on="on"
+              v-bind="props"
               @click="save(currentSet)"
             >
               <v-icon :class="{ 'mdi-spin': saveInProgress }">
@@ -3010,8 +3024,8 @@ export default defineComponent({
       </v-tooltip>
     </v-app-bar>
     <UserSettingsDialog
-      :value="showUserSettingsDialog"
-      @input="showUserSettingsDialog = $event"
+      :model-value="showUserSettingsDialog"
+      @update:model-value="showUserSettingsDialog = $event"
       @styles-change="onGlobalStylesChange"
     />
 
@@ -3028,15 +3042,15 @@ export default defineComponent({
         :is-stereo-dataset="subType === 'stereo'"
         @track-seek="seekToFrame($event)"
       >
-        <template>
+        <template #default>
           <v-divider />
           <primary-attribute-track-filter
             :toggle="context.toggle"
           />
           <ConfidenceFilter
             v-if="context.state.active !== 'TypeThreshold'"
+            v-model:confidence="confidenceFilters.default"
             class="ma-2 mb-0"
-            :confidence.sync="confidenceFilters.default"
             :disabled="disableAnnotationFilters"
             @end="saveThreshold"
           >
@@ -3052,8 +3066,7 @@ export default defineComponent({
       <v-col
         data-testid="annotator-main"
         style="position: relative;"
-        class="d-flex flex-column grow"
-        dense
+        class="d-flex flex-column flex-grow-1 flex-shrink-0"
       >
         <div
           v-if="progress.loaded"
@@ -3063,9 +3076,9 @@ export default defineComponent({
             { bind: 'esc', handler: () => handler.trackAbort() },
             { bind: 'e', handler: () => multiCamList.length === 1 && selectedTrackId !== null && handler.trackEdit(selectedTrackId) },
           ]"
-          class="d-flex flex-column grow"
+          class="d-flex flex-column flex-grow-1 flex-shrink-0"
         >
-          <div ref="cameraPanesRef" data-testid="annotator-camera-panes" class="d-flex grow">
+          <div ref="cameraPanesRef" data-testid="annotator-camera-panes" class="d-flex flex-grow-1 flex-shrink-0">
             <!--
               Hidden panes swap to Vuetify's d-none instead of using v-show:
               d-flex is `display: flex !important`, which defeats v-show's
@@ -3076,7 +3089,7 @@ export default defineComponent({
               v-for="camera in multiCamList"
               :key="camera"
               :data-testid="'annotator-camera-pane-' + camera"
-              :class="displayedCameras.includes(camera) ? 'd-flex flex-column grow' : 'd-none'"
+              :class="displayedCameras.includes(camera) ? 'd-flex flex-column flex-grow-1 flex-shrink-0' : 'd-none'"
               :style="{ height: `calc(100% - ${controlsHeight}px)` }"
               @mousedown.left="changeCamera(camera, $event)"
               @mousedown.right="noteRightMouseDown"
@@ -3113,7 +3126,7 @@ export default defineComponent({
           </div>
           <ControlsContainer
             ref="controlsRef"
-            :collapsed.sync="controlsCollapsed"
+            v-model:collapsed="controlsCollapsed"
             v-bind="{
               lineChartData, eventChartData, groupChartData, datasetType, isDefaultImage: isCameraDefault(selectedCamera),
             }"
@@ -3137,7 +3150,7 @@ export default defineComponent({
           <v-progress-circular
             v-else
             :indeterminate="progressValue === 0"
-            :value="progressValue"
+            :model-value="progressValue"
             size="100"
             width="15"
             color="light-blue"
@@ -3162,7 +3175,7 @@ export default defineComponent({
       class="d-flex flex-column fill-height"
       style="min-width: 700px;"
     >
-      <div data-testid="annotator-bottom-body" class="d-flex grow" style="min-height: 0;">
+      <div data-testid="annotator-bottom-body" class="d-flex flex-grow-1 flex-shrink-0" style="min-height: 0;">
         <div
           v-if="progress.loaded"
           v-mousetrap="[
@@ -3173,16 +3186,16 @@ export default defineComponent({
             { bind: 'a', handler: () => sidebarMode === 'bottom' && toggleBottomRightPanel() },
           ]"
           data-testid="annotator-bottom-main"
-          class="d-flex flex-column grow"
+          class="d-flex flex-column flex-grow-1 flex-shrink-0"
           style="min-height: 0; min-width: 0;"
         >
           <!-- Video/annotator area -->
-          <div ref="cameraPanesRef" data-testid="annotator-camera-panes" class="d-flex grow" style="min-height: 0;">
+          <div ref="cameraPanesRef" data-testid="annotator-camera-panes" class="d-flex flex-grow-1 flex-shrink-0" style="min-height: 0;">
             <div
               v-for="camera in multiCamList"
               :key="camera"
               :data-testid="'annotator-camera-pane-' + camera"
-              class="d-flex flex-column grow"
+              class="d-flex flex-column flex-grow-1 flex-shrink-0"
               @mousedown.left="changeCamera(camera, $event)"
               @mousedown.right="noteRightMouseDown"
               @mouseup.right="changeCamera(camera, $event)"
@@ -3217,10 +3230,10 @@ export default defineComponent({
             </div>
           </div>
           <BottomPanel
+            v-model:controls-collapsed="controlsCollapsed"
             :sidebar-mode="sidebarMode"
             :is-stereo-dataset="subType === 'stereo'"
             :controls-ref="controlsRef"
-            :controls-collapsed.sync="controlsCollapsed"
             :line-chart-data="lineChartData"
             :event-chart-data="eventChartData"
             :group-chart-data="groupChartData"
@@ -3252,7 +3265,7 @@ export default defineComponent({
         <div
           v-else
           data-testid="annotator-loading"
-          class="d-flex justify-center align-center fill-height grow"
+          class="d-flex justify-center align-center fill-height flex-grow-1 flex-shrink-0"
           style="min-width: 0;"
         >
           <v-alert
@@ -3268,7 +3281,7 @@ export default defineComponent({
           <v-progress-circular
             v-else
             :indeterminate="progressValue === 0"
-            :value="progressValue"
+            :model-value="progressValue"
             size="100"
             width="15"
             color="light-blue"
@@ -3287,7 +3300,7 @@ export default defineComponent({
     </div>
     <!-- Attribute editor dialog for bottom panel -->
     <v-dialog
-      :value="editingAttribute != null"
+      :model-value="editingAttribute != null"
       max-width="550"
       @click:outside="closeAttributeEditor"
       @keydown.esc.stop="closeAttributeEditor"
@@ -3371,6 +3384,17 @@ html {
   color: white;
 }
 
+// v2 toolbar rows were padded 4px 16px (v4: none).
+.viewer .v-app-bar .v-toolbar__content,
+.viewer .v-app-bar .v-toolbar__extension {
+  padding: 4px 16px;
+}
+
+// v2 toolbars made default-size icon buttons 48px (v4/G-2: 36px).
+.viewer .v-app-bar .v-toolbar__content .v-btn--icon.v-btn--size-default {
+  --v-btn-height: 48px;
+}
+
 .camera-select {
   width: 100px;
   max-width: 100px;
@@ -3378,20 +3402,15 @@ html {
   font-size: 0.9em;
 }
 
-.camera-select .v-select__selections {
+.camera-select .v-field__input {
   flex-wrap: nowrap;
   min-width: 0;
 }
 
-.camera-select .v-select__selection--comma {
+.camera-select .v-select__selection-text {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.camera-select fieldset {
-  height: 33px;
-  margin-top: 4px;
 }
 
 .annotation-source-chip {

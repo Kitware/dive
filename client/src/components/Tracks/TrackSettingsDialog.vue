@@ -4,9 +4,9 @@ import { defineComponent } from 'vue';
 export default defineComponent({
   name: 'TrackSettingsDialog',
   props: {
-    value: { type: Boolean, required: true },
+    modelValue: { type: Boolean, required: true },
   },
-  emits: ['input'],
+  emits: ['update:modelValue'],
 });
 </script>
 
@@ -14,20 +14,20 @@ export default defineComponent({
   <div data-testid="tracklist-settings" class="d-inline-block">
     <v-tooltip
       open-delay="100"
-      bottom
+      location="bottom"
     >
-      <template #activator="{ on }">
+      <template #activator="{ props }">
         <v-btn
           data-testid="tracklist-settings-btn"
           icon
-          small
+          size="small"
           class="mr-2"
-          v-on="on"
-          @click="$emit('input', true)"
+          v-bind="props"
+          @click="$emit('update:modelValue', true)"
         >
           <v-icon
-            small
-            :color="value ? 'accent' : 'default'"
+            size="small"
+            :color="modelValue ? 'accent' : 'default'"
           >
             mdi-cog
           </v-icon>
@@ -36,18 +36,18 @@ export default defineComponent({
       <span>Track settings</span>
     </v-tooltip>
     <v-dialog
-      :value="value"
+      :model-value="modelValue"
       max-width="680"
       scrollable
-      @input="$emit('input', $event)"
+      @update:model-value="$emit('update:modelValue', $event)"
     >
       <v-card data-testid="tracklist-settings-dialog">
-        <v-card-title data-testid="tracklist-settings-title" class="text-title-large">
+        <v-card-title data-testid="tracklist-settings-title" class="text-title-large d-flex align-center">
           Track Settings
           <v-spacer />
           <v-btn
             icon
-            @click="$emit('input', false)"
+            @click="$emit('update:modelValue', false)"
           >
             <v-icon>mdi-close</v-icon>
           </v-btn>
@@ -58,14 +58,14 @@ export default defineComponent({
           class="pt-4"
           style="max-height: 75vh;"
         >
-          <slot v-if="value" />
+          <slot v-if="modelValue" />
         </v-card-text>
         <v-divider />
         <v-card-actions data-testid="tracklist-settings-actions">
           <v-spacer />
           <v-btn
-            text
-            @click="$emit('input', false)"
+            variant="text"
+            @click="$emit('update:modelValue', false)"
           >
             Close
           </v-btn>

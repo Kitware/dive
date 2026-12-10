@@ -12,7 +12,6 @@ export default defineComponent({
   name: 'AttributeStringFilter',
 
   components: { TooltipBtn, AttributeStringFilterSettings },
-
   props: {
     attributeFilter: {
       type: Object as PropType<AttributeStringFilter>,
@@ -25,6 +24,8 @@ export default defineComponent({
 
   },
 
+  emits: ['delete', 'save-changes', 'update-active', 'update-value'],
+
   setup(props, { emit }) {
     const settingsDialog = ref(false);
     const copiedFilter: Ref<null | AttributeStringFilter> = ref(null);
@@ -33,9 +34,9 @@ export default defineComponent({
       //update the filter value
       emit('update-value', val);
     };
-    const setActive = (val: boolean) => {
+    const setActive = (val: boolean | null) => {
       //update the filter value
-      emit('update-active', val);
+      emit('update-active', Boolean(val));
     };
 
     const showSettings = () => {
@@ -93,9 +94,9 @@ export default defineComponent({
         class="align-center"
       >
         <v-checkbox
-          :value="attributeFilter.active"
+          :model-value="attributeFilter.active"
           label="enabled"
-          @change="setActive"
+          @update:model-value="setActive"
         />
         <span class="pl-1"> {{ attributeFilter.appliedTo.join(',') }} </span>
         <b class="px-2"> {{ attributeFilter.comp }} </b>
@@ -118,8 +119,7 @@ export default defineComponent({
           <v-card-actions>
             <v-spacer />
             <v-btn
-              depressed
-              text
+              variant="text"
               @click="settingsDialog = false"
             >
               Cancel

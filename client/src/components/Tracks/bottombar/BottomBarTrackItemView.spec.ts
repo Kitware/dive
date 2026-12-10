@@ -1,6 +1,4 @@
-import {
-  defineComponent, h, nextTick, ref,
-} from 'vue';
+import { nextTick, ref } from 'vue';
 import { shallowMount } from 'vue-media-annotator/testing/testUtils';
 import Track from '../../../track';
 import BottomBarTrackItemView from './BottomBarTrackItemView.vue';
@@ -39,42 +37,24 @@ function mountItem(displayPairIndex: number, extra: Record<string, unknown> = {}
     features: [{ frame: 0, bounds: [0, 0, 1, 1], keyframe: true }],
   });
   Object.preventExtensions(track);
-  // `@vue/test-utils` types a mount target as a Vue 2 constructor, which a `defineComponent`
-  // SFC is not, so the row renders from a host and stays unstubbed to keep shallow semantics
-  // for its own children.
-  let child: InstanceType<typeof BottomBarTrackItemView> | undefined;
-  const Host = defineComponent({
-    setup: () => () => h(BottomBarTrackItemView, {
-      ref: (instance) => {
-        if (instance && !(instance instanceof Element)) {
-          child = instance as InstanceType<typeof BottomBarTrackItemView>;
-        }
-      },
-      props: {
-        track,
-        trackType: displayPairIndex === 1 ? 'leaf' : 'root',
-        displayPairIndex,
-        itemStyle: {},
-        color: displayPairIndex === 1 ? '#leaf' : '#root',
-        editing: false,
-        inputValue: true,
-        toggleKeyframe: vi.fn(),
-        toggleInterpolation: vi.fn(),
-        toggleAllInterpolation: vi.fn(),
-        ...extra,
-      },
-    }),
-  });
-  const wrapper = shallowMount(Host, {
+  const wrapper = shallowMount(BottomBarTrackItemView, {
+    global: { directives: { mousetrap: {} } },
     ...(attach ? { attachTo: document.body } : {}),
-    global: {
-      stubs: { BottomBarTrackItemView: false },
+    props: {
+      track,
+      trackType: displayPairIndex === 1 ? 'leaf' : 'root',
+      displayPairIndex,
+      itemStyle: {},
+      color: displayPairIndex === 1 ? '#leaf' : '#root',
+      editing: false,
+      inputValue: true,
+      toggleKeyframe: vi.fn(),
+      toggleInterpolation: vi.fn(),
+      toggleAllInterpolation: vi.fn(),
+      ...extra,
     },
   });
-  if (!child) {
-    throw new Error('BottomBarTrackItemView did not mount');
-  }
-  return { wrapper, vm: child, props: child.$props };
+  return { wrapper, vm: wrapper.vm, props: wrapper.vm.$props };
 }
 
 describe('BottomBarTrackItemView hierarchy display', () => {
@@ -144,8 +124,8 @@ describe('BottomBarTrackItemView hierarchy display', () => {
   it('shows a checkbox for the track, as the side list does, and a color box when solo', () => {
     const { wrapper } = mountItem(0);
     expect(wrapper.find('.type-color-box-compact').exists()).toBe(false);
-    wrapper.find('.track-checkbox-compact').trigger('change');
-    expect(providerState.updateCheckedId.mock.calls[0][0]).toBe(1);
+    wrapper.findComponent({ name: 'VCheckboxBtn' }).vm.$emit('update:modelValue', false);
+    expect(providerState.updateCheckedId).toHaveBeenCalledWith(1, false);
 
     const solo = mountItem(0, { solo: true });
     expect(solo.wrapper.find('.track-checkbox-compact').exists()).toBe(false);

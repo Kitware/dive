@@ -10,9 +10,9 @@ import {
 } from 'dive-common/datasetPicker';
 
 const DefaultHeaders: DataTableHeader[] = [
-  { text: 'Dataset', value: 'name', sortable: true },
+  { title: 'Dataset', key: 'name', sortable: true },
   {
-    text: 'Type', value: 'type', sortable: true, width: 160,
+    title: 'Type', key: 'type', sortable: true, width: 160,
   },
 ];
 
@@ -67,6 +67,7 @@ export default defineComponent({
       default: false,
     },
   },
+  emits: ['add', 'add-many', 'pick', 'remove', 'remove-many'],
   setup(props, { emit }) {
     /** Null when the field's clear button is used. */
     const search = ref<string | null>('');
@@ -74,7 +75,7 @@ export default defineComponent({
     const typeFilter = ref<string | null>(null);
 
     const typeOptions = computed(() => datasetTypeOptions(props.items));
-    const showTypeFilter = computed(() => props.headers.some((h) => h.value === 'type'));
+    const showTypeFilter = computed(() => props.headers.some((h) => h.key === 'type'));
     const listed = computed(() => filterDatasetRows(
       props.items,
       search.value,
@@ -91,12 +92,12 @@ export default defineComponent({
     const tableHeaders = computed<DataTableHeader[]>(() => [
       ...props.headers,
       {
-        text: '', value: 'picker-actions', sortable: false, width: 96, align: 'end',
+        title: '', key: 'picker-actions', sortable: false, width: 96, align: 'end',
       },
     ]);
 
-    function rowClass(item: DatasetPickerRow) {
-      return selected.value.has(item.id) ? 'picker-row-selected' : '';
+    function rowProps({ item }: { item: DatasetPickerRow }) {
+      return { class: selected.value.has(item.id) ? 'picker-row-selected' : '' };
     }
 
     function addAll() {
@@ -121,7 +122,7 @@ export default defineComponent({
       removable,
       selected,
       tableHeaders,
-      rowClass,
+      rowProps,
       addAll,
       removeAll,
       setTypeFilter,
@@ -156,8 +157,8 @@ export default defineComponent({
         v-model="search"
         append-icon="mdi-magnify"
         label="Search datasets"
-        dense
-        outlined
+        density="compact"
+        variant="outlined"
         single-line
         hide-details
         clearable
@@ -166,49 +167,49 @@ export default defineComponent({
       <v-spacer />
       <v-btn
         v-if="pickerLabel"
-        small
-        outlined
+        size="small"
+        variant="outlined"
         :loading="picking"
         class="ml-2"
         @click="$emit('pick')"
       >
         <v-icon
-          small
-          left
+          size="small"
+          start
         >
           mdi-folder-search
         </v-icon>
         {{ pickerLabel }}
       </v-btn>
       <v-btn
-        small
-        color="grey lighten-1"
-        outlined
+        size="small"
+        color="grey-lighten-1"
+        variant="outlined"
         :disabled="addable.length === 0"
         class="ml-2"
         :title="`Add the ${addable.length} listed dataset${addable.length === 1 ? '' : 's'} not yet selected`"
         @click="addAll"
       >
         <v-icon
-          small
-          left
+          size="small"
+          start
         >
           mdi-select-all
         </v-icon>
         Select all{{ addable.length ? ` (${addable.length})` : '' }}
       </v-btn>
       <v-btn
-        small
+        size="small"
         color="error"
-        outlined
+        variant="outlined"
         :disabled="removable.length === 0"
         class="ml-2"
         :title="`Remove the ${removable.length} listed dataset${removable.length === 1 ? '' : 's'} from the selection`"
         @click="removeAll"
       >
         <v-icon
-          small
-          left
+          size="small"
+          start
         >
           mdi-close-box-multiple-outline
         </v-icon>
@@ -216,61 +217,66 @@ export default defineComponent({
       </v-btn>
     </div>
     <v-data-table
-      dense
+      v-model:items-per-page="clientSettings.rowsPerPage"
+      density="compact"
       :headers="tableHeaders"
       :items="listed"
-      :items-per-page.sync="clientSettings.rowsPerPage"
-      :footer-props="{ itemsPerPageOptions }"
+      :items-per-page-options="itemsPerPageOptions"
       :hide-default-footer="compact && listed.length <= clientSettings.rowsPerPage"
       :no-data-text="items.length ? 'Nothing matches the filters.' : noDataText"
-      :item-class="rowClass"
+      :row-props="rowProps"
       class="picker-table"
     >
-      <template #header.type="{ header }">
-        <v-menu
-          v-if="showTypeFilter"
-          open-on-hover
-          bottom
-          offset-y
-          open-delay="200"
-          close-delay="250"
-          :nudge-bottom="4"
-        >
-          <template #activator="{ on, attrs }">
-            <span
-              class="type-header-label"
-              v-bind="attrs"
-              v-on="on"
-            >
-              {{ header.text }}
-              <v-icon
-                x-small
-                class="ml-1"
-                :color="typeFilter ? 'primary' : undefined"
-                :class="{ 'type-filter-idle': !typeFilter }"
+      <template #[`header.type`]="{ column, getSortIcon }">
+        <div class="v-data-table-header__content">
+          <v-menu
+            v-if="showTypeFilter"
+            open-on-hover
+            location="bottom"
+            open-delay="200"
+            close-delay="250"
+            :offset="4"
+          >
+            <template #activator="{ props }">
+              <span
+                class="type-header-label"
+                v-bind="props"
               >
-                {{ typeFilter ? 'mdi-filter' : 'mdi-filter-outline' }}
-              </v-icon>
-            </span>
-          </template>
-          <v-list dense>
-            <v-list-item
-              :input-value="!typeFilter"
-              @click="setTypeFilter(null)"
-            >
-              <v-list-item-title>All</v-list-item-title>
-            </v-list-item>
-            <v-list-item
-              v-for="type in typeOptions"
-              :key="type"
-              :input-value="typeFilter === type"
-              @click="setTypeFilter(type)"
-            >
-              <v-list-item-title>{{ type }}</v-list-item-title>
-            </v-list-item>
-          </v-list>
-        </v-menu>
-        <span v-else>{{ header.text }}</span>
+                {{ column.title }}
+                <v-icon
+                  size="x-small"
+                  class="ml-1"
+                  :color="typeFilter ? 'primary' : undefined"
+                  :class="{ 'type-filter-idle': !typeFilter }"
+                >
+                  {{ typeFilter ? 'mdi-filter' : 'mdi-filter-outline' }}
+                </v-icon>
+              </span>
+            </template>
+            <v-list density="compact">
+              <v-list-item
+                :active="!typeFilter"
+                @click="setTypeFilter(null)"
+              >
+                <v-list-item-title>All</v-list-item-title>
+              </v-list-item>
+              <v-list-item
+                v-for="type in typeOptions"
+                :key="type"
+                :active="typeFilter === type"
+                @click="setTypeFilter(type)"
+              >
+                <v-list-item-title>{{ type }}</v-list-item-title>
+              </v-list-item>
+            </v-list>
+          </v-menu>
+          <span v-else>{{ column.title }}</span>
+          <v-icon
+            v-if="column.sortable"
+            class="v-data-table-header__sort-icon"
+            :icon="getSortIcon(column)"
+          />
+        </div>
       </template>
       <template #[`item.picker-actions`]="{ item }">
         <span class="d-inline-flex align-center">
@@ -282,12 +288,13 @@ export default defineComponent({
             v-if="selected.has(item.id)"
             :key="`${item.id}-remove`"
             icon
-            x-small
+            size="x-small"
             color="grey"
+            variant="text"
             title="Selected; click to remove"
             @click="$emit('remove', item.id)"
           >
-            <v-icon small>
+            <v-icon size="small">
               mdi-check
             </v-icon>
           </v-btn>
@@ -295,12 +302,13 @@ export default defineComponent({
             v-else
             :key="`${item.id}-add`"
             icon
-            x-small
+            size="x-small"
             color="success"
+            variant="text"
             title="Add"
             @click="$emit('add', item.id)"
           >
-            <v-icon small>
+            <v-icon size="small">
               mdi-plus
             </v-icon>
           </v-btn>

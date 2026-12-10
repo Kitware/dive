@@ -2,7 +2,7 @@
 import {
   computed, nextTick, defineComponent, onBeforeUnmount, onMounted, PropType, ref, watch,
 } from 'vue';
-import { onBeforeRouteLeave } from 'vue-router/composables';
+import { onBeforeRouteLeave } from 'vue-router';
 import { debounce } from 'lodash';
 import { clientSettings } from 'dive-common/store/settings';
 import { useApi } from 'dive-common/apispec';
@@ -65,6 +65,7 @@ export default defineComponent({
       default: () => [],
     },
   },
+  emits: ['open-viewer'],
   setup(props, { emit }) {
     const api = useApi();
     // Coming back to the page resumes where it was left, unless the library
@@ -91,19 +92,6 @@ export default defineComponent({
     const pageTypeInput = ref('');
     const showSettings = ref(false);
     const hoveredEntryKeys = ref(new Set<string>());
-    const typeField = ref<{ isMenuActive: boolean; activateMenu(): void; blur(): void } | null>(null);
-
-    /** The type field's arrow opens its list, and closes it again on a second press. */
-    function toggleTypeMenu() {
-      const field = typeField.value;
-      if (!field) return;
-      if (field.isMenuActive) {
-        field.isMenuActive = false;
-        field.blur();
-      } else {
-        field.activateMenu();
-      }
-    }
     const gridActive = computed(() => view.value === 'results' && !resuming.value);
     const cellScale = computed(() => cellScaleFor(review.grid.columns, review.grid.rows));
     const footerPx = computed(() => Math.round(CELL_FOOTER_BASE_PX * cellScale.value));
@@ -428,8 +416,6 @@ export default defineComponent({
       review,
       view,
       opening,
-      typeField,
-      toggleTypeMenu,
       grid,
       cells,
       cellScale,
@@ -471,31 +457,33 @@ export default defineComponent({
     <div data-testid="review-toolbar" class="review-toolbar d-flex align-center flex-wrap px-2 pt-2">
       <v-btn-toggle
         data-testid="review-view-toggle"
-        :value="view"
+        :model-value="view"
         mandatory
-        dense
+        density="compact"
         class="mr-3"
-        @change="setView"
+        @update:model-value="setView"
       >
         <v-btn
-          small
+          size="small"
+          height="28"
           value="results"
         >
           <v-icon
-            small
-            left
+            size="small"
+            start
           >
             mdi-view-grid
           </v-icon>
           Results
         </v-btn>
         <v-btn
-          small
+          size="small"
+          height="28"
           value="datasets"
         >
           <v-icon
-            small
-            left
+            size="small"
+            start
           >
             mdi-database
           </v-icon>
@@ -507,20 +495,22 @@ export default defineComponent({
       <template v-if="view === 'results' && readyDatasets > 0">
         <v-btn-toggle
           data-testid="review-query-mode-toggle"
-          :value="review.query.mode"
+          :model-value="review.query.mode"
           mandatory
-          dense
+          density="compact"
           class="mr-2"
-          @change="review.query.mode = $event"
+          @update:model-value="review.query.mode = $event"
         >
           <v-btn
-            small
+            size="small"
+            height="28"
             value="type"
           >
             Type
           </v-btn>
           <v-btn
-            small
+            size="small"
+            height="28"
             value="attribute"
           >
             Attribute
@@ -529,70 +519,70 @@ export default defineComponent({
 
         <template v-if="review.query.mode === 'type'">
           <v-autocomplete
-            ref="typeField"
-            :value="review.query.type"
+            :model-value="review.query.type"
             :items="typeItems"
-            dense
-            outlined
+            item-title="text"
+            density="compact"
+            variant="outlined"
             hide-details
             class="query-field type-field mr-2"
-            @change="review.query.type = $event || ''"
-            @click:append="toggleTypeMenu"
+            @update:model-value="review.query.type = $event || ''"
           />
           <div class="d-flex align-center threshold-field mr-2">
             <span class="text-body-small text-grey mr-2 text-no-wrap">Min confidence</span>
             <v-slider
-              :value="review.query.threshold"
+              :model-value="review.query.threshold"
               min="0"
               max="1"
               step="0.01"
               hide-details
               class="threshold-slider"
-              @input="review.query.threshold = Number($event)"
+              @update:model-value="review.query.threshold = Number($event)"
             />
             <v-text-field
-              :value="review.query.threshold"
+              :model-value="review.query.threshold"
               type="number"
               min="0"
               max="1"
               step="0.05"
-              dense
-              outlined
+              density="compact"
+              variant="outlined"
               hide-details
               class="threshold-number ml-2"
-              @change="review.query.threshold = Math.min(1, Math.max(0, Number($event) || 0))"
+              @change="review.query.threshold = Math.min(1, Math.max(0, Number(($event.target as HTMLInputElement).value) || 0))"
             />
           </div>
         </template>
         <template v-else>
           <v-combobox
-            :value="review.query.attributeKey"
+            :model-value="review.query.attributeKey"
             :items="review.attributeKeys.value"
             label="Attribute"
-            dense
-            outlined
+            density="compact"
+            variant="outlined"
             hide-details
             class="query-field mr-2"
-            @input="review.query.attributeKey = $event || ''"
+            @update:model-value="review.query.attributeKey = $event || ''"
           />
           <v-text-field
-            :value="review.query.attributeValue"
+            :model-value="review.query.attributeValue"
             label="Value (any when empty)"
-            dense
-            outlined
+            density="compact"
+            variant="outlined"
             hide-details
             clearable
             class="query-field mr-2"
-            @input="review.query.attributeValue = $event || ''"
+            @update:model-value="review.query.attributeValue = $event || ''"
           />
           <v-select
-            :value="review.query.attributeScope"
+            :model-value="review.query.attributeScope"
             :items="scopeOptions"
-            dense
-            outlined
+            item-title="text"
+            density="compact"
+            variant="outlined"
             hide-details
             class="query-field scope-field mr-2"
-            @change="review.query.attributeScope = $event"
+            @update:model-value="review.query.attributeScope = $event"
           />
         </template>
       </template>
@@ -600,8 +590,8 @@ export default defineComponent({
       <v-spacer />
 
       <v-btn
-        small
-        text
+        size="small"
+        variant="text"
         :disabled="review.pendingCount.value === 0 || review.saving.value"
         class="mr-1"
         @click="discard"
@@ -610,35 +600,36 @@ export default defineComponent({
       </v-btn>
       <v-btn
         icon
-        small
+        size="small"
         class="mr-1"
         title="Settings (auto-save and more)"
         @click="showSettings = true"
       >
         <v-icon>mdi-cog</v-icon>
       </v-btn>
-      <v-tooltip bottom>
-        <template #activator="{ on }">
+      <v-tooltip location="bottom">
+        <template #activator="{ props }">
           <v-badge
-            overlap
-            bottom
+            floating
+            location="bottom end"
+            color="primary"
             :content="review.pendingCount.value"
-            :value="review.pendingCount.value > 0"
+            :model-value="review.pendingCount.value > 0"
             offset-x="14"
             offset-y="12"
           >
             <v-btn
-              small
-              depressed
+              size="small"
+              variant="flat"
               color="primary"
               :disabled="review.pendingCount.value === 0"
               :loading="review.saving.value"
-              v-on="on"
+              v-bind="props"
               @click="review.save()"
             >
               <v-icon
-                small
-                left
+                size="small"
+                start
               >
                 {{
                   clientSettings.autoSaveSettings.enabled
@@ -670,30 +661,31 @@ export default defineComponent({
     >
       <template #before>
         <v-select
-          :value="review.sort.value"
+          :model-value="review.sort.value"
           :items="sortOptions"
-          dense
-          outlined
+          item-title="text"
+          density="compact"
+          variant="outlined"
           hide-details
           class="sort-field mr-3"
           prepend-inner-icon="mdi-sort"
-          @change="review.sort.value = $event"
+          @update:model-value="review.sort.value = $event"
         />
       </template>
       <v-menu
-        offset-y
+        location="bottom"
         :close-on-content-click="false"
       >
-        <template #activator="{ on }">
+        <template #activator="{ props }">
           <v-btn
-            small
-            text
+            size="small"
+            variant="text"
             :disabled="grid.pageItems.value.length === 0"
-            v-on="on"
+            v-bind="props"
           >
             <v-icon
-              small
-              left
+              size="small"
+              start
             >
               mdi-select-all
             </v-icon>
@@ -714,8 +706,8 @@ export default defineComponent({
               @keydown.enter="applyTypeToPage"
             >
             <v-btn
-              small
-              depressed
+              size="small"
+              variant="flat"
               :disabled="!pageTypeInput.trim()"
               @click="applyTypeToPage"
             >
@@ -723,14 +715,14 @@ export default defineComponent({
             </v-btn>
           </div>
           <v-btn
-            small
-            outlined
+            size="small"
+            variant="outlined"
             block
             @click="acceptPage"
           >
             <v-icon
-              small
-              left
+              size="small"
+              start
             >
               mdi-check-all
             </v-icon>
@@ -742,11 +734,11 @@ export default defineComponent({
 
     <v-alert
       v-if="review.error.value"
-      dense
-      dismissible
+      density="compact"
+      closable
       type="error"
       class="mx-2 my-1"
-      @input="review.clearError()"
+      @update:model-value="review.clearError()"
     >
       {{ review.error.value }}
     </v-alert>
@@ -762,8 +754,8 @@ export default defineComponent({
           class="d-flex flex-column align-center justify-center fill-height text-grey"
         >
           <v-icon
-            large
-            color="grey darken-1"
+            size="large"
+            color="grey-darken-1"
             class="mb-2"
           >
             mdi-database-outline
@@ -776,13 +768,13 @@ export default defineComponent({
               No datasets are selected. Select one or more on the Datasets panel.
             </div>
             <v-btn
-              small
-              outlined
+              size="small"
+              variant="outlined"
               @click="setView('datasets')"
             >
               <v-icon
-                small
-                left
+                size="small"
+                start
               >
                 mdi-database
               </v-icon>
@@ -795,8 +787,8 @@ export default defineComponent({
           class="d-flex flex-column align-center justify-center fill-height text-grey"
         >
           <v-icon
-            large
-            color="grey darken-1"
+            size="large"
+            color="grey-darken-1"
             class="mb-2"
           >
             mdi-image-search-outline
@@ -851,16 +843,16 @@ export default defineComponent({
     </div>
 
     <UserSettingsDialog
-      :value="showSettings"
+      :model-value="showSettings"
       :review-settings="review.settings"
-      @input="showSettings = $event"
+      @update:model-value="showSettings = $event"
     />
 
     <v-dialog
-      :value="leaveDialog"
+      :model-value="leaveDialog"
       max-width="560"
       persistent
-      @input="onLeaveDialogInput"
+      @update:model-value="onLeaveDialogInput"
     >
       <v-card data-testid="dialog-review-unsaved-changes">
         <v-card-title style="word-break: normal;">
@@ -873,21 +865,21 @@ export default defineComponent({
         </v-card-text>
         <v-card-actions>
           <v-btn
-            text
+            variant="text"
             @click="resolveLeave('cancel')"
           >
             Stay
           </v-btn>
           <v-spacer />
           <v-btn
-            text
+            variant="text"
             @click="resolveLeave('discard')"
           >
             Discard and Leave
           </v-btn>
           <v-btn
             color="primary"
-            text
+            variant="text"
             :loading="review.saving.value"
             @click="resolveLeave('save')"
           >
@@ -913,8 +905,10 @@ export default defineComponent({
 $toolbar-font: 0.75rem;
 
 .review-page {
+  // v2 filled the positioned .v-main__wrap; v3's v-main is unpositioned and
+  // offsets its content by padding, so inset by the same layout variables.
   position: absolute;
-  inset: 0;
+  inset: var(--v-layout-top, 0) var(--v-layout-right, 0) var(--v-layout-bottom, 0) var(--v-layout-left, 0);
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -924,6 +918,11 @@ $toolbar-font: 0.75rem;
 .review-toolbar {
   flex: 0 0 auto;
   gap: 4px 0;
+}
+
+// v2's dense v-btn-toggle padded its buttons 0 8px; v3 groups keep v-btn's 12px.
+.review-toolbar .v-btn-group .v-btn {
+  padding: 0 8px;
 }
 
 .review-body {
@@ -939,10 +938,10 @@ $toolbar-font: 0.75rem;
   font-size: $toolbar-font;
 
   :deep(input),
-  :deep(.v-select__selection),
-  :deep(.v-select__selection--comma),
-  :deep(.v-label),
-  :deep(.v-list-item__title) {
+  :deep(.v-select__selection-text),
+  :deep(.v-autocomplete__selection-text),
+  :deep(.v-combobox__selection-text),
+  :deep(.v-label) {
     font-size: $toolbar-font;
     font-weight: 500;
     letter-spacing: 0.0892857143em;

@@ -20,16 +20,17 @@ export default defineComponent({
       default: '',
     },
   },
+  emits: ['close'],
 });
 </script>
 
 <template>
   <v-dialog
-    :value="value"
+    :model-value="value"
     max-width="400"
-    @input="!$event && $emit('close')"
+    @update:model-value="!$event && $emit('close')"
   >
-    <v-card data-testid="dialog-job-launch" outlined>
+    <v-card data-testid="dialog-job-launch" border>
       <v-card-title>
         Job Launch
       </v-card-title>
@@ -45,14 +46,14 @@ export default defineComponent({
         />
         <v-alert
           v-else-if="error"
-          dense
+          density="compact"
           type="error"
         >
           {{ error }}
         </v-alert>
         <v-alert
           v-else-if="message"
-          dense
+          density="compact"
           type="success"
         >
           {{ message }}
@@ -62,7 +63,7 @@ export default defineComponent({
         <v-spacer />
         <v-btn
           :to="{ name: 'jobs' }"
-          depressed
+          variant="flat"
         >
           View All Jobs
           <v-icon class="pl-1">

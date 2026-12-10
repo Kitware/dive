@@ -27,11 +27,11 @@ export default defineComponent({
 
 <template>
   <v-tabs
-    dense
-    right
-    class="px-4"
+    align-tabs="end"
+    color="primary"
+    class="px-4 flex-grow-1"
     data-testid="girder-share-tabs"
-    @change="clearSelected"
+    @update:model-value="clearSelected"
   >
     <v-tab
       :to="locationRoute"
@@ -47,15 +47,14 @@ export default defineComponent({
       data-testid="girder-shared-tab"
     >
       <v-tooltip
-        bottom
+        location="bottom"
         open-delay="200"
         max-width="320"
       >
-        <template #activator="{ on, attrs }">
+        <template #activator="{ props }">
           <span
             class="d-inline-flex align-center"
-            v-bind="attrs"
-            v-on="on"
+            v-bind="props"
           >
             <v-icon class="tab-icon">
               mdi-share-variant
@@ -82,6 +81,11 @@ export default defineComponent({
 </template>
 
 <style scoped>
+/* v2 drew unselected tabs at 60% of the text color. */
+.v-tabs :deep(.v-tab:not(.v-tab--selected)) {
+  color: rgba(var(--v-theme-on-surface), 0.6);
+}
+
 .tab-icon {
   width: 28px;
   margin-right: 10px;

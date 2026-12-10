@@ -35,6 +35,7 @@ export default defineComponent({
       default: false,
     },
   },
+  emits: ['click:add-range', 'click:begin', 'click:end', 'click:remove-range', 'update:begin', 'update:end'],
   setup(props, { emit }) {
     function updateBegin(input: string) {
       const num = parseInt(input, 10);
@@ -74,10 +75,10 @@ export default defineComponent({
       }"
     >
       <v-text-field
-        :value="begin"
+        :model-value="begin"
         :disabled="disabled"
         single-line
-        dense
+        density="compact"
         class="px-2 mt-0"
         style="width: 100%"
         type="number"
@@ -86,11 +87,11 @@ export default defineComponent({
         :min="min"
         :max="Math.min(end, max)"
         :rules="beginRules"
-        @input="updateBegin"
+        @update:model-value="updateBegin"
       >
         <template
           v-if="!disabled"
-          #append-outer
+          #append
         >
           <tooltip-btn
             icon="mdi-map-marker"
@@ -103,11 +104,11 @@ export default defineComponent({
         </template>
       </v-text-field>
       <v-text-field
-        :value="end"
+        :model-value="end"
         :disabled="disabled"
         hide-details
         single-line
-        dense
+        density="compact"
         class="px-2 mt-0"
         style="width: 100%"
         type="number"
@@ -115,11 +116,11 @@ export default defineComponent({
         :min="Math.max(begin, min)"
         :max="max"
         :rules="endRules"
-        @input="updateEnd"
+        @update:model-value="updateEnd"
       >
         <template
           v-if="!disabled"
-          #append-outer
+          #append
         >
           <tooltip-btn
             icon="mdi-map-marker"

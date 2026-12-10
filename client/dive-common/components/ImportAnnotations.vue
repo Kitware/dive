@@ -1,6 +1,6 @@
 <script lang="ts">
 import {
-  computed, defineComponent, ref, PropType, onMounted,
+  computed, defineComponent, ref, PropType, onMounted, mergeProps,
 } from 'vue';
 import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
 import { useApi } from 'dive-common/apispec';
@@ -416,6 +416,7 @@ export default defineComponent({
       }
     };
     return {
+      mergeProps,
       mdAndDown,
       openUpload,
       openCalibrationUpload,
@@ -448,23 +449,21 @@ export default defineComponent({
   <v-menu
     v-model="menuOpen"
     :close-on-content-click="false"
-    :nudge-width="120"
     v-bind="menuOptions"
     max-width="280"
   >
-    <template #activator="{ on: menuOn }">
-      <v-tooltip bottom>
-        <template #activator="{ on: tooltipOn }">
+    <template #activator="{ props: menuProps }">
+      <v-tooltip location="bottom">
+        <template #activator="{ props: tooltipProps }">
           <v-btn
             data-testid="topbar-import-btn"
             class="ma-0"
-            v-bind="buttonOptions"
+            v-bind="mergeProps(buttonOptions, tooltipProps, menuProps)"
             :disabled="!datasetId || processing"
-            v-on="{ ...tooltipOn, ...menuOn }"
           >
             <div>
-              <v-icon>
-                {{ processing ? 'mdi-spin mdi-autorenew' : 'mdi-application-import' }}
+              <v-icon :class="{ 'mdi-spin': processing }">
+                {{ processing ? 'mdi-autorenew' : 'mdi-application-import' }}
               </v-icon>
               <span
                 v-show="!mdAndDown || buttonOptions.block"
@@ -478,234 +477,231 @@ export default defineComponent({
         <span> Import Supplementary Data </span>
       </v-tooltip>
     </template>
-    <template>
-      <v-card v-if="readOnlyMode" data-testid="topbar-import-menu-readonly">
-        <v-card-title> Read only Mode</v-card-title>
-        <v-card-text>
-          This Dataset is in ReadOnly Mode.  You cannot import annotations for this dataset.
-        </v-card-text>
-      </v-card>
-      <v-card
-        v-else
-        data-testid="topbar-import-menu"
-        outlined
+    <v-card v-if="readOnlyMode" data-testid="topbar-import-menu-readonly">
+      <v-card-title> Read only Mode</v-card-title>
+      <v-card-text>
+        This Dataset is in ReadOnly Mode.  You cannot import annotations for this dataset.
+      </v-card-text>
+    </v-card>
+    <v-card
+      v-else
+      data-testid="topbar-import-menu"
+      border
+    >
+      <v-card-title>
+        Import Annotations
+      </v-card-title>
+      <v-card-text
+        v-if="isMulticamDataset && activeCameraName"
+        class="pb-0"
       >
-        <v-card-title>
-          Import Annotations
-        </v-card-title>
-        <v-card-text
-          v-if="isMulticamDataset && activeCameraName"
-          class="pb-0"
+        <v-alert
+          type="info"
+          variant="outlined"
+          class="mb-0 active-camera-alert"
         >
-          <v-alert
-            type="info"
-            outlined
-            class="mb-0 active-camera-alert"
+          <div class="active-camera-label">
+            Annotations import to the active camera
+          </div>
+          <div class="active-camera-name d-flex align-center">
+            <v-icon class="mr-2">
+              mdi-camera
+            </v-icon>
+            {{ activeCameraName }}
+          </div>
+        </v-alert>
+      </v-card-text>
+      <v-card-text>
+        Multiple Data types can be imported:
+        <ul>
+          <li> VIAME CSV Files </li>
+          <li> DIVE Annotation JSON </li>
+          <li> DIVE Configuration JSON</li>
+          <li> COCO / KWCOCO JSON files </li>
+        </ul>
+        <a
+          href="https://kitware.github.io/dive/DataFormats/"
+          target="_blank"
+        >Data Format Documentation</a>
+      </v-card-text>
+      <v-container>
+        <v-col>
+          <v-row>
+            <v-btn
+              data-testid="topbar-import-menu-upload-btn"
+              variant="flat"
+              block
+              :disabled="!datasetId || processing"
+              @click="openUpload"
+            >
+              Import
+            </v-btn>
+          </v-row>
+          <v-row
+            class="mt-8"
+            density="compact"
           >
-            <div class="active-camera-label">
-              Annotations import to the active camera
+            <v-combobox
+              v-model="currentSet"
+              :items="sets"
+              chips
+              label="Annotation Set Name"
+              variant="outlined"
+              density="default"
+              hide-details
+            >
+              <template #chip="{ props, item }">
+                <v-chip
+                  v-bind="props"
+                  size="small"
+                  variant="outlined"
+                >
+                  <strong>{{ item }}</strong>&nbsp;
+                </v-chip>
+              </template>
+            </v-combobox>
+          </v-row>
+          <v-row
+            class="flex-nowrap align-center"
+          >
+            <v-checkbox
+              :model-value="!additive"
+              label="Overwrite"
+              class="mt-2"
+              density="compact"
+              hide-details
+              @update:model-value="additive = !$event"
+            />
+            <v-tooltip
+              v-if="isMulticamDataset"
+              location="bottom"
+              :disabled="!warpToAllCamerasHint"
+              open-delay="200"
+            >
+              <template #activator="{ props }">
+                <div v-bind="props">
+                  <v-checkbox
+                    v-model="warpToAllCameras"
+                    :disabled="!canWarpToAllCameras"
+                    label="Warp to All"
+                    class="mt-2 ml-2"
+                    density="compact"
+                    hide-details
+                  />
+                </div>
+              </template>
+              <span>{{ warpToAllCamerasHint }}</span>
+            </v-tooltip>
+          </v-row>
+          <div v-if="additive">
+            <div
+              v-if="additive"
+              class="pa-2"
+            >
+              Imported annotations will be added to existing annotations.
             </div>
-            <div class="active-camera-name d-flex align-center">
-              <v-icon class="mr-2">
-                mdi-camera
-              </v-icon>
-              {{ activeCameraName }}
+            <div class="pa-2">
+              The types can be modified to have a prepended value for comparison.
             </div>
-          </v-alert>
+            <v-text-field
+              v-model="additivePrepend"
+              label="Prepend to types"
+              clearable
+            />
+          </div>
+        </v-col>
+      </v-container>
+      <template v-if="registrationSupported">
+        <v-divider />
+        <v-card-title class="pt-3">
+          Import Registration
+        </v-card-title>
+        <v-card-text class="pb-0">
+          Merge a per-camera registration .json into this dataset.
         </v-card-text>
-        <v-card-text>
-          Multiple Data types can be imported:
-          <ul>
-            <li> VIAME CSV Files </li>
-            <li> DIVE Annotation JSON </li>
-            <li> DIVE Configuration JSON</li>
-            <li> COCO / KWCOCO JSON files </li>
-          </ul>
-          <a
-            href="https://kitware.github.io/dive/DataFormats/"
-            target="_blank"
-          >Data Format Documentation</a>
+        <v-container>
+          <v-col>
+            <v-row
+              v-for="target in registrationImportTargets"
+              :key="target.camera"
+            >
+              <v-btn
+                variant="flat"
+                block
+                class="mb-2"
+                :color="target.registered ? 'success' : 'warning'"
+                :disabled="!datasetId || processing"
+                @click="openRegistrationUpload(target.camera)"
+              >
+                {{ target.label }}
+              </v-btn>
+            </v-row>
+          </v-col>
+        </v-container>
+      </template>
+      <template v-if="cameraFileSupported">
+        <v-divider />
+        <v-card-title class="pt-3">
+          Import Camera File
+        </v-card-title>
+        <v-card-text class="pb-0">
+          <v-alert
+            v-if="showLastCalibrationSuggestion"
+            type="info"
+            variant="outlined"
+            density="compact"
+            class="mb-3"
+          >
+            No camera file loaded. Use your last calibration file
+            <strong v-if="lastCalibrationFileName">({{ lastCalibrationFileName }})</strong>
+            or choose a different one.
+          </v-alert>
+          <div v-else-if="currentCalibrationName">
+            A camera file is loaded.
+          </div>
+          <div
+            v-else
+            class="text-grey"
+          >
+            No camera file loaded.
+          </div>
+          <div class="text-body-small pt-1">
+            Import any VIAME-supported stereo calibration; it is stored with the dataset.
+          </div>
         </v-card-text>
         <v-container>
           <v-col>
             <v-row>
               <v-btn
-                data-testid="topbar-import-menu-upload-btn"
-                depressed
+                v-if="showLastCalibrationSuggestion"
+                variant="flat"
+                block
+                color="primary"
+                class="mb-2"
+                :disabled="!datasetId || processing"
+                @click="applyLastCalibration"
+              >
+                Use last calibration
+              </v-btn>
+              <v-btn
+                variant="flat"
                 block
                 :disabled="!datasetId || processing"
-                @click="openUpload"
+                @click="openCalibrationUpload"
               >
-                Import
+                {{ showLastCalibrationSuggestion ? 'Choose calibration' : 'Import' }}
               </v-btn>
             </v-row>
-            <v-row
-              class="mt-8"
-              dense
-            >
-              <v-combobox
-                v-model="currentSet"
-                :items="sets"
-                chips
-                label="Annotation Set Name"
-                outlined
-                small
-                hide-details
-              >
-                <template #selection="{ attrs, item, selected }">
-                  <v-chip
-                    v-bind="attrs"
-                    small
-                    :input-value="selected"
-                    outlined
-                  >
-                    <strong>{{ item }}</strong>&nbsp;
-                  </v-chip>
-                </template>
-              </v-combobox>
-            </v-row>
-            <v-row
-              class="flex-nowrap align-center"
-            >
+            <v-row>
               <v-checkbox
-                :input-value="!additive"
-                label="Overwrite"
-                class="mt-2"
-                dense
-                hide-details
-                @change="additive = !$event"
+                v-model="clientSettings.stereoSettings.clearLengthOnCameraFileLoad"
+                label="Reset length measurements"
               />
-              <v-tooltip
-                v-if="isMulticamDataset"
-                bottom
-                :disabled="!warpToAllCamerasHint"
-                open-delay="200"
-              >
-                <template #activator="{ on }">
-                  <div v-on="on">
-                    <v-checkbox
-                      v-model="warpToAllCameras"
-                      :disabled="!canWarpToAllCameras"
-                      label="Warp to All"
-                      class="mt-2 ml-2"
-                      dense
-                      hide-details
-                    />
-                  </div>
-                </template>
-                <span>{{ warpToAllCamerasHint }}</span>
-              </v-tooltip>
             </v-row>
-            <div v-if="additive">
-              <div
-                v-if="additive"
-                class="pa-2"
-              >
-                Imported annotations will be added to existing annotations.
-              </div>
-              <div class="pa-2">
-                The types can be modified to have a prepended value for comparison.
-              </div>
-              <v-text-field
-                v-model="additivePrepend"
-                label="Prepend to types"
-                clearable
-              />
-            </div>
           </v-col>
         </v-container>
-        <template v-if="registrationSupported">
-          <v-divider />
-          <v-card-title class="pt-3">
-            Import Registration
-          </v-card-title>
-          <v-card-text class="pb-0">
-            Merge a per-camera registration .json into this dataset.
-          </v-card-text>
-          <v-container>
-            <v-col>
-              <v-row
-                v-for="target in registrationImportTargets"
-                :key="target.camera"
-              >
-                <v-btn
-                  depressed
-                  block
-                  class="mb-2"
-                  :color="target.registered ? 'success' : 'warning'"
-                  :disabled="!datasetId || processing"
-                  @click="openRegistrationUpload(target.camera)"
-                >
-                  {{ target.label }}
-                </v-btn>
-              </v-row>
-            </v-col>
-          </v-container>
-        </template>
-        <template v-if="cameraFileSupported">
-          <v-divider />
-          <v-card-title class="pt-3">
-            Import Camera File
-          </v-card-title>
-          <v-card-text class="pb-0">
-            <v-alert
-              v-if="showLastCalibrationSuggestion"
-              type="info"
-              outlined
-              dense
-              class="mb-3"
-            >
-              No camera file loaded. Use your last calibration file
-              <strong v-if="lastCalibrationFileName">({{ lastCalibrationFileName }})</strong>
-              or choose a different one.
-            </v-alert>
-            <div v-else-if="currentCalibrationName">
-              A camera file is loaded.
-            </div>
-            <div
-              v-else
-              class="text-grey"
-            >
-              No camera file loaded.
-            </div>
-            <div class="text-body-small pt-1">
-              Import any VIAME-supported stereo calibration; it is stored with the dataset.
-            </div>
-          </v-card-text>
-          <v-container>
-            <v-col>
-              <v-row>
-                <v-btn
-                  v-if="showLastCalibrationSuggestion"
-                  depressed
-                  block
-                  color="primary"
-                  class="mb-2"
-                  :disabled="!datasetId || processing"
-                  @click="applyLastCalibration"
-                >
-                  Use last calibration
-                </v-btn>
-                <v-btn
-                  depressed
-                  block
-                  :disabled="!datasetId || processing"
-                  @click="openCalibrationUpload"
-                >
-                  {{ showLastCalibrationSuggestion ? 'Choose calibration' : 'Import' }}
-                </v-btn>
-              </v-row>
-              <v-row>
-                <v-checkbox
-                  v-model="clientSettings.stereoSettings.clearLengthOnCameraFileLoad"
-                  label="Reset length measurements"
-                />
-              </v-row>
-            </v-col>
-          </v-container>
-        </template>
-      </v-card>
-    </template>
+      </template>
+    </v-card>
   </v-menu>
 </template>
 

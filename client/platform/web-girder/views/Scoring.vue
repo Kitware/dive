@@ -1,6 +1,6 @@
 <script lang="ts">
 import { computed, defineComponent } from 'vue';
-import { useRoute, useRouter } from 'vue-router/composables';
+import { useRoute, useRouter } from 'vue-router';
 import ScoringPage from 'dive-common/components/Scoring/ScoringPage.vue';
 import type { ScoringSource } from 'dive-common/scoring/types';
 import { webViewerLocation } from 'dive-common/scoring/viewerNavigation';

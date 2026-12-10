@@ -1,4 +1,6 @@
-import Vue from 'vue';
+import {
+  AppContext, createVNode, render,
+} from 'vue';
 import geo, { GeoEvent } from 'geojs';
 import { MediaController } from '../../components/annotators/mediaControllerType';
 
@@ -18,16 +20,19 @@ export interface DOMWidget {
 
 /**
  * UILayer provides a way to add Reactive VUE DOM Widgets to GeoJS
- * These widgets are created under their own Vue App and can't rely on parent elements
- * for reactivity.
+ * Each widget is rendered on its own into a GeoJS DOM widget, outside the parent
+ * component tree, so it can't rely on parent elements for reactivity.
  * Reactive properties for these components will need to be passed in as Refs and
  * dereferenced inside of the Vue component to properly update.
- * This will probably change once Vue 3 is adopted and <teleport> can be used
+ * Pass the app's context so the widget gets the app's plugins (Vuetify, directives).
  */
 export default class UILayer {
   annotator: MediaController;
 
   widgets: Record<string, DOMWidget>;
+
+  /** Elements a widget component was rendered into, for unmountWidgets. */
+  widgetElements: HTMLElement[] = [];
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   uiLayer: any;
@@ -77,20 +82,28 @@ export default class UILayer {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     props: any,
     position = { x: 0, y: 0 },
+    appContext: AppContext | null = null,
   ) {
     const widget: DOMWidget = this.uiLayer.createWidget('dom', { position });
     widget.canvas().setAttribute('id', name);
     const parent = widget.canvas();
     const div = document.createElement('div');
     const element = parent.appendChild(div);
-    new Vue({
-      render: (h) => h(component, { props }),
-    }).$mount(element);
+    const vnode = createVNode(component, props);
+    vnode.appContext = appContext;
+    render(vnode, element);
+    this.widgetElements.push(element);
     widget.toolTipOffset = position;
     widget.toolTip = false;
     widget.lastMousePos = position;
     this.widgets[name] = widget;
     return widget;
+  }
+
+  /** Unmount every widget component, so its watchers and refs are released. */
+  unmountWidgets() {
+    this.widgetElements.forEach((element) => render(null, element));
+    this.widgetElements = [];
   }
 
   // Toggle named widget toolTip On or Off

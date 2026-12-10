@@ -1,7 +1,7 @@
 <!-- eslint-disable vue/no-ref-as-operand -->
 <script lang="ts">
 import {
-  computed, defineComponent, ref, shallowRef, toRef, watch, PropType, Ref,
+  computed, defineComponent, ref, shallowRef, toRef, watch, PropType, Ref, mergeProps,
 } from 'vue';
 import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
 import {
@@ -290,6 +290,7 @@ export default defineComponent({
     }
 
     return {
+      mergeProps,
       mdAndDown,
       error,
       dataset,
@@ -322,20 +323,17 @@ export default defineComponent({
     v-model="menuOpen"
     :close-on-content-click="false"
     :open-on-click="false"
-    :nudge-width="120"
     v-bind="menuOptions"
     max-width="280"
   >
-    <template #activator="{ on: menuOn }">
-      <v-tooltip bottom>
-        <template #activator="{ on: tooltipOn }">
+    <template #activator="{ props: menuProps }">
+      <v-tooltip location="bottom">
+        <template #activator="{ props: tooltipProps }">
           <v-btn
             class="ma-0"
-            v-bind="buttonOptions"
+            v-bind="mergeProps(buttonOptions, tooltipProps, menuProps)"
             :disabled="!isDownloadButtonDisplayed"
             data-testid="girder-download-btn"
-            v-on="{ ...tooltipOn, ...menuOn }"
-
             @click="prepareExport()"
           >
             <v-icon>
@@ -357,13 +355,13 @@ export default defineComponent({
         <span v-else-if="isFilesDownload">Download selected files</span>
       </v-tooltip>
     </template>
-    <template>
+    <template #default>
       <AutosavePrompt
         v-model="savePrompt"
         @save="doExport({ forceSave: true })"
       />
       <v-card
-        outlined
+        border
         class="downloadMenu"
         data-testid="girder-download-menu"
       >
@@ -373,7 +371,7 @@ export default defineComponent({
         <v-alert
           v-if="revisionId"
           type="info"
-          tile
+          rounded="0"
         >
           Revision {{ revisionId }} selected
         </v-alert>
@@ -395,12 +393,10 @@ export default defineComponent({
             </v-card-text>
             <v-card-actions>
               <v-btn
-                depressed
+                variant="flat"
                 block
-                target="_blank"
-                rel="noopener"
                 :disabled="!exportUrls.exportMediaUrl"
-                :href="exportUrls.exportMediaUrl"
+                @click="doExport({ url: exportUrls.exportMediaUrl })"
               >
                 {{ mediaType }}
               </v-btn>
@@ -418,7 +414,7 @@ export default defineComponent({
               <v-checkbox
                 v-model="excludeBelowThreshold"
                 label="exclude tracks below confidence threshold"
-                dense
+                density="compact"
                 hide-details
               />
               <div class="pt-2">
@@ -437,7 +433,7 @@ export default defineComponent({
               <v-checkbox
                 v-model="excludeUncheckedTypes"
                 label="export checked types only"
-                dense
+                density="compact"
                 hint="Export only stored confidence pairs whose raw type names are checked; other pairs are removed from exported tracks"
                 persistent-hint
                 class="pt-0"
@@ -449,7 +445,7 @@ export default defineComponent({
             <v-row>
               <v-col>
                 <v-btn
-                  depressed
+                  variant="flat"
                   block
                   :disabled="!exportUrls.exportDetectionsUrl"
                   @click="doExport({ url: exportUrls && exportUrls.exportDetectionsUrl })"
@@ -462,7 +458,7 @@ export default defineComponent({
                   >detections unavailable</span>
                 </v-btn>
                 <v-btn
-                  depressed
+                  variant="flat"
                   block
                   class="mt-2"
                   :disabled="!exportUrls.exportDetectionsUrl"
@@ -479,7 +475,7 @@ export default defineComponent({
                   >detections unavailable</span>
                 </v-btn>
                 <v-btn
-                  depressed
+                  variant="flat"
                   block
                   class="mt-2"
                   :disabled="!exportUrls.exportDetectionsUrl"
@@ -515,7 +511,7 @@ export default defineComponent({
           <v-card-actions>
             <v-spacer />
             <v-btn
-              depressed
+              variant="flat"
               block
               @click="doExport({ url: exportUrls && exportUrls.exportConfigurationUrl })"
             >
@@ -531,7 +527,7 @@ export default defineComponent({
             <v-card-actions>
               <v-spacer />
               <v-btn
-                depressed
+                variant="flat"
                 block
                 @click="exportCameraFile"
               >
@@ -550,7 +546,7 @@ export default defineComponent({
                   <v-btn
                     v-for="file in registrationFiles"
                     :key="file.camera"
-                    depressed
+                    variant="flat"
                     block
                     class="my-1"
                     :title="`Registration: ${file.camera}${file.destination ? ` → ${file.destination}` : ''}`"
@@ -576,7 +572,7 @@ export default defineComponent({
           <v-card-actions>
             <v-spacer />
             <v-btn
-              depressed
+              variant="flat"
               block
               @click="doExport({ url: exportUrls && exportUrls.exportAllUrl })"
             >
@@ -591,7 +587,7 @@ export default defineComponent({
           <v-card-actions>
             <v-spacer />
             <v-btn
-              depressed
+              variant="flat"
               block
               @click="doExport({ url: exportUrls && exportUrls.exportAllUrl })"
             >
@@ -604,14 +600,14 @@ export default defineComponent({
           <v-checkbox
             v-model="excludeBelowThreshold"
             label="exclude tracks below confidence threshold"
-            dense
+            density="compact"
             hide-details
           />
 
           <v-card-actions>
             <v-spacer />
             <v-btn
-              depressed
+              variant="flat"
               block
               @click="doExport({ url: exportUrls && exportUrls.exportAllUrlDetections })"
             >

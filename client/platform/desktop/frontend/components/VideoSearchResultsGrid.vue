@@ -35,7 +35,7 @@ export default defineComponent({
   name: 'VideoSearchResultsGrid',
   components: { ReviewGrid, ReviewGridControls, ReviewCell },
   props: {
-    value: {
+    modelValue: {
       type: Boolean,
       default: false,
     },
@@ -62,6 +62,7 @@ export default defineComponent({
       default: null,
     },
   },
+  emits: ['update:modelValue', 'open-result', 'save-model'],
   setup(props, { emit }) {
     const search = useVideoSearch();
     // The annotator handler only exists inside the viewer.
@@ -71,7 +72,7 @@ export default defineComponent({
     const gridSettings = usePersistentGridSettings();
     const reviewSettings = usePersistentReviewSettings();
     const hoveredEntryKeys = ref(new Set<string>());
-    const open = computed(() => props.inline || props.value);
+    const open = computed(() => props.inline || props.modelValue);
 
     const state = computed(() => search?.state ?? null);
     const results = computed(() => state.value?.results ?? []);
@@ -164,7 +165,7 @@ export default defineComponent({
     });
 
     function close() {
-      emit('input', false);
+      emit('update:modelValue', false);
     }
 
     function onKeydown(event: KeyboardEvent) {
@@ -273,10 +274,10 @@ export default defineComponent({
   <component
     :is="inline ? 'div' : 'v-dialog'"
     v-bind="inline ? {} : {
-      value, fullscreen: true, hideOverlay: true, transition: 'dialog-bottom-transition',
+      modelValue, fullscreen: true, hideOverlay: true, transition: 'dialog-bottom-transition',
     }"
     :class="{ 'results-grid-inline': inline }"
-    @input="inline ? undefined : $emit('input', $event)"
+    @update:model-value="inline ? undefined : $emit('update:modelValue', $event)"
   >
     <v-card
       v-if="search && state"
@@ -285,9 +286,9 @@ export default defineComponent({
       :flat="inline"
     >
       <v-toolbar
-        dense
+        density="compact"
         flat
-        color="grey darken-4"
+        color="grey-darken-4"
         class="flex-grow-0"
       >
         <v-toolbar-title class="text-title-medium">
@@ -296,14 +297,14 @@ export default defineComponent({
         <v-spacer />
         <span class="text-body-small mr-3">
           <v-icon
-            small
+            size="small"
             color="success"
           >
             mdi-check-circle
           </v-icon>
           {{ adjudicationCounts.positive }}
           <v-icon
-            small
+            size="small"
             color="error"
             class="ml-2"
           >
@@ -312,7 +313,7 @@ export default defineComponent({
           {{ adjudicationCounts.negative }}
         </span>
         <v-btn
-          small
+          size="small"
           color="primary"
           :disabled="!!state.busy || (!adjudicationCounts.positive && !adjudicationCounts.negative)"
           @click="search.refine()"
@@ -321,8 +322,8 @@ export default defineComponent({
         </v-btn>
         <template v-if="review && searchReview">
           <v-btn
-            small
-            outlined
+            size="small"
+            variant="outlined"
             class="ml-2"
             :disabled="!annotationHasChanges || review.saving.value"
             title="Throw away the unsaved annotation changes"
@@ -331,23 +332,23 @@ export default defineComponent({
             Discard
           </v-btn>
           <v-btn
-            small
-            outlined
+            size="small"
+            variant="outlined"
             class="ml-2"
             :disabled="!state.modelAvailable || !!state.busy"
             title="Keep the refined classifier as a trained pipeline"
             @click="$emit('save-model')"
           >
             <v-icon
-              small
-              left
+              size="small"
+              start
             >
               mdi-content-save-outline
             </v-icon>
             Save model
           </v-btn>
           <v-btn
-            small
+            size="small"
             color="primary"
             class="ml-2"
             :disabled="!annotationHasChanges"
@@ -356,8 +357,8 @@ export default defineComponent({
             @click="save"
           >
             <v-icon
-              small
-              left
+              size="small"
+              start
             >
               mdi-content-save
             </v-icon>
@@ -391,17 +392,17 @@ export default defineComponent({
         @zoom="grid.zoom"
       >
         <v-btn
-          small
+          size="small"
           :text="!hideReviewed"
-          :outlined="hideReviewed"
+          :variant="hideReviewed ? 'outlined' : undefined"
           :color="hideReviewed ? 'primary' : undefined"
           class="mr-2"
           title="Hide the results already marked correct or incorrect"
           @click="hideReviewed = !hideReviewed"
         >
           <v-icon
-            small
-            left
+            size="small"
+            start
           >
             {{ hideReviewed ? 'mdi-eye-off' : 'mdi-eye-off-outline' }}
           </v-icon>
@@ -421,8 +422,8 @@ export default defineComponent({
       <v-alert
         v-if="state.error"
         type="error"
-        dense
-        text
+        density="compact"
+        variant="tonal"
         class="ma-2 flex-grow-0"
       >
         {{ state.error }}
@@ -430,22 +431,22 @@ export default defineComponent({
       <v-alert
         v-if="searchReview && searchReview.error.value"
         type="error"
-        dense
-        text
-        dismissible
+        density="compact"
+        variant="tonal"
+        closable
         class="ma-2 flex-grow-0"
-        @input="searchReview.clearError()"
+        @update:model-value="searchReview.clearError()"
       >
         {{ searchReview.error.value }}
       </v-alert>
       <v-alert
         v-if="review && review.error.value"
         type="error"
-        dense
-        text
-        dismissible
+        density="compact"
+        variant="tonal"
+        closable
         class="ma-2 flex-grow-0"
-        @input="review.clearError()"
+        @update:model-value="review.clearError()"
       >
         {{ review.error.value }}
       </v-alert>
@@ -496,9 +497,10 @@ export default defineComponent({
             <template #actions="{ beginEdit, frame }">
               <v-btn
                 icon
-                small
+                size="small"
                 class="chip-action"
                 color="success"
+                variant="text"
                 title="Mark as a correct match"
                 @click.stop="mark(cell.item, 'positive')"
               >
@@ -508,9 +510,10 @@ export default defineComponent({
               </v-btn>
               <v-btn
                 icon
-                small
+                size="small"
                 class="chip-action"
                 color="error"
+                variant="text"
                 title="Mark as an incorrect match"
                 @click.stop="mark(cell.item, 'negative')"
               >
@@ -521,35 +524,35 @@ export default defineComponent({
               <v-btn
                 v-if="searchReview"
                 icon
-                small
+                size="small"
                 class="chip-action"
                 title="Edit this frame's box as an annotation (or right click)"
                 @click.stop="beginEdit($event)"
               >
-                <v-icon color="grey lighten-1">
+                <v-icon color="grey-lighten-1">
                   mdi-vector-square-edit
                 </v-icon>
               </v-btn>
               <v-btn
                 v-if="cell.adopted"
                 icon
-                small
+                size="small"
                 class="chip-action"
                 title="Delete this annotation"
                 @click.stop="remove(cell.result)"
               >
-                <v-icon color="red lighten-1">
+                <v-icon color="red-lighten-1">
                   mdi-delete-outline
                 </v-icon>
               </v-btn>
               <v-btn
                 icon
-                small
+                size="small"
                 class="chip-action"
                 title="Open in the annotation viewer at this frame (or double click)"
                 @click.stop="openItem(cell.item, frame)"
               >
-                <v-icon color="grey lighten-1">
+                <v-icon color="grey-lighten-1">
                   mdi-open-in-new
                 </v-icon>
               </v-btn>

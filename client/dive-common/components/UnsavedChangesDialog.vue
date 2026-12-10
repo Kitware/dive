@@ -59,7 +59,7 @@ export default defineComponent({
 </script>
 
 <template>
-  <v-dialog :value="show" :persistent="busy" max-width="560" :z-index="999" @input="dismiss">
+  <v-dialog :model-value="show" :persistent="busy" max-width="560" :z-index="999" @update:model-value="dismiss">
     <v-card data-testid="dialog-unsaved-changes">
       <v-card-title style="word-break: normal;">
         Unsaved changes
@@ -71,14 +71,14 @@ export default defineComponent({
         </v-alert>
       </v-card-text>
       <v-card-actions>
-        <v-btn text :disabled="busy" @click="finish(false)">
+        <v-btn variant="text" :disabled="busy" @click="finish(false)">
           Stay
         </v-btn>
         <v-spacer />
-        <v-btn text :disabled="busy" @click="finish(true)">
+        <v-btn variant="text" :disabled="busy" @click="finish(true)">
           Discard and leave
         </v-btn>
-        <v-btn color="primary" text :loading="busy" :disabled="busy || saving || readonly" @click="saveAndLeave">
+        <v-btn color="primary" variant="text" :loading="busy" :disabled="busy || saving || readonly" @click="saveAndLeave">
           Save and leave
         </v-btn>
       </v-card-actions>

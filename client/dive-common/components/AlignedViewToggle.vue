@@ -72,25 +72,24 @@ export default defineComponent({
   <v-menu
     v-model="menuOpen"
     open-on-hover
-    bottom
-    offset-y
-    :nudge-bottom="4"
+    location="bottom"
+    :offset="4"
     :close-on-content-click="false"
     open-delay="250"
     close-delay="300"
     max-width="280"
   >
-    <template #activator="{ on, attrs }">
+    <template #activator="{ props }">
       <!-- span wrapper: a disabled v-btn swallows the menu's hover events -->
       <span
-        v-bind="attrs"
-        v-on="on"
+        v-bind="props"
       >
         <v-btn
           icon
-          small
+          size="small"
           class="mx-1"
           :color="enabled ? 'primary' : 'default'"
+          variant="text"
           :disabled="!available || pickingEnabled"
           @click="toggle"
         >
@@ -102,21 +101,21 @@ export default defineComponent({
     </template>
     <v-card
       class="pa-3"
-      outlined
+      border
     >
       <div class="text-body-medium mb-3 align-tip">
         {{ tip }}
       </div>
       <v-btn
-        small
+        size="small"
         block
         color="primary"
-        outlined
+        variant="outlined"
         @click="openCameraRegistration"
       >
         <v-icon
-          left
-          small
+          start
+          size="small"
         >
           mdi-camera
         </v-icon>

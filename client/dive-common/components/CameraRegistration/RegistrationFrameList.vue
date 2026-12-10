@@ -46,6 +46,7 @@ export default defineComponent({
       required: true,
     },
   },
+  emits: ['jump', 'remove', 'toggle'],
   setup(props, { emit }) {
     /**
      * Agreement dot: green when the observation tracks the pooled fit,
@@ -90,7 +91,7 @@ export default defineComponent({
       class="d-flex align-center text-body-small frame-row"
       :class="{ 'frame-row--current': row.current }"
     >
-      <v-simple-checkbox
+      <v-checkbox-btn
         :value="row.enabled"
         :disabled="row.count === 0"
         :ripple="false"
@@ -106,16 +107,16 @@ export default defineComponent({
       </span>
       <v-tooltip
         v-else
-        bottom
+        location="bottom"
         open-delay="200"
       >
-        <template #activator="{ on }">
+        <template #activator="{ props }">
           <span
             class="frame-label text-warning"
-            v-on="on"
+            v-bind="props"
           >
             <v-icon
-              x-small
+              size="x-small"
               color="warning"
             >
               mdi-alert
@@ -130,13 +131,13 @@ export default defineComponent({
       <span class="mx-1">{{ row.count }} pts</span>
       <template v-if="row.skipped">
         <v-tooltip
-          bottom
+          location="bottom"
           open-delay="200"
         >
-          <template #activator="{ on }">
+          <template #activator="{ props }">
             <span
               class="text-grey mx-1"
-              v-on="on"
+              v-bind="props"
             >
               skipped: {{ row.skipped }}
             </span>
@@ -152,7 +153,7 @@ export default defineComponent({
           {{ row.rmsPx !== null ? `rms ${row.rmsPx.toFixed(1)} px` : '—' }}
         </span>
         <v-icon
-          x-small
+          size="x-small"
           :color="rmsColor(row)"
         >
           mdi-circle

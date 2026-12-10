@@ -1,7 +1,9 @@
-import Vue from 'vue';
-import Router, { Route } from 'vue-router';
+import {
+  createRouter, createWebHashHistory, type NavigationGuardNext, type RouteLocationNormalized,
+} from 'vue-router';
 
 import girderRest from './plugins/girder';
+import defaultHomeRoute from './defaultHomeRoute';
 import Home from './views/Home.vue';
 import Jobs from './views/Jobs.vue';
 import TrainedModels from './views/TrainedModels.vue';
@@ -15,34 +17,41 @@ import DataShared from './views/DataShared.vue';
 import DataBrowser from './views/DataBrowser.vue';
 import Summary from './views/Summary.vue';
 
-Vue.use(Router);
+export { default as defaultHomeRoute } from './defaultHomeRoute';
 
-// eslint-disable-next-line @typescript-eslint/ban-types
-function beforeEnter(to: Route, from: Route, next: Function) {
+function beforeEnter(
+  to: RouteLocationNormalized,
+  from: RouteLocationNormalized,
+  next: NavigationGuardNext,
+) {
   if (!girderRest.user) {
-    next('/login');
+    next({ name: 'login' });
   } else {
     next();
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/ban-types
-function adminGuard(to: Route, from: Route, next: Function) {
+function adminGuard(
+  to: RouteLocationNormalized,
+  from: RouteLocationNormalized,
+  next: NavigationGuardNext,
+) {
   if (!girderRest.user.admin) {
-    next('/');
+    next(defaultHomeRoute());
   } else {
     next();
   }
 }
 
-function toArray(data: string | (string | null)[]) {
+function toArray(data: RouteLocationNormalized['query'][string]) {
   if (data && typeof data === 'string') {
     return [data];
   }
   return data;
 }
 
-const router = new Router({
+const router = createRouter({
+  history: createWebHashHistory(),
   routes: [
     {
       path: '/login',
@@ -117,6 +126,10 @@ const router = new Router({
           component: Home,
           children: [
             {
+              path: '',
+              redirect: defaultHomeRoute,
+            },
+            {
               path: 'shared',
               name: 'shared',
               component: DataShared,
@@ -129,7 +142,8 @@ const router = new Router({
               beforeEnter,
             },
             {
-              path: ':routeType?/:routeId?',
+              // routeType is required: bare `/` is handled by the redirect above.
+              path: ':routeType/:routeId?',
               name: 'home',
               component: DataBrowser,
               beforeEnter,

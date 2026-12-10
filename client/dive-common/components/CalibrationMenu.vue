@@ -186,13 +186,13 @@ export default defineComponent({
 <template>
   <div class="calibration-menu-inline">
     <v-tooltip
-      bottom
+      location="bottom"
       :z-index="20"
     >
-      <template #activator="{ on }">
+      <template #activator="{ props }">
         <span
           class="calibration-menu-inline__activator"
-          v-on="on"
+          v-bind="props"
         >
           <v-icon
             class="mx-1"

@@ -11,7 +11,7 @@ import {
   useHandler,
   useTrackStyleManager,
 } from 'vue-media-annotator/provides';
-import { useRouter } from 'vue-router/composables';
+import { useRouter } from 'vue-router';
 
 export default defineComponent({
   name: 'AnnotationTags',
@@ -85,7 +85,7 @@ export default defineComponent({
     <v-list>
       <v-list-item>
         <v-row
-          dense
+          density="compact"
           class="align-center"
         >
           <v-col cols="8">
@@ -102,13 +102,13 @@ export default defineComponent({
         :class="{ border: (set === currentSet || (!currentSet && set === 'default')) }"
       >
         <v-row
-          dense
+          density="compact"
           class="align-center"
         >
           <v-col cols="8">
             <v-chip
-              outlined
-              small
+              variant="outlined"
+              size="small"
               :color="typeStyling.annotationSetColor(set)"
               @click="selectSet(set)"
             >
@@ -119,10 +119,10 @@ export default defineComponent({
           </v-col>
           <v-col cols="4">
             <v-switch
-              :value="compareChecks[index].checked"
+              :model-value="compareChecks[index].checked"
               :disabled="selectedSet === compareChecks[index].name"
-              dense
-              @change="selectForComparison(set)"
+              density="compact"
+              @update:model-value="selectForComparison(set)"
             />
           </v-col>
         </v-row>
@@ -141,8 +141,8 @@ export default defineComponent({
     </div>
     <v-expansion-panels>
       <v-expansion-panel>
-        <v-expansion-panel-header> Add New Set</v-expansion-panel-header>
-        <v-expansion-panel-content>
+        <v-expansion-panel-title> Add New Set</v-expansion-panel-title>
+        <v-expansion-panel-text>
           <p>
             Add a new Set with a custom name that can be used to reference it in the future.
             'default' is a reserved set which can't be used.
@@ -161,7 +161,7 @@ export default defineComponent({
               Add Set
             </v-btn>
           </v-form>
-        </v-expansion-panel-content>
+        </v-expansion-panel-text>
       </v-expansion-panel>
     </v-expansion-panels>
   </div>

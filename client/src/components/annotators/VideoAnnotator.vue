@@ -61,6 +61,7 @@ export default defineComponent({
       default: null,
     },
   },
+  emits: ['load-error'],
   setup(props, { emit }) {
     const cameraInitializer = injectCameraInitializer();
     const {

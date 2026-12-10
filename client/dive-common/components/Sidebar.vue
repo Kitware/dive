@@ -54,6 +54,7 @@ export default defineComponent({
       default: false,
     },
   },
+  emits: ['save-threshold', 'track-seek'],
 
   setup() {
     const allTypesRef = useTrackFilters().allTypes;
@@ -203,18 +204,19 @@ export default defineComponent({
             <template #header-trailing>
               <v-tooltip
                 open-delay="100"
-                bottom
+                location="bottom"
               >
-                <template #activator="{ on }">
+                <template #activator="{ props }">
                   <v-btn
                     v-mousetrap="mouseTrap"
                     data-testid="sidebar-swap-btn"
                     icon
-                    small
-                    v-on="on"
+                    variant="text"
+                    size="small"
+                    v-bind="props"
                     @click="swapTabs"
                   >
-                    <v-icon small>
+                    <v-icon size="small">
                       mdi-swap-horizontal
                     </v-icon>
                   </v-btn>
@@ -224,7 +226,7 @@ export default defineComponent({
             </template>
           </FilterList>
           <slot v-if="enableSlot" />
-          <v-divider />
+          <v-divider class="flex-0-0" />
           <TrackList
             class="flex-grow-0 flex-shrink-0"
             :new-track-mode="trackSettings.newTrackSettings.mode"
@@ -235,7 +237,7 @@ export default defineComponent({
             :disabled="disableAnnotationFilters"
             @track-seek="$emit('track-seek', $event)"
           >
-            <template slot="settings">
+            <template #settings>
               <TrackSettingsPanel
                 :all-types="allTypesRef"
                 :is-stereo-dataset="isStereoDataset"
@@ -259,18 +261,19 @@ export default defineComponent({
           <template #header-trailing>
             <v-tooltip
               open-delay="100"
-              bottom
+              location="bottom"
             >
-              <template #activator="{ on }">
+              <template #activator="{ props }">
                 <v-btn
                   v-mousetrap="mouseTrap"
                   data-testid="sidebar-swap-btn"
                   icon
-                  small
-                  v-on="on"
+                  variant="text"
+                  size="small"
+                  v-bind="props"
                   @click="swapTabs"
                 >
-                  <v-icon small>
+                  <v-icon size="small">
                     mdi-swap-horizontal
                   </v-icon>
                 </v-btn>
@@ -300,7 +303,7 @@ export default defineComponent({
       <!-- Mini confidence slider at top -->
       <div data-testid="sidebar-horizontal-confidence" class="confidence-row px-2 py-1">
         <ConfidenceFilter
-          :confidence.sync="confidenceFilters.default"
+          v-model:confidence="confidenceFilters.default"
           :disabled="disableAnnotationFilters"
           text="Confidence"
           @end="$emit('save-threshold')"
@@ -322,24 +325,25 @@ export default defineComponent({
           :disabled="disableAnnotationFilters"
           @track-seek="$emit('track-seek', $event)"
         >
-          <template slot="settings">
+          <template #settings>
             <TrackSettingsPanel
               :all-types="allTypesRef"
               :is-stereo-dataset="isStereoDataset"
             />
           </template>
           <template #header-trailing>
-            <v-tooltip bottom>
-              <template #activator="{ on }">
+            <v-tooltip location="bottom">
+              <template #activator="{ props }">
                 <v-btn
                   data-testid="sidebar-horizontal-tab-btn"
                   icon
-                  x-small
+                  variant="text"
+                  size="x-small"
                   class="ml-1"
-                  v-on="on"
+                  v-bind="props"
                   @click="cycleHorizontalTabs"
                 >
-                  <v-icon x-small>
+                  <v-icon size="x-small">
                     {{ horizontalTabIcon }}
                   </v-icon>
                 </v-btn>
@@ -370,16 +374,17 @@ export default defineComponent({
         @delete-selected-tracks="handleDeleteSelectedTracks"
       >
         <template #header-trailing>
-          <v-tooltip bottom>
-            <template #activator="{ on }">
+          <v-tooltip location="bottom">
+            <template #activator="{ props }">
               <v-btn
                 data-testid="sidebar-horizontal-tab-btn"
                 icon
-                x-small
-                v-on="on"
+                variant="text"
+                size="x-small"
+                v-bind="props"
                 @click="cycleHorizontalTabs"
               >
-                <v-icon x-small>
+                <v-icon size="x-small">
                   {{ horizontalTabIcon }}
                 </v-icon>
               </v-btn>
@@ -411,16 +416,17 @@ export default defineComponent({
           />
         </template>
         <template #header-trailing>
-          <v-tooltip bottom>
-            <template #activator="{ on }">
+          <v-tooltip location="bottom">
+            <template #activator="{ props }">
               <v-btn
                 data-testid="sidebar-horizontal-tab-btn"
                 icon
-                small
-                v-on="on"
+                variant="text"
+                size="small"
+                v-bind="props"
                 @click="cycleHorizontalTabs"
               >
-                <v-icon small>
+                <v-icon size="small">
                   {{ horizontalTabIcon }}
                 </v-icon>
               </v-btn>

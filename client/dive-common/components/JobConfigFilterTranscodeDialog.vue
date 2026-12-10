@@ -1,13 +1,14 @@
 <script lang="ts">
 import {
   computed,
+  defineAsyncComponent,
   defineComponent,
   watch,
   ref,
   Ref,
   PropType,
 } from 'vue';
-import { GirderFileManager, GirderModelType } from '@girder/components/src';
+import type { GirderModelType } from '@girder/components';
 import { parentDatasetId } from 'dive-common/compositeDatasetId';
 import isDesktopRuntime from 'dive-common/isDesktopRuntime';
 import type { NewDatasetJobConfig } from 'dive-common/apispec';
@@ -26,6 +27,11 @@ type RootPathCrumb = {
   login?: string;
   name?: string;
 };
+
+// Web only (the destination picker); loaded on demand so desktop never pulls in GWC.
+const GirderFileManager = defineAsyncComponent(
+  () => import('@girder/components').then((gwc) => gwc.GirderFileManager),
+);
 
 export default defineComponent({
   components: { GirderFileManager },
@@ -266,9 +272,10 @@ export default defineComponent({
   <div>
     <v-dialog
       v-model="value"
-      width="67%"
+      width="640"
+      max-width="95%"
     >
-      <v-card data-testid="dialog-job-config" outlined>
+      <v-card data-testid="dialog-job-config" border>
         <v-card-title>
           Job Configuration
         </v-card-title>
@@ -313,13 +320,13 @@ export default defineComponent({
               </span>
             </div>
             <v-btn
-              outlined
+              variant="outlined"
               block
               class="destination-path-btn text-none justify-start"
               :loading="pathLoading"
               @click="openFolderPicker"
             >
-              <v-icon left>
+              <v-icon start>
                 mdi-folder-outline
               </v-icon>
               <span class="destination-path-label text-truncate">
@@ -354,7 +361,7 @@ export default defineComponent({
     <v-dialog
       v-model="pickerOpen"
       width="800"
-      :overlay-opacity="0.95"
+      scrim="rgba(33, 33, 33, 0.95)"
     >
       <v-card v-if="draftLocation" data-testid="dialog-job-config-folder-picker">
         <v-card-title>
@@ -363,9 +370,9 @@ export default defineComponent({
         <v-card-text>
           Select the folder that should contain the new dataset.
           <v-card
-            outlined
+            border
             flat
-            class="mt-3"
+            class="girder-data-browser-snippet mt-3"
           >
             <GirderFileManager
               new-folder-enabled
@@ -379,8 +386,8 @@ export default defineComponent({
                 <v-chip
                   v-if="(item.meta && item.meta.annotate)"
                   color="white"
-                  x-small
-                  outlined
+                  size="x-small"
+                  variant="outlined"
                   class="mx-3"
                 >
                   dataset
@@ -392,7 +399,7 @@ export default defineComponent({
         <v-card-actions>
           <v-spacer />
           <v-btn
-            text
+            variant="text"
             @click="cancelFolderPicker"
           >
             Cancel
@@ -418,12 +425,22 @@ export default defineComponent({
   </div>
 </template>
 
+<style lang="scss" src="dive-common/girderDataBrowser.scss"></style>
+
 <style scoped>
 .destination-path-btn {
   max-width: 100%;
 }
+/* Let the content span the whole button so the label fills the space and the
+   trailing folder icon sits flush right instead of the label truncating early. */
+.destination-path-btn :deep(.v-btn__content) {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+}
 .destination-path-label {
-  max-width: calc(100% - 72px);
+  flex: 1 1 auto;
+  min-width: 0;
   text-align: left;
 }
 </style>

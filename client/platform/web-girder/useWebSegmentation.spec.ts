@@ -1,5 +1,5 @@
 import {
-  defineComponent, ref, nextTick, VueConstructor,
+  defineComponent, h, ref, nextTick,
 } from 'vue';
 import { mount } from 'vue-media-annotator/testing/testUtils';
 import Track from 'vue-media-annotator/track';
@@ -71,8 +71,8 @@ function harness() {
   let service!: ReturnType<typeof useWebSegmentation>;
   wrappers.push(mount(defineComponent({
     setup() { service = useWebSegmentation(() => viewer, stereo as unknown as ReturnType<typeof useStereoOnnxWeb>, error); return {}; },
-    render: (h) => h('div'),
-  }) as unknown as VueConstructor));
+    render: () => h('div'),
+  })));
   return {
     service, source, tracks, stereo, error,
   };

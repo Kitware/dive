@@ -4,7 +4,7 @@ import {
 } from 'vue';
 import {
   getLocationType, GirderModel,
-} from '@girder/components/src';
+} from '@girder/components';
 import { itemsPerPageOptions } from 'dive-common/constants';
 import {
   getMultiCamIcon,
@@ -119,12 +119,12 @@ export default defineComponent({
   <DiveGirderBrowser
     ref="fileManager"
     v-model="selected"
+    v-model:items-per-page="clientSettings.rowsPerPage"
     :selectable="!locationIsViameFolder"
     :new-folder-enabled="
       !selected.length && !locationIsViameFolder
     "
     :location="location"
-    :items-per-page.sync="clientSettings.rowsPerPage"
     :items-per-page-options="itemsPerPageOptions"
     @update:location="setLocation($event)"
   >
@@ -135,16 +135,16 @@ export default defineComponent({
         max-width="800px"
         :persistent="uploading"
       >
-        <template #activator="{ on }">
+        <template #activator="{ props }">
           <v-btn
             class="ma-0"
-            text
-            small
+            variant="text"
+            size="small"
             data-testid="girder-upload-btn"
-            v-on="on"
+            v-bind="props"
           >
             <v-icon
-              left
+              start
               color="accent"
             >
               mdi-file-upload
@@ -167,14 +167,13 @@ export default defineComponent({
       >
         <v-tooltip
           v-if="multiCamSubType(item)"
-          bottom
+          location="bottom"
         >
-          <template #activator="{ on, attrs }">
+          <template #activator="{ props }">
             <v-icon
-              small
+              size="small"
               class="mr-1"
-              v-bind="attrs"
-              v-on="on"
+              v-bind="props"
             >
               {{ multiCamIcon(item) }}
             </v-icon>
@@ -185,13 +184,13 @@ export default defineComponent({
         <v-chip
           v-if="!isAnnotationFolder(item) && isDatasetProcessing(item)"
           color="warning"
-          x-small
-          outlined
+          size="x-small"
+          variant="outlined"
           class="ml-2 my-0"
         >
           <v-icon
-            left
-            x-small
+            start
+            size="x-small"
             class="mdi-spin"
           >
             mdi-autorenew
@@ -201,18 +200,19 @@ export default defineComponent({
         <v-btn
           v-if="isAnnotationFolder(item)"
           class="ml-2"
-          x-small
+          size="x-small"
           color="primary"
-          depressed
+          variant="flat"
           :to="{ name: 'viewer', params: { id: item._id } }"
+          @click.stop
         >
           Launch Annotator
         </v-btn>
         <v-chip
           v-if="(item.foreign_media_id)"
           color="white"
-          x-small
-          outlined
+          size="x-small"
+          variant="outlined"
           disabled
           class="my-0 mx-3"
         >
@@ -221,8 +221,8 @@ export default defineComponent({
         <v-chip
           v-if="(item.meta && item.meta.published)"
           color="green"
-          x-small
-          outlined
+          size="x-small"
+          variant="outlined"
           disabled
           class="my-0 mx-3"
         >

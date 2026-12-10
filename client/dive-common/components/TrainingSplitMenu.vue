@@ -1,5 +1,7 @@
 <script lang="ts">
-import { defineComponent, PropType, ref } from 'vue';
+import {
+  defineComponent, mergeProps, PropType, ref,
+} from 'vue';
 import { useApi } from 'dive-common/apispec';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 import { TrainingSplit, TrainingSplitOptions } from 'dive-common/trainingSplit';
@@ -30,6 +32,7 @@ export default defineComponent({
       default: () => ({}),
     },
   },
+  emits: ['saved'],
   setup(props, { emit }) {
     const { saveConfig, bulkSetTrainingSplitUnderFolders } = useApi();
     const { prompt } = usePrompt();
@@ -61,7 +64,9 @@ export default defineComponent({
       }
     }
 
-    return { apply, saving, options: TrainingSplitOptions };
+    return {
+      apply, saving, options: TrainingSplitOptions, mergeProps,
+    };
   },
 });
 </script>
@@ -69,18 +74,16 @@ export default defineComponent({
 <template>
   <v-menu
     v-bind="menuOptions"
-    offset-y
   >
-    <template #activator="{ on }">
+    <template #activator="{ props }">
       <slot
         name="activator"
-        :on="on"
+        :props="props"
         :saving="saving"
       >
         <v-btn
-          v-bind="buttonOptions"
+          v-bind="mergeProps(buttonOptions, props)"
           :loading="saving"
-          v-on="on"
         >
           <v-icon>
             mdi-label-multiple-outline
@@ -98,30 +101,31 @@ export default defineComponent({
         </v-btn>
       </slot>
     </template>
-    <v-list dense>
+    <v-list density="compact">
       <v-list-item
         v-for="option in options"
         :key="option.value"
         @click="apply(option.value)"
       >
-        <v-list-item-icon class="mr-2">
-          <v-icon :color="option.color">
+        <template #prepend>
+          <v-icon
+            class="mr-2"
+            :color="option.color"
+          >
             mdi-circle
           </v-icon>
-        </v-list-item-icon>
-        <v-list-item-content>
-          <v-list-item-title>{{ option.text }}</v-list-item-title>
-          <v-list-item-subtitle>{{ option.hint }}</v-list-item-subtitle>
-        </v-list-item-content>
+        </template>
+        <v-list-item-title>{{ option.text }}</v-list-item-title>
+        <v-list-item-subtitle>{{ option.hint }}</v-list-item-subtitle>
       </v-list-item>
       <v-divider />
       <v-list-item @click="apply(null)">
-        <v-list-item-icon class="mr-2">
-          <v-icon>mdi-close-circle-outline</v-icon>
-        </v-list-item-icon>
-        <v-list-item-content>
-          <v-list-item-title>Clear split</v-list-item-title>
-        </v-list-item-content>
+        <template #prepend>
+          <v-icon class="mr-2">
+            mdi-close-circle-outline
+          </v-icon>
+        </template>
+        <v-list-item-title>Clear split</v-list-item-title>
       </v-list-item>
     </v-list>
   </v-menu>

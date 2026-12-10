@@ -1,6 +1,6 @@
 <script lang="ts">
 import {
-  defineComponent, onBeforeMount, ref, computed, set, watch,
+  defineComponent, onBeforeMount, ref, computed, watch,
 } from 'vue';
 
 import { useRequest } from 'dive-common/use';
@@ -59,7 +59,7 @@ export default defineComponent({
         throw new Error('Local settings not yet initialized.');
       }
       if (!result.canceled && defaultPath !== undefined) {
-        set(localSettings.value, name, result.filePaths[0]);
+        [localSettings.value[name]] = result.filePaths;
       }
     }
     async function save() {
@@ -116,8 +116,8 @@ export default defineComponent({
                 v-model="localSettings.viamePath"
                 label="VIAME Install Base Path"
                 hint="download from https://viametoolkit.com"
-                dense
-                outlined
+                density="compact"
+                variant="outlined"
                 :disabled="!!viameOverride"
                 persistent-hint
               />
@@ -147,8 +147,8 @@ export default defineComponent({
                 v-model="localSettings.dataPath"
                 label="Project Data Storage Path"
                 hint="project annotation and metadata goes here."
-                dense
-                outlined
+                density="compact"
+                variant="outlined"
                 persistent-hint
               />
             </v-col>
@@ -222,8 +222,8 @@ export default defineComponent({
 
         <v-alert
           v-if="!!viameOverride"
-          dense
-          text
+          density="compact"
+          variant="tonal"
           class="mx-4"
           :type="'info'"
         >
@@ -231,8 +231,8 @@ export default defineComponent({
         </v-alert>
 
         <v-alert
-          dense
-          text
+          density="compact"
+          variant="tonal"
           :type="smi === null ? 'info' : smi.exitCode === 0 ? 'success' : 'warning'"
           class="mx-4"
           data-testid="desktop-settings-gpu-alert"
@@ -241,7 +241,7 @@ export default defineComponent({
             Checking GPU compatibility:
             <v-progress-linear
               indeterminate
-              color="yellow darken-2"
+              color="yellow-darken-2"
             />
           </span>
           <span v-else-if="smi.exitCode === 0">
@@ -253,8 +253,8 @@ export default defineComponent({
         </v-alert>
 
         <v-alert
-          dense
-          text
+          density="compact"
+          variant="tonal"
           class="mx-4"
           data-testid="desktop-settings-viame-alert"
           :type="settingsAreValid
@@ -264,7 +264,7 @@ export default defineComponent({
             Checking for VIAME
             <v-progress-linear
               indeterminate
-              color="yellow darken-2"
+              color="yellow-darken-2"
             />
           </span>
           <span v-else-if="settingsAreValid === true">
@@ -277,8 +277,8 @@ export default defineComponent({
 
         <v-alert
           v-if="readonlyMode"
-          dense
-          text
+          density="compact"
+          variant="tonal"
           class="mx-4"
           :type="'warning'"
         >
@@ -300,8 +300,7 @@ export default defineComponent({
           </browser-link>
         </v-card-subtitle>
         <v-btn
-          text
-          outlined
+          variant="outlined"
           class="mx-4"
           data-testid="desktop-settings-sync-btn"
           :disabled="autoDiscoverState.loading.value"
@@ -310,8 +309,9 @@ export default defineComponent({
           <v-icon
             v-if="autoDiscoverState.loading.value || autoDiscoverState.count.value === 0"
             class="pr-2"
+            :class="{ 'mdi-spin': autoDiscoverState.loading.value }"
           >
-            mdi-autorenew {{ autoDiscoverState.loading.value ? 'mdi-spin' : '' }}
+            mdi-autorenew
           </v-icon>
           <v-icon
             v-else-if="autoDiscoverState.count.value > 0"

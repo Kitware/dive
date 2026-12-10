@@ -34,6 +34,7 @@ export default defineComponent({
     toggleInterpolation: { type: Function as PropType<() => void>, required: true },
     toggleAllInterpolation: { type: Function as PropType<() => void>, required: true },
   },
+  emits: ['seek'],
   setup(props) {
     const handler = useHandler();
     const readOnlyMode = useReadOnlyMode();
@@ -347,14 +348,13 @@ export default defineComponent({
         v-else
         @click.stop
       >
-        <v-checkbox
-          class="track-checkbox-compact my-0 pt-0"
-          dense
-          hide-details
+        <v-checkbox-btn
+          class="track-checkbox-compact"
+          density="compact"
           :disabled="disabled"
-          :input-value="inputValue"
+          :model-value="inputValue"
           :color="color"
-          @change="trackFilters.updateCheckedId(track.trackId, $event)"
+          @update:model-value="trackFilters.updateCheckedId(track.trackId, $event)"
         />
       </div>
     </div>
@@ -551,18 +551,18 @@ export default defineComponent({
     margin-right: 6px;
   }
 
+  /* v2's dense checkbox was 24px, the width of track-lead-compact */
+  .track-checkbox-compact {
+    --v-selection-control-size: 24px;
+    flex: 0 0 auto;
+  }
+
   .type-color-box-compact {
     min-width: 10px;
     max-width: 10px;
     min-height: 10px;
     max-height: 10px;
     border-radius: 2px;
-  }
-
-  .track-checkbox-compact {
-    :deep(.v-input--selection-controls__input) {
-      margin-right: 0;
-    }
   }
 
   .trackNumber-compact {

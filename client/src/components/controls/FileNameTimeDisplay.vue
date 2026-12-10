@@ -61,15 +61,14 @@ export default defineComponent({
       class="filename-text-wrap"
     >
       <v-tooltip
-        bottom
+        location="bottom"
         open-delay="300"
         :z-index="999"
       >
-        <template #activator="{ on, attrs }">
+        <template #activator="{ props }">
           <span
             class="filename-text"
-            v-bind="attrs"
-            v-on="on"
+            v-bind="props"
           >{{ display }}</span>
         </template>
         <span>{{ display }}</span>
@@ -104,11 +103,6 @@ export default defineComponent({
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
-}
-
-.filename-text-wrap :deep(.v-tooltip) {
-  display: block;
-  min-width: 0;
 }
 
 .filename-text,

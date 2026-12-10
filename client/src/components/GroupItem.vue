@@ -80,22 +80,22 @@ export default defineComponent({
     >
       <v-checkbox
         class="my-0 ml-0 pt-0"
-        dense
+        density="compact"
         hide-details
-        :input-value="inputValue"
+        :model-value="inputValue"
         :color="color"
-        @change="groupFilters.updateCheckedId(group.id, $event)"
+        @update:model-value="groupFilters.updateCheckedId(group.id, !!$event)"
       />
       <v-tooltip
         open-delay="200"
-        bottom
+        location="bottom"
         max-width="200"
         :disabled="group.id.toString().length < 8"
       >
-        <template #activator="{ on }">
+        <template #activator="{ props }">
           <div
             class="trackNumber pl-0 pr-2"
-            v-on="on"
+            v-bind="props"
             @click.self="handler.groupEdit(group.id)"
           >
             {{ group.id }}
@@ -105,11 +105,11 @@ export default defineComponent({
       </v-tooltip>
       <v-spacer />
       <TypePicker
-        :value="group.getType()[0]"
+        :model-value="group.getType()[0]"
         :all-types="groupFilters.allTypes.value"
         :read-only-mode="readOnlyMode"
         data-list-source="allGroupTypesOptions"
-        @input="group.setType($event)"
+        @update:model-value="group.setType($event)"
       />
     </v-row>
     <v-row

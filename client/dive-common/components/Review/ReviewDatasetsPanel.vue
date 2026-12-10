@@ -12,6 +12,7 @@ import DatasetPicker from 'dive-common/components/DatasetPicker.vue';
 export default defineComponent({
   name: 'ReviewDatasetsPanel',
   components: { DatasetPicker },
+  emits: ['open-dataset'],
   setup() {
     const api = useApi();
     const review = useReview();
@@ -101,9 +102,9 @@ export default defineComponent({
     >
       None yet. Add datasets from the list above, or select them in the library and choose Review.
     </div>
-    <v-simple-table
+    <v-table
       v-else
-      dense
+      density="compact"
       class="datasets-table"
     >
       <thead>
@@ -134,7 +135,7 @@ export default defineComponent({
           <td>
             <span class="d-inline-flex align-center">
               <v-icon
-                small
+                size="small"
                 :color="statusIcon(dataset.status).color"
                 class="mr-1"
               >
@@ -157,29 +158,29 @@ export default defineComponent({
           <td class="text-right actions-cell">
             <v-btn
               icon
-              x-small
+              size="x-small"
               title="Reload annotations"
               :disabled="dataset.status === 'loading'"
               @click="review.reloadDataset(dataset.id)"
             >
-              <v-icon small>
+              <v-icon size="small">
                 mdi-refresh
               </v-icon>
             </v-btn>
             <v-btn
               icon
-              x-small
+              size="x-small"
               title="Remove from review"
               @click="review.removeDataset(dataset.id)"
             >
-              <v-icon small>
+              <v-icon size="small">
                 mdi-close
               </v-icon>
             </v-btn>
           </td>
         </tr>
       </tbody>
-    </v-simple-table>
+    </v-table>
   </div>
 </template>
 

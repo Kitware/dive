@@ -10,7 +10,7 @@ export default defineComponent({
   name: 'ParentTypePicker',
 
   props: {
-    value: {
+    modelValue: {
       type: String as PropType<string | null>,
       default: null,
     },
@@ -32,13 +32,14 @@ export default defineComponent({
     },
   },
 
+  emits: ['search-valid', 'update:modelValue'],
   setup(props, { emit }) {
-    const search = ref(props.value);
-    watch(toRef(props, 'value'), (value) => { search.value = value; });
+    const search = ref<string | undefined>(props.modelValue ?? undefined);
+    watch(toRef(props, 'modelValue'), (value) => { search.value = value ?? undefined; });
 
     const query = computed(() => {
       const text = search.value ?? '';
-      return text === props.value ? '' : text;
+      return text === props.modelValue ? '' : text;
     });
     const searchValid = computed(() => query.value === '');
     watch(searchValid, (valid) => emit('search-valid', valid), {
@@ -65,7 +66,7 @@ export default defineComponent({
       prefixMatches.sort(compareTypeNames);
       substringMatches.sort(compareTypeNames);
 
-      const currentParent = props.value;
+      const currentParent = props.modelValue;
       const matches = [...prefixMatches, ...substringMatches]
         .filter((type) => type !== currentParent);
       if (currentParent !== null && !excluded.has(currentParent)) {
@@ -81,8 +82,8 @@ export default defineComponent({
 
 <template>
   <v-autocomplete
-    :value="value"
-    :search-input.sync="search"
+    v-model:search="search"
+    :model-value="modelValue"
     :items="options"
     no-filter
     :disabled="disabled"
@@ -96,6 +97,6 @@ export default defineComponent({
     clearable
     auto-select-first
     persistent-hint
-    @input="$emit('input', $event)"
+    @update:model-value="$emit('update:modelValue', $event)"
   />
 </template>

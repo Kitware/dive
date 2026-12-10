@@ -1,5 +1,4 @@
 import { AnnotationSchema, MultiTrackRecord } from 'dive-common/apispec';
-// eslint-disable-next-line import/no-unresolved -- csv-parse/sync is a valid package export
 import { parse as parseSync } from 'csv-parse/sync';
 import fs from 'fs-extra';
 import mockfs from 'mock-fs';

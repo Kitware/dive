@@ -9,7 +9,7 @@ import { Attribute, AttributeRendering } from 'vue-media-annotator/use/Attribute
 export default defineComponent({
   name: 'AttributeRendering',
   props: {
-    value: {
+    modelValue: {
       type: Object as PropType<AttributeRendering>,
       required: true,
     },
@@ -19,16 +19,17 @@ export default defineComponent({
     },
 
   },
+  emits: ['update:modelValue'],
   setup(props, { emit }) {
     const typeStylingRef = useTrackStyleManager().typeStyling;
     const trackFilterControls = useTrackFilters();
     const types = computed(() => ['all', ...trackFilterControls.allTypes.value]);
 
     const mainSettings = reactive({
-      selected: props.value.selected || false,
-      hideEmpty: props.value.hideEmpty ?? true,
-      typeFilter: props.value.typeFilter || ['all'],
-      order: props.value.order,
+      selected: props.modelValue.selected || false,
+      hideEmpty: props.modelValue.hideEmpty ?? true,
+      typeFilter: props.modelValue.typeFilter || ['all'],
+      order: props.modelValue.order,
     });
 
     const deleteChip = (item: string) => {
@@ -36,39 +37,39 @@ export default defineComponent({
     };
 
     const layoutSettings = reactive({
-      layout: props.value.layout,
-      corner: props.value.corner,
-      location: props.value.location,
+      layout: props.modelValue.layout,
+      corner: props.modelValue.corner,
+      location: props.modelValue.location,
     });
 
     const displayNameSettings = reactive({
-      displayName: props.value.displayName,
-      displayTextSize: props.value.displayTextSize,
-      displayColor: props.value.displayColor,
-      displayColorAuto: props.value.displayColor === 'auto',
+      displayName: props.modelValue.displayName,
+      displayTextSize: props.modelValue.displayTextSize,
+      displayColor: props.modelValue.displayColor,
+      displayColorAuto: props.modelValue.displayColor === 'auto',
     });
 
     const valueSettings = reactive({
-      valueTextSize: props.value.valueTextSize,
-      valueColor: props.value.valueColor,
-      valueColorAuto: props.value.valueColor === 'auto',
+      valueTextSize: props.modelValue.valueTextSize,
+      valueColor: props.modelValue.valueColor,
+      valueColorAuto: props.modelValue.valueColor === 'auto',
     });
 
     const verticalDimensions = reactive({
-      displayWidthType: props.value.displayWidth.type,
-      displayWidthVal: props.value.displayWidth.val,
-      displayHeightType: props.value.displayHeight.type,
-      displayHeightVal: props.value.displayHeight.val,
+      displayWidthType: props.modelValue.displayWidth.type,
+      displayWidthVal: props.modelValue.displayWidth.val,
+      displayHeightType: props.modelValue.displayHeight.type,
+      displayHeightVal: props.modelValue.displayHeight.val,
     });
 
     const boxSettings = reactive({
-      box: props.value.box,
-      boxColor: props.value.boxColor,
-      boxColorAuto: props.value.boxColor === 'auto',
-      boxThickness: props.value.boxThickness,
-      boxBackground: props.value.boxBackground,
-      boxBackgroundSwitch: !!props.value.boxBackground,
-      boxOpacity: props.value.boxOpacity,
+      box: props.modelValue.box,
+      boxColor: props.modelValue.boxColor,
+      boxColorAuto: props.modelValue.boxColor === 'auto',
+      boxThickness: props.modelValue.boxThickness,
+      boxBackground: props.modelValue.boxBackground,
+      boxBackgroundSwitch: !!props.modelValue.boxBackground,
+      boxOpacity: props.modelValue.boxOpacity,
     });
 
     const dropdownOptions = reactive({
@@ -102,7 +103,7 @@ export default defineComponent({
     });
 
     const updateSettings = () => {
-      emit('input', {
+      emit('update:modelValue', {
         selected: mainSettings.selected,
         hideEmpty: mainSettings.hideEmpty,
         typeFilter: mainSettings.typeFilter,
@@ -214,15 +215,19 @@ export default defineComponent({
   <div>
     <v-expansion-panels>
       <v-expansion-panel>
-        <v-expansion-panel-header>
-          <h3>
+        <v-expansion-panel-title>
+          <h3 class="d-inline-flex align-center">
             Main Settings
             <v-tooltip
               open-delay="100"
-              bottom
+              location="bottom"
             >
-              <template #activator="{ on }">
-                <v-icon v-on="on">
+              <template #activator="{ props }">
+                <v-icon
+                  size="small"
+                  class="ml-1"
+                  v-bind="props"
+                >
                   mdi-information
                 </v-icon>
               </template>
@@ -236,9 +241,9 @@ export default defineComponent({
               </span>
             </v-tooltip>
           </h3>
-        </v-expansion-panel-header>
-        <v-expansion-panel-content>
-          <v-row class="my-2 border">
+        </v-expansion-panel-title>
+        <v-expansion-panel-text>
+          <v-row class="my-2 attribute-border">
             <v-switch
               v-model="mainSettings.selected"
               label="Selected Track"
@@ -258,17 +263,18 @@ export default defineComponent({
               :items="types"
               multiple
               clearable
-              deletable-chips
+              closable-chips
               chips
               label="Filter Types"
               class="mx-2"
               style="max-width:250px"
             >
-              <template #selection="{ item }">
+              <template #chip="{ item }">
                 <v-chip
-                  close
+                  closable
                   :color="typeStylingRef.color(item)"
-                  text-color="gray"
+                  variant="flat"
+                  :style="{ color: 'gray' }"
                   @click:close="deleteChip(item)"
                 >
                   {{ item }}
@@ -285,18 +291,22 @@ export default defineComponent({
               class="mx-2"
             />
           </v-row>
-        </v-expansion-panel-content>
+        </v-expansion-panel-text>
       </v-expansion-panel>
       <v-expansion-panel>
-        <v-expansion-panel-header>
-          <h3>
+        <v-expansion-panel-title>
+          <h3 class="d-inline-flex align-center">
             Layout
             <v-tooltip
               open-delay="100"
-              bottom
+              location="bottom"
             >
-              <template #activator="{ on }">
-                <v-icon v-on="on">
+              <template #activator="{ props }">
+                <v-icon
+                  size="small"
+                  class="ml-1"
+                  v-bind="props"
+                >
                   mdi-information
                 </v-icon>
               </template>
@@ -309,9 +319,9 @@ export default defineComponent({
               </span>
             </v-tooltip>
           </h3>
-        </v-expansion-panel-header>
-        <v-expansion-panel-content>
-          <v-row class="my-2 border">
+        </v-expansion-panel-title>
+        <v-expansion-panel-text>
+          <v-row class="my-2 attribute-border">
             <v-select
               v-model="layoutSettings.location"
               :items="dropdownOptions.locationOptions"
@@ -334,19 +344,23 @@ export default defineComponent({
               style="max-width:100px"
             />
           </v-row>
-        </v-expansion-panel-content>
+        </v-expansion-panel-text>
       </v-expansion-panel>
 
       <v-expansion-panel>
-        <v-expansion-panel-header>
-          <h3>
+        <v-expansion-panel-title>
+          <h3 class="d-inline-flex align-center">
             Display Name
             <v-tooltip
               open-delay="100"
-              bottom
+              location="bottom"
             >
-              <template #activator="{ on }">
-                <v-icon v-on="on">
+              <template #activator="{ props }">
+                <v-icon
+                  size="small"
+                  class="ml-1"
+                  v-bind="props"
+                >
                   mdi-information
                 </v-icon>
               </template>
@@ -359,9 +373,9 @@ export default defineComponent({
               </span>
             </v-tooltip>
           </h3>
-        </v-expansion-panel-header>
-        <v-expansion-panel-content>
-          <v-row class="mb-2 border">
+        </v-expansion-panel-title>
+        <v-expansion-panel-text>
+          <v-row class="mb-2 attribute-border">
             <v-text-field
               v-model="displayNameSettings.displayName"
               label="Display Name"
@@ -388,18 +402,22 @@ export default defineComponent({
               @click="setEditingColor('display', !displayNameSettings.displayColorAuto)"
             />
           </v-row>
-        </v-expansion-panel-content>
+        </v-expansion-panel-text>
       </v-expansion-panel>
       <v-expansion-panel>
-        <v-expansion-panel-header>
-          <h3>
+        <v-expansion-panel-title>
+          <h3 class="d-inline-flex align-center">
             Value
             <v-tooltip
               open-delay="100"
-              bottom
+              location="bottom"
             >
-              <template #activator="{ on }">
-                <v-icon v-on="on">
+              <template #activator="{ props }">
+                <v-icon
+                  size="small"
+                  class="ml-1"
+                  v-bind="props"
+                >
                   mdi-information
                 </v-icon>
               </template>
@@ -411,9 +429,9 @@ export default defineComponent({
               </span>
             </v-tooltip>
           </h3>
-        </v-expansion-panel-header>
-        <v-expansion-panel-content>
-          <v-row class="mb-2 border">
+        </v-expansion-panel-title>
+        <v-expansion-panel-text>
+          <v-row class="mb-2 attribute-border">
             <v-text-field
               v-model.number="valueSettings.valueTextSize"
               type="number"
@@ -435,18 +453,22 @@ export default defineComponent({
               @click="setEditingColor('value', !valueSettings.valueColorAuto)"
             />
           </v-row>
-        </v-expansion-panel-content>
+        </v-expansion-panel-text>
       </v-expansion-panel>
       <v-expansion-panel v-if="layoutSettings.layout === 'vertical'">
-        <v-expansion-panel-header>
-          <h3>
+        <v-expansion-panel-title>
+          <h3 class="d-inline-flex align-center">
             Dimensions
             <v-tooltip
               open-delay="100"
-              bottom
+              location="bottom"
             >
-              <template #activator="{ on }">
-                <v-icon v-on="on">
+              <template #activator="{ props }">
+                <v-icon
+                  size="small"
+                  class="ml-1"
+                  v-bind="props"
+                >
                   mdi-information
                 </v-icon>
               </template>
@@ -460,10 +482,10 @@ export default defineComponent({
               </span>
             </v-tooltip>
           </h3>
-        </v-expansion-panel-header>
-        <v-expansion-panel-content>
-          <v-row class="border mb-2">
-            <v-row dense>
+        </v-expansion-panel-title>
+        <v-expansion-panel-text>
+          <v-row class="attribute-border mb-2">
+            <v-row density="compact">
               <v-select
                 v-model="verticalDimensions.displayWidthType"
                 :items="['%', 'px']"
@@ -478,7 +500,7 @@ export default defineComponent({
                 class="mx-2"
               />
             </v-row>
-            <v-row dense>
+            <v-row density="compact">
               <v-select
                 v-model="verticalDimensions.displayHeightType"
                 :items="dropdownOptions.displayDimOptions"
@@ -494,18 +516,22 @@ export default defineComponent({
               />
             </v-row>
           </v-row>
-        </v-expansion-panel-content>
+        </v-expansion-panel-text>
       </v-expansion-panel>
       <v-expansion-panel v-if="layoutSettings.layout === 'vertical'">
-        <v-expansion-panel-header>
-          <h3>
+        <v-expansion-panel-title>
+          <h3 class="d-inline-flex align-center">
             Box
             <v-tooltip
               open-delay="100"
-              bottom
+              location="bottom"
             >
-              <template #activator="{ on }">
-                <v-icon v-on="on">
+              <template #activator="{ props }">
+                <v-icon
+                  size="small"
+                  class="ml-1"
+                  v-bind="props"
+                >
                   mdi-information
                 </v-icon>
               </template>
@@ -514,10 +540,10 @@ export default defineComponent({
               </span>
             </v-tooltip>
           </h3>
-        </v-expansion-panel-header>
-        <v-expansion-panel-content>
-          <v-row class="my-2 border">
-            <v-row dense>
+        </v-expansion-panel-title>
+        <v-expansion-panel-text>
+          <v-row class="my-2 attribute-border">
+            <v-row density="compact">
               <v-switch
                 v-model="boxSettings.box"
                 label="Draw Box"
@@ -550,7 +576,7 @@ export default defineComponent({
             </v-row>
             <v-row
               v-if="boxSettings.box"
-              dense
+              density="compact"
             >
               <v-switch
                 v-model="boxSettings.boxBackgroundSwitch"
@@ -576,7 +602,7 @@ export default defineComponent({
               />
             </v-row>
           </v-row>
-        </v-expansion-panel-content>
+        </v-expansion-panel-text>
       </v-expansion-panel>
     </v-expansion-panels>
     <v-dialog
@@ -596,14 +622,14 @@ export default defineComponent({
         <v-card-actions>
           <v-spacer />
           <v-btn
-            depressed
-            text
+            variant="text"
             @click="editingColor = false"
           >
             Cancel
           </v-btn>
           <v-btn
             color="primary"
+            variant="elevated"
             @click="saveEditingColor"
           >
             Save
@@ -629,7 +655,8 @@ export default defineComponent({
     border: 2px solid white
   }
 }
-.border {
+// Not `.border`: v4's `border` utility class is !important and wins over it.
+.attribute-border {
   border: 2px solid gray;
 }
 

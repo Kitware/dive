@@ -1,4 +1,4 @@
-import type { GirderModel } from '@girder/components/src';
+import type { GirderModel } from '@girder/components';
 import {
   ref, watch, type Ref,
 } from 'vue';

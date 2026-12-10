@@ -7,6 +7,7 @@ export default defineComponent({
     cameraName: String,
     showDelete: Boolean,
   },
+  emits: ['delete'],
 });
 </script>
 
@@ -27,8 +28,9 @@ export default defineComponent({
         v-if="showDelete"
         class="mx-3"
         icon
-        small
+        size="small"
         color="error"
+        variant="text"
         @click="$emit('delete')"
       >
         <v-icon>mdi-delete</v-icon>

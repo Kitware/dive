@@ -1,6 +1,5 @@
-/* eslint-disable vue/one-component-per-file -- harness components for shallow mounting */
 import {
-  defineComponent, h, reactive, ref,
+  defineComponent, h, ref,
 } from 'vue';
 import { shallowMount } from 'vue-media-annotator/testing/testUtils';
 import { clientSettings } from 'dive-common/store/settings';
@@ -18,6 +17,7 @@ vi.mock('dive-common/vue-utilities/prompt-service', () => ({
 
 vi.mock('vue-media-annotator/provides', () => ({
   useCameraStore: () => ({ camMap: ref(new Map()) }),
+  useDatasetId: () => ref('dataset-id'),
   useGroupFilterControls: () => provideMocks.groupFilterControls,
   useGroupStyleManager: () => provideMocks.groupStyleManager,
   useHandler: () => ({ seekFrame: vi.fn() }),
@@ -59,14 +59,10 @@ describe('GroupSidebar type filter', () => {
         slots.default?.({ topHeight: 240, bottomHeight: 120 }),
       ),
     });
-    const props = reactive({ width: 320 });
-    const Host = defineComponent({
-      setup: () => () => h(GroupSidebar, { props }),
-    });
-    const wrapper = shallowMount(Host, {
+    const wrapper = shallowMount(GroupSidebar, {
+      props: { width: 320 },
       global: {
         stubs: {
-          GroupSidebar: false,
           FilterList: false,
           StackedVirtualSidebarContainer: ContainerStub,
           'v-divider': true,

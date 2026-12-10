@@ -176,26 +176,26 @@ export default defineComponent({
     <div class="d-flex align-center flex-wrap controls">
       <v-btn-toggle
         v-model="mode"
-        dense
+        density="compact"
         mandatory
-        group
+        variant="text"
       >
         <v-btn
           value="overall"
-          x-small
+          size="x-small"
         >
           Consolidated
         </v-btn>
         <v-btn
           value="classes"
-          x-small
+          size="x-small"
           :disabled="!hasClasses"
         >
           Per class
         </v-btn>
         <v-btn
           value="both"
-          x-small
+          size="x-small"
           :disabled="!hasClasses"
         >
           Both
@@ -208,10 +208,10 @@ export default defineComponent({
         :min="0"
         :max="1"
         :step="0.005"
-        dense
+        density="compact"
         hide-details
         class="threshold-slider"
-        @change="applied = false"
+        @update:model-value="applied = false"
       />
       <v-text-field
         v-model.number="threshold"
@@ -219,19 +219,19 @@ export default defineComponent({
         :min="0"
         :max="1"
         :step="0.01"
-        dense
+        density="compact"
         hide-details
-        outlined
+        variant="outlined"
         class="threshold-field ml-2"
       />
-      <v-tooltip bottom>
-        <template #activator="{ on }">
+      <v-tooltip location="bottom">
+        <template #activator="{ props }">
           <v-btn
-            x-small
-            outlined
+            size="x-small"
+            variant="outlined"
             class="ml-2"
             :color="applied ? 'success' : 'primary'"
-            v-on="on"
+            v-bind="props"
             @click="applyThreshold"
           >
             {{ applied ? 'Applied' : 'Use as confidence filter' }}

@@ -4,44 +4,47 @@ import { defineComponent } from 'vue';
 export default defineComponent({
   name: 'AutosavePrompt',
   props: {
-    value: {
+    modelValue: {
       type: Boolean,
       required: true,
     },
   },
+  emits: ['save', 'update:modelValue'],
 });
 </script>
 <template>
   <v-dialog
     max-width="500"
     persistent
-    :value="value"
-    :overlay-opacity="0.95"
+    :model-value="modelValue"
+    :opacity="0.95"
+    scrim="#212121"
   >
-    <v-card data-testid="dialog-autosave-prompt" outlined>
-      <v-card-text class="py-4">
-        <p class="text-headline-small">
+    <v-card data-testid="dialog-autosave-prompt" border>
+      <v-card-text class="py-4 text-medium-emphasis">
+        <p class="text-headline-small mb-4">
           Do you want to save changes first?
         </p>
         <v-alert
-          dense
-          outlined
+          class="mb-4"
+          density="compact"
+          variant="outlined"
           type="warning"
         >
           There are unsaved changes to this dataset.
         </v-alert>
       </v-card-text>
-      <v-card-actions>
+      <v-card-actions class="px-4">
         <v-spacer />
         <v-btn
-          depressed
-          text
-          @click="$emit('input', false)"
+          variant="text"
+          @click="$emit('update:modelValue', false)"
         >
           Cancel
         </v-btn>
         <v-btn
           color="primary"
+          variant="elevated"
           @click="$emit('save')"
         >
           Save and Export

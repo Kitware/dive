@@ -12,7 +12,7 @@ export default defineComponent({
 </script>
 
 <template>
-  <v-dialog :value="!!camera" persistent max-width="560">
+  <v-dialog :model-value="!!camera" persistent max-width="560">
     <v-card>
       <v-card-title>
         {{ unavailableReason ? 'Keep detections on separate cameras?' : 'Associate detections across cameras?' }}
@@ -31,7 +31,7 @@ export default defineComponent({
         </template>
       </v-card-text>
       <v-card-actions>
-        <v-btn text @click="$emit('answer', null)">
+        <v-btn variant="text" @click="$emit('answer', null)">
           Cancel
         </v-btn>
         <v-spacer />

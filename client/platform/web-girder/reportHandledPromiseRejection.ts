@@ -1,5 +1,5 @@
 /* eslint-disable import/prefer-default-export -- single-purpose helper */
-import * as Sentry from '@sentry/browser';
+import * as Sentry from '@sentry/vue';
 
 function normalizeError(reason: unknown): Error {
   if (reason instanceof Error) {
@@ -23,7 +23,7 @@ export function reportHandledPromiseRejection(context: string, reason: unknown):
   const err = normalizeError(reason);
   console.error(`[DIVE] ${context}`, err);
   try {
-    const client = Sentry.getCurrentHub().getClient();
+    const client = Sentry.getClient();
     if (client) {
       Sentry.captureException(err, { tags: { context } });
     }
