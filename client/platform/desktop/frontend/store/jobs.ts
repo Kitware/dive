@@ -18,6 +18,7 @@ import {
   JsonConfig,
 } from 'platform/desktop/constants';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
+import { invoke as ipcInvoke } from 'platform/desktop/frontend/ipc';
 import AsyncGpuJobQueue from './queues/asyncGpuJobQueue';
 import AsyncCpuJobQueue from './queues/asyncCpuJobQueue';
 import { setRecents } from './dataset';
@@ -193,11 +194,15 @@ function init() {
 
 init();
 
-const gpuJobQueue = new AsyncGpuJobQueue(window.diveDesktop);
+// Job specs often carry reactive objects (e.g. the selected pipeline), which
+// Electron cannot structured-clone; route the queues' invokes through ipcInvoke.
+const queueIpc = { on: window.diveDesktop.on, invoke: ipcInvoke };
+
+const gpuJobQueue = new AsyncGpuJobQueue(queueIpc);
 gpuJobQueue.init();
 const reactiveGpuQueue = reactive(gpuJobQueue);
 
-const cpuJobQueue = new AsyncCpuJobQueue(window.diveDesktop);
+const cpuJobQueue = new AsyncCpuJobQueue(queueIpc);
 cpuJobQueue.init();
 const reactiveCpuQueue = reactive(cpuJobQueue);
 
