@@ -1036,7 +1036,9 @@ export default defineComponent({
         @abort="closeMultiCamBatchDialog"
       />
     </v-dialog>
+    <!-- Hidden (not unmounted) during multicam import so the progress card is the only indicator. -->
     <v-card
+      v-show="!multicamImporting"
       border
       color="default"
       data-testid="dialog-upload"
