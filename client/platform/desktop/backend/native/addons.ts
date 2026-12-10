@@ -230,7 +230,11 @@ export function progressOutput(jobState: AddonJob) {
 }
 
 /** Start one installation in the main process so navigating away does not stop it. */
-export async function installAddon(settings: Settings, request: AddonInstallRequest): Promise<AddonJob> {
+export async function installAddon(
+  settings: Settings,
+  request: AddonInstallRequest,
+  onInstalled?: () => unknown,
+): Promise<AddonJob> {
   if (starting || job?.running) throw new Error('An add-on installation is already running.');
   if (settings.readonlyMode) throw new Error('Add-on installation is disabled in read-only mode.');
   if (!request || typeof request.name !== 'string' || !request.name
@@ -304,6 +308,8 @@ export async function installAddon(settings: Settings, request: AddonInstallRequ
       } else if (code === 0) {
         current.phase = 'complete'; current.installProgress = 100;
         if (!current.localArchive) current.downloadProgress = 100;
+        // Let the caller pick up what the pack added; never fail the install over it.
+        if (onInstalled) Promise.resolve().then(onInstalled).catch(() => { /* Reported by the callee. */ });
       } else if (!current.error) {
         if (code === 1223) current.error = 'Administrator permission was canceled. Try again and approve the Windows permission prompt.';
         else {
