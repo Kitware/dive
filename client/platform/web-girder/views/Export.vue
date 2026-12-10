@@ -395,10 +395,8 @@ export default defineComponent({
               <v-btn
                 variant="flat"
                 block
-                target="_blank"
-                rel="noopener"
                 :disabled="!exportUrls.exportMediaUrl"
-                :href="exportUrls.exportMediaUrl"
+                @click="doExport({ url: exportUrls.exportMediaUrl })"
               >
                 {{ mediaType }}
               </v-btn>
