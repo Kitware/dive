@@ -87,9 +87,19 @@ export default async function populateAnnotation(
   const currentLine = feature.head && feature.tail ? [feature.head, feature.tail] : null;
   const hasLine = features.some((f) => f.geometry.type === 'LineString')
     && !sameLine(currentLine, options.ownLine);
+  // Geometry can only be stored on a keyframe. An interpolated frame becomes
+  // one, keeping the box interpolation gave it, on the first write to it.
+  const keyframe = () => {
+    const [current] = track.getFeature(params.frameNum);
+    return {
+      frame: params.frameNum,
+      keyframe: true,
+      ...(current && !current.keyframe ? { bounds: current.bounds, interpolate: current.interpolate } : {}),
+    };
+  };
   const addedMask = options.mask && !hasPolygon;
   if (addedMask) {
-    track.setFeature({ frame: params.frameNum, keyframe: true }, polygons.map((polygon, index) => ({
+    track.setFeature(keyframe(), polygons.map((polygon, index) => ({
       type: 'Feature',
       geometry: {
         type: 'Polygon',
@@ -100,10 +110,10 @@ export default async function populateAnnotation(
   }
   const maskBounds = polygonBounds(polygons.flatMap((polygon) => polygon.exterior));
   if ((options.points && params.source === 'line') || params.source === 'points') {
-    track.setFeature({ frame: params.frameNum, keyframe: true, bounds: maskBounds });
+    track.setFeature({ ...keyframe(), bounds: maskBounds });
   } else if (options.fitBoxToMask && params.source === 'box'
     && boundsIoU(params.bounds, maskBounds) < MAPPED_BOX_MIN_IOU) {
-    track.setFeature({ frame: params.frameNum, keyframe: true, bounds: maskBounds });
+    track.setFeature({ ...keyframe(), bounds: maskBounds });
   }
   if (options.points && params.source !== 'line' && !hasLine) {
     // Snapshot again after our own mask write, before awaiting the next service call.
@@ -115,7 +125,7 @@ export default async function populateAnnotation(
       }
       if (!pointsTarget()) return 'changed';
       const line = orientLineLike([keypoints.head, keypoints.tail], options.orientLike ?? []);
-      track.setFeature({ frame: params.frameNum, keyframe: true }, headTailFeatures(line));
+      track.setFeature(keyframe(), headTailFeatures(line));
       options.onLine?.(line);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);

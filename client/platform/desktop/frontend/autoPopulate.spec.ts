@@ -216,6 +216,29 @@ it('replaces the head/tail it derived itself after another click, but never one 
   expect(h.track.getFeature(0)[0]?.head).toEqual([3, 3]);
 });
 
+it('turns an interpolated frame into a keyframe that keeps its interpolated box', async () => {
+  const track = new Track(1, { begin: 0, end: 4 });
+  track.setFeature({
+    frame: 0, keyframe: true, interpolate: true, bounds: [0, 0, 10, 10],
+  });
+  track.setFeature({
+    frame: 4, keyframe: true, interpolate: true, bounds: [40, 0, 50, 10],
+  });
+  const h = harness();
+  const populate = (points: boolean, mask: boolean, frameNum: number) => populateAnnotation({
+    camera: 'singleCam', trackId: 1, frameNum, interpolated: true, source: 'box', bounds: [10 * frameNum, 0, 10 + 10 * frameNum, 10],
+  }, { mask, points }, { ...h.services, getTrack: () => track });
+  expect(await populate(true, true, 2)).toBe('applied');
+  expect(track.features[2]).toMatchObject({
+    keyframe: true, interpolate: true, bounds: [20, 0, 30, 10], head: [1, 1], tail: [9, 9],
+  });
+  expect(track.getPolygonFeatures(2)).toHaveLength(1);
+  // Points alone still need the keyframe, and the frames around it keep interpolating.
+  expect(await populate(true, false, 1)).toBe('applied');
+  expect(track.features[1]).toMatchObject({ keyframe: true, bounds: [10, 0, 20, 10], head: [1, 1] });
+  expect(track.getFeature(3)[0]).toMatchObject({ keyframe: false, bounds: [30, 0, 40, 10] });
+});
+
 it('segments from given prompt points, boxes the mask, and reports it even when nothing is stored', async () => {
   const h = harness();
   const onMask = vi.fn();

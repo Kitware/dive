@@ -83,6 +83,11 @@ export type NewAnnotationGeometryParams = {
   camera: string;
   trackId: number;
   frameNum: number;
+  /**
+   * The shape was not drawn: it is the box interpolation gives this frame
+   * between two keyframes, and the frame is not a keyframe yet.
+   */
+  interpolated?: boolean;
 } & (
   | { source: 'box'; bounds: [number, number, number, number] }
   | { source: 'line'; line: [number, number][] }
@@ -852,6 +857,26 @@ export default function useModeManager({
             source: 'box',
             bounds: bounds as [number, number, number, number],
           });
+          // The new keyframe may now interpolate across a gap to the keyframe
+          // beside it. Those frames get a box too, so they get the same pass.
+          const neighbor = features[1] ?? features[2];
+          if (neighbor) {
+            const first = Math.min(neighbor.frame, frameNum) + 1;
+            const last = Math.max(neighbor.frame, frameNum) - 1;
+            for (let between = first; between <= last; between += 1) {
+              const [feature] = track.getFeature(between);
+              if (feature?.bounds && !feature.keyframe) {
+                onNewAnnotationGeometry({
+                  camera: selectedCamera.value,
+                  trackId: completedTrackId,
+                  frameNum: between,
+                  interpolated: true,
+                  source: 'box',
+                  bounds: [...feature.bounds] as [number, number, number, number],
+                });
+              }
+            }
+          }
         }
 
         // Stereo: emit box annotation complete
