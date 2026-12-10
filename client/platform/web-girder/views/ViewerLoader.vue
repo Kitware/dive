@@ -23,6 +23,7 @@ import { parentDatasetId } from 'dive-common/compositeDatasetId';
 import { getMultiCamCameraCount } from 'dive-common/pipelineMenuFilters';
 import { webExcludedPipelineTerms } from 'dive-common/constants';
 import { convertLargeImage } from 'platform/web-girder/api/rpc.service';
+import girderRest from 'platform/web-girder/plugins/girder';
 import type { RouteLocationRaw } from 'vue-router';
 import { useRouter, useRoute } from 'vue-router';
 import { ANNOTATION_SOURCE_QUERY } from 'dive-common/scoring/viewerNavigation';
@@ -358,7 +359,21 @@ export default defineComponent({
     const pipelineDatasetIds = computed(() => [modifiedId.value]);
     const exportDatasetIds = computed(() => [props.id]);
 
+    // Girder AccessType.WRITE. Users below it can't save (the server 403s), so
+    // open the dataset read-only. Defaults to writable if the lookup fails.
+    const GIRDER_ACCESS_WRITE = 1;
+    const canWrite = ref(true);
+    async function loadAccessLevel(datasetId: string) {
+      try {
+        const { data } = await girderRest.get(`folder/${parentDatasetId(datasetId)}`);
+        canWrite.value = (data?._accessLevel ?? GIRDER_ACCESS_WRITE) >= GIRDER_ACCESS_WRITE;
+      } catch (e) {
+        canWrite.value = true;
+      }
+    }
+
     watch(() => props.id, (datasetId) => {
+      loadAccessLevel(datasetId);
       selectedCamera.value = '';
       loadDataset(datasetId).catch((reason) => {
         reportHandledPromiseRejection('ViewerLoader: loadDataset', reason);
@@ -573,6 +588,7 @@ export default defineComponent({
     }
 
     return {
+      canWrite,
       buttonOptions,
       brandData,
       context,
@@ -644,7 +660,7 @@ export default defineComponent({
       ref="viewerRef"
       :revision="revisionNum"
       :current-set="set"
-      :read-only-mode="!!jobs.getDatasetRunningState(id)"
+      :read-only-mode="!!jobs.getDatasetRunningState(id) || !canWrite"
       :comparison-sets="comparisonSets"
       :annotation-source-label="annotationSourceLabel"
       :annotation-source-returnable="annotationSourceReturnable"
@@ -706,7 +722,7 @@ export default defineComponent({
           }"
           :selected-dataset-ids="pipelineDatasetIds"
           :running-pipelines="runningPipelines"
-          :read-only-mode="revisionNum !== undefined"
+          :read-only-mode="revisionNum !== undefined || !canWrite"
           :time-filter="timeFilter"
           :exclude-pipeline-terms="webExcludedPipelineTerms"
           :jobs-disabled="jobsDisabled"
@@ -715,7 +731,7 @@ export default defineComponent({
         <ImportAnnotations
           :button-options="buttonOptions"
           :menu-options="menuOptions"
-          :read-only-mode="!!jobs.getDatasetRunningState(id) || revisionNum !== undefined"
+          :read-only-mode="!!jobs.getDatasetRunningState(id) || revisionNum !== undefined || !canWrite"
           :dataset-id="modifiedId"
           :sub-type="subTypeList[0]"
           :calibration-file="calibrationFile"
