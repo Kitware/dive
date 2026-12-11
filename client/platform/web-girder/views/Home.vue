@@ -12,7 +12,7 @@ import {
 import RunPipelineMenu from 'dive-common/components/RunPipelineMenu.vue';
 import TrainingSplitMenu from 'dive-common/components/TrainingSplitMenu.vue';
 import type { SubType } from 'dive-common/apispec';
-import { isMultiCamTrainingTarget } from 'dive-common/multicamDisplay';
+import { includesMultiCamTrainingDataset } from 'dive-common/multicamDisplay';
 import { getMultiCamCameraCount } from 'dive-common/pipelineMenuFilters';
 import { webExcludedPipelineTerms } from 'dive-common/constants';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
@@ -137,11 +137,8 @@ export default defineComponent({
       ({ meta }) => meta && meta.type === 'large-image',
     )).length > 0);
 
-    const includesMultiCamDataset = computed(() => isMultiCamTrainingTarget(
+    const includesMultiCamDataset = computed(() => includesMultiCamTrainingDataset(
       pipelineTargetFolders.value,
-      locationIsViameFolder.value && isGirderModel(location.value)
-        ? location.value
-        : null,
     ));
 
     const locationInputs = selectedViameFolderIds;
@@ -294,11 +291,12 @@ export default defineComponent({
                   v-if="trainingEnabled && !resolvingFolders && !folderSelectionError"
                   v-bind="{
                     buttonOptions:
-                      { ...buttonOptions, disabled: includesLargeImage || includesMultiCamDataset },
+                      { ...buttonOptions, disabled: includesLargeImage },
                     menuOptions,
                   }"
                   :selected-dataset-ids="locationInputs"
                   :dataset-splits="trainingSplits"
+                  :includes-multi-cam-dataset="includesMultiCamDataset"
                 />
                 <v-btn
                   v-if="selectedViameFolderIds.length > 0"

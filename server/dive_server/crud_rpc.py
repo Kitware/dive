@@ -52,6 +52,8 @@ class RunTrainingArgs(BaseModel):
     folderIds: List[str]
     labelText: Optional[str]
     fineTuneModel: Optional[types.TrainingModelTuneArgs]
+    # Cameras of stereo and multicamera datasets to train on
+    trainingCameras: Literal['all', 'left', 'right'] = 'all'
 
 
 class ScoringSourceModel(BaseModel):
@@ -696,12 +698,25 @@ def run_training(
         folder = Folder().load(folderId, level=AccessType.READ, user=user)
         if folder is None:
             raise RestException(f"Cannot access folder {folderId}")
-        crud.assert_training_allowed_folder(user, folder)
-        crud.getCloneRoot(user, folder)
-        dataset_input_list.append((folderId, crud_annotation.RevisionLogItem().latest(folder)))
-        split = fromMeta(folder, 'trainingSplit')
-        if split in constants.TrainingSplits:
-            dataset_splits[folderId] = split
+        # A stereo or multicamera dataset trains as its selected cameras, each
+        # a dataset of its own; a camera takes the split labeled on its dataset.
+        dataset_split = fromMeta(folder, 'trainingSplit')
+        multicam_owner = crud.get_multicam_owner_folder(folder)
+        if dataset_split not in constants.TrainingSplits and multicam_owner is not None:
+            dataset_split = fromMeta(multicam_owner, 'trainingSplit')
+        for dataset in crud.training_camera_folders(user, folder, bodyParams.trainingCameras):
+            dataset_id = str(dataset['_id'])
+            crud.getCloneRoot(user, dataset)
+            dataset_input_list.append(
+                (dataset_id, crud_annotation.RevisionLogItem().latest(dataset))
+            )
+            split = (
+                dataset_split
+                if dataset_split in constants.TrainingSplits
+                else fromMeta(dataset, 'trainingSplit')
+            )
+            if split in constants.TrainingSplits:
+                dataset_splits[dataset_id] = split
 
     if dataset_input_list and all(
         dataset_splits.get(folderId, 'train') != 'train' for folderId, _ in dataset_input_list
