@@ -8,6 +8,9 @@ import { useApi, TrainingConfigs } from 'dive-common/apispec';
 import JobLaunchDialog from 'dive-common/components/JobLaunchDialog.vue';
 import ImportButton from 'dive-common/components/ImportButton.vue';
 import { summarizeTrainingSplits } from 'dive-common/trainingSplit';
+import {
+  DEFAULT_TRAINING_CAMERAS, TRAINING_CAMERA_OPTIONS, TrainingCameras,
+} from 'dive-common/trainingCameras';
 import { useRequest } from 'dive-common/use';
 import { simplifyTrainingName } from 'dive-common/constants';
 import { useBrand } from 'platform/web-girder/store/useBrand';
@@ -27,6 +30,11 @@ export default defineComponent({
     datasetSplits: {
       type: Array as PropType<(string | null)[]>,
       default: () => [],
+    },
+    /** A selected dataset is stereo or multicamera, so ask which cameras to use. */
+    includesMultiCamDataset: {
+      type: Boolean,
+      default: false,
     },
     buttonOptions: {
       type: Object,
@@ -49,6 +57,7 @@ export default defineComponent({
     const annotatedFramesOnly = ref<boolean>(false);
     const fineTuning = ref<boolean>(false);
     const selectedFineTune = ref<string>('');
+    const trainingCameras = ref<TrainingCameras>(DEFAULT_TRAINING_CAMERAS);
     const {
       request: _runTrainingRequest,
       reset: dismissJobDialog,
@@ -115,23 +124,14 @@ export default defineComponent({
         if (!trainingConfigurations.value || !selectedTrainingConfig.value) {
           throw new Error('Training configurations not found.');
         }
-        if (labelText.value) {
-          return runTraining(
-            props.selectedDatasetIds,
-            outputPipelineName,
-            selectedTrainingConfig.value,
-            annotatedFramesOnly.value,
-            labelText.value,
-            selectedFineTuneObject.value,
-          );
-        }
         return runTraining(
           props.selectedDatasetIds,
           outputPipelineName,
           selectedTrainingConfig.value,
           annotatedFramesOnly.value,
-          undefined,
+          labelText.value || undefined,
           selectedFineTuneObject.value,
+          props.includesMultiCamDataset ? trainingCameras.value : undefined,
         );
       });
       menuOpen.value = false;
@@ -175,6 +175,9 @@ export default defineComponent({
       fineTuning,
       fineTuneModelList,
       selectedFineTune,
+      // Stereo and multicamera datasets
+      trainingCameras,
+      trainingCameraOptions: TRAINING_CAMERA_OPTIONS,
     };
   },
 });
@@ -307,6 +310,16 @@ export default defineComponent({
               persistent-hint
               clearable
               @click:clear="clearLabelText"
+            />
+            <v-select
+              v-if="includesMultiCamDataset"
+              v-model="trainingCameras"
+              outlined
+              class="my-4"
+              label="Stereo / Multicamera Datasets"
+              :items="trainingCameraOptions"
+              hint="Train across every camera, or only the left or right camera, of each stereo or multicamera dataset"
+              persistent-hint
             />
             <v-checkbox
               v-model="annotatedFramesOnly"
