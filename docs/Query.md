@@ -147,7 +147,7 @@ The text query pipelines are in the *utilities* category of the pipeline menu, i
 | `text query ollama vlm tracking` | Finds objects with a vision-language model and links them into tracks |
 | `text query ollama vlm no tracking` | Finds objects with a vision-language model on each frame separately |
 
-The SAM3 pipelines are only listed when the SAM3 add-on is installed (on the web, on the server). The vision-language model pipelines need an Ollama server with the model downloaded. The [VIAME text query documentation](https://viame.github.io/VIAME/sections/text_query_and_vlm.html) describes their settings.
+The SAM3 pipelines are only listed when the SAM3 add-on is installed (on the web, on the server). The vision-language model pipelines need an Ollama server with the model downloaded. How to word the description differs between the two: SAM3 expects short names of things, separated by commas for several kinds, while a vision-language model reads the whole description as written. [Writing a text query](https://viame.github.io/VIAME/sections/text_query_and_vlm.html#writing-a-text-query) explains both, and the rest of the [VIAME text query documentation](https://viame.github.io/VIAME/sections/text_query_and_vlm.html) describes their settings.
 
 ### Asking questions about an image
 
