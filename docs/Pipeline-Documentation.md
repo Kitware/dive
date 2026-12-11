@@ -75,6 +75,10 @@ Run model training on ground truth annotations.  Currently, training configurati
 
 Datasets can optionally be labeled **Train**, **Validation**, or **Test** with the ==Split== menu in the data browser (web) after selecting them, or from the ==Split== column dropdown in the library (desktop), which applies to every selected dataset.  Labeled datasets show a colored chip in the list.  When training runs on a mix of labeled datasets, validation datasets are held out to monitor training, test datasets are excluded entirely and, once training finishes, the new model is run on them and scored; the metrics, plots and per-sequence detections land in `test_results/` inside the trained model folder.  Unlabeled datasets are used for training.  Without any labels, VIAME picks its own validation frames as before.
 
+### Stereo and multicamera datasets
+
+Stereo and multicamera datasets can be selected for training alongside single camera datasets.  When the selection includes one, the training menu asks which of its cameras to train on: **All cameras**, **Left camera only** or **Right camera only**.  Each camera trains as a dataset of its own, with that camera's images and annotations, and takes the split labeled on its dataset.  The left and right cameras are the ones named so (a camera name containing `left` or `right`); otherwise the first and last cameras in display order.  A single camera picked inside a multicamera dataset on web trains as that camera alone.  On desktop, stitched stereo (side-by-side frames) cannot be trained on until its cameras are imported as separate media.
+
 ### Overview
 
 * SVM ([Support Vector Machine](https://en.wikipedia.org/wiki/Support-vector_machine)) configurations are usable with the smallest amount of ground-truth and train relatively quickly.

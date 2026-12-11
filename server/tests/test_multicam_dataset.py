@@ -43,33 +43,132 @@ def _child_folder(folder_id: str, name: str):
     }
 
 
-class TestTrainingAllowedFolder:
+class TestSelectTrainingCameras:
+    def test_all_cameras(self):
+        assert crud.select_training_cameras(['left', 'right']) == ['left', 'right']
+        assert crud.select_training_cameras(['eo', 'ir', 'uv'], 'all') == ['eo', 'ir', 'uv']
+
+    def test_named_left_and_right(self):
+        assert crud.select_training_cameras(['right', 'left'], 'left') == ['left']
+        assert crud.select_training_cameras(['Cam_Left', 'Cam_Right'], 'right') == ['Cam_Right']
+
+    def test_not_inside_a_longer_word(self):
+        assert crud.select_training_cameras(['bright', 'leftover'], 'right') == ['leftover']
+
+    def test_first_and_last_in_display_order(self):
+        assert crud.select_training_cameras(['cam1', 'cam2'], 'left') == ['cam1']
+        assert crud.select_training_cameras(['eo', 'ir', 'uv'], 'right') == ['uv']
+
+    def test_no_cameras(self):
+        assert crud.select_training_cameras([], 'left') == []
+
+
+class TestTrainingCameraFolders:
     @patch('dive_server.crud.Folder')
-    def test_rejects_multicam_parent(self, folder_cls):
-        user = {'login': 'tester'}
-        with pytest.raises(RestException, match='stereoscopic or multicamera'):
-            crud.assert_training_allowed_folder(user, _multi_parent_folder())
+    def test_single_camera_dataset_trains_as_itself(self, folder_cls):
+        folder = _child_folder('solo-id', 'solo')
+        assert crud.training_camera_folders({'login': 'tester'}, folder, 'left') == [folder]
         folder_cls.return_value.load.assert_not_called()
 
     @patch('dive_server.crud.Folder')
-    def test_rejects_camera_child_of_multicam(self, folder_cls):
+    def test_stereo_dataset_trains_as_selected_cameras(self, folder_cls):
         user = {'login': 'tester'}
-        child = _child_folder('left-id', 'left')
-        child['parentId'] = 'parent-id'
-        folder_cls.return_value.load.return_value = _multi_parent_folder()
-        with pytest.raises(RestException, match='cameras within a multicamera'):
-            crud.assert_training_allowed_folder(user, child)
-        folder_cls.return_value.load.assert_called_once_with(
-            'parent-id',
-            level=AccessType.READ,
-            user=user,
+        children = {
+            'left-id': _child_folder('left-id', 'left'),
+            'right-id': _child_folder('right-id', 'right'),
+        }
+        folder_cls.return_value.load.side_effect = lambda folder_id, **kwargs: children[folder_id]
+        parent = _multi_parent_folder()
+
+        both = crud.training_camera_folders(user, parent, 'all')
+        assert [f['_id'] for f in both] == ['left-id', 'right-id']
+        right = crud.training_camera_folders(user, parent, 'right')
+        assert [f['_id'] for f in right] == ['right-id']
+        folder_cls.return_value.load.assert_called_with(
+            'right-id', level=AccessType.READ, user=user
         )
 
     @patch('dive_server.crud.Folder')
-    def test_allows_single_camera_dataset(self, folder_cls):
-        user = {'login': 'tester'}
+    def test_inaccessible_camera_is_an_error(self, folder_cls):
         folder_cls.return_value.load.return_value = None
-        crud.assert_training_allowed_folder(user, _child_folder('solo-id', 'solo'))
+        with pytest.raises(RestException, match='Cannot access camera "left"'):
+            crud.training_camera_folders({'login': 'tester'}, _multi_parent_folder(), 'left')
+
+
+class TestRunTrainingMultiCam:
+    def _run(self, folders, folder_ids, **body):
+        from dive_server import crud_rpc
+
+        captured = {}
+
+        def apply_async(**kwargs):
+            captured.update(kwargs['kwargs']['params'])
+            return object()
+
+        def load(folder_id, **kwargs):
+            return folders.get(folder_id)
+
+        with (
+            patch('dive_server.crud_rpc.Folder') as rpc_folder,
+            patch('dive_server.crud.Folder') as crud_folder,
+            patch('dive_server.crud_rpc.crud.getCloneRoot'),
+            patch('dive_server.crud_rpc.crud_annotation.RevisionLogItem') as revisions,
+            patch('dive_server.crud_rpc.training_output_folder', return_value={'_id': 'results'}),
+            patch('dive_server.crud_rpc.tasks.train_pipeline.apply_async', side_effect=apply_async),
+            patch('dive_server.crud_rpc._persist_async_job_metadata'),
+            patch('dive_server.crud_rpc._get_queue_name', return_value='training'),
+        ):
+            rpc_folder.return_value.load.side_effect = load
+            rpc_folder.return_value.findOne.return_value = None
+            crud_folder.return_value.load.side_effect = load
+            revisions.return_value.latest.return_value = 3
+            crud_rpc.run_training(
+                {'_id': 'user', 'login': 'tester'},
+                {'_id': 'token'},
+                crud_rpc.RunTrainingArgs(folderIds=folder_ids, **body),
+                'model',
+                'train.conf',
+                False,
+            )
+        return captured
+
+    def _folders(self, parent_split=None):
+        parent = _multi_parent_folder()
+        if parent_split:
+            parent['meta']['trainingSplit'] = parent_split
+        left = _child_folder('left-id', 'left')
+        right = _child_folder('right-id', 'right')
+        left['parentId'] = right['parentId'] = 'parent-id'
+        solo = _child_folder('solo-id', 'solo')
+        return {'parent-id': parent, 'left-id': left, 'right-id': right, 'solo-id': solo}
+
+    def test_single_camera_dataset_unchanged(self):
+        params = self._run(self._folders(), ['solo-id'])
+        assert params['dataset_input_list'] == [('solo-id', 3)]
+        assert params['dataset_splits'] == {}
+
+    def test_stereo_dataset_trains_on_every_camera_by_default(self):
+        params = self._run(self._folders(), ['solo-id', 'parent-id'])
+        assert params['dataset_input_list'] == [('solo-id', 3), ('left-id', 3), ('right-id', 3)]
+
+    def test_stereo_dataset_left_camera_only(self):
+        params = self._run(self._folders(), ['parent-id'], trainingCameras='left')
+        assert params['dataset_input_list'] == [('left-id', 3)]
+
+    def test_cameras_take_the_dataset_split(self):
+        params = self._run(self._folders('validation'), ['solo-id', 'parent-id'])
+        assert params['dataset_splits'] == {'left-id': 'validation', 'right-id': 'validation'}
+
+    def test_camera_folder_picked_directly(self):
+        params = self._run(self._folders('test'), ['solo-id', 'right-id'])
+        assert params['dataset_input_list'] == [('solo-id', 3), ('right-id', 3)]
+        assert params['dataset_splits'] == {'right-id': 'test'}
+
+    def test_rejects_unknown_camera_selection(self):
+        import pydantic
+
+        with pytest.raises(pydantic.ValidationError):
+            self._run(self._folders(), ['parent-id'], trainingCameras='center')
 
 
 class TestVerifyDatasetMulti:
