@@ -63,6 +63,7 @@ An assortment of other types of utility pipelines.  Utility pipelines are named 
 | <pre>add segmentations watershed</pre>  | Transform existing bounding boxes into polygons |
 | <pre>empty frame lbls {N}fr</pre> | Add an empty bounding box covering the whole media element for the purpose of adding full-frame classifier attributes. Unique tracks are created every N frames. |
 | <pre>track user selections</pre> | Create tracks from user-initialized detection bounding boxes.  Draw a box on the first frame of a track, and the pipeline will continue tracking the selected object(s) |
+| <pre>text query *</pre> | Find objects from a description in words, such as "fish" or "crab". DIVE asks for the description when the pipeline is chosen. See [text query pipelines](Query.md#text-query-pipelines) |
 
 ## Training
 
