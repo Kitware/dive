@@ -12,6 +12,7 @@ import type {
   CameraHomographies, CameraObservations, CameraTransformTypes, RegistrationSource,
 } from 'vue-media-annotator/alignedView/CameraRegistrationStore';
 import type { CameraRole } from 'dive-common/pipelineCameraOrder';
+import type { TrainingCameras } from 'dive-common/trainingCameras';
 import type { TrainingSplit } from 'dive-common/trainingSplit';
 import type { PercentileStretch } from 'vue-media-annotator/use/useImageEnhancements';
 import type {
@@ -481,6 +482,8 @@ interface Api {
     monitorEmail?: string,
     /** Hours after which the run stops and keeps its best model so far. */
     timeLimitHours?: number,
+    /** Cameras of stereo and multicamera datasets to train on; default all. */
+    trainingCameras?: TrainingCameras,
   ): Promise<unknown>;
 
   /**

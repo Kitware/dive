@@ -8,6 +8,9 @@ import { useApi, TrainingConfigs } from 'dive-common/apispec';
 import JobLaunchDialog from 'dive-common/components/JobLaunchDialog.vue';
 import ImportButton from 'dive-common/components/ImportButton.vue';
 import { summarizeTrainingSplits } from 'dive-common/trainingSplit';
+import {
+  DEFAULT_TRAINING_CAMERAS, TRAINING_CAMERA_OPTIONS, TrainingCameras,
+} from 'dive-common/trainingCameras';
 import { useRequest } from 'dive-common/use';
 import { simplifyTrainingName, isValidEmail } from 'dive-common/constants';
 import { useBrand } from 'platform/web-girder/store/useBrand';
@@ -27,6 +30,11 @@ export default defineComponent({
     datasetSplits: {
       type: Array as PropType<(string | null)[]>,
       default: () => [],
+    },
+    /** A selected dataset is stereo or multicamera, so ask which cameras to use. */
+    includesMultiCamDataset: {
+      type: Boolean,
+      default: false,
     },
     buttonOptions: {
       type: Object,
@@ -78,6 +86,7 @@ export default defineComponent({
     ));
     const fineTuning = ref<boolean>(false);
     const selectedFineTune = ref<string>('');
+    const trainingCameras = ref<TrainingCameras>(DEFAULT_TRAINING_CAMERAS);
     const {
       request: _runTrainingRequest,
       reset: dismissJobDialog,
@@ -154,6 +163,7 @@ export default defineComponent({
           selectedFineTuneObject.value,
           (monitorEmail.value || '').trim() || undefined,
           Number(timeLimitHours.value) || undefined,
+          props.includesMultiCamDataset ? trainingCameras.value : undefined,
         );
       });
       menuOpen.value = false;
@@ -206,6 +216,9 @@ export default defineComponent({
       fineTuning,
       fineTuneModelList,
       selectedFineTune,
+      // Stereo and multicamera datasets
+      trainingCameras,
+      trainingCameraOptions: TRAINING_CAMERA_OPTIONS,
     };
   },
 });
@@ -371,6 +384,21 @@ export default defineComponent({
                   clearable
                   :label="timeLimitLabel"
                   :hint="timeLimitHint"
+                  persistent-hint
+                />
+              </v-col>
+              <v-col
+                v-if="includesMultiCamDataset"
+                cols="12"
+                sm="6"
+              >
+                <v-select
+                  v-model="trainingCameras"
+                  outlined
+                  dense
+                  label="Stereo / Multicamera Datasets"
+                  :items="trainingCameraOptions"
+                  hint="Train across every camera, or only the left or right camera, of each stereo or multicamera dataset"
                   persistent-hint
                 />
               </v-col>
