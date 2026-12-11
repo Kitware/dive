@@ -14,6 +14,7 @@ import { EditAnnotationTypes, VisibleAnnotationTypes } from 'vue-media-annotator
 import Recipe from 'vue-media-annotator/recipe';
 import SegmentationPointClick from 'dive-common/recipes/segmentationpointclick';
 import type { TextQueryModelOptions } from 'dive-common/apispec';
+import { QueryDocs } from 'dive-common/docsLinks';
 
 import AnnotationVisibilityMenu from './AnnotationVisibilityMenu.vue';
 import VlmSetupHelp from './VlmSetupHelp.vue';
@@ -550,6 +551,7 @@ export default defineComponent({
     });
 
     return {
+      QueryDocs,
       toolsDisabled,
       creatingAnnotation,
       toolTitle,
@@ -878,6 +880,19 @@ export default defineComponent({
             mdi-text-search
           </v-icon>
           Text Query
+          <v-spacer />
+          <v-btn
+            icon
+            small
+            title="How to use text queries (user guide)"
+            aria-label="How to use text queries (user guide)"
+            data-testid="text-query-docs-link"
+            @click="$emit('open-external-link', QueryDocs.textQueries)"
+          >
+            <v-icon small>
+              mdi-help-circle-outline
+            </v-icon>
+          </v-btn>
         </v-card-title>
         <v-card-text>
           <!-- Loading state while initializing service -->

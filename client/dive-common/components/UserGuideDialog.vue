@@ -8,7 +8,7 @@ export default defineComponent({
       name: 'Text Query',
       icon: 'mdi-keyboard',
       actions: ['Q Key'],
-      description: 'Open the SAM3 text query dialog to find objects by description in the current frame',
+      description: 'Open the text query dialog to find objects by description, with SAM3 or a vision-language model',
     }] : [];
 
     return {
