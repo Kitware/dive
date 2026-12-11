@@ -6,7 +6,9 @@ import { useTime } from 'vue-media-annotator/provides';
 import VlmSetupHelp from 'dive-common/components/VlmSetupHelp.vue';
 import { openLink } from 'platform/desktop/frontend/api';
 import { useTextQuery, useVlm } from 'platform/desktop/frontend/useVlm';
+import { QueryDocs } from 'dive-common/docsLinks';
 import VlmAskContext from './VlmAskContext.vue';
+import DocsHelpButton from './DocsHelpButton.vue';
 
 const SAM3 = 'sam3';
 const VLM_PREFIX = 'vlm:';
@@ -32,7 +34,7 @@ function save(key: string, value: string) {
 export default defineComponent({
   name: 'TextQueryContext',
   description: 'Text Query',
-  components: { VlmAskContext, VlmSetupHelp },
+  components: { VlmAskContext, VlmSetupHelp, DocsHelpButton },
   setup() {
     const vlm = useVlm();
     const textQuery = useTextQuery();
@@ -110,6 +112,7 @@ export default defineComponent({
     }
 
     return {
+      QueryDocs,
       textQuery,
       vlm,
       queryType,
@@ -157,6 +160,10 @@ export default defineComponent({
           mdi-refresh
         </v-icon>
       </v-btn>
+      <DocsHelpButton
+        :href="QueryDocs.textQueries"
+        title="How to use text queries (user guide)"
+      />
     </div>
 
     <div

@@ -11,6 +11,7 @@ import { searchResultFrame, searchResultItem } from 'dive-common/review/searchRe
 import { reviewViewerLocation } from 'dive-common/review/viewerNavigation';
 import type { ReviewItem } from 'dive-common/review/types';
 import QueryExemplar from 'dive-common/components/QueryExemplar.vue';
+import { QueryDocs } from 'dive-common/docsLinks';
 import { pickQueryDataset } from 'platform/web-girder/api/scoringDatasetPicker';
 import {
   captureQueryImage, listQueryIndexes, loadQuery, loadQueryRequest, queryJobStatus, submitQuery,
@@ -237,6 +238,7 @@ export default defineComponent({
       if (sourceUrl.value) URL.revokeObjectURL(sourceUrl.value);
     });
     return {
+      QueryDocs,
       sourceDataset,
       sourceFrame,
       capturing,
@@ -277,14 +279,33 @@ export default defineComponent({
 
 <template>
   <v-container fluid>
-    <h1>Query</h1>
+    <div class="d-flex align-center">
+      <h1>Query</h1>
+      <v-btn
+        icon
+        small
+        class="ml-2"
+        :href="QueryDocs.web"
+        target="_blank"
+        rel="noopener"
+        title="How to build an index and search (user guide)"
+        aria-label="How to build an index and search (user guide)"
+        data-testid="query-docs-link"
+      >
+        <v-icon>mdi-help-circle-outline</v-icon>
+      </v-btn>
+    </div>
     <v-alert v-if="error" type="error" dismissible @input="error = ''">
       {{ error }}
     </v-alert>
     <v-row>
       <v-col cols="12" md="4">
         <h2>Search indexes</h2>
-        <p>Build an index once, then select it for image or video-frame searches.</p>
+        <p>
+          Build an index once, then select it for image or video-frame searches.
+          The <a :href="QueryDocs.web" target="_blank" rel="noopener">user guide</a>
+          walks through each step.
+        </p>
         <v-select v-model="method" :items="methods" label="Index method" />
         <v-btn class="mb-3" @click="buildIndex">
           Choose dataset and build index
