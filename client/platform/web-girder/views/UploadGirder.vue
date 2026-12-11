@@ -39,7 +39,8 @@ export default defineComponent({
     const uploader = usefileUploader({
       girderRest: useGirderRest(),
       onFilesChanged: (files) => emit('filesChanged', files),
-      onError: (event) => emit('error', event),
+      // GWC reports { error, file }; Upload.vue's errorHandler takes { err, name }.
+      onError: ({ error, file }) => emit('error', { err: error, name: file?.file?.name ?? 'Upload' }),
       onDone: (results) => emit('done', results),
     });
     return { ...uploader, formatSize };

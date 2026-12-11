@@ -27,6 +27,8 @@ export default {
     return {
       loading: false,
       pathBreadcrumb: [],
+      // Bumped per fetch; only the newest fetch may write the breadcrumb.
+      breadcrumbRequest: 0,
     };
   },
   computed: {
@@ -56,7 +58,26 @@ export default {
   },
   methods: {
     async fetchPathBreadcrumb() {
+      // vue-async-computed dropped results from superseded runs; do the same, so a
+      // slow response for a folder the user already left can't replace the path.
+      this.breadcrumbRequest += 1;
+      const request = this.breadcrumbRequest;
       this.loading = true;
+      try {
+        const breadcrumb = await this.buildPathBreadcrumb();
+        if (request === this.breadcrumbRequest) {
+          this.pathBreadcrumb = breadcrumb;
+        }
+      } catch (err) {
+        // Keep the last breadcrumb, as vue-async-computed did on error.
+        console.error(err);
+      } finally {
+        if (request === this.breadcrumbRequest) {
+          this.loading = false;
+        }
+      }
+    },
+    async buildPathBreadcrumb() {
       const breadcrumb = [];
       const { rootLocationDisabled, girderRest, location } = this;
       // The reason for this local user variable is that
@@ -96,8 +117,7 @@ export default {
         }
         breadcrumb.unshift({ type: 'root' });
       }
-      this.loading = false;
-      this.pathBreadcrumb = breadcrumb;
+      return breadcrumb;
     },
     extractCrumbData(object) {
       return {

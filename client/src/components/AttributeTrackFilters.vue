@@ -177,7 +177,10 @@ export default defineComponent({
     const areSettingsValid = ref(false);
 
     const deleteChip = (item: string) => {
-      editing.typeFilter.splice(editing.typeFilter.findIndex((data) => data === item));
+      const index = editing.typeFilter.indexOf(item);
+      if (index >= 0) {
+        editing.typeFilter.splice(index, 1);
+      }
     };
 
     const nameRules = computed(() => [

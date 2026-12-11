@@ -36,7 +36,9 @@ function adminGuard(
   from: RouteLocationNormalized,
   next: NavigationGuardNext,
 ) {
-  if (!girderRest.user.admin) {
+  if (!girderRest.user) {
+    next({ name: 'login' });
+  } else if (!girderRest.user.admin) {
     next(defaultHomeRoute());
   } else {
     next();

@@ -84,6 +84,13 @@ export default defineComponent({
       }
     }
 
+    /** Source media holds no annotations, so unsaved edits don't need a save prompt. */
+    function downloadMedia(url?: string) {
+      if (url) {
+        window.location.assign(url);
+      }
+    }
+
     const isDownloadButtonDisplayed = computed(() => {
       const datasetsSelected = props.datasetIds.length > 0;
       const filesSelected = props.fileIds.length > 0;
@@ -305,6 +312,7 @@ export default defineComponent({
       savePrompt,
       singleDataSetId,
       doExport,
+      downloadMedia,
       isDownloadButtonDisplayed,
       isDatasetDownload,
       isFilesDownload,
@@ -396,7 +404,7 @@ export default defineComponent({
                 variant="flat"
                 block
                 :disabled="!exportUrls.exportMediaUrl"
-                @click="doExport({ url: exportUrls.exportMediaUrl })"
+                @click="downloadMedia(exportUrls.exportMediaUrl)"
               >
                 {{ mediaType }}
               </v-btn>

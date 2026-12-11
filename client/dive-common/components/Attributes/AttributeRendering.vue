@@ -33,7 +33,10 @@ export default defineComponent({
     });
 
     const deleteChip = (item: string) => {
-      mainSettings.typeFilter.splice(mainSettings.typeFilter.findIndex((data) => data === item));
+      const index = mainSettings.typeFilter.indexOf(item);
+      if (index >= 0) {
+        mainSettings.typeFilter.splice(index, 1);
+      }
     };
 
     const layoutSettings = reactive({

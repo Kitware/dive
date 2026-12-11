@@ -172,6 +172,45 @@ export default defineComponent({
       }
     }
 
+    /**
+     * Vuetify 2 applied these sliders on release (`@change`); v4's
+     * update:model-value fires on every drag tick, and each apply refilters every
+     * track. While dragging, show the value on the slider and apply it on `end`.
+     * Keyboard and other non-drag changes still apply at once.
+     */
+    const timeFilterDrag = reactive({
+      dragging: false,
+      min: null as number | null,
+      max: null as number | null,
+    });
+    const timeFilterMinDisplay = computed(() => timeFilterDrag.min ?? timeFilterMin.value);
+    const timeFilterMaxDisplay = computed(() => timeFilterDrag.max ?? timeFilterMax.value);
+    function previewTimeFilterMin(value: number) {
+      if (timeFilterDrag.dragging) {
+        timeFilterDrag.min = value;
+      } else {
+        updateTimeFilterMin(value);
+      }
+    }
+    function previewTimeFilterMax(value: number) {
+      if (timeFilterDrag.dragging) {
+        timeFilterDrag.max = value;
+      } else {
+        updateTimeFilterMax(value);
+      }
+    }
+    function startTimeFilterDrag() {
+      timeFilterDrag.dragging = true;
+    }
+    function endTimeFilterDrag() {
+      timeFilterDrag.dragging = false;
+      const { min, max } = timeFilterDrag;
+      timeFilterDrag.min = null;
+      timeFilterDrag.max = null;
+      if (min !== null) updateTimeFilterMin(min);
+      if (max !== null) updateTimeFilterMax(max);
+    }
+
     function formatTimestamp(frame: number) {
       if (!isVideo.value || !frameRate.value) {
         return null;
@@ -265,6 +304,12 @@ export default defineComponent({
       handleTimeFilterClick,
       updateTimeFilterMin,
       updateTimeFilterMax,
+      timeFilterMinDisplay,
+      timeFilterMaxDisplay,
+      previewTimeFilterMin,
+      previewTimeFilterMax,
+      startTimeFilterDrag,
+      endTimeFilterDrag,
       isVideo,
       frameRate,
       formatTimestamp,
@@ -435,14 +480,16 @@ export default defineComponent({
                     </v-col>
                     <v-col>
                       <v-slider
-                        :model-value="timeFilterMin"
+                        :model-value="timeFilterMinDisplay"
                         :min="0"
                         :max="mediaController.maxFrame.value"
                         step="1"
                         density="compact"
                         hide-details
                         thumb-label="always"
-                        @update:model-value="updateTimeFilterMin"
+                        @update:model-value="previewTimeFilterMin"
+                        @start="startTimeFilterDrag"
+                        @end="endTimeFilterDrag"
                       >
                         <template v-if="isVideo" #append>
                           <v-text-field
@@ -465,14 +512,16 @@ export default defineComponent({
                     </v-col>
                     <v-col>
                       <v-slider
-                        :model-value="timeFilterMax"
+                        :model-value="timeFilterMaxDisplay"
                         :min="0"
                         :max="mediaController.maxFrame.value"
                         step="1"
                         density="compact"
                         hide-details
                         thumb-label="always"
-                        @update:model-value="updateTimeFilterMax"
+                        @update:model-value="previewTimeFilterMax"
+                        @start="startTimeFilterDrag"
+                        @end="endTimeFilterDrag"
                       >
                         <template v-if="isVideo" #append>
                           <v-text-field
@@ -759,14 +808,16 @@ export default defineComponent({
                         </v-col>
                         <v-col>
                           <v-slider
-                            :model-value="timeFilterMin"
+                            :model-value="timeFilterMinDisplay"
                             :min="0"
                             :max="mediaController.maxFrame.value"
                             step="1"
                             density="compact"
                             hide-details
                             thumb-label="always"
-                            @update:model-value="updateTimeFilterMin"
+                            @update:model-value="previewTimeFilterMin"
+                            @start="startTimeFilterDrag"
+                            @end="endTimeFilterDrag"
                           >
                             <template v-if="isVideo" #append>
                               <v-text-field
@@ -789,14 +840,16 @@ export default defineComponent({
                         </v-col>
                         <v-col>
                           <v-slider
-                            :model-value="timeFilterMax"
+                            :model-value="timeFilterMaxDisplay"
                             :min="0"
                             :max="mediaController.maxFrame.value"
                             step="1"
                             density="compact"
                             hide-details
                             thumb-label="always"
-                            @update:model-value="updateTimeFilterMax"
+                            @update:model-value="previewTimeFilterMax"
+                            @start="startTimeFilterDrag"
+                            @end="endTimeFilterDrag"
                           >
                             <template v-if="isVideo" #append>
                               <v-text-field
@@ -1053,14 +1106,16 @@ export default defineComponent({
                       </v-col>
                       <v-col>
                         <v-slider
-                          :model-value="timeFilterMin"
+                          :model-value="timeFilterMinDisplay"
                           :min="0"
                           :max="mediaController.maxFrame.value"
                           step="1"
                           density="compact"
                           hide-details
                           thumb-label="always"
-                          @update:model-value="updateTimeFilterMin"
+                          @update:model-value="previewTimeFilterMin"
+                          @start="startTimeFilterDrag"
+                          @end="endTimeFilterDrag"
                         >
                           <template v-if="isVideo" #append>
                             <v-text-field
@@ -1083,14 +1138,16 @@ export default defineComponent({
                       </v-col>
                       <v-col>
                         <v-slider
-                          :model-value="timeFilterMax"
+                          :model-value="timeFilterMaxDisplay"
                           :min="0"
                           :max="mediaController.maxFrame.value"
                           step="1"
                           density="compact"
                           hide-details
                           thumb-label="always"
-                          @update:model-value="updateTimeFilterMax"
+                          @update:model-value="previewTimeFilterMax"
+                          @start="startTimeFilterDrag"
+                          @end="endTimeFilterDrag"
                         >
                           <template v-if="isVideo" #append>
                             <v-text-field
