@@ -23,7 +23,7 @@ import {
   multiCamPipelineMarkers,
 } from 'dive-common/constants';
 import { parseCompositeDatasetId } from 'dive-common/compositeDatasetId';
-import { isTrainingSplit, TrainingSplit } from 'dive-common/trainingSplit';
+import type { TrainingSplit } from 'dive-common/trainingSplit';
 import { orderedMultiCamCameraNames } from 'dive-common/multicamDisplay';
 import {
   isDisparityImagePipeline,
@@ -36,6 +36,7 @@ import { SCORING_RESULT_VERSION } from 'dive-common/scoring/types';
 import type { RawScoringMatches, ScoringResultFile } from 'dive-common/scoring/types';
 import * as common from './common';
 import { prepareSingleCameraRun, finishSingleCameraRun } from './singleCameraPipeline';
+import { isMultiCamCameraId, trainingDatasets } from './trainingDatasets';
 import { offsetCsvFrames } from './pipelineFrameRange';
 import {
   jobFileEchoMiddleware, createWorkingDirectory, createCustomWorkingDirectory, splitExt,
@@ -911,23 +912,25 @@ async function train(
     }
     jobWorkDir = resumeDir;
   } else {
-    /* Zip together project info and meta */
-    const infoAndMeta = await Promise.all(
-      runTrainingArgs.datasetIds.map(async (id) => {
-        const projectInfo = await common.getValidatedProjectDir(settings, id);
-        const meta = await common.loadJsonConfig(projectInfo.datasetFileAbsPath);
-        return { projectInfo, meta };
-      }),
-    );
+    /* Zip together project info and meta. A stereo or multicamera dataset
+     * trains as its selected cameras, each a dataset of its own. */
+    const infoAndMeta = (await Promise.all(
+      runTrainingArgs.datasetIds.map((id) => trainingDatasets(
+        settings,
+        id,
+        runTrainingArgs.trainingCameras,
+      )),
+    )).flat();
     const jsonConfigList = infoAndMeta.map(({ meta }) => meta);
 
     // Working dir for training
     jobWorkDir = await createWorkingDirectory(settings, jsonConfigList, runTrainingArgs.pipelineName);
 
     const entries = await Promise.all(
-      infoAndMeta.map(async ({ meta, projectInfo }) => {
-        // Organize data for training
-        const groundTruthFileName = `groundtruth_${meta.id}.csv`;
+      infoAndMeta.map(async ({ meta, projectInfo, split: datasetSplit }) => {
+        // Organize data for training; a camera's id is parentId/camera
+        const fileStem = meta.id.replace(/[\\/]/g, '_');
+        const groundTruthFileName = `groundtruth_${fileStem}.csv`;
         const groundTruthFileStream = fs.createWriteStream(
           npath.join(jobWorkDir, groundTruthFileName),
         );
@@ -942,10 +945,17 @@ async function train(
           } else {
             mediaPath = npath.join(meta.originalBasePath, meta.originalVideoFile);
           }
+        } else if (meta.type === 'image-sequence' && isMultiCamCameraId(meta.id)) {
+          /* Cameras of one rig can share a folder (EO/IR/UV images side by
+           * side), so a camera trains on its own image list, not the folder. */
+          mediaPath = npath.join(jobWorkDir, `images_${fileStem}.txt`);
+          await fs.writeFile(mediaPath, meta.originalImageFiles
+            .map((file) => npath.join(meta.originalBasePath, file))
+            .join('\n'));
         } else if (meta.type === 'image-sequence') {
           mediaPath = npath.join(meta.originalBasePath);
         }
-        const split: TrainingSplit = isTrainingSplit(meta.trainingSplit) ? meta.trainingSplit : 'train';
+        const split: TrainingSplit = datasetSplit;
         return { mediaPath, groundTruthFileName, split };
       }),
     );
