@@ -271,9 +271,10 @@ export default defineComponent({
 <template>
   <div>
     <v-dialog
-      v-model="value"
+      :model-value="value"
       width="640"
       max-width="95%"
+      @update:model-value="!$event && cancelPipeline()"
     >
       <v-card data-testid="dialog-job-config" border>
         <v-card-title>

@@ -41,7 +41,12 @@ export default defineComponent({
     const jobs = ref<Record<string, unknown>[]>([]);
     const typeAndStatusList = ref({ statuses: [] as number[], types: [] as string[] });
 
+    // Only the newest request may write the table: filter changes and bursts of
+    // job notifications start overlapping fetches that can resolve out of order.
+    let jobsRequest = 0;
     async function loadJobs() {
+      jobsRequest += 1;
+      const request = jobsRequest;
       // eslint-disable-next-line no-unused-expressions
       girderRest.user;
       // eslint-disable-next-line no-unused-expressions
@@ -63,6 +68,9 @@ export default defineComponent({
         params.types = JSON.stringify([jobFilter.jobType]);
       }
       const resp = await girderRest.get('job', { params });
+      if (request !== jobsRequest) {
+        return;
+      }
       morePages.value = resp.data.length >= (params.limit as number);
       jobs.value = resp.data.slice(0, options.itemsPerPage);
     }
@@ -87,9 +95,11 @@ export default defineComponent({
       loadTypeAndStatus().catch(() => undefined);
     });
 
+    // sync: back to page 1 before the fetch watcher runs, so a filter change
+    // fetches once, with the right offset.
     watch(jobFilter, () => {
       options.page = 1;
-    }, { deep: true });
+    }, { deep: true, flush: 'sync' });
 
     onMounted(() => {
       loadJobs().catch(() => undefined);

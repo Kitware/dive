@@ -362,18 +362,29 @@ export default defineComponent({
     // Girder AccessType.WRITE. Users below it can't save (the server 403s), so
     // open the dataset read-only. Defaults to writable if the lookup fails.
     const GIRDER_ACCESS_WRITE = 1;
-    const canWrite = ref(true);
+    // null while the lookup is in flight: read-only until the answer arrives.
+    const canWrite = ref<boolean | null>(null);
+    let accessRequest = 0;
     async function loadAccessLevel(datasetId: string) {
+      // Ignore a late answer for a dataset the user has since left.
+      accessRequest += 1;
+      const request = accessRequest;
+      canWrite.value = null;
+      let writable = true;
       try {
         const { data } = await girderRest.get(`folder/${parentDatasetId(datasetId)}`);
-        canWrite.value = (data?._accessLevel ?? GIRDER_ACCESS_WRITE) >= GIRDER_ACCESS_WRITE;
+        writable = (data?._accessLevel ?? GIRDER_ACCESS_WRITE) >= GIRDER_ACCESS_WRITE;
       } catch (e) {
-        canWrite.value = true;
+        writable = true;
+      }
+      if (request === accessRequest) {
+        canWrite.value = writable;
       }
     }
 
     const readOnlyReason = computed(() => {
-      if (!canWrite.value) return 'view-only access';
+      if (canWrite.value === false) return 'view-only access';
+      if (canWrite.value === null) return 'checking access';
       if (jobs.getDatasetRunningState(props.id)) return 'a pipeline is running';
       return '';
     });
