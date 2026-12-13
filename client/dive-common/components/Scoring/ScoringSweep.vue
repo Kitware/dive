@@ -81,6 +81,10 @@ export default defineComponent({
       return out;
     });
 
+    // Compact whole numbers (15K): counts run to tens of thousands, which the
+    // two-decimal default prints wider than the axis margin.
+    const formatCount = (v: number) => Math.round(v).toLocaleString('en-US', { notation: 'compact' });
+
     const currentFilter = computed(() => {
       const filters = scoring.currentFilters.value;
       if (AGGREGATE_NAMES.includes(curveName.value)) return filters.default ?? null;
@@ -165,6 +169,7 @@ export default defineComponent({
       selectedMetrics,
       ratioSeries,
       countSeries,
+      formatCount,
       markers,
       currentFilter,
       tooltip,
@@ -235,6 +240,8 @@ export default defineComponent({
             x-label="Confidence threshold"
             y-label="Count"
             :x-domain="[0, 1]"
+            :y-format="formatCount"
+            integer-y
             :markers="markers"
             :selected-x="currentFilter"
             :tooltip="tooltip"
