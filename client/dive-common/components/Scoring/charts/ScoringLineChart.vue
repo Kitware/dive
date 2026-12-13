@@ -9,6 +9,9 @@ import type {
   ChartHover, ChartMarker, ChartPoint, ChartSeries,
 } from './chartTypes';
 
+/** Markers can sit close together, so each label drops a line below the last. */
+const MARKER_LABEL_STEP = 11;
+
 const MARGIN = {
   top: 12, right: 16, bottom: 34, left: 46,
 };
@@ -76,6 +79,11 @@ export default defineComponent({
       type: Function as PropType<(v: number) => string>,
       default: (v: number) => v.toFixed(2),
     },
+    /** The y values are counts: tick whole numbers only */
+    integerY: {
+      type: Boolean,
+      default: false,
+    },
   },
   setup(props, { emit }) {
     const container = ref<HTMLDivElement | null>(null);
@@ -114,7 +122,12 @@ export default defineComponent({
     const sy = (v: number) => yScale.value(v) ?? 0;
 
     const xTicks = computed(() => xScale.value.ticks(6));
-    const yTicks = computed(() => yScale.value.ticks(5));
+    // A small count range would otherwise tick at halves, which a whole-number
+    // format prints as repeated labels.
+    const yTicks = computed(() => {
+      const ticks = yScale.value.ticks(5);
+      return props.integerY ? ticks.filter((t) => Number.isInteger(t)) : ticks;
+    });
 
     const rendered = computed<RenderedSeries[]>(() => {
       const generator = d3Line<ChartPoint>()
@@ -243,6 +256,7 @@ export default defineComponent({
       onLeave,
       onClick,
       MARGIN,
+      MARKER_LABEL_STEP,
     };
   },
 });
@@ -342,7 +356,7 @@ export default defineComponent({
             :style="{ stroke: r.series.color, strokeDasharray: r.series.dashed ? '4,3' : undefined }"
           />
           <g
-            v-for="m in visibleMarkers"
+            v-for="(m, mi) in visibleMarkers"
             :key="`m${m.label}${m.x}`"
           >
             <line
@@ -356,7 +370,7 @@ export default defineComponent({
             <text
               class="marker-label"
               :x="sx(m.x) + 3"
-              :y="10"
+              :y="10 + mi * MARKER_LABEL_STEP"
               :style="{ fill: m.color || '#aaa' }"
             >{{ m.label }}</text>
           </g>
