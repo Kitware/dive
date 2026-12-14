@@ -56,6 +56,6 @@ task_ignore_result = True
 
 # https://docs.celeryproject.org/en/stable/userguide/configuration.html#std-setting-task_reject_on_worker_lost
 # Run tasks at least once, rescheduling them if the worker crashes.
-# Late acks require RabbitMQ consumer_timeout to be raised (see docker-compose.yml).
+# Late acks require RabbitMQ's consumer_timeout to be off (see docker-compose.yml).
 task_reject_on_worker_lost = True
 task_acks_late = True
