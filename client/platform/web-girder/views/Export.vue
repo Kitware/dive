@@ -55,7 +55,7 @@ export default defineComponent({
     let save = () => Promise.resolve();
     let pendingSaveCount = ref(0);
     let checkedTypes = ref([] as readonly string[]);
-    let revisionId = ref(null as null | number);
+    let revisionId: Readonly<Ref<number | undefined>> = ref(undefined);
     if (props.blockOnUnsaved) {
       save = useHandler().save;
       pendingSaveCount = usePendingSaveCount();

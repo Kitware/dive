@@ -25,8 +25,6 @@ export default defineComponent({
     const notificationBus = inject<NotificationBus>('notificationBus')!;
 
     const jobFilter = reactive({
-      fromDate: null as string | null,
-      toDate: null as string | null,
       status: null as number | null,
       jobType: null as string | null,
     });
@@ -82,6 +80,25 @@ export default defineComponent({
       typeAndStatusList.value = resp.data;
     }
 
+    type SortItem = { key: string; order?: 'asc' | 'desc' | boolean };
+    /**
+     * v-data-table-server emits update:options on mount and with every change,
+     * including keys the list doesn't use (groupBy, search). Copy only what
+     * loadJobs reads, and only when it changed, so the options watcher doesn't
+     * fetch again for nothing (e.g. right after the onMounted fetch).
+     */
+    function updateOptions(next: { page: number; itemsPerPage: number; sortBy: SortItem[] }) {
+      if (next.page !== options.page) {
+        options.page = next.page;
+      }
+      if (next.itemsPerPage !== options.itemsPerPage) {
+        options.itemsPerPage = next.itemsPerPage;
+      }
+      if (JSON.stringify(next.sortBy) !== JSON.stringify(options.sortBy)) {
+        options.sortBy = next.sortBy.map((sort) => ({ ...sort }));
+      }
+    }
+
     function refreshJobList() {
       refresh.value += 1;
     }
@@ -116,6 +133,7 @@ export default defineComponent({
     return {
       jobFilter,
       options,
+      updateOptions,
       morePages,
       jobs,
       typeAndStatusList,
@@ -139,7 +157,7 @@ export default defineComponent({
       :jobs="jobs"
       :options="options"
       :more-pages="morePages"
-      @update:options="Object.assign(options, $event)"
+      @update:options="updateOptions"
       @job-click="(e, job) => $emit('job-click', e, job)"
     >
       <template

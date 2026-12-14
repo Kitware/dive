@@ -2272,9 +2272,9 @@ export default defineComponent({
     /* On a reload this will watch the controls element and add on observer
      * so that once done loading the or if the controlsRef is collapsed it will resize all cameras
     */
-    watch(controlsRef, (previous) => {
+    watch(controlsRef, (next, previous) => {
       if (previous) observer.unobserve(previous.$el);
-      if (controlsRef.value) observer.observe(controlsRef.value.$el);
+      if (next) observer.observe(next.$el);
     });
     // Also watch the camera-pane area itself. The bottom layout has its own
     // panes container (and its controls live in BottomPanel, which never sets
@@ -2345,7 +2345,9 @@ export default defineComponent({
         multiSelectList,
         pendingSaveCount,
         progress,
-        revisionId: computed(() => props.revision ?? 0),
+        // undefined (not 0) when no revision is selected: revision 0 is the
+        // empty revision, so 0 would export and show no annotations.
+        revisionId: toRef(props, 'revision'),
         annotationSet: toRef(props, 'currentSet'),
         annotationSets: sets,
         comparisonSets: toRef(props, 'comparisonSets'),

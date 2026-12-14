@@ -24,5 +24,12 @@ declare module '@girder/components' {
     off(event: string, handler: (payload?: any) => void): void;
     emit(event: string, payload?: unknown): void;
     _getWebSocketUrl(): string;
+    /** The open (or opening) socket; null when disconnected. */
+    _websocket: WebSocket | null;
+    _reconnectAttempts: number;
+    reconnectInterval: number;
+    maxReconnectAttempts: number;
+    $rest: RestClient;
+    _connectWebSocket(): void;
   }
 }

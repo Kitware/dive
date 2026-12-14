@@ -70,4 +70,43 @@ describe('web-girder notification bus', () => {
     expect(jobStatus).toHaveBeenCalledWith(note);
     expect(job).not.toHaveBeenCalled();
   });
+
+  it('reconnects after a clean (1000) close from the server', async () => {
+    vi.useFakeTimers();
+    try {
+      const { default: bus } = await import('./notifications');
+      bus.connect();
+      const first = FakeWebSocket.instances[0];
+      first.open();
+      first.onclose?.({ code: 1000 });
+      expect(bus.connected).toBe(false);
+      vi.advanceTimersByTime(5000);
+      expect(FakeWebSocket.instances).toHaveLength(2);
+      bus.disconnect();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('ignores a late close from a socket that was already replaced', async () => {
+    vi.useFakeTimers();
+    try {
+      const { default: bus } = await import('./notifications');
+      bus.connect();
+      const old = FakeWebSocket.instances[0];
+      old.open();
+      // Logout, then a quick login: the old socket's close arrives after the new one opens.
+      bus.disconnect();
+      bus.connect();
+      const current = FakeWebSocket.instances[1];
+      current.open();
+      old.onclose?.({ code: 1000 });
+      expect(bus.connected).toBe(true);
+      vi.advanceTimersByTime(5000);
+      expect(FakeWebSocket.instances).toHaveLength(2);
+      bus.disconnect();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
