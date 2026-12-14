@@ -10,7 +10,13 @@ from girder.models.item import Item
 from girder.models.token import Token
 
 from dive_utils import asbool, fromMeta
-from dive_utils.constants import DatasetMarker, FPSMarker, MarkForPostProcess, TypeMarker
+from dive_utils.constants import (
+    JOB_TOKEN_LEASE_DAYS,
+    DatasetMarker,
+    FPSMarker,
+    MarkForPostProcess,
+    TypeMarker,
+)
 from dive_utils.types import PipelineDescription, PipelineParams, TrainingModelTuneArgs
 
 from . import crud, crud_rpc, model_pack, worker_capabilities
@@ -162,7 +168,7 @@ class RpcResource(Resource):
     def run_training(self, body, pipelineName, config, annotatedFramesOnly, forceTranscoded):
         worker_capabilities.require_training_worker()
         user = self.getCurrentUser()
-        token = Token().createToken(user=user, days=14)
+        token = Token().createToken(user=user, days=JOB_TOKEN_LEASE_DAYS)
         run_training_args = crud.get_validated_model(crud_rpc.RunTrainingArgs, **body)
         return crud_rpc.run_training(
             user,
@@ -190,7 +196,7 @@ class RpcResource(Resource):
     def run_scoring(self, body):
         worker_capabilities.require_pipeline_worker()
         user = self.getCurrentUser()
-        token = Token().createToken(user=user, days=14)
+        token = Token().createToken(user=user, days=JOB_TOKEN_LEASE_DAYS)
         run_scoring_args = crud.get_validated_model(crud_rpc.RunScoringArgs, **body)
         return crud_rpc.run_scoring(user, token, run_scoring_args)
 
