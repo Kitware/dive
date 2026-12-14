@@ -14,6 +14,8 @@ import { useRouter } from 'vue-router/composables';
 import { videoSearchListIndexes } from 'platform/desktop/frontend/api';
 import { runningJobs } from 'platform/desktop/frontend/store/jobs';
 import { useVideoSearch } from 'platform/desktop/frontend/useVideoSearch';
+import { QueryDocs } from 'dive-common/docsLinks';
+import DocsHelpButton from './DocsHelpButton.vue';
 import { holdQueryLaunch, takeQueryLaunch, QueryLaunch } from '../queryLaunch';
 
 type Box = [number, number, number, number];
@@ -24,6 +26,7 @@ const TRACK_QUERY_FRAMES = 6;
 export default defineComponent({
   name: 'VideoSearchContext',
   description: 'Image Query',
+  components: { DocsHelpButton },
   setup() {
     const search = useVideoSearch();
     const router = useRouter();
@@ -173,6 +176,7 @@ export default defineComponent({
     }
 
     return {
+      QueryDocs,
       search,
       state,
       indexes,
@@ -204,8 +208,15 @@ export default defineComponent({
       </v-alert>
     </div>
     <div v-else>
-      <div class="text-title-small mb-2">
-        Search Index
+      <div class="d-flex align-center mb-2">
+        <div class="text-title-small">
+          Search Index
+        </div>
+        <v-spacer />
+        <DocsHelpButton
+          :href="QueryDocs.annotationViewer"
+          title="How to search from an annotation (user guide)"
+        />
       </div>
       <v-select
         v-if="indexes.length"
