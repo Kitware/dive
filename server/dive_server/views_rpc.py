@@ -12,6 +12,7 @@ from girder_jobs.models.job import Job
 
 from dive_utils import asbool, fromMeta
 from dive_utils.constants import (
+    JOB_TOKEN_LEASE_DAYS,
     JOBCONST_STOP_SUPPORTED,
     JOBCONST_STOP_TRAINING,
     DatasetMarker,
@@ -173,7 +174,7 @@ class RpcResource(Resource):
     def run_training(self, body, pipelineName, config, annotatedFramesOnly, forceTranscoded):
         worker_capabilities.require_training_worker()
         user = self.getCurrentUser()
-        token = Token().createToken(user=user, days=14)
+        token = Token().createToken(user=user, days=JOB_TOKEN_LEASE_DAYS)
         run_training_args = crud.get_validated_model(crud_rpc.RunTrainingArgs, **body)
         return crud_rpc.run_training(
             user,
@@ -231,7 +232,7 @@ class RpcResource(Resource):
     def run_scoring(self, body):
         worker_capabilities.require_pipeline_worker()
         user = self.getCurrentUser()
-        token = Token().createToken(user=user, days=14)
+        token = Token().createToken(user=user, days=JOB_TOKEN_LEASE_DAYS)
         run_scoring_args = crud.get_validated_model(crud_rpc.RunScoringArgs, **body)
         return crud_rpc.run_scoring(user, token, run_scoring_args)
 
