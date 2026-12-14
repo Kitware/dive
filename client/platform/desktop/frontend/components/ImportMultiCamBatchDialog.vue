@@ -9,6 +9,7 @@ export default defineComponent({
   name: 'DesktopImportMultiCamBatchDialog',
   components: { ImportMultiCamBatchDialog },
 
+  emits: ['abort'],
   setup() {
     async function chooseAndScan() {
       const ret = await api.openFromDisk('image-sequence', true);

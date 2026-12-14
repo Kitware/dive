@@ -2,8 +2,8 @@
 import {
   defineComponent, ref, reactive, watch, toRefs,
 } from 'vue';
-import type { DataOptions } from 'vuetify';
-import { GirderModel, mixins } from '@girder/components/src';
+import type { DataTableHeader } from 'vuetify';
+import { type GirderModel, formatSize } from '@girder/components';
 import { clientSettings } from 'dive-common/store/settings';
 import { itemsPerPageOptions } from 'dive-common/constants';
 import {
@@ -23,37 +23,31 @@ export default defineComponent({
     const dataList = ref([] as GirderModel[]);
     const tableOptions = reactive({
       page: 1,
-      sortBy: ['created'],
-      sortDesc: [true],
-    } as DataOptions);
+      sortBy: [{ key: 'created', order: 'desc' as 'asc' | 'desc' }],
+    });
     const {
       location, selected, locationIsViameFolder,
     } = useLocation();
 
-    const headers = [
-      { text: 'File Name', value: 'name' },
-      { text: 'Type', value: 'type' },
-      { text: 'File Size', value: 'formattedSize' },
-      { text: 'Shared By', value: 'ownerLogin' },
+    const headers: DataTableHeader[] = [
+      { title: 'File Name', key: 'name' },
+      { title: 'Type', key: 'type' },
+      { title: 'File Size', key: 'formattedSize' },
+      { title: 'Shared By', key: 'ownerLogin' },
     ];
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const fixSize: any = mixins.sizeFormatter.methods;
-
     const updateOptions = async () => {
-      const {
-        sortBy, page, sortDesc,
-      } = tableOptions;
+      const { sortBy, page } = tableOptions;
       const limit = clientSettings.rowsPerPage;
       const offset = (page - 1) * clientSettings.rowsPerPage;
-      const sort = sortBy[0] || 'created';
-      const sortDir = sortDesc[0] === false ? 1 : -1;
+      const sort = sortBy[0]?.key || 'created';
+      const sortDir = sortBy[0]?.order === 'asc' ? 1 : -1;
       const response = await getSharedWithMeFolders(limit, offset, sort, sortDir);
       dataList.value = response.data;
       total.value = Number.parseInt(response.headers['girder-total-count'], 10);
       dataList.value.forEach((element) => {
         // eslint-disable-next-line no-param-reassign
-        element.formattedSize = fixSize.formatSize(element.size);
+        element.formattedSize = formatSize(element.size);
         // eslint-disable-next-line no-param-reassign
         element.type = isAnnotationFolder(element) ? 'Dataset' : 'Folder';
       });
@@ -105,23 +99,21 @@ export default defineComponent({
 </script>
 
 <template>
-  <v-data-table
+  <v-data-table-server
     v-model="selected"
-    :selectable="!locationIsViameFolder"
+    v-model:page="page"
+    v-model:items-per-page="clientSettings.rowsPerPage"
+    v-model:sort-by="sortBy"
     :headers="headers"
-    :page.sync="page"
-    :items-per-page.sync="clientSettings.rowsPerPage"
-    :sort-by.sync="sortBy"
-    :sort-desc.sync="sortDesc"
-    :server-items-length="total"
+    :items-length="total || 0"
     :items="dataList"
-    :footer-props="{ itemsPerPageOptions }"
-    item-key="_id"
+    :items-per-page-options="itemsPerPageOptions"
+    item-value="_id"
+    return-object
     show-select
     data-testid="girder-shared-table"
   >
-    <!-- eslint-disable-next-line -->
-    <template v-slot:item.name="{ item, index }">
+    <template #[`item.name`]="{ item, index }">
       <div
         class="filename"
         :data-testid="'girder-shared-row-' + index"
@@ -129,14 +121,13 @@ export default defineComponent({
       >
         <v-tooltip
           v-if="multiCamSubType(item)"
-          bottom
+          location="bottom"
         >
-          <template #activator="{ on, attrs }">
+          <template #activator="{ props }">
             <v-icon
-              small
+              size="small"
               class="mr-1"
-              v-bind="attrs"
-              v-on="on"
+              v-bind="props"
             >
               {{ multiCamIcon(item) }}
             </v-icon>
@@ -155,15 +146,16 @@ export default defineComponent({
         class="ml-2"
       />
     </template>
-    <template #item.type="{ item }">
+    <template #[`item.type`]="{ item }">
       {{ item.type }}
       <v-btn
         v-if="isAnnotationFolder(item)"
         class="ml-2"
-        x-small
+        size="x-small"
         color="primary"
-        depressed
+        variant="flat"
         :to="{ name: 'viewer', params: { id: item._id } }"
+        @click.stop
       >
         Launch Annotator
       </v-btn>
@@ -172,7 +164,7 @@ export default defineComponent({
       <span class="pr-4">No datasets have been shared with you yet.</span>
       <a href="https://kitware.github.io/dive/Web-Version/#sharing-data-with-teams">Learn more about sharing</a>
     </template>
-  </v-data-table>
+  </v-data-table-server>
 </template>
 
 <style lang="scss" scoped>

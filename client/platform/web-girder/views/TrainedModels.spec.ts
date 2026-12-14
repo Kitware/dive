@@ -1,5 +1,5 @@
-import { shallowMount, MountedWrapper } from 'vue-media-annotator/testing/testUtils';
-import Vue from 'vue';
+import { mount, MountedWrapper } from 'vue-media-annotator/testing/testUtils';
+import type { ComponentPublicInstance } from 'vue';
 import TrainedModels from './TrainedModels.vue';
 
 const mocks = vi.hoisted(() => ({
@@ -12,12 +12,11 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('dive-common/apispec', () => ({ useApi: () => mocks }));
 vi.mock('dive-common/vue-utilities/prompt-service', () => ({ usePrompt: () => ({ prompt: mocks.prompt }) }));
-vi.mock('vue-router/composables', () => ({ useRouter: () => ({ push: mocks.push }) }));
+vi.mock('vue-router', () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock('platform/web-girder/store/useConfig', () => ({
   useConfig: () => ({ getPipelinesEnabled: () => true, getTrainingEnabled: () => true }),
 }));
 vi.mock('platform/web-girder/api', () => ({ importModelPack: mocks.importModelPack, getUri: vi.fn() }));
-Vue.config.ignoredElements = [/^v-/];
 
 const model = {
   name: 'Fish', type: 'trained', pipe: 'detector.pipe', folderId: 'model-id', onnxConvertible: true,
@@ -32,8 +31,8 @@ beforeEach(() => {
   });
 });
 
-interface ModelsVm extends Vue {
-  headers: { text: string }[];
+interface ModelsVm extends ComponentPublicInstance {
+  headers: { title: string }[];
   archive: File | null;
   importDialog: boolean;
   busy: boolean;
@@ -54,12 +53,19 @@ interface ModelsVm extends Vue {
 }
 
 function mountModels(): MountedWrapper<ModelsVm> {
-  return shallowMount(TrainedModels, { global: { mocks: { $vuetify: { breakpoint: { mdAndDown: false } } } } }) as MountedWrapper<ModelsVm>;
+  // Real Vuetify layout components; overlays and the table need browser APIs jsdom lacks.
+  return mount(TrainedModels, {
+    global: {
+      stubs: {
+        'v-dialog': true, 'v-data-table': true, 'v-snackbar': true, 'v-tooltip': true, 'v-menu': true,
+      },
+    },
+  }) as MountedWrapper<ModelsVm>;
 }
 
 it('places ZIP export before ONNX conversion and keeps the description in one paragraph', () => {
   const wrapper = mountModels();
-  const headers = wrapper.vm.headers.map((header) => header.text);
+  const headers = wrapper.vm.headers.map((header) => header.title);
   expect(headers.indexOf('Export to ZIP')).toBeLessThan(headers.indexOf('Convert to ONNX'));
   expect(wrapper.find('br').exists()).toBe(false);
   expect(wrapper.text()).toContain('Import');

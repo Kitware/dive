@@ -834,7 +834,7 @@ export default defineComponent({
       <v-alert
         v-if="tileLoadError"
         type="error"
-        outlined
+        variant="outlined"
         class="tile-load-error"
         :style="tileLoadErrorStyle"
       >
@@ -852,18 +852,18 @@ export default defineComponent({
           </div>
           <v-textarea
             class="mt-2"
-            outlined
+            variant="outlined"
             readonly
             no-resize
             rows="3"
             hide-details
-            :value="gdalTranslateCommand"
+            :model-value="gdalTranslateCommand"
           />
           <div class="d-flex justify-end mt-2">
             <v-btn
-              small
+              size="small"
               color="error"
-              outlined
+              variant="outlined"
               @click="copyConversionCommand"
             >
               {{ copiedConversionCommand ? 'Copied' : 'Copy command' }}

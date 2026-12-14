@@ -68,6 +68,7 @@ export default defineComponent({
       default: undefined,
     },
   },
+  emits: ['abort', 'begin-multicam-import'],
 
   setup(props, { emit }) {
     const ctx = useImportMultiCamDialog(props, emit);
@@ -82,7 +83,7 @@ export default defineComponent({
 <template>
   <v-card
     data-testid="dialog-import-multicam"
-    outlined
+    border
     class="import-card px-3"
   >
     <v-card-title class="text-headline-small">
@@ -138,8 +139,8 @@ export default defineComponent({
         <v-alert
           v-if="errorMessage"
           type="error"
-          outlined
-          dense
+          variant="outlined"
+          density="compact"
         >
           {{ errorMessage }}
         </v-alert>
@@ -148,8 +149,8 @@ export default defineComponent({
       <div v-if="showFinalizeStep">
         <v-alert
           type="info"
-          outlined
-          dense
+          variant="outlined"
+          density="compact"
         >
           Visualization currently doesn't support multi views so please choose
           a list of images or video to display by default when viewing
@@ -165,7 +166,7 @@ export default defineComponent({
         v-model="inferFrameIndexFromFilename"
         label="Infer frame index from filename"
         hint="Example: test_seattle_2020_fl09_C_20200830_020814.141365_rgb.jpg"
-        dense
+        density="compact"
         persistent-hint
         class="mt-0"
       />
@@ -178,13 +179,12 @@ export default defineComponent({
           v-if="importType"
           v-model="importAnnotationFilesCheck"
           label="Import Annotations"
-          dense
+          density="compact"
           persistent-hint
         />
         <v-spacer />
         <v-btn
-          text
-          outlined
+          variant="outlined"
           class="mr-3"
           @click="$emit('abort')"
         >

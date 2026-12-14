@@ -57,6 +57,7 @@ export default defineComponent({
       default: false,
     },
   },
+  emits: ['select'],
   setup(props, { emit }) {
     const hover = ref<CellHover | null>(null);
     const cellSize = computed(() => {

@@ -17,6 +17,7 @@ export default defineComponent({
     },
 
   },
+  emits: ['save'],
   setup(props, { emit }) {
     const typeStylingRef = useTrackStyleManager().typeStyling;
     const cameraStore = useCameraStore();
@@ -175,14 +176,14 @@ export default defineComponent({
         <v-card-actions>
           <v-spacer />
           <v-btn
-            depressed
-            text
+            variant="text"
             @click="editingColor = false"
           >
             Cancel
           </v-btn>
           <v-btn
             color="primary"
+            variant="elevated"
             @click="saveEditingColor"
           >
             Save
@@ -217,9 +218,6 @@ export default defineComponent({
     cursor: pointer;
     border: 2px solid white
   }
-}
-.border {
-  border: 2px solid gray;
 }
 
 </style>

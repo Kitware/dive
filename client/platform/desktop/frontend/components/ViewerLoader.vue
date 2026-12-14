@@ -8,7 +8,7 @@ import {
 } from 'vue';
 import { ANNOTATION_SOURCE_QUERY } from 'dive-common/scoring/viewerNavigation';
 import { parseViewerFocus } from 'dive-common/review/viewerNavigation';
-import { useRoute, useRouter } from 'vue-router/composables';
+import { useRoute, useRouter } from 'vue-router';
 import Viewer, { StereoViewLinkParams } from 'dive-common/components/Viewer.vue';
 import RunPipelineMenu from 'dive-common/components/RunPipelineMenu.vue';
 import ImportAnnotations from 'dive-common//components/ImportAnnotations.vue';
@@ -51,6 +51,7 @@ import {
 } from 'dive-common/recipes/segmentationPolygons';
 import { boundsEnclosing } from 'dive-common/use/autoPopulate';
 import { StitchedSide, tagStitchedPath } from 'vue-media-annotator/stitchedStereo';
+import { invoke as ipcInvoke, send as ipcSend } from 'platform/desktop/frontend/ipc';
 import populateAnnotation from '../autoPopulate';
 import shouldTransferStereoSegmentation from '../stereoSegmentation';
 import Export from './Export.vue';
@@ -90,15 +91,14 @@ context.register({
   component: RevisionHistory,
 });
 
+// v2 `outlined` + `text` + `depressed` was a transparent button with a border.
 const buttonOptions = {
-  outlined: true,
-  color: 'grey lighten-1',
-  depressed: true,
-  text: true,
+  variant: 'outlined',
+  color: 'grey-lighten-1',
   class: ['mx-1'],
 };
 const menuOptions = {
-  offsetY: true,
+  location: 'bottom',
 };
 export default defineComponent({
   components: {
@@ -114,7 +114,6 @@ export default defineComponent({
     ...context.getComponents(),
   },
 
-  // TODO: This will require an import from vue-router for Vue3 compatibility
   async beforeRouteLeave(to, from, next) {
     if (await this.viewerRef.navigateAwayGuard()) {
       next();
@@ -281,6 +280,14 @@ export default defineComponent({
         results.push(props.id);
       }
       return results;
+    });
+    // Revisions are explained by Viewer itself; give the other locks a reason.
+    const readOnlyReason = computed(() => {
+      if (settings.value?.overrides?.readonlyMode) return 'forced by DIVE_READONLY_MODE';
+      if (settings.value?.readonlyMode) return 'enabled in Settings';
+      if (scoringPreviewFile.value) return 'previewing scoring results';
+      if (runningPipelines.value.length > 0) return 'a pipeline is running';
+      return '';
     });
 
     let loadFailed = false;
@@ -2557,7 +2564,7 @@ export default defineComponent({
       // Pending annotation saves OR unsaved Camera Registration panel edits.
       const unsaved = viewerRef.value?.hasUnsavedChanges ?? false;
       if (!unsaved) return true;
-      const choice = await window.diveDesktop.invoke('desktop:confirm-close-unsaved');
+      const choice = await ipcInvoke('desktop:confirm-close-unsaved');
       if (choice === 'cancel') return false;
       if (choice === 'save') {
         try {
@@ -2575,12 +2582,12 @@ export default defineComponent({
 
     onMounted(() => {
       setCloseGuard(desktopCloseGuard);
-      window.diveDesktop.send('desktop:close-guard-active', true);
+      ipcSend('desktop:close-guard-active', true);
     });
 
     onBeforeUnmount(() => {
       setCloseGuard(null);
-      window.diveDesktop.send('desktop:close-guard-active', false);
+      ipcSend('desktop:close-guard-active', false);
     });
 
     return {
@@ -2596,6 +2603,7 @@ export default defineComponent({
       changeCamera,
       readOnlyMode,
       runningPipelines,
+      readOnlyReason,
       largeImageWarning,
       handleLoadError,
       timeFilter,
@@ -2641,9 +2649,10 @@ export default defineComponent({
 <template>
   <div class="viewer-loader-wrapper">
     <Viewer
-      :id.sync="id"
+      :id="id"
       ref="viewerRef"
       :read-only-mode="readOnlyMode || runningPipelines.length > 0"
+      :read-only-reason="readOnlyReason"
       :revision="revisionNum"
       :annotation-source-label="annotationSourceLabel"
       :annotation-source-returnable="annotationSourceReturnable"
@@ -2672,10 +2681,10 @@ export default defineComponent({
       </template>
       <template #title>
         <v-tabs
-          icons-and-text
+          stacked
           hide-slider
           class="desktop-nav-tabs"
-          style="flex-basis:0; flex-grow:0;"
+          style="flex: 0 0 auto;"
           data-testid="topbar-nav-tabs"
         >
           <v-tab
@@ -2741,7 +2750,7 @@ export default defineComponent({
       </template>
     </Viewer>
     <v-dialog
-      :value="textQueryRunning"
+      :model-value="textQueryRunning"
       persistent
       max-width="420"
     >
@@ -2761,7 +2770,7 @@ export default defineComponent({
       </v-card>
     </v-dialog>
     <v-dialog
-      :value="stereoLoadingDialog"
+      :model-value="stereoLoadingDialog"
       persistent
       max-width="560"
     >
@@ -2782,7 +2791,7 @@ export default defineComponent({
           <v-alert
             v-else
             :type="stereoErrorSeverity"
-            dense
+            density="compact"
             class="stereo-loading-error"
           >
             {{ stereoLoadingError }}
@@ -2791,7 +2800,7 @@ export default defineComponent({
         <v-card-actions v-if="stereoLoadingError">
           <v-spacer />
           <v-btn
-            text
+            variant="text"
             @click="closeStereoLoadingDialog"
           >
             Close
@@ -2800,24 +2809,22 @@ export default defineComponent({
       </v-card>
     </v-dialog>
     <v-snackbar
-      :value="autoPopulateActive > 0"
+      :model-value="autoPopulateActive > 0"
       :timeout="-1"
-      bottom
-      left
+      location="bottom left"
     >
       <v-progress-circular indeterminate size="18" width="2" class="mr-2" />
       Auto-populating {{ autoPopulateActive }} annotation(s)…
     </v-snackbar>
     <v-snackbar
-      :value="!!autoPopulateMessage"
+      :model-value="!!autoPopulateMessage"
       :timeout="-1"
-      top
-      right
-      @input="!$event && (autoPopulateMessage = '')"
+      location="top right"
+      @update:model-value="!$event && (autoPopulateMessage = '')"
     >
       {{ autoPopulateMessage }}
-      <template #action="{ attrs }">
-        <v-btn text v-bind="attrs" @click="autoPopulateMessage = ''">
+      <template #actions>
+        <v-btn variant="text" @click="autoPopulateMessage = ''">
           Close
         </v-btn>
       </template>
@@ -2826,8 +2833,7 @@ export default defineComponent({
       v-model="stereoLengthSnackbar"
       :timeout="stereoLengthWarning ? 10000 : 4000"
       :color="stereoLengthWarning ? 'warning' : undefined"
-      bottom
-      right
+      location="bottom right"
     >
       {{ stereoLengthMessage }}
       <div v-if="stereoLengthWarning">

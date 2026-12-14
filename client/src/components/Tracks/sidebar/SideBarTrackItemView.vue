@@ -40,6 +40,7 @@ export default defineComponent({
     gotoNext: { type: Function as PropType<() => void>, required: true },
     editing: { type: Boolean, required: true },
   },
+  emits: ['seek'],
   setup(props) {
     const handler = useHandler();
     const trackFilters = useTrackFilters();
@@ -141,26 +142,25 @@ export default defineComponent({
         class="type-color-box"
         :style="{ backgroundColor: color }"
       />
-      <v-checkbox
+      <v-checkbox-btn
         v-else
-        class="my-0 ml-1 pt-0"
-        dense
-        hide-details
+        class="track-checkbox"
+        density="compact"
         :disabled="disabled"
-        :input-value="inputValue"
+        :model-value="inputValue"
         :color="color"
-        @change="trackFilters.updateCheckedId(track.trackId, $event)"
+        @update:model-value="trackFilters.updateCheckedId(track.trackId, $event)"
       />
       <v-tooltip
         open-delay="200"
-        bottom
+        location="bottom"
         max-width="200"
         :disabled="track.trackId.toString().length < 8"
       >
-        <template #activator="{ on }">
+        <template #activator="{ props }">
           <div
             class="trackNumber pl-0 pr-2"
-            v-on="on"
+            v-bind="props"
             @click.self="handleClicked"
           >
             {{ track.trackId }}
@@ -170,8 +170,8 @@ export default defineComponent({
       </v-tooltip>
       <v-chip
         v-if="track.set"
-        outlined
-        x-small
+        variant="outlined"
+        size="x-small"
         :color="typeStyling.annotationSetColor(track.set)"
       >
         {{ track.set }}
@@ -179,18 +179,18 @@ export default defineComponent({
       <v-spacer />
       <v-tooltip
         open-delay="200"
-        bottom
+        location="bottom"
         max-width="360"
         content-class="sidebar-notes-tooltip"
       >
-        <template #activator="{ on, attrs }">
+        <template #activator="{ props }">
           <v-btn
-            v-bind="attrs"
-            small
+            size="small"
             icon
             class="ma-0"
-            :color="hasNotes ? 'white' : 'grey darken-1'"
-            v-on="on"
+            :color="hasNotes ? 'white' : 'grey-darken-1'"
+            variant="text"
+            v-bind="props"
             @click="openNotesDialog"
           >
             <v-icon>
@@ -201,11 +201,11 @@ export default defineComponent({
         <span>{{ notesTooltip }}</span>
       </v-tooltip>
       <TypePicker
-        :value="trackType"
+        :model-value="trackType"
         v-bind="{
           lockTypes, readOnlyMode, allTypes, selected,
         }"
-        @input="setTrackType($event)"
+        @update:model-value="setTrackType($event)"
       />
     </v-row>
     <v-row
@@ -314,8 +314,8 @@ export default defineComponent({
             autofocus
             auto-grow
             rows="3"
-            outlined
-            dense
+            variant="outlined"
+            density="compact"
             hide-details
             :readonly="readOnlyMode"
             :placeholder="readOnlyMode ? 'No note' : 'Add a note...'"
@@ -325,7 +325,7 @@ export default defineComponent({
         <v-card-actions>
           <v-btn
             v-if="!readOnlyMode"
-            text
+            variant="text"
             :disabled="!editNotesValue"
             @click="clearNotes"
           >
@@ -333,7 +333,7 @@ export default defineComponent({
           </v-btn>
           <v-spacer />
           <v-btn
-            text
+            variant="text"
             @click="cancelNotes"
           >
             {{ readOnlyMode ? 'Close' : 'Cancel' }}
@@ -341,6 +341,7 @@ export default defineComponent({
           <v-btn
             v-if="!readOnlyMode"
             color="primary"
+            variant="elevated"
             @click="saveNotes"
           >
             Save
@@ -356,9 +357,19 @@ export default defineComponent({
 
 .track-item {
   border-radius: inherit;
+  /* TrackList's itemHeight. v2's virtual scroll placed rows 70px apart while their content was 72px;
+     v4 measures each row, so pin the height to keep the same spacing. */
+  height: 70px;
 
   .item-row {
     width: 100%;
+  }
+
+  /* v2's dense checkbox: a 24px box, 4px from the row's edge and 8px before the id */
+  .track-checkbox {
+    --v-selection-control-size: 24px;
+    flex: 0 0 auto;
+    margin: 0 8px 0 4px;
   }
 
   .type-color-box {
@@ -372,17 +383,18 @@ export default defineComponent({
 }
 </style>
 
-<!-- Unscoped: tooltip content is teleported outside this component -->
+<!-- Unscoped: tooltip content is teleported outside this component.
+     Vuetify's styles are in cascade layers, so this beats them without !important. -->
 <style lang="scss">
-.v-tooltip__content.sidebar-notes-tooltip {
-  opacity: 1 !important;
-  background-color: #1e1e1e !important;
-  color: #f5f5f5 !important;
-  font-size: 14px !important;
+.v-tooltip > .v-overlay__content.sidebar-notes-tooltip {
+  opacity: 1;
+  background-color: #1e1e1e;
+  color: #f5f5f5;
+  font-size: 14px;
   font-weight: 500;
   line-height: 1.45;
   letter-spacing: 0.01em;
-  padding: 10px 14px !important;
+  padding: 10px 14px;
   border: 1px solid #555;
   border-radius: 4px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);

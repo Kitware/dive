@@ -227,7 +227,7 @@ export default defineComponent({
 
 <template>
   <div data-testid="context-panel-dataset-info">
-    <v-container>
+    <v-container class="pa-3">
       <v-expansion-panels
         v-model="openInfoPanels"
         multiple
@@ -264,12 +264,17 @@ export default defineComponent({
  * One owner of the layout every section in this panel shares, including the editable custom
  * section: the sections themselves declare no presentation of their own.
  */
-.dataset-info-panels :deep(.v-expansion-panel-content__wrap) {
+.dataset-info-panels :deep(.v-expansion-panel-text__wrapper) {
   padding: 0;
 }
 
 .dataset-info-panels :deep(.dataset-info-panel-header) {
   min-height: 32px;
+}
+
+.dataset-info-panels :deep(.v-list-item-subtitle) {
+  /* v2 dense list subtitle size */
+  font-size: 0.8125rem;
 }
 
 .dataset-info-panels :deep(.wrap-text) {

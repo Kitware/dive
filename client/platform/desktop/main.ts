@@ -1,4 +1,4 @@
-import Vue from 'vue';
+import { createApp } from 'vue';
 
 import promptService, { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 import vMousetrap from 'dive-common/vue-utilities/v-mousetrap';
@@ -13,10 +13,6 @@ import { setOrGetConversionJob } from './frontend/store/jobs';
 import { initializedSettings } from './frontend/store/settings';
 import { runCloseGuard } from './frontend/store/closeGuard';
 import App from './App.vue';
-
-Vue.config.productionTip = false;
-Vue.use(promptService(vuetify));
-Vue.use(vMousetrap);
 
 migrate().then(() => {
   window.diveDesktop.on('desktop:close-requested', async () => {
@@ -35,7 +31,8 @@ migrate().then(() => {
       // A dataset that cannot be summarized can still be opened; recents is
       // only a convenience listing.
     }
-    if (router.currentRoute.name !== 'viewer' || router.currentRoute.params.id !== datasetId) {
+    const route = router.currentRoute.value;
+    if (route.name !== 'viewer' || route.params.id !== datasetId) {
       router.push({ name: 'viewer', params: { id: datasetId } });
     }
   });
@@ -67,13 +64,13 @@ migrate().then(() => {
     }
   });
 
-  new Vue({
-    vuetify,
-    router,
-    provide: { vuetify },
-    render: (h) => h(App),
-  })
-    .$mount('#app')
+  createApp(App)
+    .use(vuetify)
+    .use(router)
+    .use(promptService(vuetify))
+    .use(vMousetrap)
+    .provide('vuetify', vuetify)
+    .mount('#app')
     .$promptAttach();
 
   // Ask the main process whether a dataset was requested on the command line.

@@ -79,7 +79,6 @@ export default defineComponent({
               size="large"
               outlined
               :color="currentMode === 'Timeline' ? 'primary' : 'default'"
-
               tile
               @click="currentMode = 'Timeline'"
             />

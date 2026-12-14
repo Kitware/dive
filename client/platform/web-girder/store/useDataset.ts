@@ -1,5 +1,5 @@
 /* eslint-disable import/prefer-default-export -- singleton composable store */
-import type { GirderModelType } from '@girder/components/src';
+import type { GirderModelType } from '@girder/components';
 import type { GirderConfig } from 'platform/web-girder/constants';
 import { ref } from 'vue';
 import {

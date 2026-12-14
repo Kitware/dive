@@ -72,6 +72,7 @@ export default defineComponent({
     saveThreshold: { type: Function as PropType<() => void>, required: true },
     isStereoDataset: { type: Boolean, default: false },
   },
+  emits: ['update:controlsCollapsed'],
   setup(props) {
     const cameraStore = useCameraStore();
     const trackFilters = useTrackFilters();
@@ -109,12 +110,13 @@ export default defineComponent({
     >
       <ControlsContainer
         :ref="controlsRef"
+        :collapsed="controlsCollapsed"
         bottom-layout
         :wrap-bottom-controls="sidebarMode === 'bottom'"
-        :collapsed.sync="controlsCollapsed"
         v-bind="{
           lineChartData, eventChartData, groupChartData, datasetType, isDefaultImage,
         }"
+        @update:collapsed="$emit('update:controlsCollapsed', $event)"
       />
     </div>
 
@@ -136,13 +138,13 @@ export default defineComponent({
         :disabled="disableAnnotationFilters"
         @track-seek="aggregateSeek($event)"
       >
-        <template slot="settings">
+        <template #settings>
           <TrackSettingsPanel
             :all-types="trackFilters.allTypes.value"
             :is-stereo-dataset="isStereoDataset"
           />
         </template>
-        <template slot="column-settings">
+        <template #column-settings>
           <TrackListColumnSettings
             :attributes="attributes.filter((attr) => attr.belongs === 'track')"
             :fps="frameRate"
@@ -162,16 +164,17 @@ export default defineComponent({
           {{ bottomRightPanelView === 'filters' ? 'Type Filters' : 'Track Details' }}
         </span>
         <v-spacer />
-        <v-tooltip bottom>
-          <template #activator="{ on }">
+        <v-tooltip location="bottom">
+          <template #activator="{ props }">
             <v-btn
               data-testid="bottompanel-right-swap-btn"
               icon
-              x-small
-              v-on="on"
+              variant="text"
+              size="x-small"
+              v-bind="props"
               @click="toggleBottomRightPanel()"
             >
-              <v-icon small>
+              <v-icon size="small">
                 mdi-swap-horizontal
               </v-icon>
             </v-btn>
@@ -202,7 +205,7 @@ export default defineComponent({
         </div>
         <div data-testid="bottompanel-confidence" class="confidence-row-bottom px-2 py-1">
           <ConfidenceFilter
-            :confidence.sync="confidenceFilters.default"
+            v-model:confidence="confidenceFilters.default"
             :disabled="disableAnnotationFilters"
             text="Confidence"
             @end="saveThreshold()"

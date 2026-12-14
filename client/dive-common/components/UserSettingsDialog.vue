@@ -10,7 +10,7 @@ export default defineComponent({
   name: 'UserSettingsDialog',
   components: { SavedStylesEditor },
   props: {
-    value: {
+    modelValue: {
       type: Boolean,
       required: true,
     },
@@ -20,6 +20,7 @@ export default defineComponent({
       default: null,
     },
   },
+  emits: ['styles-change', 'update:modelValue'],
   setup(_, { emit }) {
     const colorScopeItems = [
       { text: 'Shared across all data', value: 'shared' },
@@ -40,9 +41,9 @@ export default defineComponent({
 
 <template>
   <v-dialog
-    :value="value"
+    :model-value="modelValue"
     max-width="560"
-    @input="$emit('input', $event)"
+    @update:model-value="$emit('update:modelValue', $event)"
   >
     <v-card data-testid="dialog-user-settings">
       <v-card-title>User Settings</v-card-title>
@@ -70,8 +71,8 @@ export default defineComponent({
             label="Chip playback (frames per second)"
             hint="0 = real-time from each dataset's frame rate and the spacing between sampled keyframes."
             persistent-hint
-            dense
-            outlined
+            density="compact"
+            variant="outlined"
           />
           <v-divider class="my-4" />
         </template>
@@ -79,6 +80,7 @@ export default defineComponent({
         <v-select
           v-model="clientSettings.typeSettings.colorScope"
           :items="colorScopeItems"
+          item-title="text"
           color="primary"
           item-color="primary"
           class="my-0"
@@ -91,14 +93,14 @@ export default defineComponent({
               + 'Per dataset: colors are saved only with the dataset they were set on. '
               + 'Applies when a dataset is opened.'"
           persistent-hint
-          dense
-          outlined
+          density="compact"
+          variant="outlined"
         />
 
         <v-divider class="my-4" />
 
         <SavedStylesEditor
-          :active="value"
+          :active="modelValue"
           @change="onStylesChange"
         />
 
@@ -137,9 +139,9 @@ export default defineComponent({
       <v-card-actions>
         <v-spacer />
         <v-btn
-          text
+          variant="text"
           color="primary"
-          @click="$emit('input', false)"
+          @click="$emit('update:modelValue', false)"
         >
           Close
         </v-btn>

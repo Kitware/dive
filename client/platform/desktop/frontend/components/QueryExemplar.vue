@@ -21,6 +21,7 @@ export default defineComponent({
       default: null,
     },
   },
+  emits: ['update:box'],
   setup(props, { emit }) {
     const image = ref<HTMLImageElement | null>(null);
     const draft = ref<Box | null>(props.box);

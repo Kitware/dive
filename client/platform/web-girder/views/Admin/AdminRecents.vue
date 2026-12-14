@@ -3,8 +3,9 @@ import {
   computed,
   defineComponent, ref, Ref,
 } from 'vue';
+import type { DataTableHeader } from 'vuetify';
 import { getRecentDatasets } from 'platform/web-girder/api/admin.service';
-import type { GirderModel } from '@girder/components/src';
+import type { GirderModel } from '@girder/components';
 import moment from 'moment';
 
 export default defineComponent({
@@ -14,13 +15,13 @@ export default defineComponent({
     const offset = ref(0);
     const table: Ref<GirderModel[]> = ref([]);
     const selected: Ref<{Name: string; Description: string}[]> = ref([]);
-    const headers: Ref<{text: string; value: string}[]> = ref([
-      { text: 'Owner', value: 'owner' },
-      { text: 'User Dir', value: 'userDir' },
-      { text: 'Name', value: 'name' },
-      { text: 'Created', value: 'created' },
-      { text: 'Type', value: 'type' },
-      { text: 'Dataset', value: 'dataset' },
+    const headers: Ref<DataTableHeader[]> = ref([
+      { title: 'Owner', key: 'owner' },
+      { title: 'User Dir', key: 'userDir' },
+      { title: 'Name', key: 'name' },
+      { title: 'Created', key: 'created' },
+      { title: 'Type', key: 'type' },
+      { title: 'Dataset', key: 'dataset' },
     ]);
     const getData = async () => {
       table.value = (await getRecentDatasets(limit.value, offset.value)).data;
@@ -57,27 +58,25 @@ export default defineComponent({
           v-model="selected"
           :headers="headers"
           :items="data"
-          item-key="Name"
           :items-per-page="-1"
           hide-default-footer
           data-testid="girder-admin-recents-table"
           class="elevation-1"
         >
-          <template #item.userDir="{ item }">
+          <template #[`item.userDir`]="{ item }">
             <v-tooltip
-              bottom
+              location="bottom"
             >
-              <template #activator="{ on, attrs }">
+              <template #activator="{ props }">
                 <v-btn
-                  v-bind="attrs"
-                  small
-                  depressed
+                  size="small"
+                  variant="flat"
                   :to="`/user/${item.userDir}`"
                   color="info"
                   class="ma-1"
-                  v-on="on"
+                  v-bind="props"
                 >
-                  <v-icon small>
+                  <v-icon size="small">
                     mdi-account
                   </v-icon>
                 </v-btn>
@@ -85,11 +84,11 @@ export default defineComponent({
               <span>Launch User Directory</span>
             </v-tooltip>
           </template>
-          <template #item.type="{ item }">
+          <template #[`item.type`]="{ item }">
             <v-icon> {{ item.type === 'video' ? 'mdi-file-video' : 'mdi-camera-burst' }}</v-icon>
           </template>
 
-          <template #item.dataset="{ item }">
+          <template #[`item.dataset`]="{ item }">
             <v-btn
               color="primary"
               :to="`/viewer/${item.dataset}`"

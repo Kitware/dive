@@ -77,6 +77,7 @@ export default defineComponent({
     },
   },
 
+  emits: ['seek'],
   setup(props, { emit }) {
     const { themes } = useDiveTheme();
     const { frame: frameRef } = useTime();

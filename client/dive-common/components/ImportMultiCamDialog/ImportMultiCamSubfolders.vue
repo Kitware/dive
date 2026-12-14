@@ -65,8 +65,8 @@ export default defineComponent({
   <div>
     <v-alert
       type="info"
-      outlined
-      dense
+      variant="outlined"
+      density="compact"
       class="mb-3"
     >
       Choose a parent folder with one subfolder per camera (2 or 3), or 2 or 3
@@ -82,10 +82,10 @@ export default defineComponent({
         label="Parent folder"
         placeholder="Not selected"
         disabled
-        outlined
-        dense
+        variant="outlined"
+        density="compact"
         hide-details
-        :value="parentFolderName"
+        :model-value="parentFolderName"
         class="mr-3"
       />
       <v-btn
@@ -101,8 +101,8 @@ export default defineComponent({
     <v-alert
       v-if="subfolderLayoutLabel"
       type="success"
-      outlined
-      dense
+      variant="outlined"
+      density="compact"
       class="mb-3"
     >
       Cameras: {{ subfolderLayoutLabel }}
@@ -120,15 +120,15 @@ export default defineComponent({
         :camera-key="key"
       >
         <v-text-field
-          :value="key"
+          :model-value="key"
           label="Camera name"
           hint="Used as the Girder folder name for this camera"
           persistent-hint
-          dense
-          outlined
+          density="compact"
+          variant="outlined"
           hide-details="auto"
           class="flex-grow-1"
-          @change="onRenameCamera(key, $event)"
+          @change="onRenameCamera(key, ($event.target as HTMLInputElement).value)"
         />
       </ImportMultiCamCameraOrderControls>
       <ImportMultiCamChooseSource
@@ -141,7 +141,7 @@ export default defineComponent({
       <v-chip
         v-if="dataType === ImageSequenceType && pendingImportPayloads[key]"
         :color="(filteredImages[key] || []).length ? 'success' : 'error'"
-        outlined
+        variant="outlined"
         class="mt-2"
       >
         {{ (filteredImages[key] || []).length }} files

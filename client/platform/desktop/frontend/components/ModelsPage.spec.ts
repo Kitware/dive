@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { shallowMount, MountedWrapper } from 'vue-media-annotator/testing/testUtils';
-import Vue from 'vue';
+import type { ComponentPublicInstance } from 'vue';
 import ModelsPage from './ModelsPage.vue';
 
 const mocks = vi.hoisted(() => ({
@@ -15,9 +15,8 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('dive-common/apispec', () => ({ useApi: () => mocks }));
 vi.mock('dive-common/vue-utilities/prompt-service', () => ({ usePrompt: () => ({ prompt: mocks.prompt }) }));
-vi.mock('vue-router/composables', () => ({ useRouter: () => ({ push: mocks.push }) }));
+vi.mock('vue-router', () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock('./NavigationBar.vue', () => ({ default: { render: () => null } }));
-Vue.config.ignoredElements = [/^v-/];
 const model = {
   name: 'Fish', type: 'trained', pipe: '/models/fish/custom.pipe', onnxConvertible: true,
 };
@@ -26,7 +25,7 @@ beforeEach(() => {
   mocks.getPipelineList.mockResolvedValue({ trained: { pipes: [model] } });
   Object.defineProperty(window, 'diveDesktop', { configurable: true, value: mocks });
 });
-interface ModelsVm extends Vue {
+interface ModelsVm extends ComponentPublicInstance {
   importModel(): Promise<void>;
   exportZip(item: typeof model): Promise<void>;
   deleteModel(item: typeof model): Promise<void>;
@@ -35,7 +34,7 @@ interface ModelsVm extends Vue {
 }
 
 function mountModels(): MountedWrapper<ModelsVm> {
-  return shallowMount(ModelsPage, { global: { mocks: { $vuetify: { breakpoint: { mdAndDown: false } } } } }) as MountedWrapper<ModelsVm>;
+  return shallowMount(ModelsPage, {}) as MountedWrapper<ModelsVm>;
 }
 
 it('imports a selected ZIP and refreshes the models', async () => {

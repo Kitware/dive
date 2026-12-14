@@ -1,5 +1,4 @@
-import Vue from 'vue';
-import Router from 'vue-router';
+import { createRouter, createWebHashHistory } from 'vue-router';
 
 import Jobs from './frontend/components/Jobs.vue';
 import Recent from './frontend/components/Recent.vue';
@@ -13,9 +12,8 @@ import ScoringPage from './frontend/components/ScoringPage.vue';
 import ReviewPage from './frontend/components/ReviewPage.vue';
 import QueryPage from './frontend/components/QueryPage.vue';
 
-Vue.use(Router);
-
-export default new Router({
+export default createRouter({
+  history: createWebHashHistory(),
   routes: [
     { path: '/addons', name: 'addons', component: Addons },
     {
@@ -66,7 +64,7 @@ export default new Router({
       props: true,
     },
     {
-      path: '*',
+      path: '/:pathMatch(.*)*',
       redirect: '/recent',
     },
   ],

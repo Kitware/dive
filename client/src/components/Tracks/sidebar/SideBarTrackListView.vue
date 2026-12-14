@@ -1,5 +1,7 @@
 <script lang="ts">
-import { defineComponent, computed } from 'vue';
+import {
+  defineComponent, computed, type ComponentPublicInstance, type PropType,
+} from 'vue';
 import { clientSettings } from 'dive-common/store/settings';
 import TrackItem from '../TrackItem.vue';
 import DeleteAllScopeDialog from '../../DeleteAllScopeDialog.vue';
@@ -22,10 +24,14 @@ export default defineComponent({
     lockTypes: { type: Boolean, required: true },
     disabled: { type: Boolean, required: true },
     fps: { type: Number, default: null },
-    setVirtualListRef: { type: Function, required: true },
+    setVirtualListRef: {
+      type: Function as PropType<(instance: Element | ComponentPublicInstance | null) => void>,
+      required: true,
+    },
     mouseTrap: { type: Array, required: true },
     virtualHeight: { type: Number, required: true },
   },
+  emits: ['track-seek'],
   setup(props) {
     const readOnlyMode = useReadOnlyMode();
     const { allTypes } = useTrackFilters();
@@ -51,26 +57,27 @@ export default defineComponent({
 
 <template>
   <div data-testid="tracklist" class="d-flex flex-column">
-    <v-subheader data-testid="tracklist-header" class="flex-grow-1 trackHeader px-2">
-      <v-container class="py-2">
+    <div data-testid="tracklist-header" class="flex-grow-1 trackHeader px-2">
+      <v-container class="py-2 px-3">
         <v-row data-testid="tracklist-toolbar" class="align-center">
           Tracks ({{ filteredTracks.length }})
           <v-spacer />
           <TrackSettingsDialog v-model="data.settingsActive">
             <slot name="settings" />
           </TrackSettingsDialog>
-          <v-tooltip open-delay="100" bottom>
-            <template #activator="{ on }">
+          <v-tooltip open-delay="100" location="bottom">
+            <template #activator="{ props }">
               <v-btn
                 data-testid="tracklist-delete-btn"
                 :disabled="filteredTracks.length === 0 || readOnlyMode"
                 icon
-                small
+                variant="text"
+                size="small"
                 class="mr-2"
-                v-on="on"
+                v-bind="props"
                 @click="multiDelete()"
               >
-                <v-icon small color="error">
+                <v-icon size="small" color="error">
                   mdi-delete
                 </v-icon>
               </v-btn>
@@ -79,21 +86,21 @@ export default defineComponent({
           </v-tooltip>
           <v-tooltip
             open-delay="200"
-            bottom
+            location="bottom"
             max-width="200"
           >
-            <template #activator="{ on }">
+            <template #activator="{ props }">
               <v-btn
                 data-testid="tracklist-add-btn"
                 :disabled="readOnlyMode"
-                outlined
-                x-small
+                variant="outlined"
+                size="x-small"
                 class="mr-2"
                 :color="newTrackColor"
-                v-on="on"
+                v-bind="props"
                 @click="trackAdd()"
               >
-                <v-icon small>
+                <v-icon size="small">
                   mdi-plus
                 </v-icon>
                 {{ newTrackMode }}
@@ -103,7 +110,7 @@ export default defineComponent({
           </v-tooltip>
         </v-row>
       </v-container>
-    </v-subheader>
+    </div>
     <datalist id="allTypesOptions">
       <option
         v-for="type in allTypes"
@@ -121,7 +128,6 @@ export default defineComponent({
       :items="virtualListItems"
       :item-height="data.itemHeight"
       :height="virtualHeight"
-      bench="1"
     >
       <template #default="{ item, index }">
         <track-item
@@ -138,7 +144,7 @@ export default defineComponent({
     </v-virtual-scroll>
     <DeleteAllScopeDialog
       v-model="data.showDeleteAll"
-      :scope.sync="data.deleteAllScope"
+      v-model:scope="data.deleteAllScope"
       lead="Every listed track is selected. Delete tracks that are:"
       @confirm="confirmDeleteAll()"
     />

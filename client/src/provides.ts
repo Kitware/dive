@@ -74,7 +74,8 @@ const ProgressSymbol = Symbol('progress');
 type ProgressType = Readonly<{ loaded: boolean }>;
 
 const RevisionIdSymbol = Symbol('revisionId');
-type RevisionIdType = Readonly<Ref<number>>;
+/** The revision being inspected; undefined means the latest (editable) annotations. */
+type RevisionIdType = Readonly<Ref<number | undefined>>;
 
 const AnnotationSetSymbol = Symbol('annotationSet');
 type AnnotationSetType = Readonly<Ref<string>>;
@@ -387,7 +388,7 @@ function dummyState(): State {
     multiSelectList: ref([]),
     pendingSaveCount: ref(0),
     progress: reactive({ loaded: true }),
-    revisionId: ref(0),
+    revisionId: ref(undefined),
     annotationSet: ref(''),
     annotationSets: ref([]),
     comparisonSets: ref([]),

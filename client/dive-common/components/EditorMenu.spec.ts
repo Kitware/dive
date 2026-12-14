@@ -1,10 +1,9 @@
-import type { VueConstructor } from 'vue';
 import { shallowMount } from 'vue-media-annotator/testing/testUtils';
 import EditorMenu from './EditorMenu.vue';
 import HeadTail from '../recipes/headtail';
 
 function mountMenu(props = {}) {
-  return shallowMount(EditorMenu as unknown as VueConstructor, {
+  return shallowMount(EditorMenu, {
     props: {
       editingTrack: false,
       editingMode: false,

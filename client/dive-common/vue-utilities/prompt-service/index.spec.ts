@@ -1,5 +1,6 @@
-import Vue from 'vue';
-import Vuetify from 'vuetify';
+// @vitest-environment jsdom
+import { createApp } from 'vue';
+import { createVuetify } from 'vuetify';
 import installPrompt, { usePrompt } from './index';
 
 let state: { show: boolean; title: string; text: string; functions: { resolve: (value: boolean) => void } };
@@ -11,11 +12,12 @@ vi.mock('./Prompt.vue', () => ({
       };
       return state;
     },
+    render: () => null,
   },
 }));
 
 it('queues failure dialogs behind an open prompt without dropping or replacing them', async () => {
-  installPrompt(new Vuetify())(Vue);
+  createApp({}).use(installPrompt(createVuetify()));
   const { prompt } = usePrompt();
   const first = prompt({ title: 'Existing prompt', text: 'First' });
   const failure = prompt({ title: 'Indexing failed', text: 'No CUDA GPUs are available' });

@@ -1,5 +1,5 @@
 import { shallowMount } from 'vue-media-annotator/testing/testUtils';
-import Vue, { ComponentOptions, CreateElement, nextTick } from 'vue';
+import { h, nextTick } from 'vue';
 import type { NavigationGuard } from 'vue-router';
 import type { DatasetConfig } from 'dive-common/apispec';
 import type { ReviewService } from 'dive-common/use/useReview';
@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   loadDetections: vi.fn(),
   saveDetections: vi.fn(async () => undefined),
 }));
-vi.mock('vue-router/composables', () => ({
+vi.mock('vue-router', () => ({
   onBeforeRouteLeave: (guard: NavigationGuard) => { mocks.guard = guard; },
 }));
 vi.mock('dive-common/apispec', () => ({
@@ -53,7 +53,7 @@ interface PageState {
 
 function mountPage(propsData = {}) {
   // Exercise the real setup/lifecycle and guard, without rendering Vuetify/media.
-  return shallowMount({ ...(ReviewPage as unknown as ComponentOptions<Vue>), render: (h: CreateElement) => h('div') }, { props: propsData });
+  return shallowMount({ ...ReviewPage, render: () => h('div') }, { props: propsData });
 }
 
 beforeEach(() => {

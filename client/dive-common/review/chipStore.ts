@@ -8,7 +8,7 @@
  * seeking one hidden element, and image sequences would otherwise fire a
  * whole page of requests at once.
  */
-import { ref, set, del } from 'vue';
+import { ref } from 'vue';
 import type { FrameSource } from './frameSource';
 import { renderChip, ChipTransform, RenderedChip } from './chipRenderer';
 import type { ReviewItem } from './types';
@@ -92,16 +92,16 @@ export function createChipStore(deps: ChipStoreDeps, initial: ChipStoreOptions) 
     const { key } = job.item;
     if (job.slot === null) {
       if (rendered) {
-        set(chips.value, key, rendered.dataUrl);
-        set(transforms.value, key, rendered.transform);
+        chips.value[key] = rendered.dataUrl;
+        transforms.value[key] = rendered.transform;
       } else {
-        set(failures.value, key, error instanceof Error ? error.message : 'Could not render this chip');
+        failures.value[key] = error instanceof Error ? error.message : 'Could not render this chip';
       }
     } else if (rendered) {
       const slots = sequences.value[key];
-      if (slots) set(slots, job.slot, rendered.dataUrl);
+      if (slots) slots[job.slot] = rendered.dataUrl;
       const slotTransforms = sequenceTransforms.value[key];
-      if (slotTransforms) set(slotTransforms, job.slot, rendered.transform);
+      if (slotTransforms) slotTransforms[job.slot] = rendered.transform;
     }
   }
 
@@ -150,8 +150,8 @@ export function createChipStore(deps: ChipStoreDeps, initial: ChipStoreOptions) 
       if (sequenceQueued.get(item.key) === generation) return;
       sequenceQueued.set(item.key, generation);
       // Fixed-size, null-filled so cells can show frames as they arrive.
-      set(sequences.value, item.key, item.frames.map((): string | null => null));
-      set(sequenceTransforms.value, item.key, item.frames.map((): ChipTransform | null => null));
+      sequences.value[item.key] = item.frames.map((): string | null => null);
+      sequenceTransforms.value[item.key] = item.frames.map((): ChipTransform | null => null);
       item.frames.forEach((_, slot) => {
         sequenceQueue.push({ item, slot, generation });
       });
@@ -171,8 +171,8 @@ export function createChipStore(deps: ChipStoreDeps, initial: ChipStoreOptions) 
     droppedSequence.forEach((job) => {
       sequenceQueued.delete(job.item.key);
       if (job.generation === generation) {
-        del(sequences.value, job.item.key);
-        del(sequenceTransforms.value, job.item.key);
+        delete sequences.value[job.item.key];
+        delete sequenceTransforms.value[job.item.key];
       }
     });
     sequenceQueue.splice(0, sequenceQueue.length, ...sequenceQueue.filter(keep));
@@ -186,11 +186,11 @@ export function createChipStore(deps: ChipStoreDeps, initial: ChipStoreOptions) 
    * renders them again. Queued work for the item is dropped too.
    */
   function invalidate(key: string) {
-    del(chips.value, key);
-    del(failures.value, key);
-    del(transforms.value, key);
-    del(sequences.value, key);
-    del(sequenceTransforms.value, key);
+    delete chips.value[key];
+    delete failures.value[key];
+    delete transforms.value[key];
+    delete sequences.value[key];
+    delete sequenceTransforms.value[key];
     pendingPrimary.delete(key);
     sequenceQueued.delete(key);
     primaryQueue.splice(0, primaryQueue.length, ...primaryQueue.filter((job) => job.item.key !== key));

@@ -1,10 +1,10 @@
 /* eslint-disable max-classes-per-file -- lightweight layer doubles */
 /* eslint-disable vue/one-component-per-file -- harness components for shallow mounting */
-import Vue, {
-  defineComponent, h, ref, nextTick,
+import {
+  createApp, defineComponent, h, ref, nextTick,
 } from 'vue';
-import type { Ref } from 'vue';
-import { shallowMount } from 'vue-media-annotator/testing/testUtils';
+import type { App, Ref } from 'vue';
+import { mount } from 'vue-media-annotator/testing/testUtils';
 import Track, { Feature } from '../track';
 import CameraStore from '../CameraStore';
 import TrackFilterControls from '../TrackFilterControls';
@@ -50,6 +50,8 @@ const layerMocks = vi.hoisted(() => {
     update = vi.fn();
 
     addDOMWidget = mountWidget;
+
+    unmountWidgets = vi.fn();
 
     setToolTipWidget = vi.fn();
 
@@ -137,15 +139,13 @@ vi.mock('./layerManager/useAnnotationClickHandling', () => ({
 }));
 
 /**
- * `@vue/test-utils` types a mount target as a Vue 2 constructor, which a `defineComponent`
- * SFC is not, so the manager renders from a host. It stays unstubbed to keep shallow
- * semantics for its own children.
+ * The manager is mounted through a host so props are passed as ordinary vnode props.
  */
 function mountLayerManager(props: Record<string, unknown> = {}) {
   const Host = defineComponent({
-    setup: () => () => h(LayerManager, { props }),
+    setup: () => () => h(LayerManager, props),
   });
-  return shallowMount(Host, { global: { stubs: { LayerManager: false } } });
+  return mount(Host);
 }
 
 describe('LayerManager hierarchy frame data', () => {
@@ -366,10 +366,12 @@ describe('LayerManager pipeline reload lifecycle', () => {
   it('stops redraw watchers when the old viewer unmounts, including after mounting a tooltip', async () => {
     // GeoJS tooltips mount their own Vue root. Exercise that real Vue lifecycle:
     // mounting it during setup detaches subsequent watches from LayerManager.
-    const widgets: Vue[] = [];
+    const widgets: App[] = [];
     layerMocks.mountWidget.mockImplementation(() => {
       const Tooltip = defineComponent({ setup: () => () => h('span') });
-      widgets.push(new Vue({ render: (createElement) => createElement(Tooltip) }).$mount());
+      const widget = createApp({ render: () => h(Tooltip) });
+      widget.mount(document.createElement('div'));
+      widgets.push(widget);
     });
     const { cameraStore, trackFilters } = makeMultiCamFixture([['fish', 1]], [['fish', 1]], {});
     try {
@@ -387,7 +389,7 @@ describe('LayerManager pipeline reload lifecycle', () => {
       expect(layerMocks.rectangleChangeData).toHaveBeenCalledTimes(1);
       replacement.unmount();
     } finally {
-      widgets.forEach((widget) => widget.$destroy());
+      widgets.forEach((widget) => widget.unmount());
       layerMocks.mountWidget.mockReset();
     }
   });

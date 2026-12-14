@@ -9,8 +9,7 @@ import {
   useTime,
 } from 'vue-media-annotator/provides';
 import type { VideoSearchIndexInfo } from 'dive-common/apispec';
-import { isNavigationFailure } from 'vue-router';
-import { useRouter } from 'vue-router/composables';
+import { isNavigationFailure, useRouter } from 'vue-router';
 import { videoSearchListIndexes } from 'platform/desktop/frontend/api';
 import { runningJobs } from 'platform/desktop/frontend/store/jobs';
 import { useVideoSearch } from 'platform/desktop/frontend/useVideoSearch';
@@ -30,8 +29,8 @@ export default defineComponent({
 
     const indexes = ref<VideoSearchIndexInfo[]>([]);
     const indexChoices = computed(() => [
-      { text: 'All indexed sequences', value: '' },
-      ...indexes.value.map((index) => ({ text: index.name, value: index.streamName })),
+      { title: 'All indexed sequences', value: '' },
+      ...indexes.value.map((index) => ({ title: index.name, value: index.streamName })),
     ]);
     const buildLocation = computed(() => ({
       name: 'query', query: { datasetIds: search?.datasetId || '', view: 'datasets' },
@@ -150,12 +149,12 @@ export default defineComponent({
 <template>
   <div class="video-search-context pa-2">
     <div v-if="!search || !state">
-      <v-alert type="info" dense text>
+      <v-alert type="info" density="compact" variant="tonal">
         Video search is unavailable for this dataset.
       </v-alert>
     </div>
     <div v-else-if="state.installed === false">
-      <v-alert type="warning" dense text>
+      <v-alert type="warning" density="compact" variant="tonal">
         This VIAME install does not include the video search components
         (query pipeline and database tools).
       </v-alert>
@@ -166,20 +165,20 @@ export default defineComponent({
       </div>
       <v-select
         v-if="indexes.length"
-        :value="state.selectedStream || ''"
+        :model-value="state.selectedStream || ''"
         :items="indexChoices"
         :disabled="!!state.busy"
-        dense
-        outlined
+        density="compact"
+        variant="outlined"
         hide-details
         label="Index to search"
         class="mb-2"
-        @change="search.selectIndex($event || null)"
+        @update:model-value="search.selectIndex($event || null)"
       />
       <div v-else class="text-body-small mb-2">
         No search index is available yet.
       </div>
-      <v-btn small text color="primary" :to="buildLocation" class="mb-3">
+      <v-btn size="small" variant="text" color="primary" :to="buildLocation" class="mb-3">
         {{ indexes.length ? 'Build a new index' : 'Create index' }}
       </v-btn>
       <v-divider class="mb-2" />
@@ -190,7 +189,7 @@ export default defineComponent({
       </div>
       <div class="mb-3">
         <v-btn
-          large
+          size="large"
           block
           class="query-launch-button mb-3"
           color="primary"
@@ -200,7 +199,7 @@ export default defineComponent({
           Search from<br>selected annotation
         </v-btn>
         <v-btn
-          large
+          size="large"
           block
           class="query-launch-button mb-3"
           :disabled="!indexes.length || !!state.busy || launching"
@@ -209,7 +208,7 @@ export default defineComponent({
           Search from<br>image file...
         </v-btn>
         <v-btn
-          large
+          size="large"
           block
           class="query-launch-button mb-3"
           :disabled="!indexes.length || !!state.busy || launching"
@@ -230,8 +229,8 @@ export default defineComponent({
       <v-alert
         v-if="state.error"
         type="error"
-        dense
-        text
+        density="compact"
+        variant="tonal"
         class="text-body-small"
       >
         {{ state.error }}

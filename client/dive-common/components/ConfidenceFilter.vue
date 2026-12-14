@@ -26,6 +26,7 @@ export default defineComponent({
       default: false,
     },
   },
+  emits: ['update:confidence', 'end'],
   setup(props, { emit }) {
     function _updateConfidence(event: Event) {
       const target = event.target as HTMLInputElement | null;

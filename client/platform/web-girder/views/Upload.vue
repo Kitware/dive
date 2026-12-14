@@ -216,6 +216,7 @@ export default defineComponent({
       required: true,
     },
   },
+  emits: ['close', 'update:uploading'],
   setup(props, { emit }) {
     const preUploadErrorMessage: Ref<string | null> = ref(null);
     const pendingUploads: Ref<PendingUpload[]> = ref([]);
@@ -801,9 +802,9 @@ export default defineComponent({
     ).length;
     // Processes the pending upload from the GirderUpload system to determine the progress
     const computeUploadProgress = (pendingUpload: PendingUpload) => {
-      // use methods and properties from mixins
+      // use methods and properties from UploadGirder (usefileUploader)
       if (girderUpload.value) {
-        //Need to use the girderUpload ref to get these values out of the mixin
+        //Need to use the girderUpload ref to get these values out of usefileUploader
         const { formatSize, totalProgress, totalSize } = girderUpload.value;
         if (pendingUpload.files.length === 1 && !pendingUpload.uploading) {
           return formatSize(pendingUpload.files[0].progress.size);
@@ -920,8 +921,8 @@ export default defineComponent({
       }
       return {
         block: true,
-        color: 'grey darken-3',
-        depressed: true,
+        color: 'grey-darken-3',
+        variant: 'flat',
         disabled: uploading.value,
       };
     });
@@ -982,20 +983,20 @@ export default defineComponent({
 <template>
   <div class="upload">
     <v-dialog
-      :value="importMultiCamDialog || multicamImporting"
+      :model-value="importMultiCamDialog || multicamImporting"
       persistent
-      overlay-opacity="0.95"
+      scrim="rgba(33, 33, 33, 0.95)"
       max-width="80%"
     >
       <v-card
         v-if="multicamImporting"
-        outlined
+        border
         data-testid="dialog-girder-multicam-importing"
       >
         <v-card-title class="text-headline-small">
           {{ multicamImportProgress?.message ?? 'Importing multicam dataset' }}
           <v-progress-linear
-            :value="multicamImportProgress?.percent ?? 0"
+            :model-value="multicamImportProgress?.percent ?? 0"
             color="light-blue"
             class="mt-3"
             height="8"
@@ -1023,9 +1024,9 @@ export default defineComponent({
       />
     </v-dialog>
     <v-dialog
-      :value="importMultiCamBatchDialog"
+      :model-value="importMultiCamBatchDialog"
       persistent
-      overlay-opacity="0.95"
+      scrim="rgba(33, 33, 33, 0.95)"
       max-width="80%"
     >
       <ImportMultiCamBatchDialog
@@ -1035,14 +1036,15 @@ export default defineComponent({
         @abort="closeMultiCamBatchDialog"
       />
     </v-dialog>
+    <!-- Hidden (not unmounted) during multicam import so the progress card is the only indicator. -->
     <v-card
-      outlined
+      v-show="!multicamImporting"
+      border
       color="default"
       data-testid="dialog-upload"
     >
       <v-toolbar
         flat
-        dark
         data-testid="girder-upload-toolbar"
       >
         <v-toolbar-title>Upload datasets</v-toolbar-title>
@@ -1057,7 +1059,7 @@ export default defineComponent({
       </v-toolbar>
       <v-progress-linear
         v-show="girderUpload && girderUpload.totalProgressPercent"
-        :value="girderUpload && girderUpload.totalProgressPercent"
+        :model-value="(girderUpload && girderUpload.totalProgressPercent) || 0"
         absolute
         height="6px"
       />
@@ -1076,14 +1078,14 @@ export default defineComponent({
           <v-card
             v-for="(pendingUpload, i) of pendingUploads"
             :key="i"
-            outlined
+            border
             class="pa-4 my-4"
             :data-testid="'girder-upload-row-' + i"
           >
-            <v-row class="align-center">
+            <v-row class="align-center mb-3">
               <v-col class="py-0">
                 <v-text-field
-                  :value="getFilenameInputValue(pendingUpload)"
+                  :model-value="getFilenameInputValue(pendingUpload)"
                   class="upload-name"
                   :rules="[requiredRule]"
                   required
@@ -1091,16 +1093,18 @@ export default defineComponent({
                   :disabled="getFilenameInputStateDisabled(pendingUpload)"
                   :hint="getFilenameInputStateHint(pendingUpload)"
                   persistent-hint
-                  @input="pendingUpload.name = $event"
+                  @update:model-value="pendingUpload.name = $event"
                 />
               </v-col>
               <v-col
                 cols="3"
-                class="py-0"
+                class="py-0 pb-3"
               >
                 <v-select
                   v-model="pendingUpload.fps"
                   :items="FPSOptions"
+                  item-title="text"
+                  item-value="value"
                   :disabled="pendingUpload.uploading"
                   type="number"
                   required
@@ -1110,7 +1114,7 @@ export default defineComponent({
                   :hint="pendingUpload.annotationFile
                     ? 'should match annotation fps' : 'annotation fps'"
                   persistent-hint
-                  @change="clientSettings.annotationFPS = $event"
+                  @update:model-value="clientSettings.annotationFPS = $event"
                 />
               </v-col>
               <v-col
@@ -1119,7 +1123,8 @@ export default defineComponent({
               >
                 <v-btn
                   icon
-                  outlined
+                  variant="outlined"
+                  rounded="circle"
                   :disabled="pendingUpload.uploading"
                   @click="remove(pendingUpload)"
                 >
@@ -1129,10 +1134,10 @@ export default defineComponent({
             </v-row>
             <v-alert
               v-if="pendingUpload.error"
-              dense
-              outlined
+              density="compact"
+              variant="outlined"
               type="error"
-              class="mt-4 mb-0 text-body-medium"
+              class="mt-4 mb-4 text-body-medium"
             >
               {{ pendingUpload.error }}
             </v-alert>
@@ -1147,7 +1152,7 @@ export default defineComponent({
             >
               <!-- pb-3 offsets the row's negative bottom margin so the card encloses the hint. -->
               <v-col class="pt-0 pb-3 mx-2">
-                <v-row>
+                <div class="mb-2">
                   <v-file-input
                     v-model="pendingUpload.mediaList"
                     multiple
@@ -1168,9 +1173,14 @@ export default defineComponent({
                     "
                     :rules="[mediaFilesRequiredRule]"
                     :accept="mediaSlotAccept(pendingUpload)"
-                  />
-                </v-row>
-                <v-row>
+                  >
+                    <template #selection="{ fileNames }">
+                      <span v-if="fileNames.length > 3">{{ fileNames.length }} files selected</span>
+                      <span v-else>{{ fileNames.join(', ') }}</span>
+                    </template>
+                  </v-file-input>
+                </div>
+                <div class="mb-2">
                   <v-file-input
                     v-model="pendingUpload.annotationFile"
                     show-size
@@ -1181,8 +1191,8 @@ export default defineComponent({
                     :disabled="pendingUpload.uploading"
                     :accept="filterFileUpload('annotation')"
                   />
-                </v-row>
-                <v-row>
+                </div>
+                <div class="mb-2">
                   <v-file-input
                     v-model="pendingUpload.configFile"
                     show-size
@@ -1192,8 +1202,8 @@ export default defineComponent({
                     :disabled="pendingUpload.uploading"
                     :accept="filterFileUpload('config')"
                   />
-                </v-row>
-                <v-row>
+                </div>
+                <div class="mb-2">
                   <v-file-input
                     v-model="pendingUpload.speciesFile"
                     show-size
@@ -1204,15 +1214,12 @@ export default defineComponent({
                     :disabled="pendingUpload.uploading"
                     :accept="filterFileUpload('species')"
                   />
-                </v-row>
+                </div>
                 <!--
                   no-gutters drops the row's negative bottom margin, which would otherwise crop
                   the persistent hint against the card edge and the upload progress line.
                 -->
-                <v-row
-                  no-gutters
-                  class="mt-3"
-                >
+                <div class="mb-1">
                   <v-file-input
                     v-model="pendingUpload.metadataFile"
                     show-size
@@ -1224,31 +1231,45 @@ export default defineComponent({
                     :disabled="pendingUpload.uploading"
                     :accept="filterFileUpload('metadata')"
                   />
-                </v-row>
+                </div>
               </v-col>
             </v-row>
-            <v-row v-if="pendingUpload.type === 'video'">
-              <v-checkbox
-                v-model="pendingUpload.skipTranscoding"
-                label="Skip Transcoding"
-              />
-              <v-tooltip
-                open-delay="200"
-                right
-                max-width="200"
+            <v-row
+              v-if="pendingUpload.type === 'video'"
+              class="align-center"
+              density="compact"
+              no-gutters
+            >
+              <v-col cols="auto">
+                <v-checkbox
+                  v-model="pendingUpload.skipTranscoding"
+                  label="Skip Transcoding"
+                  density="compact"
+                  hide-details
+                />
+              </v-col>
+              <v-col
+                cols="auto"
+                class="d-flex align-center"
               >
-                <template #activator="{ on }">
-                  <v-icon
-                    small
-                    v-on="on"
-                  >
-                    mdi-help
-                  </v-icon>
-                </template>
-                <span>Attempt to skip transcoding of video file if it is an
-                  '.mp4' and encoded using the h264 codec.
-                  If skipping fails it will fallback to transcoding.</span>
-              </v-tooltip>
+                <v-tooltip
+                  open-delay="200"
+                  location="right"
+                  max-width="200"
+                >
+                  <template #activator="{ props }">
+                    <v-icon
+                      size="small"
+                      v-bind="props"
+                    >
+                      mdi-help
+                    </v-icon>
+                  </template>
+                  <span>Attempt to skip transcoding of video file if it is an
+                    '.mp4' and encoded using the h264 codec.
+                    If skipping fails it will fallback to transcoding.</span>
+                </v-tooltip>
+              </v-col>
             </v-row>
             <!--
               Below the slots, where it reads as the remainder of the selection the slot counts
@@ -1285,7 +1306,7 @@ export default defineComponent({
           </v-card>
           <div>
             <v-list data-testid="girder-upload-import-list">
-              <v-list-item>
+              <v-list-item class="py-0">
                 <import-button
                   :name="`Add ${pendingUploads.length ? 'Another ' : ''}Image Sequence`"
                   icon="mdi-folder-open"
@@ -1300,7 +1321,7 @@ export default defineComponent({
                   @multi-cam-batch="importMultiCamBatchDialog = true"
                 />
               </v-list-item>
-              <v-list-item>
+              <v-list-item class="py-0">
                 <import-button
                   :name="`Add ${pendingUploads.length ? 'Another ' : ''}Video`"
                   icon="mdi-file-video"
@@ -1313,7 +1334,7 @@ export default defineComponent({
                   @multi-cam="openMultiCamDialog"
                 />
               </v-list-item>
-              <v-list-item>
+              <v-list-item class="py-0">
                 <import-button
                   :name="`Add ${pendingUploads.length ? 'Another ' : ''}Tiled TIFF / NITF`"
                   icon="mdi-folder-open"
@@ -1325,7 +1346,7 @@ export default defineComponent({
                   @open="openImport($event)"
                 />
               </v-list-item>
-              <v-list-item>
+              <v-list-item class="py-0">
                 <import-button
                   :name="`Add ${pendingUploads.length ? 'Another ' : ''}Zip File`"
                   icon="mdi-zip-box"
@@ -1353,7 +1374,7 @@ export default defineComponent({
             v-if="pendingUploads.length"
             :disabled="uploading || preparing"
             block
-            large
+            size="large"
             color="primary"
             class="my-6"
             data-testid="girder-upload-start-btn"

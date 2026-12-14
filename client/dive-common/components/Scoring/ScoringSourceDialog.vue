@@ -9,7 +9,7 @@ import type { ScoringSource, ScoringSourceOptions } from 'dive-common/scoring/ty
 export default defineComponent({
   name: 'ScoringSourceDialog',
   props: {
-    value: {
+    modelValue: {
       type: Boolean,
       default: false,
     },
@@ -22,6 +22,7 @@ export default defineComponent({
       required: true,
     },
   },
+  emits: ['update:modelValue', 'update:source'],
   setup(props, { emit }) {
     const scoring = useScoring();
     const { openFromDisk } = useApi();
@@ -52,7 +53,7 @@ export default defineComponent({
       loadingOptions.value = false;
     }
 
-    watch(() => props.value, (open) => {
+    watch(() => props.modelValue, (open) => {
       if (open) {
         syncFromSource();
         scoring.refreshDatasets();
@@ -118,7 +119,7 @@ export default defineComponent({
       if (kind.value === 'revision' && revision.value !== null) next.revision = revision.value;
       if (kind.value === 'file') next.file = file.value;
       emit('update:source', next);
-      emit('input', false);
+      emit('update:modelValue', false);
     }
 
     return {
@@ -145,11 +146,11 @@ export default defineComponent({
 
 <template>
   <v-dialog
-    :value="value"
+    :model-value="modelValue"
     max-width="560"
-    @input="$emit('input', $event)"
+    @update:model-value="$emit('update:modelValue', $event)"
   >
-    <v-card data-testid="dialog-scoring-source" outlined>
+    <v-card data-testid="dialog-scoring-source" border>
       <v-card-title class="text-title-large">
         {{ title }}
       </v-card-title>
@@ -157,9 +158,10 @@ export default defineComponent({
         <v-autocomplete
           v-model="datasetId"
           :items="datasetItems"
+          item-title="text"
           label="Dataset"
-          dense
-          outlined
+          density="compact"
+          variant="outlined"
           hide-details
           class="mb-3"
         />
@@ -170,9 +172,10 @@ export default defineComponent({
         <v-select
           v-model="kind"
           :items="kinds"
+          item-title="text"
           label="Annotations"
-          dense
-          outlined
+          density="compact"
+          variant="outlined"
           hide-details
           :loading="loadingOptions"
           class="mb-3"
@@ -182,8 +185,8 @@ export default defineComponent({
           v-model="set"
           :items="options.sets"
           label="Annotation set"
-          dense
-          outlined
+          density="compact"
+          variant="outlined"
           hide-details
           class="mb-3"
         />
@@ -191,9 +194,10 @@ export default defineComponent({
           v-if="kind === 'revision'"
           v-model="revision"
           :items="revisionItems"
+          item-title="text"
           label="Revision"
-          dense
-          outlined
+          density="compact"
+          variant="outlined"
           hide-details
           class="mb-3"
         />
@@ -202,9 +206,10 @@ export default defineComponent({
             v-if="fileItems.length"
             v-model="file"
             :items="fileItems"
+            item-title="text"
             label="Earlier annotations of this dataset"
-            dense
-            outlined
+            density="compact"
+            variant="outlined"
             hide-details
             class="mb-2"
           />
@@ -212,14 +217,14 @@ export default defineComponent({
             <v-text-field
               v-model="file"
               label="File path"
-              dense
-              outlined
+              density="compact"
+              variant="outlined"
               hide-details
             />
             <v-btn
               v-if="canBrowse"
-              small
-              outlined
+              size="small"
+              variant="outlined"
               class="ml-2"
               @click="browse"
             >
@@ -237,8 +242,8 @@ export default defineComponent({
       <v-card-actions>
         <v-spacer />
         <v-btn
-          text
-          @click="$emit('input', false)"
+          variant="text"
+          @click="$emit('update:modelValue', false)"
         >
           Cancel
         </v-btn>

@@ -1,6 +1,5 @@
 import { markRaw } from 'vue';
-import type { VueConstructor } from 'vue';
-import { shallowMount } from 'vue-media-annotator/testing/testUtils';
+import { mount } from 'vue-media-annotator/testing/testUtils';
 import EditorMenu from './EditorMenu.vue';
 import SegmentationPointClick from '../recipes/segmentationpointclick';
 
@@ -10,7 +9,7 @@ const BUSY = 'Computing segmentation… Press Esc to cancel.';
 function mountWithSegmentation() {
   const recipe = new SegmentationPointClick();
   recipe.active.value = true;
-  const wrapper = shallowMount(EditorMenu as unknown as VueConstructor, {
+  const wrapper = mount(EditorMenu, {
     props: {
       editingTrack: false,
       editingMode: false,

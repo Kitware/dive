@@ -877,7 +877,7 @@ export default defineComponent({
         :class="`text-${alignmentSummary.color}`"
       >
         <v-icon
-          small
+          size="small"
           :color="alignmentSummary.color"
           class="mr-1"
         >
@@ -889,19 +889,19 @@ export default defineComponent({
         <v-chip
           v-for="cam in cameraAlignmentStatuses"
           :key="cam.name"
-          small
+          size="small"
           label
           :ripple="false"
           :color="cam.status === 'resolved'
             ? 'success'
             : (cam.status === 'unresolved' ? 'warning' : undefined)"
-          :outlined="cam.status !== 'resolved'"
+          :variant="cam.status !== 'resolved' ? 'outlined' : undefined"
           class="mr-1 mb-1"
           style="pointer-events: none;"
         >
           <v-icon
-            x-small
-            left
+            size="x-small"
+            start
           >
             {{ cam.status === 'reference' ? 'mdi-star'
               : (cam.status === 'resolved' ? 'mdi-check' : 'mdi-alert-outline') }}
@@ -915,7 +915,7 @@ export default defineComponent({
         :class="loopClosure.consistent ? 'text-success' : 'text-warning'"
       >
         <v-icon
-          small
+          size="small"
           :color="loopClosure.consistent ? 'success' : 'warning'"
           class="mr-1"
         >
@@ -938,8 +938,8 @@ export default defineComponent({
       v-model="camLeft"
       :items="cameras"
       label="Camera A (left)"
-      dense
-      outlined
+      density="compact"
+      variant="outlined"
       hide-details
       class="mb-3"
     />
@@ -947,15 +947,15 @@ export default defineComponent({
       v-model="camRight"
       :items="cameras"
       label="Camera B (right)"
-      dense
-      outlined
+      density="compact"
+      variant="outlined"
       hide-details
       class="mb-3"
     />
 
     <div class="d-flex align-center text-body-small">
       <v-icon
-        small
+        size="small"
         :color="transformStatus.color"
         class="mr-1"
       >
@@ -999,7 +999,7 @@ export default defineComponent({
       <!-- Auto: matched frames, and the queue for the next run -->
       <div class="d-flex align-center section-head">
         <v-icon
-          x-small
+          size="x-small"
           class="mr-1"
         >
           mdi-auto-fix
@@ -1062,16 +1062,16 @@ export default defineComponent({
         </span>
         <v-btn
           v-if="autoRegisterAvailable"
-          outlined
-          x-small
+          variant="outlined"
+          size="x-small"
           color="primary"
           class="mt-1"
           :disabled="cameras.length < 2 || autoRegistering"
           @click="openAutoRegisterDialog"
         >
           <v-icon
-            x-small
-            left
+            size="x-small"
+            start
           >
             mdi-auto-fix
           </v-icon>
@@ -1098,9 +1098,9 @@ export default defineComponent({
         <v-chip
           v-for="slot in queuedSlots"
           :key="`queued-${slot}`"
-          x-small
+          size="x-small"
           label
-          close
+          closable
           class="mr-1 mb-1"
           @click:close="unqueueSlot(slot)"
         >
@@ -1112,8 +1112,8 @@ export default defineComponent({
         class="d-flex align-center mt-1"
       >
         <v-btn
-          outlined
-          x-small
+          variant="outlined"
+          size="x-small"
           color="primary"
           class="flex-grow-1"
           :disabled="autoRegistering"
@@ -1131,7 +1131,7 @@ export default defineComponent({
       <!-- Manual: hand-picked points -->
       <div class="d-flex align-center section-head mt-3">
         <v-icon
-          x-small
+          size="x-small"
           class="mr-1"
         >
           mdi-cursor-default-click-outline
@@ -1198,14 +1198,14 @@ export default defineComponent({
     </span>
 
     <v-checkbox
-      :input-value="linkedNav"
+      :model-value="linkedNav"
       :disabled="!hasTransform"
       :color="fitQualityColor"
       label="Link pan/zoom"
-      dense
+      density="compact"
       hide-details
       class="mt-1"
-      @change="setLinkedNav"
+      @update:model-value="setLinkedNav"
     />
 
     <v-divider class="my-3" />
@@ -1213,7 +1213,7 @@ export default defineComponent({
     <v-switch
       v-model="pickingEnabled"
       label="Edit points"
-      dense
+      density="compact"
       hide-details
       class="mt-0"
     />
@@ -1231,15 +1231,15 @@ export default defineComponent({
 
       <v-expansion-panels
         flat
-        accordion
+        variant="accordion"
       >
         <v-expansion-panel>
-          <v-expansion-panel-header class="px-1">
+          <v-expansion-panel-title class="px-1">
             Correspondences on frame
             {{ currentPairFrame !== null ? currentPairFrame : '—' }}
             ({{ frameCorrespondences.length }})
-          </v-expansion-panel-header>
-          <v-expansion-panel-content class="px-0">
+          </v-expansion-panel-title>
+          <v-expansion-panel-text class="px-0">
             <div class="d-flex justify-end mb-1">
               <tooltip-btn
                 icon="mdi-undo"
@@ -1255,9 +1255,9 @@ export default defineComponent({
                 @click="registration.clearPair()"
               />
             </div>
-            <v-simple-table
+            <v-table
               v-if="frameCorrespondences.length"
-              dense
+              density="compact"
               class="mb-2"
             >
               <template #default>
@@ -1292,7 +1292,7 @@ export default defineComponent({
                   </tr>
                 </tbody>
               </template>
-            </v-simple-table>
+            </v-table>
             <span
               v-else-if="hasLoadedTransform"
               class="text-body-small text-grey"
@@ -1308,7 +1308,7 @@ export default defineComponent({
               ({{ correspondences.length }} total across all frames; at least
               {{ minPoints }} required for the selected transform).
             </span>
-          </v-expansion-panel-content>
+          </v-expansion-panel-text>
         </v-expansion-panel>
       </v-expansion-panels>
 
@@ -1316,20 +1316,20 @@ export default defineComponent({
         Transform Type
       </h4>
       <v-select
-        :value="transformType"
+        :model-value="transformType"
         :items="transformTypeItems"
-        item-text="text"
+        item-title="text"
         item-value="value"
         label="Transform type"
-        dense
-        outlined
+        density="compact"
+        variant="outlined"
         hide-details
         class="my-2"
-        @change="setTransformType"
+        @update:model-value="setTransformType"
       />
       <div class="d-flex align-center text-body-small mt-1">
         <v-icon
-          small
+          size="small"
           :color="canFit ? 'success' : 'grey'"
           class="mr-1"
         >
@@ -1359,11 +1359,11 @@ export default defineComponent({
     <h4>Overlay Warp</h4>
 
     <v-btn-toggle
-      :value="alignment.mode"
+      :model-value="alignment.mode"
       mandatory
-      dense
+      density="compact"
       class="d-flex my-2"
-      @change="setAlignmentMode"
+      @update:model-value="setAlignmentMode"
     >
       <v-btn
         v-for="item in alignmentModeItems"
@@ -1371,7 +1371,7 @@ export default defineComponent({
         :value="item.value"
         :disabled="item.disabled"
         :title="item.title"
-        small
+        size="small"
         class="flex-grow-1"
         style="text-transform: none;"
       >
@@ -1389,7 +1389,7 @@ export default defineComponent({
       :max="1"
       :step="0.05"
       :disabled="alignment.mode === 'original'"
-      dense
+      density="compact"
       hide-details
     />
 
@@ -1399,7 +1399,7 @@ export default defineComponent({
       block
       :color="dirty ? 'success' : undefined"
       :disabled="!dirty || saving"
-      small
+      size="small"
       :loading="saving"
       class="mb-2"
       @click="save"

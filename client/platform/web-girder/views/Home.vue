@@ -8,7 +8,7 @@ import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
 import { isAxiosError } from 'axios';
 import {
   GirderFileManager, GirderMarkdown,
-} from '@girder/components/src';
+} from '@girder/components';
 import RunPipelineMenu from 'dive-common/components/RunPipelineMenu.vue';
 import TrainingSplitMenu from 'dive-common/components/TrainingSplitMenu.vue';
 import type { SubType } from 'dive-common/apispec';
@@ -31,18 +31,22 @@ import Clone from './Clone.vue';
 import ShareTab from './ShareTab.vue';
 import eventBus from '../eventBus';
 
+// v2 `depressed` -> `flat`; `left` (icon side) has no v4 counterpart.
 const buttonOptions = {
   block: true,
-  left: true,
-  depressed: true,
+  variant: 'flat' as const,
   color: 'primary',
   class: ['d-flex', 'justify-start'],
 };
 
+// v2 `offsetX` + `right` + `nudgeRight: 8` -> open to the end side, top-aligned, 8px away.
+// `offsetX` and `right` stay as flags: RunPipelineMenu (dive-common) and the
+// web menus read them to hide the tooltip and show the chevron.
 const menuOptions = {
+  location: 'end top',
+  offset: 8,
   offsetX: true,
   right: true,
-  nudgeRight: 8,
 };
 
 export default defineComponent({
@@ -266,7 +270,7 @@ export default defineComponent({
                 <div v-if="resolvingFolders" role="status">
                   Loading sequences…
                 </div>
-                <v-alert v-else-if="folderSelectionError" type="error" dense>
+                <v-alert v-else-if="folderSelectionError" type="error" density="compact">
                   {{ folderSelectionError }}
                 </v-alert>
                 <div v-else-if="includesContainerFolders" role="status">
@@ -361,7 +365,7 @@ export default defineComponent({
           data-testid="girder-home-browser-col"
         >
           <v-toolbar
-            dense
+            density="compact"
             class="mb-4"
             rounded
             data-testid="girder-share-toolbar"
@@ -395,5 +399,11 @@ export default defineComponent({
   display: flex;
   flex-direction: column;
   gap: 16px;
+
+  /* v2 button content filled the button, so a v-spacer pushes the trailing icon right. */
+  .v-btn__content {
+    flex: 1 1 auto;
+    justify-content: flex-start;
+  }
 }
 </style>

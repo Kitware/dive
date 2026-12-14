@@ -212,7 +212,7 @@ Unit tests are run with Vitest via `npm test`, using the test configuration in `
 
 ## Typescript vue-media-annotator library
 
-Parts of the annotator in `src/` can be included from an external annotator library.  Requires `@vue/composition-api`.
+Parts of the annotator in `src/` can be included from an external annotator library.  Requires Vue 3.
 
 ``` bash
 npm install vue-media-annotator

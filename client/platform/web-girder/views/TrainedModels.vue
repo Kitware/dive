@@ -7,8 +7,9 @@ import { isAxiosError } from 'axios';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 import { Pipelines, useApi, Pipe } from 'dive-common/apispec';
 import { DataTableHeader } from 'vuetify';
-import { useRouter } from 'vue-router/composables';
+import { useRouter } from 'vue-router';
 import { getUri, importModelPack } from 'platform/web-girder/api';
+import defaultHomeRoute from 'platform/web-girder/defaultHomeRoute';
 import { useConfig } from 'platform/web-girder/store/useConfig';
 
 const DELETE_POLL_MS = 500;
@@ -130,7 +131,7 @@ export default defineComponent({
 
     onBeforeMount(async () => {
       if (!getPipelinesEnabled() && !getTrainingEnabled()) {
-        router.push('/');
+        router.push(defaultHomeRoute());
         return;
       }
       unsortedPipelines.value = await getPipelineList();
@@ -220,35 +221,35 @@ export default defineComponent({
 
     const trainedHeadersTmpl: DataTableHeader[] = [
       {
-        text: 'Model',
-        value: 'name',
+        title: 'Model',
+        key: 'name',
         sortable: true,
       },
       {
-        text: 'Owner',
-        value: 'ownerLogin',
+        title: 'Owner',
+        key: 'ownerLogin',
         sortable: true,
       },
       {
-        text: 'Browse',
-        value: 'browse',
+        title: 'Browse',
+        key: 'browse',
         sortable: false,
         width: 80,
       },
       {
-        text: 'Export to ZIP',
-        value: 'zip',
+        title: 'Export to ZIP',
+        key: 'zip',
         sortable: false,
         width: 120,
       },
       {
-        text: 'Convert to ONNX',
-        value: 'export',
+        title: 'Convert to ONNX',
+        key: 'export',
         sortable: false,
         width: 160,
       }, {
-        text: 'Delete',
-        value: 'delete',
+        title: 'Delete',
+        key: 'delete',
         sortable: false,
         width: 80,
       },
@@ -299,7 +300,7 @@ export default defineComponent({
         Trained Models
         <v-spacer />
         <v-btn color="primary" :disabled="busy" @click="openFilePicker">
-          <v-icon left>
+          <v-icon start>
             mdi-import
           </v-icon>
           Import
@@ -313,12 +314,12 @@ export default defineComponent({
               Choose a ZIP containing pipeline files and model weights.
             </p>
             <div v-if="archive" class="d-flex align-center mb-3">
-              <v-icon left>
+              <v-icon start>
                 mdi-folder-zip
               </v-icon>
               <span class="text-truncate">{{ archive.name }}</span>
               <v-spacer />
-              <v-btn text small :disabled="busy" @click="openFilePicker">
+              <v-btn variant="text" size="small" :disabled="busy" @click="openFilePicker">
                 Change
               </v-btn>
             </div>
@@ -327,7 +328,7 @@ export default defineComponent({
                 {{ uploadLabel }}
               </div>
               <v-progress-linear
-                :value="uploadPercent"
+                :model-value="uploadPercent"
                 :indeterminate="uploadIndeterminate"
                 height="8"
                 rounded
@@ -340,7 +341,7 @@ export default defineComponent({
           </v-card-text>
           <v-card-actions>
             <v-spacer />
-            <v-btn text :disabled="busy" @click="closeImportDialog">
+            <v-btn variant="text" :disabled="busy" @click="closeImportDialog">
               Cancel
             </v-btn>
             <v-btn color="primary" :disabled="!archive || busy" :loading="busy" @click="importModel">
@@ -376,7 +377,7 @@ export default defineComponent({
           <v-btn
             :key="item.name"
             color="info"
-            small
+            size="small"
             :disabled="busy"
             @click="browseModel(item)"
           >
@@ -385,23 +386,22 @@ export default defineComponent({
         </template>
 
         <template #[`item.zip`]="{ item }">
-          <v-btn color="info" small :disabled="busy" title="Export to ZIP" aria-label="Export to ZIP" @click="exportZip(item)">
+          <v-btn color="info" size="small" :disabled="busy" title="Export to ZIP" aria-label="Export to ZIP" @click="exportZip(item)">
             <v-icon>mdi-folder-zip</v-icon>
           </v-btn>
         </template>
 
         <template #[`item.export`]="{ item }">
-          <v-tooltip bottom max-width="280">
-            <template #activator="{ on, attrs }">
+          <v-tooltip location="bottom" max-width="280">
+            <template #activator="{ props }">
               <span
                 class="d-inline-block"
-                v-bind="attrs"
-                v-on="on"
+                v-bind="props"
               >
                 <v-btn
                   :key="item.name"
                   color="info"
-                  small
+                  size="small"
                   :disabled="busy || !item.onnxConvertible"
                   aria-label="Convert to ONNX"
                   @click="exportModel(item)"
@@ -418,7 +418,7 @@ export default defineComponent({
           <v-btn
             :key="item.name"
             color="error"
-            small
+            size="small"
             :disabled="busy"
             @click="deleteModel(item)"
           >
@@ -427,7 +427,7 @@ export default defineComponent({
         </template>
       </v-data-table>
     </v-card>
-    <v-snackbar v-model="toast" :timeout="4000" bottom right>
+    <v-snackbar v-model="toast" :timeout="4000" location="bottom right">
       {{ toastMessage }}
     </v-snackbar>
   </v-container>

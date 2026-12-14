@@ -36,6 +36,7 @@ import {
 
 import type { StereoMatchMethod } from 'dive-common/use/stereo/stereoMatcher';
 import { gpuJobQueue, cpuJobQueue, jobHistory } from './store/jobs';
+import { invoke as ipcInvoke } from './ipc';
 
 interface FileFilter {
   name: string;
@@ -55,12 +56,12 @@ function joinPath(dir: string, filename: string) {
 }
 
 /**
- * window.diveDesktop.invoke is typed as Promise<unknown> because it is a generic
+ * ipcInvoke (window.diveDesktop.invoke) is typed as Promise<unknown> because it is a generic
  * ipcRenderer.invoke wrapper. Each channel's actual return shape is defined by its
  * handler in platform/desktop/backend; callers below narrow to that shape.
  */
 function invoke<T>(channel: string, ...args: unknown[]): Promise<T> {
-  return window.diveDesktop.invoke(channel, ...args) as Promise<T>;
+  return ipcInvoke<T>(channel, ...args);
 }
 
 interface ServerInfo {
@@ -634,11 +635,11 @@ async function runTextQueryPipeline(
  */
 
 async function videoSearchInstalled(): Promise<boolean> {
-  return window.diveDesktop.invoke('video-search-installed');
+  return invoke('video-search-installed');
 }
 
 async function videoSearchIndexStatus(datasetId: string): Promise<VideoSearchIndexStatus> {
-  return window.diveDesktop.invoke('video-search-index-status', datasetId);
+  return invoke('video-search-index-status', datasetId);
 }
 
 /** Queue a search index build; progress arrives via job-update events. */
@@ -649,32 +650,32 @@ function videoSearchBuildIndex(datasetId: string, method: VideoSearchIndexMethod
 
 /** Delete the entire shared search index from disk. */
 async function videoSearchDeleteIndex(): Promise<{ success: boolean }> {
-  return window.diveDesktop.invoke('video-search-delete-index');
+  return invoke('video-search-delete-index');
 }
 
 async function videoSearchListIndexes(): Promise<VideoSearchIndexInfo[]> {
-  return window.diveDesktop.invoke('video-search-list-indexes');
+  return invoke('video-search-list-indexes');
 }
 
 async function videoSearchOpenIndex(): Promise<{
   success: boolean; streams: VideoSearchIndexInfo[];
 }> {
-  return window.diveDesktop.invoke('video-search-open-index');
+  return invoke('video-search-open-index');
 }
 
 /** Remove one dataset's rows from the shared search index. */
 async function videoSearchRemoveIndex(datasetId: string): Promise<{ success: boolean }> {
-  return window.diveDesktop.invoke('video-search-remove-index', datasetId);
+  return invoke('video-search-remove-index', datasetId);
 }
 
 async function videoSearchFormulate(imagePath: string, boxes?: number[][]): Promise<VideoSearchQueryResponse> {
-  return window.diveDesktop.invoke('video-search-formulate', { imagePath, boxes });
+  return invoke('video-search-formulate', { imagePath, boxes });
 }
 
 async function videoSearchQuery(
   options: { threshold?: number; iqrModelB64?: string; iqrModelPath?: string } = {},
 ): Promise<VideoSearchQueryResponse> {
-  return window.diveDesktop.invoke('video-search-query', options);
+  return invoke('video-search-query', options);
 }
 
 /** Build a local media-server URL for an arbitrary file (e.g. thumbnails). */
@@ -684,19 +685,19 @@ async function getMediaUrl(filePath: string): Promise<string> {
 }
 
 async function videoSearchRefine(positiveIds: string[], negativeIds: string[]): Promise<VideoSearchQueryResponse> {
-  return window.diveDesktop.invoke('video-search-refine', { positiveIds, negativeIds });
+  return invoke('video-search-refine', { positiveIds, negativeIds });
 }
 
 async function videoSearchExportModel(name: string): Promise<{ success: boolean; outputDir: string }> {
-  return window.diveDesktop.invoke('video-search-export-model', { name });
+  return invoke('video-search-export-model', { name });
 }
 
 async function videoSearchClose(): Promise<{ success: boolean }> {
-  return window.diveDesktop.invoke('video-search-close');
+  return invoke('video-search-close');
 }
 
 async function videoSearchExtractFrame(videoPath: string, frameNum: number, fps: number): Promise<string> {
-  return window.diveDesktop.invoke('video-search-extract-frame', { videoPath, frameNum, fps });
+  return invoke('video-search-extract-frame', { videoPath, frameNum, fps });
 }
 
 /**
@@ -1018,7 +1019,7 @@ function loadGlobalStyleSettings(): Promise<GlobalStyleSettings> {
 }
 
 function saveGlobalStyleSettings(settings: GlobalStyleSettings): Promise<unknown> {
-  return window.diveDesktop.invoke('save-global-style-settings', settings);
+  return invoke('save-global-style-settings', settings);
 }
 
 function saveCalibration(path: string): Promise<{ savedPath: string; updatedDatasetIds: string[] }> {

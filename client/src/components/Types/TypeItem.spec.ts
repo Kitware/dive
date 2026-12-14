@@ -1,38 +1,12 @@
-import {
-  defineComponent, h, reactive,
-} from 'vue';
-import { shallowMount } from 'vue-media-annotator/testing/testUtils';
+import { mount } from 'vue-media-annotator/testing/testUtils';
 import TypeItem from './TypeItem.vue';
 
 function mountTypeItem(props: Record<string, unknown>) {
-  const state = reactive(props);
   const toggleExpanded = vi.fn();
-  let child: InstanceType<typeof TypeItem> | undefined;
-  const Host = defineComponent({
-    setup: () => () => h(TypeItem, {
-      props: state,
-      on: { toggleExpanded },
-      ref: (instance) => {
-        if (instance && !(instance instanceof Element)) {
-          child = instance as InstanceType<typeof TypeItem>;
-        }
-      },
-    }),
+  const wrapper = mount(TypeItem, {
+    props: { ...props, onToggleExpanded: toggleExpanded },
   });
-  const wrapper = shallowMount(Host, {
-    global: {
-      stubs: {
-        TypeItem: false,
-        VTooltip: {
-          template: '<div><slot name="activator" :on="{}" :attrs="{}" /><slot /></div>',
-        },
-      },
-    },
-  });
-  if (!child) {
-    throw new Error('TypeItem did not mount');
-  }
-  return { wrapper, vm: child, toggleExpanded };
+  return { wrapper, vm: wrapper.vm, toggleExpanded };
 }
 
 describe('TypeItem hierarchy row', () => {
@@ -55,7 +29,7 @@ describe('TypeItem hierarchy row', () => {
       suppressionThreshold: 80,
     });
 
-    const row = wrapper.find('v-row');
+    const row = wrapper.find('.type-row');
     expect(row.attributes()).toEqual(expect.objectContaining({
       role: 'listitem',
       'aria-level': '3',
@@ -70,12 +44,12 @@ describe('TypeItem hierarchy row', () => {
     await disclosure.trigger('click');
     expect(toggleExpanded).toHaveBeenCalledTimes(1);
 
-    const checkbox = wrapper.find('v-checkbox');
-    expect(checkbox.attributes()).toEqual(expect.objectContaining({
-      'input-value': 'true',
-      indeterminate: 'true',
+    const checkbox = wrapper.findComponent({ name: 'VCheckbox' });
+    expect(checkbox.props()).toEqual(expect.objectContaining({
+      modelValue: true,
+      indeterminate: true,
       color: '#abc',
-      disabled: 'true',
+      disabled: true,
     }));
     expect(vm.cssVars)
       .toEqual(expect.objectContaining({
@@ -95,12 +69,12 @@ describe('TypeItem hierarchy row', () => {
       width: 300,
     });
 
-    expect(wrapper.find('v-row').attributes('role')).toBeUndefined();
+    expect(wrapper.find('.type-row').attributes('role')).toBeUndefined();
     expect(wrapper.find('[aria-label*="descendants of fish"]').exists()).toBe(false);
-    expect(wrapper.find('v-checkbox').attributes('indeterminate')).toBeUndefined();
+    expect(wrapper.findComponent({ name: 'VCheckbox' }).props('indeterminate')).toBe(false);
     expect(wrapper.find('.tree-prefix').exists()).toBe(false);
-    expect(wrapper.find('v-checkbox').classes()).toContain('pl-2');
-    expect(wrapper.find('v-row').classes()).not.toContain('tree-row');
+    expect(wrapper.find('.type-row-checkbox').classes()).toContain('pl-2');
+    expect(wrapper.find('.type-row').classes()).not.toContain('tree-row');
     expect(vm.cssVars).toEqual({ '--content-width': '224px', '--tree-depth': '0px' });
   });
 
@@ -126,8 +100,8 @@ describe('TypeItem hierarchy row', () => {
 
     expect(vm.cssVars).toEqual({ '--content-width': contentWidth, '--tree-depth': treeDepth });
     expect(wrapper.find('.tree-prefix').exists()).toBe(true);
-    expect(wrapper.find('v-checkbox').classes()).not.toContain('pl-2');
-    expect(wrapper.find('v-row').classes()).toContain('tree-row');
+    expect(wrapper.find('.type-row-checkbox').classes()).not.toContain('pl-2');
+    expect(wrapper.find('.type-row').classes()).toContain('tree-row');
   });
 
   it('uses an indentation spacer while search forces a parent open', () => {

@@ -224,7 +224,7 @@ export default defineComponent({
         <div>
           <v-radio-group
             v-model="currentTab"
-            row
+            inline
           >
             <span
               v-for="item in tabMap"

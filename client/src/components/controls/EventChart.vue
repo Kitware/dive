@@ -41,6 +41,7 @@ export default defineComponent({
       required: true,
     },
   },
+  emits: ['select-track'],
   setup() {
     const { themes } = useDiveTheme();
     return { themes };

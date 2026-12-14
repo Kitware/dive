@@ -65,6 +65,7 @@ function remainingStagedNames(
 export default defineComponent({
   name: 'CategoryImportDialog',
   components: { WormsImport },
+  emits: ['close'],
   setup(props, { emit }) {
     const filters = useTrackFilters();
     const readOnlyMode = useReadOnlyMode();
@@ -112,7 +113,8 @@ export default defineComponent({
     let readVersion = 0;
     onBeforeUnmount(() => { readVersion += 1; });
 
-    async function selectFile(selected: File | null) {
+    async function selectFile(value: File | File[] | null | undefined) {
+      const selected = (Array.isArray(value) ? value[0] : value) ?? null;
       readVersion += 1;
       const version = readVersion;
       wormsImport.value = null;
@@ -264,21 +266,21 @@ export default defineComponent({
 
 <template>
   <v-card data-testid="typelist-import-dialog">
-    <v-card-title>
+    <v-card-title class="d-flex align-center">
       Import Types
       <v-spacer />
-      <v-btn icon small aria-label="Close import" @click="$emit('close')">
-        <v-icon small>
+      <v-btn icon size="small" aria-label="Close import" @click="$emit('close')">
+        <v-icon size="small">
           mdi-close
         </v-icon>
       </v-btn>
     </v-card-title>
     <v-card-text>
       <v-tabs v-model="source" class="mb-4">
-        <v-tab href="#file">
+        <v-tab value="file">
           File or pasted list
         </v-tab>
-        <v-tab href="#worms">
+        <v-tab value="worms">
           WoRMS
         </v-tab>
       </v-tabs>
@@ -286,26 +288,26 @@ export default defineComponent({
       <template v-if="source === 'file'">
         <p>Choose a COCO JSON or VIAME category file, or paste one type per line.</p>
         <v-file-input
-          :value="file"
+          :model-value="file"
           accept=".txt,.csv,.json"
           label="Category file (.txt, .csv, .json)"
           :loading="loading"
           clearable
-          @change="selectFile"
+          @update:model-value="selectFile"
         />
         <v-textarea
           v-if="!file"
           v-model="pastedTypes"
           label="One type per line"
           :readonly="!!wormsImport"
-          outlined
+          variant="outlined"
           rows="6"
         />
-        <v-btn v-if="wormsImport" small text @click="wormsImport = null; pastedTypes = ''; showSynonymDetails = false">
+        <v-btn v-if="wormsImport" size="small" variant="text" @click="wormsImport = null; pastedTypes = ''; showSynonymDetails = false">
           Clear staged types
         </v-btn>
       </template>
-      <v-alert v-if="errorMessage" type="error" dense>
+      <v-alert v-if="errorMessage" type="error" density="compact">
         {{ errorMessage }} No type changes were applied.
       </v-alert>
       <template v-if="source === 'file' && preview.incoming && preview.names.length">
@@ -323,13 +325,13 @@ export default defineComponent({
             <span>{{ row.name }}<span v-if="row.rank" class="text-body-small"> · {{ row.rank }}</span></span>
             <v-btn
               icon
-              x-small
+              size="x-small"
               class="ml-1"
               :aria-label="`Remove ${row.name}`"
               :disabled="readOnlyMode"
               @click="pruneStagedType(row.name)"
             >
-              <v-icon x-small>
+              <v-icon size="x-small">
                 mdi-close
               </v-icon>
             </v-btn>
@@ -338,10 +340,10 @@ export default defineComponent({
             Showing the first 100 types.
           </div>
         </div>
-        <v-alert v-if="synonymRemapGroups.length" type="info" dense class="mb-2">
+        <v-alert v-if="synonymRemapGroups.length" type="info" density="compact" class="mb-2">
           <div class="d-flex align-center flex-wrap">
             <span>{{ synonymRemapMessage }}</span>
-            <v-btn class="ml-2" small text @click="showSynonymDetails = !showSynonymDetails">
+            <v-btn class="ml-2" size="small" variant="text" @click="showSynonymDetails = !showSynonymDetails">
               {{ showSynonymDetails ? 'Hide details' : 'Show details' }}
             </v-btn>
           </div>
@@ -351,7 +353,7 @@ export default defineComponent({
             </div>
           </div>
         </v-alert>
-        <v-alert v-for="warning in preview.incoming.warnings" :key="warning" type="warning" dense>
+        <v-alert v-for="warning in preview.incoming.warnings" :key="warning" type="warning" density="compact">
           {{ warning }}
         </v-alert>
       </template>
@@ -360,7 +362,7 @@ export default defineComponent({
     </v-card-text>
     <v-card-actions>
       <v-spacer />
-      <v-btn text @click="$emit('close')">
+      <v-btn variant="text" @click="$emit('close')">
         Cancel
       </v-btn>
       <v-btn v-if="source === 'file'" color="primary" :disabled="!canImport" @click="confirmImport">

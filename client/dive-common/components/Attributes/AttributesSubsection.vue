@@ -43,6 +43,7 @@ export default defineComponent({
       default: '',
     },
   },
+  emits: ['edit-attribute', 'set-edit-individual', 'add-attribute'],
   setup(props, { emit }) {
     const readOnlyMode = useReadOnlyMode();
     const { frame: frameRef } = useTime();
@@ -213,17 +214,16 @@ export default defineComponent({
 <template>
   <panel-subsection v-if="selectedAttributes">
     <template
-      slot="header"
+      #header
     >
       <v-row
         class="align-center"
         no-gutters
       >
-        <v-col dense>
+        <v-col>
           <b class="attribute-header">{{ mode }} Attributes</b>
           <div
             v-if="mode === 'Detection'"
-            no-gutters
             class="text-body-small"
           >
             {{ `Frame: ${frameRef}` }}
@@ -231,18 +231,18 @@ export default defineComponent({
         </v-col>
         <v-tooltip
           open-delay="200"
-          bottom
+          location="bottom"
           max-width="200"
         >
-          <template #activator="{ on }">
+          <template #activator="{ props }">
             <v-btn
-              small
+              size="small"
               icon
               :disabled="readOnlyMode"
-              v-on="on"
+              v-bind="props"
               @click="addAttribute"
             >
-              <v-icon small>
+              <v-icon size="small">
                 mdi-plus
               </v-icon>
             </v-btn>
@@ -251,19 +251,20 @@ export default defineComponent({
         </v-tooltip>
         <v-tooltip
           open-delay="200"
-          bottom
+          location="bottom"
           max-width="200"
         >
-          <template #activator="{ on }">
+          <template #activator="{ props }">
             <v-btn
-              small
+              size="small"
               icon
               class="ml-2"
               :color="activeSettings ? 'accent' : ''"
-              v-on="on"
+              variant="text"
+              v-bind="props"
               @click="toggleActiveSettings()"
             >
-              <v-icon small>
+              <v-icon size="small">
                 mdi-eye
               </v-icon>
             </v-btn>
@@ -298,7 +299,7 @@ export default defineComponent({
 
     <template
       v-if="selectedAttributes"
-      slot="scroll-section"
+      #scroll-section
     >
       <v-col
         v-if="
@@ -317,7 +318,7 @@ export default defineComponent({
                   && selectedAttributes.attributes[attribute.name] !== undefined)
             "
             class="ma-0 align-center"
-            dense
+            density="compact"
           >
             <v-col class="attribute-name"> <div
               class="type-color-box"
@@ -367,10 +368,10 @@ export default defineComponent({
             >
               <v-btn
                 icon
-                x-small
+                size="x-small"
                 @click="editAttribute(attribute)"
               >
-                <v-icon small> mdi-cog </v-icon>
+                <v-icon size="small"> mdi-cog </v-icon>
               </v-btn>
             </v-col>
           </v-row>

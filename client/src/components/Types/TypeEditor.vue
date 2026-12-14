@@ -47,6 +47,8 @@ export default defineComponent({
     },
   },
 
+  emits: ['close'],
+
   setup(props, { emit }) {
     const trackFilters = computed(() => (
       props.filterControls instanceof TrackFilterControls ? props.filterControls : undefined
@@ -241,34 +243,31 @@ export default defineComponent({
     class="type-edit"
   >
     <v-card>
-      <v-card-title data-testid="typelist-editor-title">
+      <v-card-title data-testid="typelist-editor-title" class="d-flex align-center">
         {{ isStyleOnly ? 'Editing Style' : 'Editing Type' }}
         <v-spacer />
         <v-btn
           icon
-          small
+          size="small"
           color="white"
+          variant="text"
           @click="$emit('close')"
         >
           <v-icon
-            small
+            size="small"
           >
             mdi-close
           </v-icon>
         </v-btn>
       </v-card-title>
       <v-card-subtitle class="my-0 py-0">
-        <v-container class="py-0">
-          <v-row>
-            {{ data.selectedType }}
-          </v-row>
-        </v-container>
+        {{ data.selectedType }}
       </v-card-subtitle>
       <v-card-text>
         <v-alert
           v-if="data.definitionError"
           type="error"
-          dense
+          density="compact"
         >
           {{ data.definitionError }}
         </v-alert>
@@ -305,16 +304,16 @@ export default defineComponent({
             <v-col>
               <v-checkbox
                 v-model="data.editingShowLabel"
+                class="type-editor-checkbox"
                 label="Show Label"
-                dense
-                shrink
+                density="compact"
                 hide-details
               />
               <v-checkbox
                 v-model="data.editingShowConfidence"
+                class="type-editor-checkbox"
                 label="Show Confidence"
-                dense
-                shrink
+                density="compact"
                 hide-details
               />
             </v-col>
@@ -335,8 +334,7 @@ export default defineComponent({
               <v-checkbox
                 v-model="data.editingFill"
                 label="Fill"
-                dense
-                shrink
+                density="compact"
                 hint="Toggle Box Shading"
                 persistent-hint
               />
@@ -350,7 +348,6 @@ export default defineComponent({
                 min="0.0"
                 max="1.0"
                 step="0.01"
-                height="8"
                 hint="Border & Fill Opacity"
                 class="pr-3"
                 persistent-hint
@@ -358,14 +355,17 @@ export default defineComponent({
             </v-col>
           </v-row>
           <v-row
-            dense
+            density="compact"
             class="align-center"
           >
             <v-col class="mx-2">
               <v-color-picker
                 v-model="data.editingColor"
                 data-testid="typelist-editor-color"
+                mode="hex"
+                :modes="['hex']"
                 hide-inputs
+                hide-eye-dropper
               />
             </v-col>
           </v-row>
@@ -375,15 +375,15 @@ export default defineComponent({
         <v-tooltip
           v-if="!group || isStyleOnly"
           open-delay="100"
-          bottom
+          location="bottom"
           :color="(!isStyleOnly && deleteBlocked) ? 'error' : ''"
         >
-          <template #activator="{ on }">
-            <div v-on="on">
+          <template #activator="{ props }">
+            <div v-bind="props">
               <v-btn
                 class="hover-show-child"
                 :disabled="!isStyleOnly && deleteBlocked"
-                small
+                size="small"
                 color="error"
                 @click="clickDeleteType(data.selectedType)"
               >
@@ -401,15 +401,14 @@ export default defineComponent({
         </v-tooltip>
         <v-spacer />
         <v-btn
-          depressed=""
-          text
+          variant="text"
           @click="$emit('close')"
         >
           Cancel
         </v-btn>
         <v-btn
           color="primary"
-          depressed
+          variant="flat"
           :disabled="saveDisabled"
           @click="acceptChanges"
         >
@@ -419,3 +418,10 @@ export default defineComponent({
     </v-card>
   </div>
 </template>
+
+<style scoped>
+/* v2 dense checkboxes stacked at 32px; v3 compact checkboxes are 40px. */
+.type-editor-checkbox {
+  --v-input-control-height: 32px;
+}
+</style>

@@ -1,4 +1,4 @@
-import { defineComponent, h, nextTick } from 'vue';
+import { nextTick } from 'vue';
 import { shallowMount } from 'vue-media-annotator/testing/testUtils';
 import { WormsRecord } from '../../worms';
 import WormsImport from './WormsImport.vue';
@@ -23,16 +23,9 @@ const taxon = (id: number): WormsRecord => ({
   valid_name: `taxon ${id}`,
 });
 function mountImport() {
-  let vm: InstanceType<typeof WormsImport> | undefined;
   const prepared = vi.fn();
-  const Host = defineComponent({
-    setup: () => () => h(WormsImport, {
-      on: { prepared },
-      ref: (instance) => { vm = instance as InstanceType<typeof WormsImport>; },
-    }),
-  });
-  const wrapper = shallowMount(Host, { global: { stubs: { WormsImport: false } } });
-  if (!vm) throw new Error('WoRMS import did not mount.');
+  const wrapper = shallowMount(WormsImport, { props: { onPrepared: prepared } });
+  const vm = wrapper.vm as InstanceType<typeof WormsImport>;
   return { vm, wrapper, prepared };
 }
 

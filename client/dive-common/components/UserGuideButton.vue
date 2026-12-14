@@ -29,14 +29,13 @@ export default {
     <v-btn
       v-if="!annotating"
       data-testid="topbar-user-guide-btn"
-      dense
-      depressed
+      variant="flat"
       :href="userGuideLink"
       target="_blank"
-      color="secondary darken-2"
+      color="secondary-darken-2"
       class="mx-3"
     >
-      <v-icon left>
+      <v-icon start>
         mdi-help-circle
       </v-icon>
       User Guide
@@ -46,15 +45,14 @@ export default {
       v-model="dialog"
       width="800"
     >
-      <template #activator="{ on }">
+      <template #activator="{ props }">
         <v-btn
           data-testid="topbar-help-btn"
-          dense
-          depressed
+          variant="flat"
           target="_blank"
-          color="secondary darken-2"
+          color="secondary-darken-2"
           class="mx-1"
-          v-on="on"
+          v-bind="props"
         >
           <v-icon>
             mdi-help-circle
@@ -72,11 +70,18 @@ export default {
         <v-card-actions>
           <v-spacer />
           <v-btn
-            dense
-            depressed
+            data-testid="dialog-help-dismiss"
+            variant="text"
+            class="ma-2"
+            @click="dialog = false"
+          >
+            Dismiss
+          </v-btn>
+          <v-btn
+            variant="flat"
             :href="userGuideLink"
             target="_blank"
-            color="secondary darken-2"
+            color="secondary-darken-2"
             class="ma-2"
           >
             User Guide

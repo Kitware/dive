@@ -15,7 +15,7 @@ This page describes how the DIVE codebase is organized: repository layout, Girde
 | Persistence | MongoDB |
 | Message broker | RabbitMQ |
 | Job notifications | Redis → WebSockets to the browser |
-| Frontend | Vue 2 + Vuetify + GeoJS |
+| Frontend | Vue 3 + Vuetify 4 + GeoJS (built with Vite) |
 | CV / media | VIAME, FFmpeg (inside worker images) |
 
 **Two ways to run the UI:**
@@ -65,7 +65,7 @@ DIVE is **not** an npm/yarn workspaces monorepo. There is one Python project und
 
 | Path | Purpose |
 |------|---------|
-| **`client/`** | Vue 2 frontend: web app, Electron desktop |
+| **`client/`** | Vue 3 frontend: web app, Electron desktop |
 | **`server/`** | Python: Girder plugins, Celery tasks, shared utils, CLI, tests |
 | **`docker/`** | Dockerfiles, entrypoints, `server_setup.py`, Traefik snippets |
 | **`docker-compose.yml`** | Primary stack (plus `docker-compose.override.yml` for dev, `docker-compose.prod.yml` for prod) |

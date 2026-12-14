@@ -169,7 +169,7 @@ export default defineComponent({
 
 <template>
   <v-dialog
-    :value="value && request !== null"
+    :model-value="value && request !== null"
     max-width="560"
     persistent
   >
@@ -190,18 +190,20 @@ export default defineComponent({
           :key="slot + index"
           v-model="selection[index]"
           :items="request.cameras.map((camera) => ({ text: cameraLabel(camera), value: camera }))"
+          item-title="text"
+          item-value="value"
           :label="slotLabel(index)"
           :hint="rowRegistrationHint(index) || undefined"
           :persistent-hint="!!rowRegistrationHint(index)"
           :error="rowMissing(index)"
-          outlined
-          dense
+          variant="outlined"
+          density="compact"
           class="mb-3"
         />
         <v-checkbox
           v-if="anyRoleSlots"
           v-model="remember"
-          dense
+          density="compact"
           hide-details
           class="mt-1"
           label="Save these as the dataset's camera roles"
@@ -239,8 +241,8 @@ export default defineComponent({
         <v-alert
           v-if="problems.length"
           type="warning"
-          dense
-          text
+          density="compact"
+          variant="tonal"
           class="mt-3 mb-0"
         >
           <div
@@ -253,8 +255,8 @@ export default defineComponent({
         <v-alert
           v-if="missingMessages.length"
           type="error"
-          dense
-          text
+          density="compact"
+          variant="tonal"
           class="mt-3 mb-0"
         >
           <div
@@ -268,7 +270,7 @@ export default defineComponent({
       <v-card-actions>
         <v-spacer />
         <v-btn
-          text
+          variant="text"
           @click="$emit('cancel')"
         >
           Cancel

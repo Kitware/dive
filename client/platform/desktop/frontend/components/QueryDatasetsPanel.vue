@@ -7,11 +7,11 @@ import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 import type { QueryPageState } from 'platform/desktop/frontend/useQueryPage';
 import DatasetPicker from 'dive-common/components/DatasetPicker.vue';
 
-const IndexMethodItems: { text: string; value: VideoSearchIndexMethod }[] = [
-  { text: 'Around generic detections', value: 'detections' },
-  { text: 'Detection and tracking', value: 'tracking' },
-  { text: 'Around existing annotations', value: 'existing' },
-  { text: 'Whole frames', value: 'frames' },
+const IndexMethodItems: { title: string; value: VideoSearchIndexMethod }[] = [
+  { title: 'Around generic detections', value: 'detections' },
+  { title: 'Detection and tracking', value: 'tracking' },
+  { title: 'Around existing annotations', value: 'existing' },
+  { title: 'Whole frames', value: 'frames' },
 ];
 
 const IndexMethodLabels: Record<VideoSearchIndexMethod, string> = {
@@ -35,6 +35,7 @@ export default defineComponent({
       required: true,
     },
   },
+  emits: ['open-dataset'],
   setup(props, { emit }) {
     const { prompt } = usePrompt();
     const method = ref<VideoSearchIndexMethod>('detections');
@@ -124,14 +125,14 @@ export default defineComponent({
         Sequences in the search index ({{ page.indexMembers.value.length }})
       </h3>
       <v-spacer />
-      <v-btn small outlined color="error" :disabled="!page.indexMembers.value.length || page.indexActionsDisabled.value" @click="deleteIndex">
+      <v-btn size="small" variant="outlined" color="error" :disabled="!page.indexMembers.value.length || page.indexActionsDisabled.value" @click="deleteIndex">
         Delete entire index
       </v-btn>
     </div>
     <p class="text-body-small">
       One shared index stores one entry per video or sequence. Rebuilding a sequence replaces its entry.
     </p>
-    <v-simple-table v-if="page.indexMembers.value.length" dense class="datasets-table mb-4">
+    <v-table v-if="page.indexMembers.value.length" density="compact" class="datasets-table mb-4">
       <thead>
         <tr>
           <th>Video / sequence</th>
@@ -148,13 +149,13 @@ export default defineComponent({
             {{ methodLabel(member.method) }}
           </td>
           <td class="text-right">
-            <v-btn small text color="error" :disabled="page.indexActionsDisabled.value" @click="removeIndex(member.datasetId)">
+            <v-btn size="small" variant="text" color="error" :disabled="page.indexActionsDisabled.value" @click="removeIndex(member.datasetId)">
               Remove from index
             </v-btn>
           </td>
         </tr>
       </tbody>
-    </v-simple-table>
+    </v-table>
     <p v-else class="text-body-small text-grey">
       No successfully generated index entries yet.
     </p>
@@ -189,21 +190,21 @@ export default defineComponent({
           v-model="method"
           :items="methodItems"
           label="Index type"
-          dense
-          outlined
+          density="compact"
+          variant="outlined"
           hide-details
           class="method-select mr-2"
         />
         <v-btn
-          small
-          depressed
+          size="small"
+          variant="flat"
           color="primary"
           :disabled="unindexedIds.length === 0 || page.installed.value === false || page.changingIndex.value"
           @click="buildUnindexed"
         >
           <v-icon
-            small
-            left
+            size="small"
+            start
           >
             mdi-database-plus
           </v-icon>
@@ -216,8 +217,8 @@ export default defineComponent({
           Video search tools were not found in the VIAME install.
         </span>
       </div>
-      <v-simple-table
-        dense
+      <v-table
+        density="compact"
         class="datasets-table"
       >
         <thead>
@@ -242,7 +243,7 @@ export default defineComponent({
             <td>
               <span class="d-inline-flex align-center">
                 <v-icon
-                  small
+                  size="small"
                   :color="indexBadge(dataset.index).color"
                   class="mr-1"
                 >
@@ -259,40 +260,40 @@ export default defineComponent({
               <v-btn
                 v-if="dataset.index === 'not-indexed' || dataset.index === 'error'"
                 icon
-                x-small
+                size="x-small"
                 title="Build the search index for this dataset"
                 :disabled="page.installed.value === false || page.changingIndex.value"
                 @click="buildOne(dataset.id)"
               >
-                <v-icon small>
+                <v-icon size="small">
                   mdi-database-plus
                 </v-icon>
               </v-btn>
               <v-btn
                 icon
-                x-small
+                size="x-small"
                 title="Re-check index status"
                 :disabled="dataset.index === 'building'"
                 @click="page.refreshIndexStatus(dataset.id)"
               >
-                <v-icon small>
+                <v-icon size="small">
                   mdi-refresh
                 </v-icon>
               </v-btn>
               <v-btn
                 icon
-                x-small
+                size="x-small"
                 title="Remove from this list"
                 @click="page.removeDataset(dataset.id)"
               >
-                <v-icon small>
+                <v-icon size="small">
                   mdi-close
                 </v-icon>
               </v-btn>
             </td>
           </tr>
         </tbody>
-      </v-simple-table>
+      </v-table>
     </template>
   </div>
 </template>

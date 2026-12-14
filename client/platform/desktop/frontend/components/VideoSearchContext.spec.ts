@@ -1,12 +1,18 @@
 // @vitest-environment jsdom
-import { shallowMount, toArray } from 'vue-media-annotator/testing/testUtils';
-import { reactive, ref } from 'vue';
+/* eslint-disable vue/one-component-per-file -- lightweight Vuetify test doubles */
+import { mount, toArray } from 'vue-media-annotator/testing/testUtils';
+import {
+  defineComponent, h, reactive, ref,
+} from 'vue';
 import { videoSearchListIndexes } from '../api';
 import VideoSearchContext from './VideoSearchContext.vue';
 import { takeQueryLaunch } from '../queryLaunch';
 
 const mocks = vi.hoisted(() => ({ search: null as unknown, push: vi.fn(async (location: unknown) => location) }));
-vi.mock('vue-router/composables', () => ({ useRouter: () => ({ push: mocks.push }) }));
+vi.mock('vue-router', async (importOriginal) => ({
+  ...await importOriginal<typeof import('vue-router')>(),
+  useRouter: () => ({ push: mocks.push }),
+}));
 vi.mock('../api', () => ({ videoSearchListIndexes: vi.fn() }));
 vi.mock('../useVideoSearch', () => ({ useVideoSearch: () => mocks.search }));
 vi.mock('../useSearchChips', () => ({ createSearchChips: () => ({ chips: ref({}), dispose: vi.fn() }) }));
@@ -20,6 +26,21 @@ vi.mock('vue-media-annotator/provides', () => ({
   useTime: () => ({ frame: ref(0) }),
 }));
 vi.mock('./VideoSearchResultsGrid.vue', () => ({ default: {} }));
+
+// Stubs that keep their slot text and classes, so assertions can read button labels.
+const slotStub = (tag: string) => defineComponent({
+  inheritAttrs: false,
+  setup(_props, { slots, attrs }) {
+    return () => h(tag, { class: attrs.class }, slots.default?.());
+  },
+});
+const stubs = {
+  'v-btn': slotStub('button'),
+  'v-alert': slotStub('div'),
+  'v-select': defineComponent({ setup: () => () => h('div', { class: 'v-select-stub' }) }),
+  'v-divider': true,
+  'v-progress-linear': true,
+};
 
 it.each([0, 2])('offers index creation on the Query Datasets page with %s indexes', async (count) => {
   mocks.search = {
@@ -38,21 +59,21 @@ it.each([0, 2])('offers index creation on the Query Datasets page with %s indexe
       name: 'Beta', datasetId: 'b', streamName: 'b-stream', method: 'detections',
     },
   ]);
-  const wrapper = shallowMount(VideoSearchContext, { global: { stubs: ['v-btn', 'v-select', 'v-divider', 'v-dialog', 'v-card', 'v-card-title', 'v-card-text', 'v-card-actions', 'v-text-field', 'v-spacer'] } });
+  const wrapper = mount(VideoSearchContext, { global: { stubs } });
   await new Promise((resolve) => setTimeout(resolve, 0));
-  const link = toArray(wrapper.findAll('v-btn-stub')).find((button) => button.text().includes(count ? 'Build a new index' : 'Create index'));
+  const link = toArray(wrapper.findAll('button')).find((button) => button.text().includes(count ? 'Build a new index' : 'Create index'));
   expect(link).toBeDefined();
   expect((wrapper.vm as unknown as { buildLocation: unknown }).buildLocation).toEqual({
     name: 'query', query: { datasetIds: 'current-sequence', view: 'datasets' },
   });
-  expect(wrapper.findAll('v-select-stub').length).toBe(count ? 1 : 0);
+  expect(wrapper.findAll('.v-select-stub').length).toBe(count ? 1 : 0);
   expect(wrapper.text()).not.toContain('Add to index');
   expect(wrapper.text()).not.toContain('Remove');
   if (count) {
     expect((wrapper.vm as unknown as { indexChoices: unknown }).indexChoices).toEqual([
-      { text: 'All indexed sequences', value: '' },
-      { text: 'Alpha', value: 'a-stream' },
-      { text: 'Beta', value: 'b-stream' },
+      { title: 'All indexed sequences', value: '' },
+      { title: 'Alpha', value: 'a-stream' },
+      { title: 'Beta', value: 'b-stream' },
     ]);
   } else expect(wrapper.text()).toContain('No search index is available yet');
   wrapper.unmount();
@@ -70,7 +91,7 @@ it('launches an image query on the Query page without querying or rendering resu
     queryFromImage,
   };
   window.diveDesktop = { showOpenDialog: vi.fn(async () => ({ canceled: false, filePaths: ['/image.jpg'] })) } as never;
-  const wrapper = shallowMount(VideoSearchContext, { global: { stubs: ['v-btn', 'v-select', 'v-divider', 'v-alert', 'v-progress-linear'] } });
+  const wrapper = mount(VideoSearchContext, { global: { stubs } });
   await new Promise((resolve) => setTimeout(resolve, 0));
   await (wrapper.vm as unknown as { queryFromImageFile(): Promise<void> }).queryFromImageFile();
   const location = mocks.push.mock.calls.at(-1)?.[0] as unknown as { name: string; query: { launch: string } };

@@ -1,5 +1,7 @@
 <script lang="ts">
-import { defineComponent, computed } from 'vue';
+import {
+  defineComponent, computed, mergeProps, type ComponentPublicInstance, type PropType,
+} from 'vue';
 import { clientSettings } from 'dive-common/store/settings';
 import TrackItem from '../TrackItem.vue';
 import DeleteAllScopeDialog from '../../DeleteAllScopeDialog.vue';
@@ -22,13 +24,17 @@ export default defineComponent({
     lockTypes: { type: Boolean, required: true },
     disabled: { type: Boolean, required: true },
     fps: { type: Number, default: null },
-    setVirtualListRef: { type: Function, required: true },
+    setVirtualListRef: {
+      type: Function as PropType<(instance: Element | ComponentPublicInstance | null) => void>,
+      required: true,
+    },
     mouseTrap: { type: Array, required: true },
     virtualHeight: { type: Number, required: true },
     sortKey: { type: String, required: true },
     handleSort: { type: Function, required: true },
     sortIcon: { type: Function, required: true },
   },
+  emits: ['track-seek'],
   setup(props) {
     const readOnlyMode = useReadOnlyMode();
     const { allTypes } = useTrackFilters();
@@ -46,6 +52,7 @@ export default defineComponent({
       () => (columnVisibility.value?.attributeColumns || []).filter((key: string) => key.startsWith('track_')),
     );
     return {
+      mergeProps,
       readOnlyMode,
       allTypes,
       columnVisibility,
@@ -65,25 +72,22 @@ export default defineComponent({
         <v-menu
           v-model="data.columnSettingsActive"
           :close-on-content-click="false"
-          :nudge-bottom="28"
-          class="track-settings-menu-content"
         >
-          <template #activator="{ on: menuOn, attrs }">
+          <template #activator="{ props: menuProps }">
             <v-tooltip
               open-delay="100"
-              bottom
+              location="bottom"
             >
-              <template #activator="{ on: tooltipOn }">
+              <template #activator="{ props: tooltipProps }">
                 <v-btn
                   data-testid="tracklist-column-settings-btn"
                   icon
-                  small
+                  size="small"
                   class="mr-2"
-                  v-bind="attrs"
-                  v-on="{ ...menuOn, ...tooltipOn }"
+                  v-bind="mergeProps(menuProps, tooltipProps)"
                 >
                   <v-icon
-                    small
+                    size="small"
                     :color="data.columnSettingsActive ? 'accent' : 'default'"
                   >
                     mdi-view-column
@@ -101,18 +105,19 @@ export default defineComponent({
         <TrackSettingsDialog v-model="data.settingsActive">
           <slot name="settings" />
         </TrackSettingsDialog>
-        <v-tooltip open-delay="100" bottom>
-          <template #activator="{ on }">
+        <v-tooltip open-delay="100" location="bottom">
+          <template #activator="{ props }">
             <v-btn
               data-testid="tracklist-delete-btn"
               :disabled="filteredTracks.length === 0 || readOnlyMode"
               icon
-              small
+              variant="text"
+              size="small"
               class="mr-2"
-              v-on="on"
+              v-bind="props"
               @click="multiDelete()"
             >
-              <v-icon small color="error">
+              <v-icon size="small" color="error">
                 mdi-delete
               </v-icon>
             </v-btn>
@@ -122,20 +127,20 @@ export default defineComponent({
         <slot name="header-trailing" />
         <v-tooltip
           open-delay="200"
-          bottom
+          location="bottom"
           max-width="200"
         >
-          <template #activator="{ on }">
+          <template #activator="{ props }">
             <v-btn
               data-testid="tracklist-add-btn"
               :disabled="readOnlyMode"
-              outlined
-              x-small
+              variant="outlined"
+              size="x-small"
               :color="newTrackColor"
-              v-on="on"
+              v-bind="props"
               @click="trackAdd()"
             >
-              <v-icon x-small>
+              <v-icon size="x-small">
                 mdi-plus
               </v-icon>
             </v-btn>
@@ -154,7 +159,7 @@ export default defineComponent({
           ID
           <v-icon
             v-if="sortIcon('id')"
-            x-small
+            size="x-small"
           >{{ sortIcon('id') }}</v-icon>
         </span>
         <span
@@ -167,7 +172,7 @@ export default defineComponent({
           Type
           <v-icon
             v-if="sortIcon('type')"
-            x-small
+            size="x-small"
           >{{ sortIcon('type') }}</v-icon>
         </span>
         <span
@@ -180,7 +185,7 @@ export default defineComponent({
           Conf
           <v-icon
             v-if="sortIcon('confidence')"
-            x-small
+            size="x-small"
           >{{ sortIcon('confidence') }}</v-icon>
         </span>
         <span
@@ -193,7 +198,7 @@ export default defineComponent({
           Start
           <v-icon
             v-if="sortIcon('start')"
-            x-small
+            size="x-small"
           >{{ sortIcon('start') }}</v-icon>
         </span>
         <span
@@ -206,7 +211,7 @@ export default defineComponent({
           End
           <v-icon
             v-if="sortIcon('end')"
-            x-small
+            size="x-small"
           >{{ sortIcon('end') }}</v-icon>
         </span>
         <span
@@ -219,7 +224,7 @@ export default defineComponent({
           Start Time
           <v-icon
             v-if="sortIcon('startTime')"
-            x-small
+            size="x-small"
           >{{ sortIcon('startTime') }}</v-icon>
         </span>
         <span
@@ -232,7 +237,7 @@ export default defineComponent({
           End Time
           <v-icon
             v-if="sortIcon('endTime')"
-            x-small
+            size="x-small"
           >{{ sortIcon('endTime') }}</v-icon>
         </span>
         <span
@@ -246,7 +251,7 @@ export default defineComponent({
           {{ attrKey.split('_').pop() }}
           <v-icon
             v-if="sortIcon(attrKey)"
-            x-small
+            size="x-small"
           >{{ sortIcon(attrKey) }}</v-icon>
         </span>
         <span
@@ -259,7 +264,7 @@ export default defineComponent({
           Notes
           <v-icon
             v-if="sortIcon('notes')"
-            x-small
+            size="x-small"
           >{{ sortIcon('notes') }}</v-icon>
         </span>
         <v-spacer />
@@ -283,7 +288,6 @@ export default defineComponent({
       :items="virtualListItems"
       :item-height="data.itemHeight"
       :height="virtualHeight"
-      bench="1"
     >
       <template #default="{ item, index }">
         <track-item
@@ -300,7 +304,7 @@ export default defineComponent({
     </v-virtual-scroll>
     <DeleteAllScopeDialog
       v-model="data.showDeleteAll"
-      :scope.sync="data.deleteAllScope"
+      v-model:scope="data.deleteAllScope"
       lead="Every listed track is selected. Delete tracks that are:"
       @confirm="confirmDeleteAll()"
     />

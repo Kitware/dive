@@ -26,18 +26,17 @@ export default defineComponent({
 
 <template>
   <v-tooltip
-    top
+    location="top"
     :open-delay="250"
     max-width="300"
     content-class="pipeline-calibration-warning-tooltip"
   >
-    <template #activator="{ on, attrs }">
+    <template #activator="{ props }">
       <v-icon
-        v-bind="attrs"
-        :small="small"
+        :size="small ? 'small' : undefined"
         color="warning"
         class="pipeline-calibration-warning-icon"
-        v-on="on"
+        v-bind="props"
         @click.stop
       >
         mdi-alert
@@ -45,7 +44,7 @@ export default defineComponent({
     </template>
     <div class="pipeline-calibration-warning-tooltip__body">
       <v-icon
-        small
+        size="small"
         class="pipeline-calibration-warning-tooltip__icon"
       >
         mdi-alert
@@ -59,10 +58,9 @@ export default defineComponent({
 </template>
 
 <style>
-.pipeline-calibration-warning-tooltip.v-tooltip__content {
-  background: #fb8c00 !important;
-  color: #1a1a1a !important;
-  opacity: 1 !important;
+.pipeline-calibration-warning-tooltip.v-overlay__content {
+  background: #fb8c00;
+  color: #1a1a1a;
   border: 1px solid #e65100;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
 }
@@ -78,6 +76,6 @@ export default defineComponent({
 .pipeline-calibration-warning-tooltip__icon {
   flex-shrink: 0;
   margin-top: 1px;
-  color: #1a1a1a !important;
+  color: #1a1a1a;
 }
 </style>

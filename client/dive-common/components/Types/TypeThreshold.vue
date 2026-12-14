@@ -51,8 +51,8 @@ export default defineComponent({
     </span>
     <v-divider class="my-3" />
     <ConfidenceFilter
+      v-model:confidence="confidenceFiltersRef.default"
       :disabled="disableAnnotationFiltersRef"
-      :confidence.sync="confidenceFiltersRef.default"
       text="Base Confidence Threshold"
       @end="saveThreshold"
     />
@@ -64,8 +64,8 @@ export default defineComponent({
       class="slidercontainer"
     >
       <ConfidenceFilter
+        v-model:confidence="confidenceFiltersRef[type]"
         :disabled="disableAnnotationFiltersRef"
-        :confidence.sync="confidenceFiltersRef[type]"
         :text="type"
         :color="typeStylingRef.color(type)"
         @end="saveThreshold"
@@ -74,7 +74,7 @@ export default defineComponent({
     <v-btn
       data-testid="typelist-threshold-reset-btn"
       block
-      depressed
+      variant="flat"
       class="my-3"
       color="warning"
       @click="resetThresholds"

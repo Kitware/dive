@@ -20,9 +20,9 @@ import TrainingSplitMenu from 'dive-common/components/TrainingSplitMenu.vue';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 import { useRequest } from 'dive-common/use';
 import { getResponseError } from 'vue-media-annotator/utils';
-import { DataTableHeader } from 'vuetify';
+import type { DataTableHeader } from 'vuetify';
 
-import { useRouter } from 'vue-router/composables';
+import { useRouter } from 'vue-router';
 import * as api from '../api';
 import {
   JsonConfigCache, autoDiscover, recents, removeRecents, setRecents,
@@ -257,6 +257,10 @@ export default defineComponent({
     const filteredRecents = computed(() => recents.value
       .filter((v) => v.name.toLowerCase().indexOf((searchText.value || '').toLowerCase()) >= 0));
     const visibleRecents = ref([] as JsonConfigCache[]);
+    /** v-data-table reports the rows on the current page as items wrapping the original in raw. */
+    function setVisibleRecents(rows: { raw: JsonConfigCache }[]) {
+      visibleRecents.value = rows.map((row) => row.raw);
+    }
     const allSelected = computed(() => visibleRecents.value.length > 0
       && visibleRecents.value.every((item) => selectedIds.value.has(item.id)));
     const someSelected = computed(() => visibleRecents.value.some(
@@ -348,32 +352,32 @@ export default defineComponent({
 
     const headers: DataTableHeader[] = [
       {
-        text: '',
-        value: 'select',
+        title: '',
+        key: 'select',
         sortable: false,
         width: 40,
       },
       {
-        text: 'Type',
-        value: 'type',
+        title: 'Type',
+        key: 'type',
         sortable: false,
         width: 40,
       },
       {
-        text: 'Name',
-        value: 'name',
+        title: 'Name',
+        key: 'name',
         sortable: true,
       },
       {
-        text: 'Split',
-        value: 'trainingSplit',
+        title: 'Split',
+        key: 'trainingSplit',
         align: 'center',
         sortable: true,
         width: 130,
       },
       {
-        text: 'Accessed',
-        value: 'accessedAt',
+        title: 'Accessed',
+        key: 'accessedAt',
         align: 'center',
         sortable: true,
         sort: (a: string, b: string) => parseRecentDate(b).valueOf() - parseRecentDate(a).valueOf(),
@@ -421,6 +425,7 @@ export default defineComponent({
       stereo,
       filteredRecents,
       visibleRecents,
+      setVisibleRecents,
       selectedRecents,
       allSelected,
       someSelected,
@@ -441,7 +446,11 @@ export default defineComponent({
       viamePathValid,
       checkingMedia,
       clientSettings,
+      // -1 is the table's "All"; Vuetify labels it from its own locale.
       itemsPerPageOptions: [...itemsPerPageOptions, 1000, -1],
+      // A constant, not an inline array in the template: a new array on every
+      // render would reset the sort the user picked.
+      sortBy: [{ key: 'accessedAt', order: 'asc' as const }],
       queuedConversionDatasetIds,
     };
   },
@@ -452,12 +461,12 @@ export default defineComponent({
   <v-main>
     <v-dialog
       persistent
-      overlay-opacity="0.95"
+      opacity="0.95"
       max-width="80%"
       width="800"
-      :value="checkingMedia || importMultiCamDialog"
+      :model-value="checkingMedia || importMultiCamDialog"
     >
-      <v-card v-if="checkingMedia" outlined data-testid="dialog-desktop-checking-media">
+      <v-card v-if="checkingMedia" border data-testid="dialog-desktop-checking-media">
         <v-card-title class="text-headline-small">
           {{ bulkImport ? 'Importing...' : 'Calculating...' }}
           <v-progress-linear
@@ -478,9 +487,9 @@ export default defineComponent({
       />
     </v-dialog>
     <v-dialog
-      :value="importMultiCamBatchDialog"
+      :model-value="importMultiCamBatchDialog"
       persistent
-      overlay-opacity="0.95"
+      opacity="0.95"
       max-width="80%"
       width="1000"
     >
@@ -490,9 +499,9 @@ export default defineComponent({
       />
     </v-dialog>
     <v-dialog
-      :value="importStereoBatchDialog"
+      :model-value="importStereoBatchDialog"
       persistent
-      overlay-opacity="0.95"
+      opacity="0.95"
       max-width="80%"
       width="1000"
     >
@@ -502,10 +511,10 @@ export default defineComponent({
       />
     </v-dialog>
     <v-dialog
-      :value="pendingImportPayload !== null"
+      :model-value="pendingImportPayload !== null"
       persistent
       :width="bulkImport ? '1400' : '800'"
-      overlay-opacity="0.95"
+      opacity="0.95"
       max-width="80%"
     >
       <template v-if="pendingImportPayload !== null">
@@ -530,9 +539,9 @@ export default defineComponent({
         <v-alert
           v-if="upgradedVersion"
           data-testid="desktop-recent-upgraded-alert"
-          color="success darken-2"
-          dismissible
-          @input="acknowledgeVersion"
+          color="success-darken-2"
+          closable
+          @update:model-value="acknowledgeVersion"
         >
           <h2>
             Upgraded to DIVE Desktop Release {{ upgradedVersion }}
@@ -550,7 +559,7 @@ export default defineComponent({
           v-if="downgradedVersion"
           data-testid="desktop-recent-downgraded-alert"
           type="warning"
-          color="warning darken-1"
+          color="warning-darken-1"
         >
           <h3>
             Downgrade detected
@@ -662,20 +671,20 @@ export default defineComponent({
               </div>
               <v-spacer />
               <template v-if="selectedRecents.length > 0">
-                <v-tooltip bottom>
-                  <template #activator="{ on }">
+                <v-tooltip location="bottom">
+                  <template #activator="{ props }">
                     <v-btn
                       class="align-self-center"
                       color="primary"
-                      outlined
-                      small
+                      variant="outlined"
+                      size="small"
                       data-testid="desktop-recent-run-pipeline-btn"
-                      v-on="on"
+                      v-bind="props"
                       @click="runPipelineOnSelected"
                     >
                       <v-icon
-                        left
-                        small
+                        start
+                        size="small"
                       >
                         mdi-play
                       </v-icon>
@@ -684,20 +693,20 @@ export default defineComponent({
                   </template>
                   <span>Run a pipeline on the selected datasets</span>
                 </v-tooltip>
-                <v-tooltip bottom>
-                  <template #activator="{ on }">
+                <v-tooltip location="bottom">
+                  <template #activator="{ props }">
                     <v-btn
                       class="ml-2 align-self-center"
                       color="primary"
-                      outlined
-                      small
+                      variant="outlined"
+                      size="small"
                       data-testid="desktop-recent-training-btn"
-                      v-on="on"
+                      v-bind="props"
                       @click="runTrainingOnSelected"
                     >
                       <v-icon
-                        left
-                        small
+                        start
+                        size="small"
                       >
                         mdi-brain
                       </v-icon>
@@ -706,20 +715,20 @@ export default defineComponent({
                   </template>
                   <span>Train a model on the selected datasets</span>
                 </v-tooltip>
-                <v-tooltip bottom>
-                  <template #activator="{ on }">
+                <v-tooltip location="bottom">
+                  <template #activator="{ props }">
                     <v-btn
                       class="ml-2 align-self-center"
                       color="primary"
-                      outlined
-                      small
+                      variant="outlined"
+                      size="small"
                       data-testid="desktop-recent-index-btn"
-                      v-on="on"
+                      v-bind="props"
                       @click="indexSelected"
                     >
                       <v-icon
-                        left
-                        small
+                        start
+                        size="small"
                       >
                         mdi-database-plus
                       </v-icon>
@@ -728,20 +737,20 @@ export default defineComponent({
                   </template>
                   <span>Build search indexes for the selected datasets</span>
                 </v-tooltip>
-                <v-tooltip bottom>
-                  <template #activator="{ on }">
+                <v-tooltip location="bottom">
+                  <template #activator="{ props }">
                     <v-btn
                       class="ml-2 align-self-center"
                       color="primary"
-                      outlined
-                      small
+                      variant="outlined"
+                      size="small"
                       data-testid="desktop-recent-review-btn"
-                      v-on="on"
+                      v-bind="props"
                       @click="reviewSelected"
                     >
                       <v-icon
-                        left
-                        small
+                        start
+                        size="small"
                       >
                         mdi-view-grid-outline
                       </v-icon>
@@ -750,20 +759,20 @@ export default defineComponent({
                   </template>
                   <span>Review the selected datasets' annotations as a grid</span>
                 </v-tooltip>
-                <v-tooltip bottom>
-                  <template #activator="{ on }">
+                <v-tooltip location="bottom">
+                  <template #activator="{ props }">
                     <v-btn
                       class="ml-2 align-self-center"
                       color="primary"
-                      outlined
-                      small
+                      variant="outlined"
+                      size="small"
                       data-testid="desktop-recent-score-btn"
-                      v-on="on"
+                      v-bind="props"
                       @click="scoreSelected"
                     >
                       <v-icon
-                        left
-                        small
+                        start
+                        size="small"
                       >
                         mdi-chart-box-outline
                       </v-icon>
@@ -772,20 +781,20 @@ export default defineComponent({
                   </template>
                   <span>Score the selected datasets against ground truth</span>
                 </v-tooltip>
-                <v-tooltip bottom>
-                  <template #activator="{ on }">
+                <v-tooltip location="bottom">
+                  <template #activator="{ props }">
                     <v-btn
                       class="ml-2 align-self-center"
                       color="error"
-                      outlined
-                      small
+                      variant="outlined"
+                      size="small"
                       data-testid="desktop-recent-delete-btn"
-                      v-on="on"
+                      v-bind="props"
                       @click="confirmDeleteSelected"
                     >
                       <v-icon
-                        left
-                        small
+                        start
+                        size="small"
                       >
                         mdi-delete
                       </v-icon>
@@ -797,17 +806,17 @@ export default defineComponent({
               </template>
               <v-text-field
                 v-model="searchText"
-                dense
-                outlined
+                density="compact"
+                variant="outlined"
                 clearable
                 hide-details
                 placeholder="search"
-                class="shrink ml-4"
-                color="grey darken-1"
+                class="recent-search flex-grow-0 ml-4"
+                color="grey-darken-1"
               >
-                <template #append>
+                <template #append-inner>
                   <v-icon
-                    color="grey darken-1"
+                    color="grey-darken-1"
                   >
                     mdi-magnify
                   </v-icon>
@@ -822,29 +831,29 @@ export default defineComponent({
               Open images or video to get started
             </h2>
             <v-data-table
-              dense
               v-bind="{ headers: headers, items: filteredRecents }"
-              sort-by="accessedAt"
-              item-key="id"
-              :footer-props="{ itemsPerPageOptions }"
-              :items-per-page.sync="clientSettings.rowsPerPage"
+              v-model:items-per-page="clientSettings.rowsPerPage"
+              density="compact"
+              :sort-by="sortBy"
+              item-value="id"
+              :items-per-page-options="itemsPerPageOptions"
               no-data-text="No data loaded"
               data-testid="desktop-recent-table"
-              @current-items="visibleRecents = $event"
+              @update:current-items="setVisibleRecents"
             >
               <template #[`header.select`]>
-                <v-simple-checkbox
-                  :value="allSelected"
+                <v-checkbox-btn
+                  :model-value="allSelected"
                   :indeterminate="someSelected && !allSelected"
                   :ripple="false"
-                  @input="toggleSelectAll"
+                  @update:model-value="toggleSelectAll"
                 />
               </template>
               <template #[`item.type`]="{ item }">
                 <tooltip-btn
                   :key="item.id"
                   class="pr-2"
-                  color="primary lighten-2"
+                  color="primary-lighten-2"
                   :tooltip-text="item.subType ? item.subType : item.type"
                   :icon="getTypeIcon(item)"
                   @click="preloadCheck(item)"
@@ -861,8 +870,8 @@ export default defineComponent({
                     </span>
                     <span class="pl-4">
                       Converting
-                      <v-icon>
-                        mdi-spin mdi-autorenew
+                      <v-icon class="mdi-spin">
+                        mdi-autorenew
                       </v-icon>
                     </span>
                   </div>
@@ -873,12 +882,11 @@ export default defineComponent({
                     >
                       {{ item.name }}
                     </span>
-                    <v-tooltip bottom>
-                      <template #activator="{ on, attrs }">
+                    <v-tooltip location="bottom">
+                      <template #activator="{ props }">
                         <v-icon
-                          v-bind="attrs"
                           color="error"
-                          v-on="on"
+                          v-bind="props"
                         >
                           mdi-alert-circle
                         </v-icon>
@@ -890,10 +898,13 @@ export default defineComponent({
                     <span class="text-primary-darken-1 text-title-medium pt-1">
                       {{ item.name }}
                     </span>
-                    <v-chip small>
+                    <v-chip size="small">
                       Awaiting Conversion
-                      <v-icon right>
-                        mdi-spin mdi-autorenew
+                      <v-icon
+                        end
+                        class="mdi-spin"
+                      >
+                        mdi-autorenew
                       </v-icon>
                     </v-chip>
                   </div>
@@ -934,13 +945,13 @@ export default defineComponent({
                   :dataset-ids="splitTargetIds(item)"
                   @saved="splitSaved"
                 >
-                  <template #activator="{ on, saving }">
+                  <template #activator="{ props, saving }">
                     <v-btn
-                      text
-                      x-small
+                      variant="text"
+                      size="x-small"
                       class="px-1"
                       :loading="saving"
-                      v-on="on"
+                      v-bind="props"
                     >
                       <TrainingSplitChip
                         v-if="item.trainingSplit"
@@ -953,7 +964,7 @@ export default defineComponent({
                       >
                         None
                       </span>
-                      <v-icon small>
+                      <v-icon size="small">
                         mdi-menu-down
                       </v-icon>
                     </v-btn>
@@ -961,11 +972,11 @@ export default defineComponent({
                 </TrainingSplitMenu>
               </template>
               <template #[`item.select`]="{ item }">
-                <v-simple-checkbox
+                <v-checkbox-btn
                   :key="item.id"
-                  :value="isSelected(item)"
+                  :model-value="isSelected(item)"
                   :ripple="false"
-                  @input="toggleSelected(item)"
+                  @update:model-value="toggleSelected(item)"
                 />
               </template>
             </v-data-table>
@@ -974,15 +985,14 @@ export default defineComponent({
       </v-col>
     </v-container>
     <v-snackbar
-      :value="error !== null"
+      :model-value="error !== null"
       :timeout="-1"
       color="error"
     >
       {{ error }}
-      <template #action="{ attrs }">
+      <template #actions>
         <v-btn
-          text
-          v-bind="attrs"
+          variant="text"
           @click="resetError"
         >
           Close
@@ -993,6 +1003,10 @@ export default defineComponent({
 </template>
 
 <style lang="scss">
+/* v2's `shrink` field kept the input's intrinsic width (~240px). */
+.recent-search {
+  flex-basis: 240px;
+}
 .icon-col {
   max-width: 40px;
 }

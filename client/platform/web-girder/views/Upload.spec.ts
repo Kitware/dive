@@ -1,6 +1,6 @@
 import { mount } from 'vue-media-annotator/testing/testUtils';
-import Vue, {
-  CreateElement, defineComponent, h, nextTick, SetupContext,
+import {
+  defineComponent, h, nextTick, SetupContext,
 } from 'vue';
 
 import {
@@ -18,8 +18,6 @@ import {
 import Upload from './Upload.vue';
 
 const prompt = vi.hoisted(() => vi.fn());
-
-Vue.config.ignoredElements = [/^v-/];
 
 vi.mock('platform/web-girder/api', () => ({
   createGirderFolder: vi.fn(),
@@ -50,7 +48,7 @@ vi.mock('dive-common/vue-utilities/prompt-service', () => ({
 }));
 
 const Stub = {
-  render(this: Vue, h: CreateElement) {
+  render() {
     return h('div');
   },
 };
@@ -113,7 +111,7 @@ function mountUpload(
   let child: InstanceType<typeof Upload> | undefined;
   const Host = defineComponent({
     setup: () => () => h(Upload, {
-      props: { location: { _id: 'folder-id', _modelType: 'folder' } },
+      location: { _id: 'folder-id', _modelType: 'folder' },
       ref: (instance) => {
         if (instance && !(instance instanceof Element)) {
           child = instance as InstanceType<typeof Upload>;
@@ -128,6 +126,8 @@ function mountUpload(
         ImportMultiCamDialog: Stub,
         ImportMultiCamBatchDialog: Stub,
         UploadGirder: uploadGirder,
+        'v-dialog': true,
+        'v-tooltip': true,
       },
     },
   });

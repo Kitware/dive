@@ -6,7 +6,8 @@ import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 import { Pipelines, useApi, Pipe } from 'dive-common/apispec';
 import { DataTableHeader } from 'vuetify';
-import { useRouter } from 'vue-router/composables';
+import { useRouter } from 'vue-router';
+import { invoke as ipcInvoke } from 'platform/desktop/frontend/ipc';
 import NavigationBar from './NavigationBar.vue';
 
 export default defineComponent({
@@ -40,7 +41,7 @@ export default defineComponent({
       busy.value = true;
       error.value = '';
       try {
-        await window.diveDesktop.invoke('import-model-pack', selected.filePaths[0]);
+        await ipcInvoke('import-model-pack', selected.filePaths[0]);
         await refresh();
       } catch (err) {
         error.value = String(err);
@@ -59,7 +60,7 @@ export default defineComponent({
       busy.value = true;
       error.value = '';
       try {
-        await window.diveDesktop.invoke('export-model-pack', item, selected.filePath);
+        await ipcInvoke('export-model-pack', item, selected.filePath);
       } catch (err) {
         error.value = String(err);
       } finally {
@@ -123,24 +124,24 @@ export default defineComponent({
 
     const trainedHeadersTmpl: DataTableHeader[] = [
       {
-        text: 'Model',
-        value: 'name',
+        title: 'Model',
+        key: 'name',
         sortable: true,
       },
       {
-        text: 'Export to ZIP',
-        value: 'zip',
+        title: 'Export to ZIP',
+        key: 'zip',
         sortable: false,
         width: 120,
       },
       {
-        text: 'Convert to ONNX',
-        value: 'export',
+        title: 'Convert to ONNX',
+        key: 'export',
         sortable: false,
         width: 160,
       }, {
-        text: 'Delete',
-        value: 'delete',
+        title: 'Delete',
+        key: 'delete',
         sortable: false,
         width: 80,
       },
@@ -172,7 +173,7 @@ export default defineComponent({
           Trained Models
           <v-spacer />
           <v-btn color="primary" :disabled="busy" @click="importModel">
-            <v-icon left>
+            <v-icon start>
               mdi-import
             </v-icon>
             Import
@@ -180,7 +181,7 @@ export default defineComponent({
         </v-card-title>
         <v-card-text>
           <p>Below is a list of your trained and imported models. It doesn't include pretrained models provided by VIAME.</p>
-          <v-alert v-if="error" type="error" dismissible>
+          <v-alert v-if="error" type="error" closable>
             {{ error }}
           </v-alert>
           <v-progress-linear v-if="busy" indeterminate />
@@ -203,24 +204,23 @@ export default defineComponent({
           :search="search"
         >
           <template #[`item.zip`]="{ item }">
-            <v-btn color="info" small :disabled="busy" title="Export to ZIP" aria-label="Export to ZIP" @click="exportZip(item)">
+            <v-btn color="info" size="small" :disabled="busy" title="Export to ZIP" aria-label="Export to ZIP" @click="exportZip(item)">
               <v-icon>mdi-folder-zip</v-icon>
             </v-btn>
           </template>
 
           <template #[`item.export`]="{ item }">
-            <v-tooltip bottom max-width="280">
-              <template #activator="{ on, attrs }">
+            <v-tooltip location="bottom" max-width="280">
+              <template #activator="{ props }">
                 <span
                   class="d-inline-block"
-                  v-bind="attrs"
-                  v-on="on"
+                  v-bind="props"
                 >
                   <v-btn
                     :key="item.name"
                     :disabled="busy || !item.onnxConvertible"
                     color="info"
-                    small
+                    size="small"
                     aria-label="Convert to ONNX"
                     @click="exportModel(item)"
                   >
@@ -237,7 +237,7 @@ export default defineComponent({
               :key="item.name"
               :disabled="busy"
               color="error"
-              small
+              size="small"
               @click="deleteModel(item)"
             >
               <v-icon>mdi-trash-can</v-icon>

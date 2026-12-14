@@ -1,5 +1,5 @@
 import {
-  defineComponent, h, nextTick, ref, reactive,
+  defineComponent, h, nextTick, ref,
 } from 'vue';
 import { shallowMount } from 'vue-media-annotator/testing/testUtils';
 import { compileHierarchy } from 'dive-common/typeHierarchy';
@@ -28,34 +28,31 @@ const provideMocks = vi.hoisted(() => ({
   datasetIdRef: undefined as { value: string } | undefined,
 }));
 
-/**
- * `@vue/test-utils` types a mount target as a Vue 2 constructor, which a `defineComponent`
- * SFC is not, so the list is rendered from a host that captures the real instance. It is left
- * unstubbed to keep shallow semantics for its own children, and the host stands in for
- * `setProps`.
- */
+/** A shallow stub that still renders its default slot, so button text and dialog content show. */
+const SlotStub = (name: string) => defineComponent({
+  name,
+  inheritAttrs: true,
+  setup: (_props, { slots }) => () => h('div', slots.default?.()),
+});
+
 function mountFilterList(props: Record<string, unknown>) {
-  const state = reactive(props);
-  let child: InstanceType<typeof FilterList> | undefined;
-  const Host = defineComponent({
-    setup: () => () => h(FilterList, {
-      props: state,
-      ref: (instance) => {
-        if (instance && !(instance instanceof Element)) {
-          child = instance as InstanceType<typeof FilterList>;
-        }
+  const wrapper = shallowMount(FilterList, {
+    props,
+    global: {
+      stubs: {
+        VBtn: SlotStub('VBtn'),
+        VDialog: SlotStub('VDialog'),
+        VContainer: SlotStub('VContainer'),
+        VRow: SlotStub('VRow'),
+        VCol: SlotStub('VCol'),
       },
-    }),
+    },
   });
-  const wrapper = shallowMount(Host, { global: { stubs: { FilterList: false } } });
-  if (!child) {
-    throw new Error('FilterList did not mount');
-  }
   const setProps = async (next: Record<string, unknown>) => {
-    Object.assign(state, next);
+    await wrapper.setProps(next);
     await nextTick();
   };
-  return { wrapper, vm: child, setProps };
+  return { wrapper, vm: wrapper.vm as unknown as InstanceType<typeof FilterList>, setProps };
 }
 
 vi.mock('../../provides', () => ({
@@ -403,7 +400,7 @@ describe('FilterList hierarchy members', () => {
     });
 
     expect(vm.hierarchyActive).toBe(true);
-    expect(wrapper.find('v-virtual-scroll').attributes()).toEqual(expect.objectContaining({
+    expect(wrapper.findComponent({ name: 'VVirtualScroll' }).attributes()).toEqual(expect.objectContaining({
       role: 'list',
       'aria-label': 'Track type hierarchy',
     }));
@@ -1152,7 +1149,7 @@ describe('FilterList hierarchy members', () => {
     expect(vm.virtualTypes).toEqual([]);
     expect(vm.visibleTypes).toEqual([]);
     expect(vm.headCheckState).toBe(0);
-    expect(wrapper.find('.type-checkbox').attributes('disabled')).toBe('true');
+    expect(wrapper.findComponent({ name: 'VCheckbox' }).props('disabled')).toBe(true);
     expect(vm.emptyListText).toBe('No types match the current filters');
   });
 

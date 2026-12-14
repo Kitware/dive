@@ -41,51 +41,48 @@ export default defineComponent({
 
 <template>
   <v-expansion-panel>
-    <v-expansion-panel-header class="dataset-info-panel-header px-1 py-1 text-title-medium font-weight-medium">
+    <v-expansion-panel-title class="dataset-info-panel-header px-1 py-1 text-title-medium font-weight-medium">
       <span>{{ title }}</span>
       <v-spacer />
       <v-tooltip
         v-if="sourceLabel"
-        bottom
+        location="bottom"
         max-width="320"
       >
-        <template #activator="{ on, attrs }">
+        <template #activator="{ props }">
           <v-icon
-            small
-            color="grey lighten-1"
+            size="small"
+            color="grey-lighten-1"
             class="info-source-icon mr-2"
             :aria-label="sourceLabel"
-            v-bind="attrs"
-            v-on="on"
+            v-bind="props"
           >
             mdi-information-outline
           </v-icon>
         </template>
         <span>{{ sourceLabel }}</span>
       </v-tooltip>
-    </v-expansion-panel-header>
+    </v-expansion-panel-title>
     <v-divider />
 
-    <v-expansion-panel-content>
+    <v-expansion-panel-text>
       <v-list
         v-if="rows.length"
-        dense
+        density="compact"
         class="py-0"
       >
         <v-list-item
           v-for="(row, index) in rows"
           :key="`${title}_${index}`"
-          class="px-1 info-row"
+          class="px-1 pt-1 pb-0 info-row"
         >
-          <v-list-item-content class="d-block py-1">
-            <v-list-item-subtitle class="font-weight-medium wrap-text info-key">
-              {{ row.name }}
-            </v-list-item-subtitle>
-            <div
-              class="wrap-text info-value"
-              v-text="row.value"
-            />
-          </v-list-item-content>
+          <v-list-item-subtitle class="font-weight-medium wrap-text info-key">
+            {{ row.name }}
+          </v-list-item-subtitle>
+          <div
+            class="wrap-text info-value"
+            v-text="row.value"
+          />
         </v-list-item>
       </v-list>
       <div
@@ -94,6 +91,6 @@ export default defineComponent({
       >
         {{ emptyState }}
       </div>
-    </v-expansion-panel-content>
+    </v-expansion-panel-text>
   </v-expansion-panel>
 </template>

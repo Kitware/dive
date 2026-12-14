@@ -2,8 +2,7 @@
  * Job Manager
  */
 import {
-  ref, Ref, set, computed,
-  reactive,
+  ref, Ref, computed, reactive,
 } from 'vue';
 import {
   BuildSearchIndex,
@@ -19,6 +18,7 @@ import {
   JsonConfig,
 } from 'platform/desktop/constants';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
+import { invoke as ipcInvoke } from 'platform/desktop/frontend/ipc';
 import AsyncGpuJobQueue from './queues/asyncGpuJobQueue';
 import AsyncCpuJobQueue from './queues/asyncCpuJobQueue';
 import { setRecents } from './dataset';
@@ -53,11 +53,11 @@ const runningJobs = computed(() => recentHistory.value.filter((v) => v.job.endTi
 export function updateHistory(args: DesktopJobUpdate) {
   let existing = jobHistory.value[args.key];
   if (!existing) {
-    set<DesktopJobHistory>(jobHistory.value, args.key, {
+    jobHistory.value[args.key] = {
       job: args,
       truncatedLogs: [],
       totalLogLength: 0,
-    });
+    } as DesktopJobHistory;
     existing = jobHistory.value[args.key];
   }
   // If job is cancelled we should stop updating data
@@ -73,23 +73,23 @@ export function updateHistory(args: DesktopJobUpdate) {
   // Preparation registers a job before its process and working directory exist.
   ['pid', 'command', 'title', 'workingDir', 'datasetIds'].forEach((field) => {
     const key = field as 'pid' | 'command' | 'title' | 'workingDir' | 'datasetIds';
-    if (args[key] !== undefined) set(existing.job, key, args[key]);
+    if (args[key] !== undefined) (existing.job as unknown as Record<string, unknown>)[key] = args[key];
   });
   // Only update exitCode if explicitly set
   if (args.exitCode !== undefined) {
-    set(existing.job, 'exitCode', args.exitCode);
+    existing.job.exitCode = args.exitCode;
   }
   // Only update cancelledJob if explicitly set to true (preserve true once set)
   if (args.cancelledJob === true) {
-    set(existing.job, 'cancelledJob', true);
-    set(existing.job, 'exitCode', cancelledJobExitCode); // SIGTERM
+    existing.job.cancelledJob = true;
+    existing.job.exitCode = cancelledJobExitCode; // SIGTERM
   }
   // `endTime` (like `cancelledJob`) does not exist on the job object until a
-  // job finishes. Vue 2 cannot observe properties added by plain assignment,
-  // so these must go through set() or the `runningJobs` computed (and with it
-  // the job spinner and the dataset read-only lock) never re-evaluates.
+  // job finishes. Vue 3 tracks properties added by plain assignment, so the
+  // `runningJobs` computed (and with it the job spinner and the dataset
+  // read-only lock) re-evaluates when they appear.
   if (args.endTime !== undefined) {
-    set(existing.job, 'endTime', args.endTime);
+    existing.job.endTime = args.endTime;
   }
 
   // A job that has finished (endTime set) but still carries a null exitCode was
@@ -102,7 +102,7 @@ export function updateHistory(args: DesktopJobUpdate) {
   if (existing.job.endTime !== undefined
       && existing.job.exitCode === null
       && !existing.job.cancelledJob) {
-    set(existing.job, 'exitCode', abnormalTerminationExitCode);
+    existing.job.exitCode = abnormalTerminationExitCode;
   }
 
   // Surface a failed job to the user with a single dialog once it exits with a
@@ -170,7 +170,7 @@ function setOrGetConversionJob(datasetId: string, status?: boolean) {
     existing = conversionJob.value[datasetId];
   }
   if (status !== undefined) {
-    set(conversionJob.value, datasetId, status);
+    conversionJob.value[datasetId] = status;
   }
   return existing;
 }
@@ -194,11 +194,15 @@ function init() {
 
 init();
 
-const gpuJobQueue = new AsyncGpuJobQueue(window.diveDesktop);
+// Job specs often carry reactive objects (e.g. the selected pipeline), which
+// Electron cannot structured-clone; route the queues' invokes through ipcInvoke.
+const queueIpc = { on: window.diveDesktop.on, invoke: ipcInvoke };
+
+const gpuJobQueue = new AsyncGpuJobQueue(queueIpc);
 gpuJobQueue.init();
 const reactiveGpuQueue = reactive(gpuJobQueue);
 
-const cpuJobQueue = new AsyncCpuJobQueue(window.diveDesktop);
+const cpuJobQueue = new AsyncCpuJobQueue(queueIpc);
 cpuJobQueue.init();
 const reactiveCpuQueue = reactive(cpuJobQueue);
 

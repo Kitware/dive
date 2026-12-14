@@ -2,14 +2,7 @@
 import type { DataTableHeader } from 'vuetify';
 
 import {
-  computed,
-  defineComponent,
-  onBeforeMount,
-  set,
-  del,
-  reactive,
-  ref,
-  watch,
+  computed, defineComponent, onBeforeMount, reactive, ref, watch, mergeProps,
 } from 'vue';
 import {
   Pipelines, TrainingConfigs, useApi,
@@ -21,7 +14,7 @@ import DatasetPicker from 'dive-common/components/DatasetPicker.vue';
 import TrainingSplitChip from 'dive-common/components/TrainingSplitChip.vue';
 import { summarizeTrainingSplits } from 'dive-common/trainingSplit';
 
-import { useRoute, useRouter } from 'vue-router/composables';
+import { useRoute, useRouter } from 'vue-router';
 import { DesktopJob, RunTraining } from 'platform/desktop/constants';
 import {
   listResumableTrainingJobs, resumeTraining, discardResumableTraining,
@@ -69,7 +62,7 @@ export default defineComponent({
         .forEach((id) => {
           const meta = datasets.value[id];
           if (meta && meta.subType === null) {
-            set(data.stagedItems, id, meta);
+            data.stagedItems[id] = meta;
           }
         });
     });
@@ -137,19 +130,19 @@ export default defineComponent({
 
     const headersTmpl: DataTableHeader[] = [
       {
-        text: 'Dataset',
-        value: 'name',
+        title: 'Dataset',
+        key: 'name',
         sortable: true,
       },
       {
-        text: 'Type',
-        value: 'type',
+        title: 'Type',
+        key: 'type',
         sortable: true,
         width: 160,
       },
       {
-        text: 'fps',
-        value: 'fps',
+        title: 'fps',
+        key: 'fps',
         sortable: true,
         width: 80,
       },
@@ -172,9 +165,9 @@ export default defineComponent({
 
     function toggleStaged(meta: JsonConfigCache) {
       if (data.stagedItems[meta.id]) {
-        del(data.stagedItems, meta.id);
+        delete data.stagedItems[meta.id];
       } else {
-        set(data.stagedItems, meta.id, meta);
+        data.stagedItems[meta.id] = meta;
       }
     }
     const availableItems = computed(() => Object.values(datasets.value)
@@ -242,42 +235,43 @@ export default defineComponent({
 
     const resumableHeaders: DataTableHeader[] = [
       {
-        text: 'Name',
-        value: 'title',
+        title: 'Name',
+        key: 'title',
         sortable: true,
       },
       {
-        text: 'Configuration',
-        value: 'config',
+        title: 'Configuration',
+        key: 'config',
         sortable: true,
       },
       {
-        text: 'Datasets',
-        value: 'datasetCount',
+        title: 'Datasets',
+        key: 'datasetCount',
         sortable: false,
         width: 100,
       },
       {
-        text: 'Started',
-        value: 'started',
+        title: 'Started',
+        key: 'started',
         sortable: true,
         width: 200,
       },
       {
-        text: 'Resume',
-        value: 'resume',
+        title: 'Resume',
+        key: 'resume',
         sortable: false,
         width: 90,
       },
       {
-        text: 'Discard',
-        value: 'discard',
+        title: 'Discard',
+        key: 'discard',
         sortable: false,
         width: 90,
       },
     ];
 
     return {
+      mergeProps,
       data,
       labelFile,
       clearLabelText,
@@ -306,13 +300,13 @@ export default defineComponent({
       staged: {
         items: stagedItems,
         headers: headersTmpl.concat({
-          text: 'Split',
-          value: 'trainingSplit',
+          title: 'Split',
+          key: 'trainingSplit',
           sortable: true,
           width: 110,
         }, {
-          text: 'Exclude',
-          value: 'action',
+          title: 'Exclude',
+          key: 'action',
           sortable: false,
           width: 80,
         }),
@@ -333,14 +327,14 @@ export default defineComponent({
       </v-card-text>
       <v-row
         class="mt-4 pt-0"
-        dense
+        density="compact"
       >
         <v-col sm="5">
           <v-text-field
             v-model="data.trainingOutputName"
             :rules="nameRules"
-            outlined
-            dense
+            variant="outlined"
+            density="compact"
             aria-required
             label="Output Name (Required)"
           />
@@ -348,45 +342,44 @@ export default defineComponent({
         <v-col sm="7">
           <v-select
             v-model="data.selectedTrainingConfig"
-            outlined
-            dense
+            variant="outlined"
+            density="compact"
             label="Configuration File (Required)"
             :items="data.trainingConfigurations.training.configs"
-            item-text="name"
+            item-title="name"
             item-value="name"
             :hint="data.selectedTrainingConfig"
             persistent-hint
           >
-            <template #item="{ item, on, attrs }">
+            <template #item="{ item, props: itemProps }">
               <v-tooltip
-                left
+                location="left"
                 :open-delay="250"
                 :disabled="!item.description"
                 max-width="300"
                 content-class="pipeline-description-tooltip"
               >
-                <template #activator="{ on: tooltipOn, attrs: tooltipAttrs }">
+                <template #activator="{ props: tooltipProps }">
                   <v-list-item
-                    v-bind="{ ...attrs, ...tooltipAttrs }"
-                    v-on="{ ...on, ...tooltipOn }"
+                    v-bind="mergeProps(itemProps, tooltipProps)"
                   >
-                    <v-list-item-content>
-                      <v-list-item-title>{{ simplifyTrainingName(item.name) }}</v-list-item-title>
-                    </v-list-item-content>
+                    <template #title>
+                      {{ simplifyTrainingName(item.name) }}
+                    </template>
                   </v-list-item>
                 </template>
                 <span>{{ item.description }}</span>
               </v-tooltip>
             </template>
-            <template #selection="{ item }">
-              {{ simplifyTrainingName(item.name) }}
+            <template #selection="{ internalItem }">
+              {{ simplifyTrainingName(internalItem.title) }}
             </template>
           </v-select>
         </v-col>
       </v-row>
       <v-row
         class="my-4 pt-0"
-        dense
+        density="compact"
       >
         <v-col sm="5">
           <v-file-input
@@ -395,8 +388,8 @@ export default defineComponent({
             label="Labels.txt mapping file (optional)"
             hint="Combine or rename output classes using a labels.txt file"
             persistant-hint
-            dense
-            outlined
+            density="compact"
+            variant="outlined"
             hide-details
             clearable
             @click:clear="clearLabelText"
@@ -408,7 +401,7 @@ export default defineComponent({
         <v-checkbox
           v-model="data.annotatedFramesOnly"
           label="Use annotated frames only"
-          dense
+          density="compact"
           hint="Train only on frames with groundtruth and ignore frames without annotations"
           persistent-hint
           class="py-0 my-0"
@@ -449,12 +442,13 @@ export default defineComponent({
         <template #row-actions="{ item }">
           <v-btn
             icon
-            x-small
+            size="x-small"
             color="info"
+            variant="text"
             title="Open in the viewer"
             @click="$router.push({ name: 'viewer', params: { id: item.id } })"
           >
-            <v-icon small>
+            <v-icon size="small">
               mdi-eye
             </v-icon>
           </v-btn>
@@ -469,7 +463,7 @@ export default defineComponent({
       <v-data-table
         v-bind="{ headers: staged.headers, items: staged.items.value }"
         hide-default-footer
-        dense
+        density="compact"
         :hide-default-header="staged.items.value.length === 0"
         no-data-text="Add datasets from the list above."
       >
@@ -492,7 +486,7 @@ export default defineComponent({
           <v-btn
             :key="item.name"
             color="error"
-            x-small
+            size="x-small"
             @click="toggleStaged(item)"
           >
             <v-icon>mdi-minus</v-icon>
@@ -508,8 +502,8 @@ export default defineComponent({
       </div>
       <v-alert
         v-if="staged.items.value.length > 0 && !splitSummary.trainable"
-        dense
-        outlined
+        density="compact"
+        variant="outlined"
         type="warning"
         class="mt-2"
       >
@@ -537,7 +531,7 @@ export default defineComponent({
         Resuming continues from the last saved training state.
       </v-card-text>
       <v-data-table
-        dense
+        density="compact"
         v-bind="{ headers: resumable.headers, items: resumable.items.value }"
         hide-default-footer
       >
@@ -547,10 +541,10 @@ export default defineComponent({
         <template #[`item.resume`]="{ item }">
           <v-btn
             color="primary"
-            x-small
+            size="x-small"
             @click="resumeJob(item.job)"
           >
-            <v-icon small>
+            <v-icon size="small">
               mdi-play
             </v-icon>
           </v-btn>
@@ -558,10 +552,10 @@ export default defineComponent({
         <template #[`item.discard`]="{ item }">
           <v-btn
             color="error"
-            x-small
+            size="x-small"
             @click="discardJob(item.job)"
           >
-            <v-icon small>
+            <v-icon size="small">
               mdi-trash-can
             </v-icon>
           </v-btn>

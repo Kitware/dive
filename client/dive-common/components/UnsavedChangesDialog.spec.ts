@@ -1,8 +1,7 @@
 import { shallowMount, MountedWrapper } from 'vue-media-annotator/testing/testUtils';
-import Vue, { ComponentOptions } from 'vue';
 import UnsavedChangesDialog from './UnsavedChangesDialog.vue';
 
-interface DialogVm extends Vue {
+interface DialogVm {
   confirm(): Promise<boolean>;
   finish(leave: boolean): void;
   dismiss(open: boolean): void;
@@ -11,9 +10,8 @@ interface DialogVm extends Vue {
   busy: boolean;
   error: string;
 }
-Vue.config.ignoredElements = [/^v-/];
 function mountDialog(save = vi.fn().mockResolvedValue(undefined)) {
-  const wrapper = shallowMount(UnsavedChangesDialog as unknown as ComponentOptions<Vue>, { props: { save } }) as MountedWrapper<DialogVm>;
+  const wrapper = shallowMount(UnsavedChangesDialog, { props: { save } }) as MountedWrapper<DialogVm>;
   return { wrapper, save };
 }
 

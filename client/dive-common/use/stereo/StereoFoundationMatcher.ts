@@ -232,7 +232,6 @@ export class StereoFoundationMatcher implements StereoMatcher {
     opts: FoundationMatcherOptions = {},
   ): Promise<StereoFoundationMatcher> {
     const executionProviders = opts.executionProviders ?? defaultExecutionProviders();
-    // eslint-disable-next-line import/no-unresolved
     const runtime = (await import('onnxruntime-web/webgpu')) as unknown as OrtModule;
     runtime.env.wasm.proxy = false;
     const session = await runtime.InferenceSession.create(model as string, {

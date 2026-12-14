@@ -10,7 +10,7 @@ import {
   getLocationType,
   isRootLocation,
   createLocationValidator,
-} from '@girder/components/src';
+} from '@girder/components';
 import DataSharedBreadCrumb from './DataSharedBreadCrumb.vue';
 
 export default defineComponent({
@@ -26,7 +26,7 @@ export default defineComponent({
   inject: ['girderRest'],
 
   props: {
-    value: {
+    modelValue: {
       type: Array,
       default: () => [],
     },
@@ -97,8 +97,21 @@ export default defineComponent({
     },
   },
 
+  emits: [
+    'update:modelValue',
+    'update:location',
+    'update:itemsPerPage',
+    'rowclick',
+    'drag',
+    'dragstart',
+    'dragend',
+    'drop',
+  ],
+
   data() {
     return {
+      // GWC's DataBrowser takes v-data-table options, not an items-per-page prop.
+      tableOptions: { itemsPerPage: this.itemsPerPage, page: 1 },
       uploaderDialog: false,
       newFolderDialog: false,
       lazyLocation: null,
@@ -114,6 +127,10 @@ export default defineComponent({
   },
 
   computed: {
+    // A copy: GWC's DataTable pushes into the `selected` array it was given.
+    internalSelected() {
+      return [...this.modelValue];
+    },
     internalLocation: {
       get() {
         const { location, lazyLocation } = this;
@@ -140,6 +157,14 @@ export default defineComponent({
         && !isRootLocation(this.internalLocation)
         && this.girderRest.user
         && this.uploadDest;
+    },
+  },
+
+  watch: {
+    itemsPerPage(itemsPerPage) {
+      if (itemsPerPage !== this.tableOptions.itemsPerPage) {
+        this.tableOptions = { ...this.tableOptions, itemsPerPage, page: 1 };
+      }
     },
   },
 
@@ -172,7 +197,16 @@ export default defineComponent({
         this.postUpsert(),
       ]);
     },
-    rowRightClick(row, e) {
+    updateOptions(options) {
+      const { itemsPerPage, page } = this.tableOptions;
+      if (options.itemsPerPage !== itemsPerPage || options.page !== page) {
+        this.tableOptions = { itemsPerPage: options.itemsPerPage, page: options.page };
+      }
+      if (options.itemsPerPage !== this.itemsPerPage) {
+        this.$emit('update:itemsPerPage', options.itemsPerPage);
+      }
+    },
+    rowRightClick({ row, event: e }) {
       // currently there is only one item on the menu. so when no access control, there is no menu.
       if (this.noAccessControl) {
         return;
@@ -199,21 +233,20 @@ export default defineComponent({
   >
     <girder-data-browser
       ref="girderBrowser"
-      :location.sync="internalLocation"
+      v-model:location="internalLocation"
       :selectable="selectable"
       :draggable="dragEnabled"
       :root-location-disabled="rootLocationDisabled"
-      :value="value"
-      :items-per-page="itemsPerPage"
+      :selected="internalSelected"
+      :options="tableOptions"
       :items-per-page-options="itemsPerPageOptions"
-      @update:itemsPerPage="$emit('update:itemsPerPage', $event)"
-      @input="$emit('input', $event)"
-      @selection-changed="$emit('selection-changed', $event)"
-      @rowclick="$emit('rowclick', $event)"
+      @update:options="updateOptions"
+      @update:selected="$emit('update:modelValue', [...$event])"
+      @row-click="$emit('rowclick', $event)"
       @row-right-click="rowRightClick"
       @drag="$emit('drag', $event)"
-      @dragstart="$emit('dragstart', $event)"
-      @dragend="$emit('dragend', $event)"
+      @drag-start="$emit('dragstart', $event)"
+      @drag-end="$emit('dragend', $event)"
       @drop="$emit('drop', $event)"
     >
       <template #breadcrumb="props">
@@ -222,28 +255,28 @@ export default defineComponent({
           :root-location-disabled="props.rootLocationDisabled"
           @crumbclick="props.changeLocation($event)"
         />
-      </template><template #headerwidget>
+      </template>
+      <template #headerwidget>
         <slot name="headerwidget" />
         <v-dialog
           v-if="shouldShowUpload"
           v-model="uploaderDialog"
           max-width="800px"
         >
-          <template #activator="{ on }">
+          <template #activator="{ props }">
             <v-btn
               class="ma-0"
-              text="text"
-              small="small"
-              v-on="on"
+              variant="text"
+              size="small"
+              v-bind="props"
             >
               <v-icon
-                class="mdi-24px mr-1"
-                left="left"
+                class="mr-1"
                 color="accent"
               >
-                $vuetify.icons.fileNew
+                $fileNew
               </v-icon>
-              <span class="hidden-xs-only">Upload</span>
+              <span class="hidden-xs">Upload</span>
             </v-btn>
           </template>
           <girder-upload
@@ -260,21 +293,20 @@ export default defineComponent({
           v-model="newFolderDialog"
           max-width="800px"
         >
-          <template #activator="{ on }">
+          <template #activator="{ props }">
             <v-btn
               class="ma-0"
-              text="text"
-              small="small"
-              v-on="on"
+              variant="text"
+              size="small"
+              v-bind="props"
             >
               <v-icon
-                class="mdi-24px mr-1"
-                left="left"
+                class="mr-1"
                 color="accent"
               >
-                $vuetify.icons.folderNew
+                $folderNew
               </v-icon>
-              <span class="hidden-xs-only">New Folder</span>
+              <span class="hidden-xs">New Folder</span>
             </v-btn>
           </template>
           <girder-upsert-folder
@@ -296,14 +328,11 @@ export default defineComponent({
     </girder-data-browser>
     <v-menu
       v-model="collectionAndFolderMenu.show"
-      :position-x="collectionAndFolderMenu.x"
-      :position-y="collectionAndFolderMenu.y"
-      absolute="absolute"
-      offset-y="offset-y"
-      dark="dark"
+      :target="[collectionAndFolderMenu.x, collectionAndFolderMenu.y]"
+      location="bottom start"
     >
       <v-list
-        dense="dense"
+        density="compact"
         data-testid="girder-row-context-menu"
       >
         <v-list-item
@@ -317,18 +346,20 @@ export default defineComponent({
     <v-dialog
       v-model="showAccessControlDialog"
       max-width="700px"
-      persistent="persistent"
-      eager="eager"
-      scrollable="scrollable"
+      persistent
+      eager
+      scrollable
     >
       <girder-access-control
         v-if="actOnItem"
+        v-model:has-permission="hasAccessPermission"
         data-testid="dialog-access-control"
         :model="actOnItem"
-        :has-permission.sync="hasAccessPermission"
         @close="showAccessControlDialog = false"
         @model-access-changed="$refs.girderBrowser.refresh()"
       />
     </v-dialog>
   </v-card>
 </template>
+
+<style lang="scss" src="dive-common/girderDataBrowser.scss"></style>

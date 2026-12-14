@@ -1,34 +1,22 @@
-import Vue from 'vue';
-import Vuetify from 'vuetify';
-import colors from 'vuetify/es5/util/colors';
+import colors from 'vuetify/util/colors';
 import { merge } from 'lodash';
+import createDiveVuetify, { fromV2VuetifyConfig } from 'dive-common/vuetify/createDiveVuetify';
 
-import '@mdi/font/css/materialdesignicons.css';
-// Vuetify 3/4 class names with Vuetify 2 styles (P0-12). They must load before
-// vuetify.min.css so its later component rules still win equal-specificity ties.
-import 'dive-common/styles/v4-typography-shim.scss';
-import 'dive-common/styles/v3-color-shim.scss';
-import 'vuetify/dist/vuetify.min.css';
-import { ThemeOptions } from 'vuetify/types/services/theme';
-import { vuetifyConfig } from '@girder/components/src';
+/**
+ * On Vuetify 2 the web app's light theme came from girder_web_components'
+ * vuetifyConfig, not DIVE's desktop light theme. Keep those colors for brands
+ * that turn the dark theme off.
+ */
+const girderLightColors = {
+  primary: colors.lightBlue.darken1,
+  secondary: colors.blueGrey.base,
+  accent: colors.lightBlue.darken1,
+};
 
-Vue.use(Vuetify);
-
-function getVuetify(config: unknown) {
-  const theme: ThemeOptions = {
-    dark: true,
-    options: {
-      customProperties: true,
-    },
-    themes: {
-      dark: {
-        accent: colors.blue.lighten1,
-        accentBackground: '#2c7596',
-      },
-    },
-  };
-  const appVuetifyConfig = merge(vuetifyConfig, config, { theme });
-  return new Vuetify(appVuetifyConfig);
+/** DIVE's Vuetify instance with the server's brand theme (saved in the Vuetify 2 shape) on top. */
+export default function getVuetify(brandConfig: unknown) {
+  return createDiveVuetify(merge(
+    { theme: { themes: { light: { colors: girderLightColors } } } },
+    fromV2VuetifyConfig(brandConfig),
+  ));
 }
-
-export default getVuetify;

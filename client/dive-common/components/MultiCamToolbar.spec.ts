@@ -2,7 +2,7 @@
 import {
   defineComponent, h, nextTick, ref, Ref,
 } from 'vue';
-import { shallowMount, toArray } from 'vue-media-annotator/testing/testUtils';
+import { mount, toArray } from 'vue-media-annotator/testing/testUtils';
 import Track from 'vue-media-annotator/track';
 import MultiCamToolbar from './MultiCamToolbar.vue';
 
@@ -30,21 +30,24 @@ vi.mock('vue-media-annotator/provides', () => ({
 
 const Slots = defineComponent({
   setup: (_, { slots }) => () => h('div', [
-    slots.activator?.({ on: {}, attrs: {} }), slots.default?.(),
+    slots.activator?.({ props: {} }), slots.default?.(),
   ]),
+});
+
+const IconText = defineComponent({
+  setup: (_, { slots }) => () => h('span', slots.default?.()),
 });
 
 function mountToolbar(expanded: boolean) {
   localStorage.setItem('multiCamToolbar.expanded', String(expanded));
-  const Host = defineComponent({ setup: () => () => h(MultiCamToolbar) });
-  return shallowMount(Host, {
+  return mount(MultiCamToolbar, {
     global: {
       directives: { mousetrap: () => undefined },
       stubs: {
-        MultiCamToolbar: false,
         OutlinedLabeledGroup: Slots,
         'v-tooltip': Slots,
         'v-menu': Slots,
+        'v-icon': IconText,
       },
     },
   });
@@ -81,7 +84,7 @@ describe.each([true, false])('MultiCamToolbar expanded=%s', (expanded) => {
     state.selectedCamera.value = 'left';
     await nextTick();
     expect(wrapper.text()).not.toContain('mdi-star-minus');
-    const button = toArray(wrapper.findAll('v-btn'))
+    const button = toArray(wrapper.findAll('button'))
       .find((item) => item.text().includes('mdi-delete'));
     expect(button).toBeDefined();
     await button!.trigger('click');

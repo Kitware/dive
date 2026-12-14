@@ -36,10 +36,10 @@ export default defineComponent({
       label="Metadata File (Optional)"
       placeholder="Not selected"
       readonly
-      outlined
-      dense
+      variant="outlined"
+      density="compact"
       hide-details
-      :value="metadata && metadata.name"
+      :model-value="metadata && metadata.name"
       hint="A .json, .txt, or .csv file passed to pipelines that request it."
       class="mr-3"
     />

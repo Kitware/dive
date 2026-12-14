@@ -133,13 +133,11 @@ export default defineComponent({
 
 <template>
   <div data-testid="context-panel-group-list" class="d-flex flex-column">
-    <v-subheader data-testid="context-panel-group-list-header" class="flex-grow-1 trackHeader px-2">
-      <v-container class="py-2">
-        <v-row class="align-center">
-          Groups ({{ virtualListItems.length }})
-        </v-row>
-      </v-container>
-    </v-subheader>
+    <v-list-subheader data-testid="context-panel-group-list-header" class="flex-grow-1 trackHeader px-2">
+      <div class="d-flex align-center">
+        Groups ({{ virtualListItems.length }})
+      </div>
+    </v-list-subheader>
     <datalist id="allGroupTypesOptions">
       <option
         v-for="type in groupFilters.allTypes.value"
@@ -156,7 +154,6 @@ export default defineComponent({
       :items="virtualListItems"
       :item-height="data.itemHeight"
       :height="height - 38"
-      bench="1"
     >
       <template #default="{ item, index }">
         <group-item
@@ -169,6 +166,12 @@ export default defineComponent({
 </template>
 
 <style lang="scss" scoped>
+/* v2's 48px v-subheader shrank to ~24px in this flex column; v-list-subheader has min-height 40. */
+.trackHeader {
+  min-height: 0;
+  height: 24px;
+}
+
 .groups {
   overflow-y: auto;
   overflow-x: hidden;

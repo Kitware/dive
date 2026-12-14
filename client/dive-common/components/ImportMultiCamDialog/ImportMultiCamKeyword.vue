@@ -73,14 +73,14 @@ export default defineComponent({
           v-model="globList[key].glob"
           label="Glob Filter Pattern"
           placeholder="Leave blank to use all images. example: *.png"
-          outlined
-          dense
+          variant="outlined"
+          density="compact"
           hide-details
         />
         <v-chip
           v-if="globList[key].glob && pendingImportPayloads.keyword"
           :color="filteredImages[key].length ? 'success' : 'error'"
-          outlined
+          variant="outlined"
           class="ml-3"
         >
           "{{ globList[key].glob }}" matches {{ filteredImages[key].length }}

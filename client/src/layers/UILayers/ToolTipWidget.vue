@@ -69,7 +69,7 @@ export default defineComponent({
         <span>{{ item.type }}</span>
         <v-icon
           v-if="item.suppressed"
-          x-small
+          size="x-small"
           class="mx-1"
           :title="`Flagged suppressed (${item.suppressed})`"
         >

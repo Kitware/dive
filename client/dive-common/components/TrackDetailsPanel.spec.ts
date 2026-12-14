@@ -1,7 +1,8 @@
-import { defineComponent, h, ref } from 'vue';
+import { ref } from 'vue';
 import { shallowMount } from 'vue-media-annotator/testing/testUtils';
 import Track from 'vue-media-annotator/track';
 import { createTrackProjection } from 'vue-media-annotator/TrackProjection';
+import TrackItem from 'vue-media-annotator/components/Tracks/TrackItem.vue';
 import TrackDetailsPanel from './TrackDetailsPanel.vue';
 
 const state = vi.hoisted(() => ({
@@ -52,28 +53,12 @@ vi.mock('vue-media-annotator/provides', () => ({
   useSelectedCamera: () => ref('singleCam'),
 }));
 
-/**
- * `@vue/test-utils` types a mount target as a Vue 2 constructor, which a `defineComponent`
- * SFC is not, so the panel is rendered from a host that captures the real instance. It is
- * left unstubbed to keep shallow semantics for its own children.
- */
-function mountPanel() {
-  let child: InstanceType<typeof TrackDetailsPanel> | undefined;
-  const Host = defineComponent({
-    setup: () => () => h(TrackDetailsPanel, {
-      props: { hotkeysDisabled: false },
-      ref: (instance) => {
-        if (instance && !(instance instanceof Element)) {
-          child = instance as InstanceType<typeof TrackDetailsPanel>;
-        }
-      },
-    }),
+function shallowMountPanel() {
+  const wrapper = shallowMount(TrackDetailsPanel, {
+    props: { hotkeysDisabled: false },
+    global: { directives: { mousetrap: () => undefined }, renderStubDefaultSlot: true },
   });
-  const wrapper = shallowMount(Host, { global: { stubs: { TrackDetailsPanel: false } } });
-  if (!child) {
-    throw new Error('TrackDetailsPanel did not mount');
-  }
-  return { wrapper, vm: child };
+  return { wrapper, vm: wrapper.vm };
 }
 
 describe('TrackDetailsPanel hierarchy summary', () => {
@@ -90,8 +75,8 @@ describe('TrackDetailsPanel hierarchy summary', () => {
   });
 
   it('passes the selected type, confidence index, and color to the summary TrackItem', () => {
-    const { wrapper } = mountPanel();
-    const item = wrapper.findComponent({ name: 'TrackItem' });
+    const { wrapper } = shallowMountPanel();
+    const item = wrapper.findComponent(TrackItem);
     expect(item.exists()).toBe(true);
     expect(item.props('trackType')).toBe('leaf');
     expect(item.props('displayPairIndex')).toBe(1);
@@ -100,8 +85,8 @@ describe('TrackDetailsPanel hierarchy summary', () => {
 
   it('falls back to the top pair when no pair passes the filters', () => {
     state.displayPairIndex.mockReturnValue(-1);
-    const { wrapper } = mountPanel();
-    const item = wrapper.findComponent({ name: 'TrackItem' });
+    const { wrapper } = shallowMountPanel();
+    const item = wrapper.findComponent(TrackItem);
     expect(item.exists()).toBe(true);
     expect(item.props('trackType')).toBe('root');
     expect(item.props('displayPairIndex')).toBe(0);
@@ -113,12 +98,12 @@ describe('TrackDetailsPanel hierarchy summary', () => {
       confidencePairs: [],
       features: [{ frame: 0, bounds: [0, 0, 1, 1], keyframe: true }],
     });
-    const { wrapper } = mountPanel();
-    expect(wrapper.findComponent({ name: 'TrackItem' }).exists()).toBe(false);
+    const { wrapper } = shallowMountPanel();
+    expect(wrapper.findComponent(TrackItem).exists()).toBe(false);
   });
 
   it('routes Accept Correct Type through the acceptance command', () => {
-    const { vm } = mountPanel();
+    const { vm } = shallowMountPanel();
     vm.acceptTrackType('leaf');
     expect(state.acceptTrackType).toHaveBeenCalledWith(1, 'leaf', undefined);
   });
@@ -126,7 +111,7 @@ describe('TrackDetailsPanel hierarchy summary', () => {
   it('routes bulk assignment through the same hierarchy-aware command', () => {
     state.multiSelectList = [1];
     state.editingMultiTrack = true;
-    const { vm } = mountPanel();
+    const { vm } = shallowMountPanel();
     vm.updateMultiTrackType('new leaf');
     vm.updateSelectedTracksType();
     expect(state.assignTrackType).toHaveBeenCalledWith(1, 'new leaf', {
@@ -136,7 +121,7 @@ describe('TrackDetailsPanel hierarchy summary', () => {
   });
 
   it('does not bulk-assign the hidden default during ordinary track selection', () => {
-    const { wrapper, vm } = mountPanel();
+    const { wrapper, vm } = shallowMountPanel();
 
     vm.updateSelectedTracksType();
 

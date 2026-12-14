@@ -1,4 +1,4 @@
-import { defineComponent, h, ref } from 'vue';
+import { ref } from 'vue';
 import { shallowMount } from 'vue-media-annotator/testing/testUtils';
 import Track from '../../../track';
 import SideBarTrackItemView from './SideBarTrackItemView.vue';
@@ -24,28 +24,9 @@ vi.mock('../../../provides', () => ({
   useTrackStyleManager: () => ({ typeStyling: ref({}) }),
 }));
 
-/**
- * `@vue/test-utils` types a mount target as a Vue 2 constructor, which a `defineComponent`
- * SFC is not, so the row is rendered from a host that captures the real instance. It is left
- * unstubbed to keep shallow semantics for its own children.
- */
 function mountRow(props: Record<string, unknown>) {
-  let child: InstanceType<typeof SideBarTrackItemView> | undefined;
-  const Host = defineComponent({
-    setup: () => () => h(SideBarTrackItemView, {
-      props,
-      ref: (instance) => {
-        if (instance && !(instance instanceof Element)) {
-          child = instance as InstanceType<typeof SideBarTrackItemView>;
-        }
-      },
-    }),
-  });
-  const wrapper = shallowMount(Host, { global: { stubs: { SideBarTrackItemView: false } } });
-  if (!child) {
-    throw new Error('SideBarTrackItemView did not mount');
-  }
-  return { wrapper, vm: child };
+  const wrapper = shallowMount(SideBarTrackItemView, { props, global: { directives: { mousetrap: {} } } });
+  return { wrapper, vm: wrapper.vm };
 }
 
 describe('SideBarTrackItemView classification editing', () => {

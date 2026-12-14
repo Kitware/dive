@@ -1,6 +1,4 @@
-import {
-  defineComponent, h, ref, nextTick,
-} from 'vue';
+import { ref, nextTick } from 'vue';
 import { shallowMount } from 'vue-media-annotator/testing/testUtils';
 import { clientSettings } from 'dive-common/store/settings';
 import CategoryImportDialog from './CategoryImportDialog.vue';
@@ -15,16 +13,9 @@ vi.mock('vue-media-annotator/provides', () => ({
 }));
 
 function mountDialog() {
-  let vm: InstanceType<typeof CategoryImportDialog> | undefined;
   const close = vi.fn();
-  const Host = defineComponent({
-    setup: () => () => h(CategoryImportDialog, {
-      on: { close },
-      ref: (instance) => { vm = instance as InstanceType<typeof CategoryImportDialog>; },
-    }),
-  });
-  const wrapper = shallowMount(Host, { global: { stubs: { CategoryImportDialog: false } } });
-  if (!vm) throw new Error('Dialog did not mount.');
+  const wrapper = shallowMount(CategoryImportDialog, { props: { onClose: close }, global: { renderStubDefaultSlot: true } });
+  const vm = wrapper.vm as InstanceType<typeof CategoryImportDialog>;
   return { vm, wrapper, close };
 }
 

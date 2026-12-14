@@ -1,4 +1,5 @@
 import { onBeforeUnmount, onMounted } from 'vue';
+import { invoke as ipcInvoke, send as ipcSend } from 'platform/desktop/frontend/ipc';
 
 type CloseGuard = () => Promise<boolean>;
 
@@ -35,7 +36,7 @@ export function unsavedChangesCloseGuard(options: {
   return async () => {
     if (!options.unsaved()) return true;
     options.beforePrompt?.();
-    const choice = await window.diveDesktop.invoke('desktop:confirm-close-unsaved');
+    const choice = await ipcInvoke('desktop:confirm-close-unsaved');
     if (choice === 'cancel') {
       options.onStay?.();
       return false;
@@ -55,10 +56,10 @@ export function unsavedChangesCloseGuard(options: {
 export function useDesktopCloseGuard(guard: CloseGuard) {
   onMounted(() => {
     setCloseGuard(guard);
-    window.diveDesktop.send('desktop:close-guard-active', true);
+    ipcSend('desktop:close-guard-active', true);
   });
   onBeforeUnmount(() => {
     setCloseGuard(null);
-    window.diveDesktop.send('desktop:close-guard-active', false);
+    ipcSend('desktop:close-guard-active', false);
   });
 }

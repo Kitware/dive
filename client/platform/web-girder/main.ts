@@ -1,14 +1,13 @@
-import Vue from 'vue';
+import { createApp } from 'vue';
 import VueGtag from 'vue-gtag';
-import { init as SentryInit } from '@sentry/browser';
-import { Vue as SentryVue } from '@sentry/integrations';
+import * as Sentry from '@sentry/vue';
 
-import registerNotifications from 'vue-media-annotator/notificatonBus';
 import promptService from 'dive-common/vue-utilities/prompt-service';
 import vMousetrap from 'dive-common/vue-utilities/v-mousetrap';
 
 import getVuetify from './plugins/vuetify';
-import girderRest from './plugins/girder';
+import girderRest, { provideGirder } from './plugins/girder';
+import notificationBus from './plugins/notifications';
 import App from './App.vue';
 import './store';
 import router from './router';
@@ -20,24 +19,22 @@ import { reportHandledPromiseRejection } from './reportHandledPromiseRejection';
 
 bindWebGirderRouter(router);
 
-Vue.config.productionTip = false;
-Vue.use(vMousetrap);
+const app = createApp(App);
+app.use(vMousetrap);
 
 if (
   process.env.NODE_ENV === 'production'
   && window.location.hostname !== 'localhost'
 ) {
-  SentryInit({
+  Sentry.init({
+    app,
     dsn: process.env.VUE_APP_SENTRY_DSN,
-    integrations: [
-      new SentryVue({ Vue, logErrors: true }),
-    ],
     release: process.env.VUE_APP_GIT_HASH,
     environment: (window.location.hostname === 'viame.kitware.com')
       ? 'production' : 'development',
   });
-  Vue.use(VueGtag, {
-    config: { id: process.env.VUE_APP_GTAG },
+  app.use(VueGtag, {
+    config: { id: process.env.VUE_APP_GTAG as string },
   }, router);
 }
 
@@ -56,22 +53,26 @@ Promise.all([
     status: user.status,
   } : null);
   const vuetify = getVuetify(useBrand().getBrandData()?.vuetify);
-  Vue.use(promptService(vuetify));
-  new Vue({
-    router,
-    vuetify,
-    provide: {
-      girderRest,
-      notificationBus: girderRest, // gwc.JobList expects this
-      vuetify,
-    },
-    render: (h) => h(App),
-  })
-    .$mount('#app')
+  // girder_web_components is not installed as a plugin: its plugin creates its own
+  // Vuetify instance. DIVE provides what GWC's components inject instead.
+  provideGirder(app);
+  // The local job list listens for job notifications on it.
+  app.provide('notificationBus', notificationBus);
+  app
+    // vue-router 4 starts the initial navigation when it is installed, so
+    // install it only once the user is known: the route guards read
+    // girderRest.user and would otherwise send a signed-in user to Login.
+    .use(router)
+    .use(vuetify)
+    .use(promptService(vuetify))
+    .provide('vuetify', vuetify)
+    .mount('#app')
     .$promptAttach();
 
-  /** Start notification stream if everything else succeeds */
-  registerNotifications(girderRest).connect();
+  /** Start notification stream if everything else succeeds. Later logins connect it themselves. */
+  if (girderRest.user) {
+    notificationBus.connect();
+  }
 }).catch((reason) => {
   reportHandledPromiseRejection('app bootstrap (brand, config, or user)', reason);
   const el = document.getElementById('app');

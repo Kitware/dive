@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { useRoute, useRouter } from 'vue-router/composables';
+import { useRoute, useRouter } from 'vue-router';
 import SharedReviewPage from 'dive-common/components/Review/ReviewPage.vue';
 import { reviewViewerLocation, ViewerFocus } from 'dive-common/review/viewerNavigation';
 import { unsavedChangesCloseGuard, useDesktopCloseGuard } from '../store/closeGuard';

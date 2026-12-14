@@ -1,5 +1,4 @@
 import { enableAutoUnmount, shallowMount } from 'vue-media-annotator/testing/testUtils';
-import Vue from 'vue';
 import AdminJobs, { isJobCancelable, JobStatusFilter } from './AdminJobs.vue';
 
 const mocks = vi.hoisted(() => ({
@@ -14,13 +13,12 @@ vi.mock('platform/web-girder/api/admin.service', () => ({
   deleteJob: vi.fn(),
 }));
 vi.mock('dive-common/vue-utilities/prompt-service', () => ({ usePrompt: () => ({ prompt: vi.fn() }) }));
-vi.mock('platform/web-girder/plugins/girder', () => ({
+vi.mock('platform/web-girder/plugins/notifications', () => ({
   default: {
-    $on: (event: string, fn: () => void) => { mocks.listeners[event] = fn; },
-    $off: (event: string) => { delete mocks.listeners[event]; },
+    on: (event: string, fn: () => void) => { mocks.listeners[event] = fn; },
+    off: (event: string) => { delete mocks.listeners[event]; },
   },
 }));
-Vue.config.ignoredElements = [/^v-/];
 enableAutoUnmount(afterEach);
 
 /** Let mounted() and its awaited requests settle; works under fake timers. */
@@ -70,11 +68,11 @@ describe('AdminJobs refresh', () => {
     vi.advanceTimersByTime(60_000);
     expect(mocks.getRecentJobs).toHaveBeenCalledTimes(2);
 
-    mocks.listeners['notifications:connected']();
+    mocks.listeners.start();
     expect(mocks.getRecentJobs).toHaveBeenCalledTimes(3);
 
     wrapper.unmount();
-    expect(mocks.listeners['notifications:connected']).toBeUndefined();
+    expect(mocks.listeners.start).toBeUndefined();
     vi.advanceTimersByTime(60_000);
     document.dispatchEvent(new Event('visibilitychange'));
     expect(mocks.getRecentJobs).toHaveBeenCalledTimes(3);

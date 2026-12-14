@@ -1,6 +1,6 @@
 /** Stash browser File selections for multicam import (paths are not filesystem paths on web). */
 
-import { Location } from '@girder/components/src';
+import { Location } from '@girder/components';
 import type { AxiosInstance } from 'axios';
 import { parentDatasetId } from 'dive-common/compositeDatasetId';
 import {

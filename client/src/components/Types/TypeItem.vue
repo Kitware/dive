@@ -83,6 +83,7 @@ export default defineComponent({
       default: 99,
     },
   },
+  emits: ['goToMaxFrame', 'toggleExpanded', 'setCheckedTypes', 'clickEdit'],
   setup(props, { emit }) {
     /* Horizontal padding is the width of checkbox, scrollbar, and edit button */
     const HorizontalPadding = computed(() => {
@@ -124,7 +125,7 @@ export default defineComponent({
 <template>
   <v-row
     :style="cssVars"
-    class="align-center"
+    class="align-center my-0 type-row"
     :class="['hover-show-parent', { 'tree-row': tree }]"
     :role="tree ? 'listitem' : undefined"
     :aria-level="tree ? depth + 1 : undefined"
@@ -142,7 +143,7 @@ export default defineComponent({
           :aria-expanded="expanded"
           @click="$emit('toggleExpanded')"
         >
-          <v-icon small>
+          <v-icon size="small">
             {{ expanded ? 'mdi-chevron-down' : 'mdi-chevron-right' }}
           </v-icon>
         </button>
@@ -153,26 +154,25 @@ export default defineComponent({
         />
       </div>
       <v-checkbox
-        :input-value="checked || indeterminate"
+        :model-value="checked || indeterminate"
         :indeterminate="indeterminate"
         :color="color"
         :disabled="disabled"
-        dense
-        shrink
+        density="compact"
         hide-details
-        :class="['my-1', { 'pl-2': !tree }]"
-        @change="$emit('setCheckedTypes', $event)"
+        :class="['my-0', 'type-row-checkbox', { 'pl-2': !tree }]"
+        @update:model-value="$emit('setCheckedTypes', $event)"
       >
         <template #label>
           <div class="text-body-medium text-grey-lighten-1 d-flex flex-row nowrap">
             <v-tooltip
               open-delay="200"
-              bottom
+              location="bottom"
             >
-              <template #activator="{ on }">
+              <template #activator="{ props }">
                 <span
                   class="nowrap"
-                  v-on="on"
+                  v-bind="props"
                 >
                   {{ displayText }}
                 </span>
@@ -182,14 +182,13 @@ export default defineComponent({
             <v-tooltip
               v-if="confidenceFilterNum"
               open-delay="200"
-              bottom
+              location="bottom"
               class="align-self-end"
             >
-              <template #activator="{ on, attrs }">
+              <template #activator="{ props }">
                 <span
                   class="outlined"
-                  v-bind="attrs"
-                  v-on="on"
+                  v-bind="props"
                 >
                   {{ `>${confidenceFilterNum}` }}
                 </span>
@@ -199,16 +198,15 @@ export default defineComponent({
             <v-tooltip
               v-if="isSuppressionType"
               open-delay="200"
-              bottom
+              location="bottom"
               max-width="280"
             >
-              <template #activator="{ on, attrs }">
+              <template #activator="{ props }">
                 <v-icon
-                  small
+                  size="small"
                   class="ml-1 suppression-icon"
-                  color="orange darken-2"
-                  v-bind="attrs"
-                  v-on="on"
+                  color="orange-darken-2"
+                  v-bind="props"
                 >
                   mdi-eye-off
                 </v-icon>
@@ -228,18 +226,18 @@ export default defineComponent({
       <v-tooltip
         v-if="displayMaxButton"
         open-delay="100"
-        bottom
+        location="bottom"
       >
-        <template #activator="{ on }">
+        <template #activator="{ props }">
           <v-btn
             icon
             class="hover-show-child"
-            small
-            v-on="on"
+            size="small"
+            v-bind="props"
             @click="goToFrame()"
           >
             <v-icon
-              small
+              size="small"
             >
               mdi-counter
             </v-icon>
@@ -250,18 +248,18 @@ export default defineComponent({
 
       <v-tooltip
         open-delay="100"
-        bottom
+        location="bottom"
       >
-        <template #activator="{ on }">
+        <template #activator="{ props }">
           <v-btn
             class="hover-show-child"
             icon
-            small
-            v-on="on"
+            size="small"
+            v-bind="props"
             @click="$emit('clickEdit', type)"
           >
             <v-icon
-              small
+              size="small"
             >
               mdi-pencil
             </v-icon>
@@ -286,7 +284,14 @@ $tree-prefix-width: 20px;
   text-overflow: ellipsis;
 }
 
-.tree-row :deep(.v-input--selection-controls__input) {
+/* Rows are ROW_HEIGHT (30px) tall: v3 items flow, so the v2 overlap from my-1 is gone. */
+.type-row-checkbox {
+  --v-input-control-height: 30px;
+}
+
+/* v2 put 8px between the 24px checkbox and its label (4px in tree rows); the v3
+   compact wrapper is 28px, so flat rows need 4px more and tree rows match as-is. */
+.type-row:not(.tree-row) :deep(.v-selection-control__wrapper) {
   margin-right: 4px;
 }
 

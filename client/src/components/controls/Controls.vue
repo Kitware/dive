@@ -87,10 +87,13 @@ export default defineComponent({
       end() { data.dragging = false; },
     };
     function input(value: number) {
-      if (mediaController.frame.value !== value) {
-        mediaController.seek(value);
+      // Match Timeline.vue: always seek whole frames. Without step=1 the
+      // v-slider emits floats on click/drag, which image seek uses as-is.
+      const frame = Math.round(value);
+      if (mediaController.frame.value !== frame) {
+        mediaController.seek(frame);
       }
-      data.frame = value;
+      data.frame = frame;
     }
 
     /**
@@ -151,23 +154,6 @@ export default defineComponent({
       }
     }
 
-    const timeFilterBtnRef = ref<HTMLElement | null>(null);
-    const clickOutsideTimeFilter = {
-      handler() {
-        activeTimeFilter.value = false;
-      },
-      include() {
-        const els: HTMLElement[] = [];
-        if (timeFilterBtnRef.value) {
-          // Vue component ref: get the underlying DOM element
-          const el = (timeFilterBtnRef.value as unknown as { $el?: HTMLElement }).$el
-            ?? timeFilterBtnRef.value;
-          els.push(el);
-        }
-        return els;
-      },
-    };
-
     function updateTimeFilterMin(value: number) {
       const current = trackFilters.timeFilters.value;
       if (current) {
@@ -184,6 +170,45 @@ export default defineComponent({
         trackFilters.setTimeFilters([current[0], newMax]);
         saveTimeFilter();
       }
+    }
+
+    /**
+     * Vuetify 2 applied these sliders on release (`@change`); v4's
+     * update:model-value fires on every drag tick, and each apply refilters every
+     * track. While dragging, show the value on the slider and apply it on `end`.
+     * Keyboard and other non-drag changes still apply at once.
+     */
+    const timeFilterDrag = reactive({
+      dragging: false,
+      min: null as number | null,
+      max: null as number | null,
+    });
+    const timeFilterMinDisplay = computed(() => timeFilterDrag.min ?? timeFilterMin.value);
+    const timeFilterMaxDisplay = computed(() => timeFilterDrag.max ?? timeFilterMax.value);
+    function previewTimeFilterMin(value: number) {
+      if (timeFilterDrag.dragging) {
+        timeFilterDrag.min = value;
+      } else {
+        updateTimeFilterMin(value);
+      }
+    }
+    function previewTimeFilterMax(value: number) {
+      if (timeFilterDrag.dragging) {
+        timeFilterDrag.max = value;
+      } else {
+        updateTimeFilterMax(value);
+      }
+    }
+    function startTimeFilterDrag() {
+      timeFilterDrag.dragging = true;
+    }
+    function endTimeFilterDrag() {
+      timeFilterDrag.dragging = false;
+      const { min, max } = timeFilterDrag;
+      timeFilterDrag.min = null;
+      timeFilterDrag.max = null;
+      if (min !== null) updateTimeFilterMin(min);
+      if (max !== null) updateTimeFilterMax(max);
     }
 
     function formatTimestamp(frame: number) {
@@ -277,10 +302,14 @@ export default defineComponent({
       timeFilterMin,
       timeFilterMax,
       handleTimeFilterClick,
-      clickOutsideTimeFilter,
-      timeFilterBtnRef,
       updateTimeFilterMin,
       updateTimeFilterMax,
+      timeFilterMinDisplay,
+      timeFilterMaxDisplay,
+      previewTimeFilterMin,
+      previewTimeFilterMax,
+      startTimeFilterDrag,
+      endTimeFilterDrag,
       isVideo,
       frameRate,
       formatTimestamp,
@@ -317,7 +346,7 @@ export default defineComponent({
   >
     <v-card
       class="px-4 py-1"
-      tile
+      rounded="0"
     >
       <!-- Plain wrapper so the test id sits on the slider's box in Vuetify 2 and 3
         (Vuetify 2's VSlider forwards $attrs to its inner <input>). -->
@@ -326,10 +355,11 @@ export default defineComponent({
           hide-details
           :min="0"
           :max="mediaController.maxFrame.value"
-          :value="data.frame"
+          step="1"
+          :model-value="data.frame"
           @start="dragHandler.start"
           @end="dragHandler.end"
-          @input="input"
+          @update:model-value="input"
         />
       </div>
       <div
@@ -348,7 +378,7 @@ export default defineComponent({
       >
         <v-col
           data-testid="controls-left"
-          class="pl-1 py-1 shrink"
+          class="pl-1 py-1 flex-grow-0 flex-shrink-1"
           :class="{ 'bottom-controls-left': bottomLayout }"
         >
           <div class="d-flex align-center w-100">
@@ -366,7 +396,7 @@ export default defineComponent({
         >
           <v-btn
             icon
-            small
+            size="small"
             title="(d, left-arrow) previous frame"
             @click="mediaController.prevFrame"
           >
@@ -375,7 +405,7 @@ export default defineComponent({
           <v-btn
             v-if="!mediaController.playing.value"
             icon
-            small
+            size="small"
             title="(space) Play"
             @click="mediaController.play"
           >
@@ -384,7 +414,7 @@ export default defineComponent({
           <v-btn
             v-else
             icon
-            small
+            size="small"
             title="(space) Pause"
             @click="mediaController.pause"
           >
@@ -392,7 +422,7 @@ export default defineComponent({
           </v-btn>
           <v-btn
             icon
-            small
+            size="small"
             title="(f, right-arrow) next frame"
             @click="mediaController.nextFrame"
           >
@@ -401,26 +431,23 @@ export default defineComponent({
           <v-divider vertical class="mx-1" />
           <v-menu
             v-model="activeTimeFilter"
-            bottom
-            offset-y
-            :nudge-bottom="8"
-            right
+            location="bottom start"
+            :offset="8"
             content-class="time-filter-menu-content"
             :close-on-content-click="false"
             open-on-hover
             open-delay="750"
             close-delay="500"
           >
-            <template #activator="{ on, attrs }">
+            <template #activator="{ props }">
               <v-btn
-                ref="timeFilterBtnRef"
                 data-testid="controls-time-filter-btn"
                 icon
-                small
+                size="small"
                 :color="timeFilterActive ? 'primary' : 'default'"
+                variant="text"
                 title="Filter tracks by time range"
-                v-bind="attrs"
-                v-on="on"
+                v-bind="props"
                 @click="handleTimeFilterClick"
               >
                 <v-icon>
@@ -430,16 +457,16 @@ export default defineComponent({
             </template>
             <v-card
               data-testid="controls-time-filter-menu"
-              outlined
+              border
               class="pa-2 pr-4"
-              color="blue-grey darken-3"
+              color="blue-grey-darken-3"
               style="overflow-y: none"
             >
               <v-card-title>
                 Time Filter Settings
               </v-card-title>
               <v-card-text>
-                <v-row class="align-center" dense>
+                <v-row class="align-center" density="compact">
                   <v-col>
                     <div class="text-body-small mb-2">
                       Filter tracks to only show those that intersect with this time range.
@@ -447,27 +474,29 @@ export default defineComponent({
                   </v-col>
                 </v-row>
                 <div v-if="timeFilterActive">
-                  <v-row class="align-center time-filter-row" dense>
+                  <v-row class="align-center time-filter-row" density="compact">
                     <v-col cols="auto" class="time-filter-label">
                       Min Frame:
                     </v-col>
                     <v-col>
                       <v-slider
-                        :value="timeFilterMin"
+                        :model-value="timeFilterMinDisplay"
                         :min="0"
                         :max="mediaController.maxFrame.value"
                         step="1"
-                        dense
+                        density="compact"
                         hide-details
                         thumb-label="always"
-                        @change="updateTimeFilterMin"
+                        @update:model-value="previewTimeFilterMin"
+                        @start="startTimeFilterDrag"
+                        @end="endTimeFilterDrag"
                       >
                         <template v-if="isVideo" #append>
                           <v-text-field
                             v-model="minTimeInput"
                             class="time-filter-input"
-                            dense
-                            outlined
+                            density="compact"
+                            variant="outlined"
                             hide-details
                             placeholder="HH:MM:SS"
                             @blur="applyMinTime"
@@ -477,27 +506,29 @@ export default defineComponent({
                       </v-slider>
                     </v-col>
                   </v-row>
-                  <v-row class="align-center time-filter-row" dense>
+                  <v-row class="align-center time-filter-row" density="compact">
                     <v-col cols="auto" class="time-filter-label">
                       Max Frame:
                     </v-col>
                     <v-col>
                       <v-slider
-                        :value="timeFilterMax"
+                        :model-value="timeFilterMaxDisplay"
                         :min="0"
                         :max="mediaController.maxFrame.value"
                         step="1"
-                        dense
+                        density="compact"
                         hide-details
                         thumb-label="always"
-                        @change="updateTimeFilterMax"
+                        @update:model-value="previewTimeFilterMax"
+                        @start="startTimeFilterDrag"
+                        @end="endTimeFilterDrag"
                       >
                         <template v-if="isVideo" #append>
                           <v-text-field
                             v-model="maxTimeInput"
                             class="time-filter-input"
-                            dense
-                            outlined
+                            density="compact"
+                            variant="outlined"
                             hide-details
                             placeholder="HH:MM:SS"
                             @blur="applyMaxTime"
@@ -516,23 +547,21 @@ export default defineComponent({
           </v-menu>
           <v-menu
             v-model="activeLockedCamera"
-            :nudge-left="28"
-            left
-            top
+            location="start bottom"
             :close-on-content-click="false"
             open-on-hover
             open-delay="750"
             close-delay="500"
           >
-            <template #activator="{ on, attrs }">
+            <template #activator="{ props }">
               <v-btn
                 data-testid="controls-lock-camera-btn"
                 icon
-                small
+                size="small"
                 :color="clientSettings.annotatorPreferences.lockedCamera.enabled ? 'primary' : 'default'"
+                variant="text"
                 title="center camera on selected track"
-                v-bind="attrs"
-                v-on="on"
+                v-bind="props"
                 @click="clientSettings.annotatorPreferences.lockedCamera.enabled = !clientSettings.annotatorPreferences.lockedCamera.enabled"
               >
                 <v-icon>
@@ -542,36 +571,37 @@ export default defineComponent({
             </template>
             <v-card
               data-testid="controls-lock-camera-menu"
-              outlined
+              border
               class="pa-2 pr-4"
-              color="blue-grey darken-3"
+              color="blue-grey-darken-3"
               style="overflow-y: none"
             >
               <v-card-title>
                 Locked Camera Settings
               </v-card-title>
               <v-card-text v-if="clientSettings.annotatorPreferences.lockedCamera">
-                <v-row class="align-center" dense>
+                <v-row class="align-center" density="compact">
                   <v-col>
                     <v-switch
                       v-model="transitionVal"
-                      small
                       label="Transition"
-                      @change="clientSettings.annotatorPreferences.lockedCamera.transition = clientSettings.annotatorPreferences.lockedCamera.transition ? false : 200"
+                      density="compact"
+                      hide-details
+                      @update:model-value="clientSettings.annotatorPreferences.lockedCamera.transition = clientSettings.annotatorPreferences.lockedCamera.transition ? false : 200"
                     />
                   </v-col>
                   <v-col
                     cols="2"
-                    align="right"
+                    class="d-flex align-center justify-end"
                   >
                     <v-tooltip
                       open-delay="200"
-                      bottom
+                      location="bottom"
                     >
-                      <template #activator="{ on }">
+                      <template #activator="{ props }">
                         <v-icon
-                          small
-                          v-on="on"
+                          size="small"
+                          v-bind="props"
                         >
                           mdi-help
                         </v-icon>
@@ -580,44 +610,45 @@ export default defineComponent({
                     </v-tooltip>
                   </v-col>
                 </v-row>
-                <v-row v-if="!!clientSettings.annotatorPreferences.lockedCamera.transition" class="align-center" dense>
+                <v-row v-if="!!clientSettings.annotatorPreferences.lockedCamera.transition" class="align-center" density="compact">
                   <v-col>
                     Transition Time (ms):
                   </v-col>
                   <v-col>
                     <v-slider
-                      :value="clientSettings.annotatorPreferences.lockedCamera.transition"
+                      :model-value="clientSettings.annotatorPreferences.lockedCamera.transition"
                       min="100"
                       max="2000"
                       step="50"
-                      dense
+                      density="compact"
                       hide-details
                       thumb-label="always"
-                      @change="clientSettings.annotatorPreferences.lockedCamera.transition = $event"
+                      @update:model-value="clientSettings.annotatorPreferences.lockedCamera.transition = $event"
                     />
                   </v-col>
                 </v-row>
-                <v-row class="align-center" dense>
+                <v-row class="align-center" density="compact">
                   <v-col>
                     <v-switch
                       v-model="multBoundsVal"
-                      small
                       label="Multiply Bounds"
-                      @change="clientSettings.annotatorPreferences.lockedCamera.multiBounds = clientSettings.annotatorPreferences.lockedCamera.multiBounds ? false : 2"
+                      density="compact"
+                      hide-details
+                      @update:model-value="clientSettings.annotatorPreferences.lockedCamera.multiBounds = clientSettings.annotatorPreferences.lockedCamera.multiBounds ? false : 2"
                     />
                   </v-col>
                   <v-col
                     cols="2"
-                    align="right"
+                    class="d-flex align-center justify-end"
                   >
                     <v-tooltip
                       open-delay="200"
-                      bottom
+                      location="bottom"
                     >
-                      <template #activator="{ on }">
+                      <template #activator="{ props }">
                         <v-icon
-                          small
-                          v-on="on"
+                          size="small"
+                          v-bind="props"
                         >
                           mdi-help
                         </v-icon>
@@ -626,20 +657,20 @@ export default defineComponent({
                     </v-tooltip>
                   </v-col>
                 </v-row>
-                <v-row v-if="!!clientSettings.annotatorPreferences.lockedCamera.multiBounds" class="align-center" dense>
+                <v-row v-if="!!clientSettings.annotatorPreferences.lockedCamera.multiBounds" class="align-center" density="compact">
                   <v-col>
                     Multiply Bounds:
                   </v-col>
                   <v-col>
                     <v-slider
-                      :value="clientSettings.annotatorPreferences.lockedCamera.multiBounds"
+                      :model-value="clientSettings.annotatorPreferences.lockedCamera.multiBounds"
                       min="1"
                       max="4"
                       step="0.1"
-                      dense
+                      density="compact"
                       hide-details
                       thumb-label="always"
-                      @change="clientSettings.annotatorPreferences.lockedCamera.multiBounds = $event"
+                      @update:model-value="clientSettings.annotatorPreferences.lockedCamera.multiBounds = $event"
                     />
                   </v-col>
                 </v-row>
@@ -648,23 +679,22 @@ export default defineComponent({
           </v-menu>
           <v-btn
             icon
-            small
+            size="small"
             title="(r)eset pan and zoom"
             @click="mediaController.resetZoom"
           >
             <v-icon>mdi-image-filter-center-focus</v-icon>
           </v-btn>
           <v-badge
-            :value="!isDefaultImage"
+            :model-value="!isDefaultImage"
             color="warning"
             dot
-            overlap
-            bottom
+            location="bottom end"
           >
             <v-btn
               data-testid="controls-image-adjust-btn"
               icon
-              small
+              size="small"
               :title="!isDefaultImage ? 'Image Adjustments (Modified)' : 'Image Adjustments'"
               @click="toggleEnhancements"
             >
@@ -674,8 +704,9 @@ export default defineComponent({
           <v-btn
             v-if="rawSyncAvailable"
             icon
-            small
+            size="small"
             :color="mediaController.cameraSync.value ? 'primary' : 'default'"
+            variant="text"
             title="Synchronize camera controls"
             @click="toggleRawSync"
           >
@@ -687,13 +718,13 @@ export default defineComponent({
         <template v-else>
           <v-col
             data-testid="controls-playback-buttons"
-            class="py-1 shrink d-flex align-center"
+            class="py-1 flex-grow-0 flex-shrink-1 d-flex align-center"
             :class="{ 'bottom-controls-actions': bottomLayout }"
             :style="{ 'min-width': bottomLayout ? 'auto' : '100px' }"
           >
             <v-btn
               icon
-              small
+              size="small"
               title="(d, left-arrow) previous frame"
               @click="mediaController.prevFrame"
             >
@@ -702,7 +733,7 @@ export default defineComponent({
             <v-btn
               v-if="!mediaController.playing.value"
               icon
-              small
+              size="small"
               title="(space) Play"
               @click="mediaController.play"
             >
@@ -711,7 +742,7 @@ export default defineComponent({
             <v-btn
               v-else
               icon
-              small
+              size="small"
               title="(space) Pause"
               @click="mediaController.pause"
             >
@@ -719,7 +750,7 @@ export default defineComponent({
             </v-btn>
             <v-btn
               icon
-              small
+              size="small"
               title="(f, right-arrow) next frame"
               @click="mediaController.nextFrame"
             >
@@ -730,42 +761,40 @@ export default defineComponent({
               <v-divider vertical class="mx-1" />
               <v-menu
                 v-model="activeTimeFilter"
-                :nudge-left="28"
-                left
-                top
+                location="start bottom"
                 :close-on-content-click="false"
                 open-on-hover
                 open-delay="750"
                 close-delay="500"
               >
-                <template #activator="{ on, attrs }">
+                <template #activator="{ props }">
                   <v-btn
                     data-testid="controls-time-filter-btn"
                     icon
-                    small
+                    size="small"
                     :color="timeFilterActive ? 'primary' : 'default'"
+                    variant="text"
                     title="Filter tracks by time range"
-                    v-bind="attrs"
-                    v-on="on"
+                    v-bind="props"
                     @click="handleTimeFilterClick"
                   >
-                    <v-icon v-bind="attrs" v-on="on">
+                    <v-icon>
                       {{ timeFilterActive ? 'mdi-filter' : 'mdi-filter-outline' }}
                     </v-icon>
                   </v-btn>
                 </template>
                 <v-card
                   data-testid="controls-time-filter-menu"
-                  outlined
+                  border
                   class="pa-2 pr-4"
-                  color="blue-grey darken-3"
+                  color="blue-grey-darken-3"
                   style="overflow-y: none"
                 >
                   <v-card-title>
                     Time Filter Settings
                   </v-card-title>
                   <v-card-text>
-                    <v-row class="align-center" dense>
+                    <v-row class="align-center" density="compact">
                       <v-col>
                         <div class="text-body-small mb-2">
                           Filter tracks to only show those that intersect with this time range.
@@ -773,27 +802,29 @@ export default defineComponent({
                       </v-col>
                     </v-row>
                     <div v-if="timeFilterActive">
-                      <v-row class="align-center time-filter-row" dense>
+                      <v-row class="align-center time-filter-row" density="compact">
                         <v-col cols="auto" class="time-filter-label">
                           Min Frame:
                         </v-col>
                         <v-col>
                           <v-slider
-                            :value="timeFilterMin"
+                            :model-value="timeFilterMinDisplay"
                             :min="0"
                             :max="mediaController.maxFrame.value"
                             step="1"
-                            dense
+                            density="compact"
                             hide-details
                             thumb-label="always"
-                            @change="updateTimeFilterMin"
+                            @update:model-value="previewTimeFilterMin"
+                            @start="startTimeFilterDrag"
+                            @end="endTimeFilterDrag"
                           >
                             <template v-if="isVideo" #append>
                               <v-text-field
                                 v-model="minTimeInput"
                                 class="time-filter-input"
-                                dense
-                                outlined
+                                density="compact"
+                                variant="outlined"
                                 hide-details
                                 placeholder="HH:MM:SS"
                                 @blur="applyMinTime"
@@ -803,27 +834,29 @@ export default defineComponent({
                           </v-slider>
                         </v-col>
                       </v-row>
-                      <v-row class="align-center time-filter-row" dense>
+                      <v-row class="align-center time-filter-row" density="compact">
                         <v-col cols="auto" class="time-filter-label">
                           Max Frame:
                         </v-col>
                         <v-col>
                           <v-slider
-                            :value="timeFilterMax"
+                            :model-value="timeFilterMaxDisplay"
                             :min="0"
                             :max="mediaController.maxFrame.value"
                             step="1"
-                            dense
+                            density="compact"
                             hide-details
                             thumb-label="always"
-                            @change="updateTimeFilterMax"
+                            @update:model-value="previewTimeFilterMax"
+                            @start="startTimeFilterDrag"
+                            @end="endTimeFilterDrag"
                           >
                             <template v-if="isVideo" #append>
                               <v-text-field
                                 v-model="maxTimeInput"
                                 class="time-filter-input"
-                                dense
-                                outlined
+                                density="compact"
+                                variant="outlined"
                                 hide-details
                                 placeholder="HH:MM:SS"
                                 @blur="applyMaxTime"
@@ -842,23 +875,21 @@ export default defineComponent({
               </v-menu>
               <v-menu
                 v-model="activeLockedCamera"
-                :nudge-left="28"
-                left
-                top
+                location="start bottom"
                 :close-on-content-click="false"
                 open-on-hover
                 open-delay="750"
                 close-delay="500"
               >
-                <template #activator="{ on, attrs }">
+                <template #activator="{ props }">
                   <v-btn
                     data-testid="controls-lock-camera-btn"
                     icon
-                    small
+                    size="small"
                     :color="clientSettings.annotatorPreferences.lockedCamera.enabled ? 'primary' : 'default'"
+                    variant="text"
                     title="center camera on selected track"
-                    v-bind="attrs"
-                    v-on="on"
+                    v-bind="props"
                     @click="clientSettings.annotatorPreferences.lockedCamera.enabled = !clientSettings.annotatorPreferences.lockedCamera.enabled"
                   >
                     <v-icon>
@@ -868,36 +899,37 @@ export default defineComponent({
                 </template>
                 <v-card
                   data-testid="controls-lock-camera-menu"
-                  outlined
+                  border
                   class="pa-2 pr-4"
-                  color="blue-grey darken-3"
+                  color="blue-grey-darken-3"
                   style="overflow-y: none"
                 >
                   <v-card-title>
                     Locked Camera Settings
                   </v-card-title>
                   <v-card-text v-if="clientSettings.annotatorPreferences.lockedCamera">
-                    <v-row class="align-center" dense>
+                    <v-row class="align-center" density="compact">
                       <v-col>
                         <v-switch
                           v-model="transitionVal"
-                          small
                           label="Transition"
-                          @change="clientSettings.annotatorPreferences.lockedCamera.transition = clientSettings.annotatorPreferences.lockedCamera.transition ? false : 200"
+                          density="compact"
+                          hide-details
+                          @update:model-value="clientSettings.annotatorPreferences.lockedCamera.transition = clientSettings.annotatorPreferences.lockedCamera.transition ? false : 200"
                         />
                       </v-col>
                       <v-col
                         cols="2"
-                        align="right"
+                        class="d-flex align-center justify-end"
                       >
                         <v-tooltip
                           open-delay="200"
-                          bottom
+                          location="bottom"
                         >
-                          <template #activator="{ on }">
+                          <template #activator="{ props }">
                             <v-icon
-                              small
-                              v-on="on"
+                              size="small"
+                              v-bind="props"
                             >
                               mdi-help
                             </v-icon>
@@ -906,44 +938,45 @@ export default defineComponent({
                         </v-tooltip>
                       </v-col>
                     </v-row>
-                    <v-row v-if="!!clientSettings.annotatorPreferences.lockedCamera.transition" class="align-center" dense>
+                    <v-row v-if="!!clientSettings.annotatorPreferences.lockedCamera.transition" class="align-center" density="compact">
                       <v-col>
                         Transition Time (ms):
                       </v-col>
                       <v-col>
                         <v-slider
-                          :value="clientSettings.annotatorPreferences.lockedCamera.transition"
+                          :model-value="clientSettings.annotatorPreferences.lockedCamera.transition"
                           min="100"
                           max="2000"
                           step="50"
-                          dense
+                          density="compact"
                           hide-details
                           thumb-label="always"
-                          @change="clientSettings.annotatorPreferences.lockedCamera.transition = $event"
+                          @update:model-value="clientSettings.annotatorPreferences.lockedCamera.transition = $event"
                         />
                       </v-col>
                     </v-row>
-                    <v-row class="align-center" dense>
+                    <v-row class="align-center" density="compact">
                       <v-col>
                         <v-switch
                           v-model="multBoundsVal"
-                          small
                           label="Multiply Bounds"
-                          @change="clientSettings.annotatorPreferences.lockedCamera.multiBounds = clientSettings.annotatorPreferences.lockedCamera.multiBounds ? false : 2"
+                          density="compact"
+                          hide-details
+                          @update:model-value="clientSettings.annotatorPreferences.lockedCamera.multiBounds = clientSettings.annotatorPreferences.lockedCamera.multiBounds ? false : 2"
                         />
                       </v-col>
                       <v-col
                         cols="2"
-                        align="right"
+                        class="d-flex align-center justify-end"
                       >
                         <v-tooltip
                           open-delay="200"
-                          bottom
+                          location="bottom"
                         >
-                          <template #activator="{ on }">
+                          <template #activator="{ props }">
                             <v-icon
-                              small
-                              v-on="on"
+                              size="small"
+                              v-bind="props"
                             >
                               mdi-help
                             </v-icon>
@@ -952,20 +985,20 @@ export default defineComponent({
                         </v-tooltip>
                       </v-col>
                     </v-row>
-                    <v-row v-if="!!clientSettings.annotatorPreferences.lockedCamera.multiBounds" class="align-center" dense>
+                    <v-row v-if="!!clientSettings.annotatorPreferences.lockedCamera.multiBounds" class="align-center" density="compact">
                       <v-col>
                         Multiply Bounds:
                       </v-col>
                       <v-col>
                         <v-slider
-                          :value="clientSettings.annotatorPreferences.lockedCamera.multiBounds"
+                          :model-value="clientSettings.annotatorPreferences.lockedCamera.multiBounds"
                           min="1"
                           max="4"
                           step="0.1"
-                          dense
+                          density="compact"
                           hide-details
                           thumb-label="always"
-                          @change="clientSettings.annotatorPreferences.lockedCamera.multiBounds = $event"
+                          @update:model-value="clientSettings.annotatorPreferences.lockedCamera.multiBounds = $event"
                         />
                       </v-col>
                     </v-row>
@@ -974,23 +1007,22 @@ export default defineComponent({
               </v-menu>
               <v-btn
                 icon
-                small
+                size="small"
                 title="(r)eset pan and zoom"
                 @click="mediaController.resetZoom"
               >
                 <v-icon>mdi-image-filter-center-focus</v-icon>
               </v-btn>
               <v-badge
-                :value="!isDefaultImage"
+                :model-value="!isDefaultImage"
                 color="warning"
                 dot
-                overlap
-                bottom
+                location="bottom end"
               >
                 <v-btn
                   data-testid="controls-image-adjust-btn"
                   icon
-                  small
+                  size="small"
                   :title="!isDefaultImage ? 'Image Adjustments (Modified)' : 'Image Adjustments'"
                   @click="toggleEnhancements"
                 >
@@ -1000,8 +1032,9 @@ export default defineComponent({
               <v-btn
                 v-if="rawSyncAvailable"
                 icon
-                small
+                size="small"
                 :color="mediaController.cameraSync.value ? 'primary' : 'default'"
+                variant="text"
                 title="Synchronize camera controls"
                 @click="toggleRawSync"
               >
@@ -1021,47 +1054,45 @@ export default defineComponent({
           <v-col
             v-if="!bottomLayout"
             data-testid="controls-actions"
-            class="pl-1 py-1 shrink d-flex"
+            class="pl-1 py-1 flex-grow-0 flex-shrink-1 d-flex"
             align="right"
           >
             <v-menu
               v-model="activeTimeFilter"
-              :nudge-left="28"
-              left
-              top
+              location="start bottom"
               :close-on-content-click="false"
               open-on-hover
               open-delay="750"
               close-delay="500"
             >
-              <template #activator="{ on, attrs }">
+              <template #activator="{ props }">
                 <v-btn
                   data-testid="controls-time-filter-btn"
                   icon
-                  small
+                  size="small"
                   :color="timeFilterActive ? 'primary' : 'default'"
+                  variant="text"
                   title="Filter tracks by time range"
-                  v-bind="attrs"
-                  v-on="on"
+                  v-bind="props"
                   @click="handleTimeFilterClick"
                 >
-                  <v-icon v-bind="attrs" v-on="on">
+                  <v-icon>
                     {{ timeFilterActive ? 'mdi-filter' : 'mdi-filter-outline' }}
                   </v-icon>
                 </v-btn>
               </template>
               <v-card
                 data-testid="controls-time-filter-menu"
-                outlined
+                border
                 class="pa-2 pr-4"
-                color="blue-grey darken-3"
+                color="blue-grey-darken-3"
                 style="overflow-y: none"
               >
                 <v-card-title>
                   Time Filter Settings
                 </v-card-title>
                 <v-card-text>
-                  <v-row class="align-center" dense>
+                  <v-row class="align-center" density="compact">
                     <v-col>
                       <div class="text-body-small mb-2">
                         Filter tracks to only show those that intersect with this time range.
@@ -1069,27 +1100,29 @@ export default defineComponent({
                     </v-col>
                   </v-row>
                   <div v-if="timeFilterActive">
-                    <v-row class="align-center time-filter-row" dense>
+                    <v-row class="align-center time-filter-row" density="compact">
                       <v-col cols="auto" class="time-filter-label">
                         Min Frame:
                       </v-col>
                       <v-col>
                         <v-slider
-                          :value="timeFilterMin"
+                          :model-value="timeFilterMinDisplay"
                           :min="0"
                           :max="mediaController.maxFrame.value"
                           step="1"
-                          dense
+                          density="compact"
                           hide-details
                           thumb-label="always"
-                          @change="updateTimeFilterMin"
+                          @update:model-value="previewTimeFilterMin"
+                          @start="startTimeFilterDrag"
+                          @end="endTimeFilterDrag"
                         >
                           <template v-if="isVideo" #append>
                             <v-text-field
                               v-model="minTimeInput"
                               class="time-filter-input"
-                              dense
-                              outlined
+                              density="compact"
+                              variant="outlined"
                               hide-details
                               placeholder="HH:MM:SS"
                               @blur="applyMinTime"
@@ -1099,27 +1132,29 @@ export default defineComponent({
                         </v-slider>
                       </v-col>
                     </v-row>
-                    <v-row class="align-center time-filter-row" dense>
+                    <v-row class="align-center time-filter-row" density="compact">
                       <v-col cols="auto" class="time-filter-label">
                         Max Frame:
                       </v-col>
                       <v-col>
                         <v-slider
-                          :value="timeFilterMax"
+                          :model-value="timeFilterMaxDisplay"
                           :min="0"
                           :max="mediaController.maxFrame.value"
                           step="1"
-                          dense
+                          density="compact"
                           hide-details
                           thumb-label="always"
-                          @change="updateTimeFilterMax"
+                          @update:model-value="previewTimeFilterMax"
+                          @start="startTimeFilterDrag"
+                          @end="endTimeFilterDrag"
                         >
                           <template v-if="isVideo" #append>
                             <v-text-field
                               v-model="maxTimeInput"
                               class="time-filter-input"
-                              dense
-                              outlined
+                              density="compact"
+                              variant="outlined"
                               hide-details
                               placeholder="HH:MM:SS"
                               @blur="applyMaxTime"
@@ -1138,23 +1173,21 @@ export default defineComponent({
             </v-menu>
             <v-menu
               v-model="activeLockedCamera"
-              :nudge-left="28"
-              left
-              top
+              location="start bottom"
               :close-on-content-click="false"
               open-on-hover
               open-delay="750"
               close-delay="500"
             >
-              <template #activator="{ on, attrs }">
+              <template #activator="{ props }">
                 <v-btn
                   data-testid="controls-lock-camera-btn"
                   icon
-                  small
+                  size="small"
                   :color="clientSettings.annotatorPreferences.lockedCamera.enabled ? 'primary' : 'default'"
+                  variant="text"
                   title="center camera on selected track"
-                  v-bind="attrs"
-                  v-on="on"
+                  v-bind="props"
                   @click="clientSettings.annotatorPreferences.lockedCamera.enabled = !clientSettings.annotatorPreferences.lockedCamera.enabled"
                 >
                   <v-icon>
@@ -1164,36 +1197,37 @@ export default defineComponent({
               </template>
               <v-card
                 data-testid="controls-lock-camera-menu"
-                outlined
+                border
                 class="pa-2 pr-4"
-                color="blue-grey darken-3"
+                color="blue-grey-darken-3"
                 style="overflow-y: none"
               >
                 <v-card-title>
                   Locked Camera Settings
                 </v-card-title>
                 <v-card-text v-if="clientSettings.annotatorPreferences.lockedCamera">
-                  <v-row class="align-center" dense>
+                  <v-row class="align-center" density="compact">
                     <v-col>
                       <v-switch
                         v-model="transitionVal"
-                        small
                         label="Transition"
-                        @change="clientSettings.annotatorPreferences.lockedCamera.transition = clientSettings.annotatorPreferences.lockedCamera.transition ? false : 200"
+                        density="compact"
+                        hide-details
+                        @update:model-value="clientSettings.annotatorPreferences.lockedCamera.transition = clientSettings.annotatorPreferences.lockedCamera.transition ? false : 200"
                       />
                     </v-col>
                     <v-col
                       cols="2"
-                      align="right"
+                      class="d-flex align-center justify-end"
                     >
                       <v-tooltip
                         open-delay="200"
-                        bottom
+                        location="bottom"
                       >
-                        <template #activator="{ on }">
+                        <template #activator="{ props }">
                           <v-icon
-                            small
-                            v-on="on"
+                            size="small"
+                            v-bind="props"
                           >
                             mdi-help
                           </v-icon>
@@ -1202,44 +1236,45 @@ export default defineComponent({
                       </v-tooltip>
                     </v-col>
                   </v-row>
-                  <v-row v-if="!!clientSettings.annotatorPreferences.lockedCamera.transition" class="align-center" dense>
+                  <v-row v-if="!!clientSettings.annotatorPreferences.lockedCamera.transition" class="align-center" density="compact">
                     <v-col>
                       Transition Time (ms):
                     </v-col>
                     <v-col>
                       <v-slider
-                        :value="clientSettings.annotatorPreferences.lockedCamera.transition"
+                        :model-value="clientSettings.annotatorPreferences.lockedCamera.transition"
                         min="100"
                         max="2000"
                         step="50"
-                        dense
+                        density="compact"
                         hide-details
                         thumb-label="always"
-                        @change="clientSettings.annotatorPreferences.lockedCamera.transition = $event"
+                        @update:model-value="clientSettings.annotatorPreferences.lockedCamera.transition = $event"
                       />
                     </v-col>
                   </v-row>
-                  <v-row class="align-center" dense>
+                  <v-row class="align-center" density="compact">
                     <v-col>
                       <v-switch
                         v-model="multBoundsVal"
-                        small
                         label="Multiply Bounds"
-                        @change="clientSettings.annotatorPreferences.lockedCamera.multiBounds = clientSettings.annotatorPreferences.lockedCamera.multiBounds ? false : 2"
+                        density="compact"
+                        hide-details
+                        @update:model-value="clientSettings.annotatorPreferences.lockedCamera.multiBounds = clientSettings.annotatorPreferences.lockedCamera.multiBounds ? false : 2"
                       />
                     </v-col>
                     <v-col
                       cols="2"
-                      align="right"
+                      class="d-flex align-center justify-end"
                     >
                       <v-tooltip
                         open-delay="200"
-                        bottom
+                        location="bottom"
                       >
-                        <template #activator="{ on }">
+                        <template #activator="{ props }">
                           <v-icon
-                            small
-                            v-on="on"
+                            size="small"
+                            v-bind="props"
                           >
                             mdi-help
                           </v-icon>
@@ -1248,20 +1283,20 @@ export default defineComponent({
                       </v-tooltip>
                     </v-col>
                   </v-row>
-                  <v-row v-if="!!clientSettings.annotatorPreferences.lockedCamera.multiBounds" class="align-center" dense>
+                  <v-row v-if="!!clientSettings.annotatorPreferences.lockedCamera.multiBounds" class="align-center" density="compact">
                     <v-col>
                       Multiply Bounds:
                     </v-col>
                     <v-col>
                       <v-slider
-                        :value="clientSettings.annotatorPreferences.lockedCamera.multiBounds"
+                        :model-value="clientSettings.annotatorPreferences.lockedCamera.multiBounds"
                         min="1"
                         max="4"
                         step="0.1"
-                        dense
+                        density="compact"
                         hide-details
                         thumb-label="always"
-                        @change="clientSettings.annotatorPreferences.lockedCamera.multiBounds = $event"
+                        @update:model-value="clientSettings.annotatorPreferences.lockedCamera.multiBounds = $event"
                       />
                     </v-col>
                   </v-row>
@@ -1270,23 +1305,22 @@ export default defineComponent({
             </v-menu>
             <v-btn
               icon
-              small
+              size="small"
               title="(r)eset pan and zoom"
               @click="mediaController.resetZoom"
             >
               <v-icon>mdi-image-filter-center-focus</v-icon>
             </v-btn>
             <v-badge
-              :value="!isDefaultImage"
+              :model-value="!isDefaultImage"
               color="warning"
               dot
-              overlap
-              bottom
+              location="bottom end"
             >
               <v-btn
                 data-testid="controls-image-adjust-btn"
                 icon
-                small
+                size="small"
                 :title="!isDefaultImage ? 'Image Adjustments (Modified)' : 'Image Adjustments'"
                 @click="toggleEnhancements"
               >
@@ -1297,10 +1331,10 @@ export default defineComponent({
             <v-btn
               v-if="rawSyncAvailable"
               icon
-              small
+              size="small"
               :color="mediaController.cameraSync.value ? 'primary' : 'default'"
+              variant="text"
               title="Synchronize camera controls"
-
               @click="toggleRawSync"
             >
               <v-icon>
@@ -1376,7 +1410,7 @@ export default defineComponent({
 
 .time-filter-label {
   white-space: nowrap;
-  padding-right: 8px !important;
+  padding-right: 8px;
 }
 
 .time-filter-input {

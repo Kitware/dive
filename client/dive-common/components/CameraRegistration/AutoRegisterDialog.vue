@@ -15,7 +15,7 @@ import type { AutoRegisterRunOptions } from 'dive-common/use/useAutoRegisterJob'
 export default defineComponent({
   name: 'AutoRegisterDialog',
   props: {
-    value: {
+    modelValue: {
       type: Boolean,
       default: false,
     },
@@ -28,6 +28,7 @@ export default defineComponent({
       default: false,
     },
   },
+  emits: ['run', 'update:modelValue'],
   setup(props, { emit }) {
     const maxFrames = ref(12);
     const candidatesPerBin = ref(2);
@@ -46,7 +47,7 @@ export default defineComponent({
     });
 
     function close() {
-      emit('input', false);
+      emit('update:modelValue', false);
     }
     function run() {
       const options: AutoRegisterRunOptions = {
@@ -80,9 +81,9 @@ export default defineComponent({
 
 <template>
   <v-dialog
-    :value="value"
+    :model-value="modelValue"
     max-width="420"
-    @input="$emit('input', $event)"
+    @update:model-value="$emit('update:modelValue', $event)"
   >
     <v-card data-testid="dialog-auto-register">
       <v-card-title>Auto Register Frames</v-card-title>
@@ -101,8 +102,8 @@ export default defineComponent({
           type="number"
           min="1"
           max="50"
-          dense
-          outlined
+          density="compact"
+          variant="outlined"
           persistent-hint
           hint="10-20 is usually right: the pooled fit converges by about 10
                 frames, and beyond that extra frames mainly tighten triplet
@@ -111,8 +112,8 @@ export default defineComponent({
         />
         <v-alert
           v-if="maxFrames < 5"
-          dense
-          outlined
+          density="compact"
+          variant="outlined"
           type="warning"
           class="text-body-small py-1 mb-3"
         >
@@ -127,8 +128,8 @@ export default defineComponent({
           type="number"
           min="1"
           max="5"
-          dense
-          outlined
+          density="compact"
+          variant="outlined"
           hide-details
           class="mb-3"
         />
@@ -138,15 +139,15 @@ export default defineComponent({
           type="number"
           min="4"
           max="500"
-          dense
-          outlined
+          density="compact"
+          variant="outlined"
           hide-details
           class="mb-3"
         />
         <v-radio-group
           v-if="isTriplet"
           v-model="pairMode"
-          dense
+          density="compact"
           hide-details
           class="mt-0 mb-3"
         >
@@ -167,7 +168,7 @@ export default defineComponent({
         <v-checkbox
           v-model="replaceExisting"
           label="Replace previous auto-registered frames"
-          dense
+          density="compact"
           hide-details
           class="mt-0"
         />
@@ -179,7 +180,7 @@ export default defineComponent({
       <v-card-actions>
         <v-spacer />
         <v-btn
-          text
+          variant="text"
           @click="close"
         >
           Cancel
@@ -190,8 +191,8 @@ export default defineComponent({
           @click="run"
         >
           <v-icon
-            small
-            left
+            size="small"
+            start
           >
             mdi-auto-fix
           </v-icon>

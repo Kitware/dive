@@ -2,7 +2,7 @@
 import {
   computed, defineComponent, onBeforeUnmount, onMounted, ref,
 } from 'vue';
-import { useRouter } from 'vue-router/composables';
+import { useRouter } from 'vue-router';
 import JobTab from './JobTab.vue';
 import AnnotationOtherMenu from './AnnotationOtherMenu.vue';
 import { desktopDestinations, navigationOverflow, DesktopDestination } from './desktopNavigation';
@@ -14,7 +14,7 @@ export default defineComponent({
   props: { name: { type: String, default: 'DIVE' } },
   setup() {
     const router = useRouter();
-    const container = ref<{ $el: HTMLElement }>();
+    const container = ref<{ $el: Node }>();
     const width = ref(Infinity);
     const destinations = computed(() => {
       const items: DesktopDestination[] = desktopDestinations.filter((item) => {
@@ -37,9 +37,13 @@ export default defineComponent({
     let observer: ResizeObserver;
     onMounted(() => {
       if (!container.value) return;
-      width.value = container.value.$el.clientWidth;
+      // v-tabs renders a fragment, so `$el` can be its leading text anchor.
+      const root: Node = container.value.$el;
+      const el = root instanceof Element ? root : (root as CharacterData).nextElementSibling;
+      if (!el) return;
+      width.value = el.clientWidth;
       observer = new ResizeObserver(([entry]) => { width.value = entry.contentRect.width; });
-      observer.observe(container.value.$el);
+      observer.observe(el);
     });
     onBeforeUnmount(() => observer?.disconnect());
     return { container, navigation, tabWidth };
@@ -48,9 +52,9 @@ export default defineComponent({
 </script>
 
 <template>
-  <v-app-bar app data-testid="topbar-app-bar">
+  <v-app-bar data-testid="topbar-app-bar">
     <!-- Vuetify applies toolbar height and background styles to direct-child tabs. -->
-    <v-tabs ref="container" icons-and-text show-arrows="never" class="desktop-nav-tabs desktop-navigation" color="accent" :style="{ '--desktop-tab-width': tabWidth }" data-testid="topbar-nav-tabs">
+    <v-tabs ref="container" stacked show-arrows="never" class="desktop-nav-tabs desktop-navigation" color="accent" :style="{ '--desktop-tab-width': tabWidth }" data-testid="topbar-nav-tabs">
       <template v-for="item in navigation.visible">
         <job-tab v-if="item.name === 'jobs'" :key="item.name" />
         <v-tab v-else :key="item.name" :to="{ name: item.name, params: item.params }" :title="item.title" :data-testid="`topbar-${item.name}-tab`">

@@ -21,6 +21,9 @@
       ],
       "platform": [
         "platform/*"
+      ],
+      "@girder/components": [
+        "node_modules/@girder/components/src/index.d.ts"
       ]
     },
     "lib": [

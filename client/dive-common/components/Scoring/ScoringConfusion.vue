@@ -6,6 +6,7 @@ import ScoringHeatmap from './charts/ScoringHeatmap.vue';
 export default defineComponent({
   name: 'ScoringConfusion',
   components: { ScoringHeatmap },
+  emits: ['filter'],
   setup(_, { emit }) {
     const scoring = useScoring();
     const normalized = ref(false);
@@ -76,7 +77,7 @@ export default defineComponent({
       <div class="confusion-side">
         <v-switch
           v-model="normalized"
-          dense
+          density="compact"
           hide-details
           label="Normalize rows"
           class="mt-0"

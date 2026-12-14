@@ -15,6 +15,7 @@ export default defineComponent({
     },
 
   },
+  emits: ['save'],
   setup(props, { emit }) {
     const attributeColors: Ref<{key: number; val: string}[]> = ref([]);
 
@@ -219,7 +220,7 @@ export default defineComponent({
         </v-col>
       </v-row>
       <v-row
-        dense
+        density="compact"
         class="align-center"
       >
         <v-btn
@@ -249,7 +250,7 @@ export default defineComponent({
         </v-card-title>
         <v-card-text>
           <v-form v-model="validForm">
-            <v-row dense>
+            <v-row density="compact">
               <v-text-field
                 v-model="currentEditKey"
                 :rules="keyRules"
@@ -268,14 +269,14 @@ export default defineComponent({
         <v-card-actions>
           <v-spacer />
           <v-btn
-            depressed
-            text
+            variant="text"
             @click="editingColor = false"
           >
             Cancel
           </v-btn>
           <v-btn
             color="primary"
+            variant="elevated"
             :disabled="!validForm"
             @click="saveEditingColor"
           >
@@ -311,9 +312,6 @@ export default defineComponent({
     cursor: pointer;
     border: 2px solid white
   }
-}
-.border {
-  border: 2px solid gray;
 }
 
 </style>

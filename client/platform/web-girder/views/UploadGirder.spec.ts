@@ -1,22 +1,16 @@
 import { mount } from 'vue-media-annotator/testing/testUtils';
-import Vue, { VueConstructor } from 'vue';
 
 import { describe, expect, it } from 'vitest';
 
 import UploadGirder from './UploadGirder.vue';
 
-Vue.config.ignoredElements = [/^v-/];
-
 describe('UploadGirder row retirement', () => {
   it('names the row to remove so the parent never retires a different one', () => {
     const rows = [{ name: 'first' }, { name: 'second' }];
-    const wrapper = mount(UploadGirder as unknown as VueConstructor, {
+    const wrapper = mount(UploadGirder, {
       props: {
         location: { _id: 'folder-id', _modelType: 'folder' },
         pendingUploads: rows,
-      },
-      global: {
-        provide: { girderRest: {} },
       },
     });
 

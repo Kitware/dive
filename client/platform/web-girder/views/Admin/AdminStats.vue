@@ -288,7 +288,7 @@ export default defineComponent({
           v-model="selectedDateRange"
           :items="dateRangeOptions"
           label="Select Date Range"
-          @change="fetchData"
+          @update:model-value="() => fetchData()"
         />
       </v-col>
       <v-col cols="2" sm="4">
@@ -296,7 +296,7 @@ export default defineComponent({
           v-model="selectedGroupBy"
           :items="groupByOptions"
           label="Group By"
-          @change="fetchData"
+          @update:model-value="() => fetchData()"
         />
       </v-col>
       <v-col v-if="selectedGroupBy === 'user'" cols="2" sm="2">
@@ -308,7 +308,7 @@ export default defineComponent({
           thumb-label="always"
           hide-details
           class="mt-6"
-          @change="fetchData"
+          @end="fetchData()"
         />
       </v-col>
     </v-row>
@@ -338,7 +338,7 @@ export default defineComponent({
         </div>
       </v-col>
       <v-col cols="auto">
-        <v-row v-for="(color, key) in jobColorMapping" :key="key" dense class="align-center justify-end">
+        <v-row v-for="(color, key) in jobColorMapping" :key="key" density="compact" class="align-center justify-end">
           <span>{{ key }}</span>
           <span class="mx-1">({{ statsTableData.jobs[key] }}):</span>
 
@@ -362,7 +362,7 @@ export default defineComponent({
           <v-card-text>
             <v-row>
               <v-col cols="auto">
-                <v-row v-for="(color, key) in userColorMapping" :key="`userDataset_${key}`" dense class="align-center justify-end">
+                <v-row v-for="(color, key) in userColorMapping" :key="`userDataset_${key}`" density="compact" class="align-center justify-end">
                   <span>{{ key }}</span>
                   <span class="mx-1">({{ responseData.groupByUser.datasets[key] }}):</span>
 
@@ -387,7 +387,7 @@ export default defineComponent({
           <v-card-text>
             <v-row>
               <v-col cols="auto">
-                <v-row v-for="(color, key) in userColorMapping" :key="`userJob_${key}`" dense class="align-center justify-end">
+                <v-row v-for="(color, key) in userColorMapping" :key="`userJob_${key}`" density="compact" class="align-center justify-end">
                   <span>{{ key }}</span>
                   <span class="mx-1">({{ responseData.groupByUser.jobs[key] }}):</span>
 
@@ -454,16 +454,16 @@ export default defineComponent({
           <v-card-title>
             Annotation inventory
             <v-spacer />
-            <v-tooltip bottom>
-              <template #activator="{ on, attrs }">
+            <v-tooltip location="bottom">
+              <template #activator="{ props }">
                 <v-btn
                   icon
-                  small
+                  size="small"
                   color="primary"
+                  variant="text"
                   aria-label="How annotation stats are calculated"
-                  v-bind="attrs"
+                  v-bind="props"
                   @click="showAnnotationStatsInfo = true"
-                  v-on="on"
                 >
                   <v-icon>mdi-information-outline</v-icon>
                 </v-btn>
@@ -492,12 +492,12 @@ export default defineComponent({
               Generate annotation report
             </v-btn>
             <v-btn
-              text
+              variant="text"
               color="primary"
               class="ml-2"
               @click="showAnnotationStatsInfo = true"
             >
-              <v-icon left>
+              <v-icon start>
                 mdi-information-outline
               </v-icon>
               How are these calculated?
@@ -514,8 +514,8 @@ export default defineComponent({
             <v-alert
               v-if="annotationStatsError"
               type="error"
-              dense
-              text
+              density="compact"
+              variant="tonal"
               class="mt-4"
             >
               {{ annotationStatsError }}
@@ -582,7 +582,7 @@ export default defineComponent({
                 <div class="font-weight-bold mb-2">
                   Breakdown by curation class
                 </div>
-                <v-simple-table dense>
+                <v-table density="compact">
                   <template #default>
                     <thead>
                       <tr>
@@ -622,7 +622,7 @@ export default defineComponent({
                       </tr>
                     </tbody>
                   </template>
-                </v-simple-table>
+                </v-table>
                 <div class="text-body-small mt-1">
                   Geometry counts are per detection and can overlap (a detection may have
                   both a polygon and points); bounds-only is exclusive. Full-frame is a
@@ -652,8 +652,8 @@ export default defineComponent({
               </div>
               <div class="mt-4">
                 <v-btn
-                  small
-                  outlined
+                  size="small"
+                  variant="outlined"
                   color="primary"
                   @click="downloadAnnotationStats"
                 >
@@ -674,7 +674,7 @@ export default defineComponent({
       <v-card>
         <v-card-title class="annotation-stats-info-title">
           <v-icon
-            left
+            start
             color="primary"
           >
             mdi-information-outline
@@ -693,8 +693,8 @@ export default defineComponent({
         <v-card-text class="pt-4 annotation-stats-info">
           <v-alert
             type="info"
-            text
-            dense
+            variant="tonal"
+            density="compact"
             class="mb-4"
           >
             This is a point-in-time inventory of every dataset folder, counting only
@@ -709,19 +709,19 @@ export default defineComponent({
             These two signals describe different things and are counted from different
             fields, so a track is never counted as both:
           </p>
-          <v-row dense>
+          <v-row density="compact">
             <v-col
               cols="12"
               sm="6"
             >
               <v-card
-                outlined
+                border
                 class="pa-3 fill-height"
               >
                 <div class="font-weight-bold mb-1">
                   <v-icon
-                    small
-                    left
+                    size="small"
+                    start
                     color="primary"
                   >
                     mdi-pencil-plus-outline
@@ -744,13 +744,13 @@ export default defineComponent({
               sm="6"
             >
               <v-card
-                outlined
+                border
                 class="pa-3 fill-height"
               >
                 <div class="font-weight-bold mb-1">
                   <v-icon
-                    small
-                    left
+                    size="small"
+                    start
                     color="success"
                   >
                     mdi-robot-outline
@@ -782,7 +782,7 @@ export default defineComponent({
             For each dataset the job tallies its live tracks into the counters below.
             The classification that follows is built entirely from these four numbers.
           </p>
-          <v-simple-table dense>
+          <v-table density="compact">
             <template #default>
               <thead>
                 <tr>
@@ -850,7 +850,7 @@ export default defineComponent({
                 </tr>
               </tbody>
             </template>
-          </v-simple-table>
+          </v-table>
 
           <h3>Dataset classification</h3>
           <p>
@@ -858,7 +858,7 @@ export default defineComponent({
             category. Rules are evaluated <strong>in this order</strong> &mdash;
             &ldquo;mostly manual&rdquo; wins if a dataset somehow matches both rules:
           </p>
-          <v-simple-table dense>
+          <v-table density="compact">
             <template #default>
               <thead>
                 <tr>
@@ -912,11 +912,11 @@ export default defineComponent({
                 </tr>
               </tbody>
             </template>
-          </v-simple-table>
+          </v-table>
           <p class="mt-3 mb-1 font-weight-medium">
             Worked examples
           </p>
-          <v-simple-table dense>
+          <v-table density="compact">
             <template #default>
               <thead>
                 <tr>
@@ -965,7 +965,7 @@ export default defineComponent({
                 </tr>
               </tbody>
             </template>
-          </v-simple-table>
+          </v-table>
 
           <h3>Breakdown by curation class</h3>
           <p>
@@ -1123,7 +1123,7 @@ export default defineComponent({
           <v-spacer />
           <v-btn
             color="primary"
-            text
+            variant="text"
             @click="showAnnotationStatsInfo = false"
           >
             Close

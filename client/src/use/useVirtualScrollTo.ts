@@ -1,4 +1,6 @@
-import Vue, { shallowRef, watch, Ref } from 'vue';
+import {
+  nextTick, shallowRef, watch, type ComponentPublicInstance, type Ref,
+} from 'vue';
 
 import type Group from '../Group';
 import type Track from '../track';
@@ -20,7 +22,7 @@ export default function useVirtualScrollTo({
   multiSelectList: Ref<Readonly<AnnotationId[]>>;
   selectNext?: (delta: number) => void;
 }) {
-  const virtualList = shallowRef(null as null | Vue);
+  const virtualList = shallowRef(null as null | ComponentPublicInstance);
 
   function scrollTo(id: AnnotationId | null): void {
     if (id !== null && virtualList.value !== null) {
@@ -37,7 +39,7 @@ export default function useVirtualScrollTo({
           scrollEl.scrollTop = Math.max(0, (offset * itemHeight) - (2 * itemHeight));
         }
         // Programmatic scrollTop does not always emit a scroll event.
-        const { onScroll } = virtualList.value as Vue & { onScroll?: () => void };
+        const { onScroll } = virtualList.value as ComponentPublicInstance & { onScroll?: () => void };
         if (typeof onScroll === 'function') {
           onScroll();
         }
@@ -47,9 +49,9 @@ export default function useVirtualScrollTo({
 
   function scrollToSelected(): void {
     if (selectedIdRef.value !== null) {
-      Vue.nextTick(() => scrollTo(selectedIdRef.value));
+      nextTick(() => scrollTo(selectedIdRef.value));
     } else if (multiSelectList.value.length >= 1) {
-      Vue.nextTick(() => scrollTo(multiSelectList.value[0]));
+      nextTick(() => scrollTo(multiSelectList.value[0]));
     }
   }
 
@@ -68,7 +70,7 @@ export default function useVirtualScrollTo({
   }
 
   watch(selectedIdRef, (id) => {
-    Vue.nextTick(() => scrollTo(id));
+    nextTick(() => scrollTo(id));
   });
   watch(filteredListRef, scrollToSelected);
   watch(multiSelectList, scrollToSelected);

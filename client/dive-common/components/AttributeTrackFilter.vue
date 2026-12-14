@@ -15,6 +15,7 @@ export default defineComponent({
       default: false,
     },
   },
+  emits: ['edit', 'delete'],
   setup(props) {
     const typeStylingRef = useTrackStyleManager().typeStyling;
 
@@ -79,8 +80,8 @@ export default defineComponent({
       }
     }
 
-    function updateCombo(event: string[]) {
-      trackFilters.setUserDefinedValue(props.filterIndex, event);
+    function updateCombo(event: readonly (string | number)[]) {
+      trackFilters.setUserDefinedValue(props.filterIndex, [...event] as string[] | number[]);
     }
     const updateValue = throttle(_updateValue, 100);
 
@@ -106,11 +107,11 @@ export default defineComponent({
   <div v-if="baseFilter">
     <v-row
       v-if="editable"
-      dense
+      density="compact"
     >
       <v-spacer />
       <v-icon
-        small
+        size="small"
         class="mx-2"
         @click="$emit('edit', filterIndex)"
       >
@@ -118,37 +119,36 @@ export default defineComponent({
       </v-icon>
       <v-icon
         color="error"
-        small
+        size="small"
         @click="$emit('delete', filterIndex)"
       >
         mdi-delete
       </v-icon>
     </v-row>
     <div
-      class="text-body-medium text-grey-lighten-1 d-flex flex-row py-0"
+      class="text-body-medium text-grey-lighten-1 d-flex flex-row align-center py-0"
     >
       <v-checkbox
-        :input-value="enabled"
-        dense
-        shrink
+        :model-value="enabled"
+        density="compact"
         hide-details
-        class="ma-0 pa-0"
-        @change="setEnabled($event)"
+        class="ma-0 pa-0 flex-grow-0"
+        @update:model-value="setEnabled(!!$event)"
       />
       <span> {{ baseFilter.name }}</span>
 
       <v-spacer />
       <v-tooltip
-        right
+        location="right"
         max-width="200"
       >
-        <template #activator="{ on }">
+        <template #activator="{ props }">
           <v-btn
-            small
+            size="small"
             icon
-            v-on="on"
+            v-bind="props"
           >
-            <v-icon small>
+            <v-icon size="small">
               mdi-information
             </v-icon>
           </v-btn>
@@ -175,7 +175,8 @@ export default defineComponent({
               >
                 <v-chip
                   :color="typeStylingRef.color(trackType)"
-                  text-color="#555555"
+                  variant="flat"
+                  :style="{ color: '#555555' }"
                 >
                   {{ trackType }}
                 </v-chip>
@@ -254,18 +255,18 @@ export default defineComponent({
     </div>
     <div v-else-if="baseFilter.filter.op === 'in'">
       <div>Value in </div>
-      <v-row dense>
+      <v-row density="compact">
         <v-combobox
           if="baseFilter.filter.op === 'in' && attrType === 'text'"
           multiple
           chips
-          deletable-chips
+          closable-chips
           clearable
-          dense
-          :value="userDefinedValue"
+          density="compact"
+          :model-value="Array.isArray(userDefinedValue) ? userDefinedValue : []"
           :disabled="!enabled"
           class="input-box"
-          @change="updateCombo"
+          @update:model-value="updateCombo"
         />
       </v-row>
     </div>

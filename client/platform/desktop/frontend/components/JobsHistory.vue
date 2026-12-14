@@ -86,7 +86,7 @@ export default defineComponent({
             <v-progress-linear
               :color="job.job.exitCode === 0 ? 'success' : 'primary'"
               :indeterminate="job.job.exitCode === null"
-              :value="100"
+              :model-value="100"
             />
             <v-row
               no-gutters
@@ -96,8 +96,9 @@ export default defineComponent({
                 <div class="mt-2 d-flex flex-row justify-center">
                   <v-icon
                     v-if="job.job.exitCode === null"
+                    class="mdi-spin"
                   >
-                    mdi-spin mdi-autorenew
+                    mdi-autorenew
                   </v-icon>
                   <v-icon
                     v-else-if="job.job.exitCode === 0"
@@ -132,50 +133,52 @@ export default defineComponent({
                 </v-card-title>
                 <v-card-subtitle>
                   <table class="key-value-table">
-                    <tr v-if="'pipeline' in job.job.args">
-                      <td>Pipe</td>
-                      <td>{{ job.job.args.pipeline.pipe }}</td>
-                    </tr>
-                    <tr>
-                      <td>PID</td>
-                      <!-- A negative pid is the placeholder a job carries
-                           while its inputs are being prepared and no process
-                           exists yet. -->
-                      <td>{{ job.job.pid >= 0 ? job.job.pid : 'starting…' }}</td>
-                    </tr>
-                    <tr v-if="job.job.datasetIds.length > 0">
-                      <td>datasets</td>
-                      <td>
-                        <span
-                          v-for="dataset in job.job.datasetIds"
-                          :key="dataset"
-                        >
-                          <router-link
-                            class="mr-1"
-                            :to="{ name: 'viewer', params: { id: dataset } }"
+                    <tbody>
+                      <tr v-if="'pipeline' in job.job.args">
+                        <td>Pipe</td>
+                        <td>{{ job.job.args.pipeline.pipe }}</td>
+                      </tr>
+                      <tr>
+                        <td>PID</td>
+                        <!-- A negative pid is the placeholder a job carries
+                             while its inputs are being prepared and no process
+                             exists yet. -->
+                        <td>{{ job.job.pid >= 0 ? job.job.pid : 'starting…' }}</td>
+                      </tr>
+                      <tr v-if="job.job.datasetIds.length > 0">
+                        <td>datasets</td>
+                        <td>
+                          <span
+                            v-for="dataset in job.job.datasetIds"
+                            :key="dataset"
                           >
-                            {{ dataset }}
-                          </router-link>
-                        </span>
-                      </td>
-                    </tr>
-                    <tr v-if="job.job.workingDir">
-                      <td>work dir</td>
-                      <td>
-                        <span
-                          class="selectable"
-                          @click="openPath(job.job)"
-                        >
-                          <span class="text-decoration-underline">show in file manager</span>
-                          <v-icon
-                            small
-                            class="mx-2"
+                            <router-link
+                              class="mr-1"
+                              :to="{ name: 'viewer', params: { id: dataset } }"
+                            >
+                              {{ dataset }}
+                            </router-link>
+                          </span>
+                        </td>
+                      </tr>
+                      <tr v-if="job.job.workingDir">
+                        <td>work dir</td>
+                        <td>
+                          <span
+                            class="selectable"
+                            @click="openPath(job.job)"
                           >
-                            mdi-folder-open
-                          </v-icon>
-                        </span>
-                      </td>
-                    </tr>
+                            <span class="text-decoration-underline">show in file manager</span>
+                            <v-icon
+                              size="small"
+                              class="mx-2"
+                            >
+                              mdi-folder-open
+                            </v-icon>
+                          </span>
+                        </td>
+                      </tr>
+                    </tbody>
                   </table>
                 </v-card-subtitle>
               </v-col>
@@ -204,14 +207,14 @@ export default defineComponent({
                 </div>
                 <div v-if="job.job.exitCode === null">
                   <v-btn
-                    text
-                    small
+                    variant="text"
+                    size="small"
                     class="mb-2 text-error-lighten-3 text-decoration-none"
                     :disabled="job.job.pid <= 0"
                     @click="cancelInProgressJob(job.job)"
                   >
                     <v-icon
-                      color="error lighten-3"
+                      color="error-lighten-3"
                       class="pr-2"
                     >
                       mdi-cancel
@@ -220,13 +223,13 @@ export default defineComponent({
                   </v-btn>
                 </div>
                 <v-btn
-                  text
-                  small
+                  variant="text"
+                  size="small"
                   class="mb-2 text-primary-lighten-3 text-decoration-none"
                   @click="toggleVisibleOutput(job.job)"
                 >
                   <v-icon
-                    color="primary lighten-3"
+                    color="primary-lighten-3"
                     class="pr-2"
                   >
                     mdi-console

@@ -9,9 +9,6 @@
     ],
     "isolatedModules": true
   },
-  "vueCompilerOptions": {
-    "target": 2.7
-  },
   "include": [
     "dive-common/**/*.ts",
     "dive-common/**/*.vue",
