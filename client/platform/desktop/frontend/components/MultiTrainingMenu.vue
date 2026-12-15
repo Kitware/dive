@@ -407,8 +407,8 @@ export default defineComponent({
             v-model="data.monitorEmail"
             :rules="emailRules"
             prepend-icon="mdi-email-outline"
-            outlined
-            dense
+            variant="outlined"
+            density="compact"
             clearable
             label="Email progress reports to (optional)"
             hint="Sends training progress, error and completion reports; requires mail to be configured for VIAME"
