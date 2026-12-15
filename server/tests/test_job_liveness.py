@@ -1,4 +1,5 @@
 import datetime
+import inspect
 import time
 from unittest.mock import MagicMock
 
@@ -92,8 +93,11 @@ def _task():
 def heartbeat_state(monkeypatch):
     holder = {'state': None, 'calls': []}
 
-    def fake(manager, session, start):
+    def fake(manager, session, start, headers=None):
         holder['calls'].append(start)
+        holder['headers'] = headers
+        if isinstance(holder['state'], Exception):
+            raise holder['state']
         return holder['state']
 
     monkeypatch.setattr(worker_liveness, '_heartbeat', fake)
@@ -201,15 +205,126 @@ def test_job_token_needs_this_jobs_scope_to_heartbeat(monkeypatch):
 
 
 def test_unreachable_heartbeat_endpoint_still_runs_the_task(heartbeat_state):
-    heartbeat_state['state'] = None
+    heartbeat_state['state'] = worker_liveness.HeartbeatError('could not reach the server')
     assert worker_liveness.run_with_liveness(_task(), lambda: 'done') == 'done'
 
 
-def test_heartbeat_swallows_request_errors():
+def test_heartbeat_reports_request_errors_as_failures():
     session = MagicMock()
     session.put.side_effect = requests.ConnectionError()
     manager = MagicMock(url='http://girder/api/v1/job/j1', headers={})
-    assert worker_liveness._heartbeat(manager, session, start=False) is None
+    with pytest.raises(worker_liveness.HeartbeatError) as raised:
+        worker_liveness._heartbeat(manager, session, start=False)
+    assert not isinstance(raised.value, worker_liveness.HeartbeatRejectedError)
+
+
+@pytest.mark.parametrize('code', [401, 403])
+def test_heartbeat_reports_a_refused_token(code):
+    session = MagicMock()
+    session.put.return_value = MagicMock(status_code=code, text='Invalid token')
+    manager = MagicMock(url='http://girder/api/v1/job/j1', headers={})
+    with pytest.raises(worker_liveness.HeartbeatRejectedError, match=str(code)):
+        worker_liveness._heartbeat(manager, session, start=False)
+
+
+def test_task_whose_token_is_refused_is_not_run(heartbeat_state):
+    heartbeat_state['state'] = worker_liveness.HeartbeatRejectedError('HTTP 401: expired')
+    run = MagicMock()
+    with pytest.raises(Ignore):
+        worker_liveness.run_with_liveness(_task(), run)
+    run.assert_not_called()
+
+
+def test_heartbeat_carries_the_tasks_user_token(heartbeat_state):
+    heartbeat_state['state'] = {'status': JobStatus.RUNNING, 'attempts': 1}
+    task = _task()
+    task.job_manager.headers = {'Girder-Token': 'job-token'}
+    task.request.girder_client_token = 'user-token'
+    worker_liveness.run_with_liveness(task, lambda: None)
+    assert heartbeat_state['headers'] == {
+        'Girder-Token': 'job-token',
+        constants.JOB_CLIENT_TOKEN_HEADER: 'user-token',
+    }
+
+
+def test_repeated_heartbeat_failures_are_logged_once(monkeypatch, caplog):
+    monkeypatch.setattr(worker_liveness, 'WORKER_HEARTBEAT_SECONDS', 0.01)
+    outcomes = iter(
+        [{'status': JobStatus.RUNNING, 'attempts': 1}]
+        + [worker_liveness.HeartbeatRejectedError('HTTP 401: expired')] * 5
+        + [{'status': JobStatus.RUNNING, 'attempts': 1}] * 1000
+    )
+
+    def fake(manager, session, start, headers=None):
+        outcome = next(outcomes)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    monkeypatch.setattr(worker_liveness, '_heartbeat', fake)
+    with caplog.at_level('WARNING', logger=worker_liveness.__name__):
+        worker_liveness.run_with_liveness(_task(), lambda: time.sleep(0.3))
+    failures = [r for r in caplog.records if 'failed' in r.getMessage()]
+    recoveries = [r for r in caplog.records if 'accepted again' in r.getMessage()]
+    assert len(failures) == 1
+    assert 'cannot report its result' in failures[0].getMessage()
+    assert len(recoveries) == 1
+
+
+def _token_model():
+    return MagicMock()
+
+
+def test_heartbeat_renews_the_jobs_tokens():
+    tokens = _token_model()
+    job = {'_id': 'j1', 'userId': 'u1'}
+    server_liveness.renew_job_tokens(tokens, job, NOW, 'user-token')
+    lease = NOW + datetime.timedelta(days=constants.JOB_TOKEN_LEASE_DAYS)
+    due = {'$lt': lease - server_liveness.TOKEN_RENEW_SLACK}
+    (job_query, job_update), job_kwargs = tokens.update.call_args_list[0]
+    assert job_query == {'scope': 'jobs.job_j1', 'expires': due}
+    assert job_update == {'$set': {'expires': lease}}
+    assert job_kwargs == {'multi': True}
+    (user_query, user_update), user_kwargs = tokens.update.call_args_list[1]
+    # Only the job owner's token, so a job token cannot extend someone else's
+    assert user_query == {'_id': 'user-token', 'userId': 'u1', 'expires': due}
+    assert user_update == {'$set': {'expires': lease}}
+    assert user_kwargs == {'multi': False}
+
+
+@pytest.mark.parametrize('client_token', [None, ''])
+def test_without_a_user_token_only_the_job_token_is_renewed(client_token):
+    tokens = _token_model()
+    server_liveness.renew_job_tokens(tokens, {'_id': 'j1', 'userId': 'u1'}, NOW, client_token)
+    assert tokens.update.call_count == 1
+    assert tokens.update.call_args.args[0]['scope'] == 'jobs.job_j1'
+
+
+def test_heartbeat_endpoint_renews_tokens_before_recording(monkeypatch):
+    calls = []
+    tokens = _token_model()
+    monkeypatch.setattr(server_liveness, 'Token', lambda: tokens)
+    monkeypatch.setattr(server_liveness, 'Job', MagicMock)
+    monkeypatch.setattr(server_liveness, 'require_heartbeat_access', lambda *a: None)
+    monkeypatch.setattr(
+        server_liveness,
+        'renew_job_tokens',
+        lambda model, job, now, client: calls.append(('renew', model, job['_id'], client)),
+    )
+    monkeypatch.setattr(
+        server_liveness,
+        'record_heartbeat',
+        lambda model, job, start: calls.append(('record', start)) or {'status': 2},
+    )
+    monkeypatch.setattr(
+        server_liveness.cherrypy.request,
+        'headers',
+        {constants.JOB_CLIENT_TOKEN_HEADER: 'user-token'},
+        raising=False,
+    )
+    handler = inspect.unwrap(server_liveness.job_heartbeat)
+    handler(MagicMock(), {'_id': 'j1', 'userId': 'u1'}, True)
+    assert calls == [('renew', tokens, 'j1', 'user-token'), ('record', True)]
 
 
 def test_heartbeats_continue_while_the_task_runs(monkeypatch, heartbeat_state):

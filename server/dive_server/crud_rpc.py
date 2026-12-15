@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 import json
 from typing import Dict, List, Literal, NamedTuple, Optional, Set, Tuple, TypedDict, cast
 
@@ -16,6 +17,7 @@ import pymongo
 from typing_extensions import NotRequired
 
 from dive_server import crud, crud_annotation, crud_dataset
+from dive_server.job_liveness import renew_job_tokens
 from dive_tasks import tasks
 from dive_tasks.multicam_pipeline import (
     build_registration_pairs,
@@ -126,6 +128,9 @@ def _persist_async_job_metadata(
             other_fields['access'] = job['access']
     job = Job().updateJob(job, otherFields=other_fields, notify=False)
     job = Job().load(job['_id'], force=True)
+    # Girder gives the job's own token 7 days from now; lease it instead, so a
+    # long wait in the queue cannot leave the task unable to report.
+    renew_job_tokens(Token(), job, datetime.now(timezone.utc))
     async_result._job = job
     return job
 
@@ -341,7 +346,7 @@ def run_pipeline(
             )
         )
 
-    token = Token().createToken(user=user, days=14)
+    token = Token().createToken(user=user, days=constants.JOB_TOKEN_LEASE_DAYS)
 
     dataset_type = fromMeta(folder, "type", required=True)
     stereo_or_multicam = is_stereo_or_multicam_pipeline(pipeline)
@@ -614,7 +619,7 @@ def export_trained_pipeline(
 ) -> types.GirderModel:
     model_folder_id_str = str(model_folder["_id"])
     export_folder_id_str = str(export_folder['_id'])
-    token = Token().createToken(user=user, days=14)
+    token = Token().createToken(user=user, days=constants.JOB_TOKEN_LEASE_DAYS)
 
     job_is_private = user.get(constants.UserPrivateQueueEnabledMarker, False)
 
@@ -1741,7 +1746,7 @@ def _postprocess(
     rle_job_token = None
 
     if not skipJobs and not isClone:
-        token = Token().createToken(user=user, days=2)
+        token = Token().createToken(user=user, days=constants.JOB_TOKEN_LEASE_DAYS)
 
         # extract ZIP Files if not already completed
         for item in zipItems:
@@ -2035,7 +2040,7 @@ def convert_large_image(
     isClone = dsFolder.get(constants.ForeignMediaIdMarker, None) is not None
 
     if not isClone:
-        token = Token().createToken(user=user, days=2)
+        token = Token().createToken(user=user, days=constants.JOB_TOKEN_LEASE_DAYS)
         convert_params = {
             'user_id': str(user["_id"]),
             'user_login': str(user["login"]),

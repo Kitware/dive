@@ -2026,7 +2026,7 @@ def schedule_finalize_multicam(
         )
     create_args = validated.model_dump(exclude={'waitJobIds', 'registration'}, exclude_none=True)
     wait_job_ids = [str(jid) for jid in (validated.waitJobIds or [])]
-    token = Token().createToken(user=user, days=2)
+    token = Token().createToken(user=user, days=constants.JOB_TOKEN_LEASE_DAYS)
     async_result = finalize_multicam.apply_async(
         kwargs=dict(
             params={
@@ -2245,7 +2245,7 @@ def enqueue_calibration_conversion(
     job_is_private = user.get(constants.UserPrivateQueueEnabledMarker, False)
     # the VIAME convert tool lives on pipeline workers (VIAME image), not celery workers.
     queue = f'{user["login"]}@private' if job_is_private else 'pipelines'
-    token = Token().createToken(user=user, days=1)
+    token = Token().createToken(user=user, days=constants.JOB_TOKEN_LEASE_DAYS)
     title = f"Converting calibration {item_name}"
     job_type = "private" if job_is_private else "pipelines"
     task_kwargs = dict(itemId=item_id, girder_client_token=str(token["_id"]))
