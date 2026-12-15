@@ -17,6 +17,37 @@ from dive_utils import constants
 from dive_utils.types import ExportTrainedPipelineJob, TrainingJob
 
 
+class TrainingStopRelay:
+    """
+    Connects a training job to the stop file that VIAME trainers watch.
+
+    Tells the server once the trainer reports that it honours the file, and
+    writes the file when the server has a stop request for the job.
+    """
+
+    def __init__(self, gc: GirderClient, job_id: str, train_dir: Path, manager: JobManager):
+        self.gc = gc
+        self.job_id = job_id
+        self.stop_file = train_dir / constants.TrainingStopFileName
+        self.supported_file = train_dir / constants.TrainingStopSupportedFileName
+        self.manager = manager
+        self.reported_supported = False
+
+    def poll(self):
+        if not self.supported_file.exists() or self.stop_file.exists():
+            return
+        if not self.reported_supported:
+            self.gc.put(f'dive_rpc/train/{self.job_id}/stop_supported')
+            self.reported_supported = True
+        if self.gc.get(f'dive_rpc/train/{self.job_id}/stop').get('stopRequested'):
+            self.stop_file.touch()
+            self.manager.write(
+                "Stop requested: training will end after its current step "
+                "and keep the best model so far.\n",
+                forceFlush=True,
+            )
+
+
 @app.task(bind=True, acks_late=True, ignore_results=True)
 def export_trained_pipeline(self: Task, params: ExportTrainedPipelineJob):
     conf = Config()
@@ -222,6 +253,17 @@ def train_pipeline(self: Task, params: TrainingJob):
                 command.append("--init-weights")
                 command.append(shlex.quote(str(model_path)))
 
+        timeout_seconds = params.get('timeout_seconds')
+        if timeout_seconds:
+            command.append("--timeout")
+            command.append(str(int(timeout_seconds)))
+
+        # The job URL ends in the job id
+        job_id = str(manager.url).rstrip('/').rsplit('/', 1)[-1]
+        stop_relay = TrainingStopRelay(
+            gc, job_id, output_path / constants.TrainingDirectoryName, manager
+        )
+
         popen_kwargs = {
             'args': " ".join(command),
             'shell': True,
@@ -243,6 +285,7 @@ def train_pipeline(self: Task, params: TrainingJob):
                 popen_kwargs,
                 abort_event=lease_lost,
                 abort_message=LEASE_LOST_MESSAGE,
+                poll_callback=stop_relay.poll,
             )
 
         # Check that there are results in the output path

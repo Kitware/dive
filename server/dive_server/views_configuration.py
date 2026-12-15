@@ -102,6 +102,7 @@ class ConfigurationResource(Resource):
             **capabilities,
             'jobsDisabled': jobs_disabled['disabled'],
             'jobsDisabledMessage': jobs_disabled['message'],
+            'maxTrainingHours': worker_capabilities.get_max_training_hours(),
         }
 
     @access.public

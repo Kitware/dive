@@ -126,6 +126,7 @@ export default defineComponent({
         models: {},
       } as TrainingConfigs,
       annotatedFramesOnly: false,
+      timeLimitHours: '' as string | null,
     });
 
     const headersTmpl: DataTableHeader[] = [
@@ -217,6 +218,7 @@ export default defineComponent({
           data.annotatedFramesOnly,
           labelText.value || undefined,
           foundTrainingModel,
+          Number(data.timeLimitHours) > 0 ? Number(data.timeLimitHours) : undefined,
         );
         router.push({ name: 'jobs' });
       } catch (err) {
@@ -396,6 +398,21 @@ export default defineComponent({
           />
         </v-col>
         <v-spacer />
+        <v-col sm="5">
+          <v-text-field
+            v-model="data.timeLimitHours"
+            type="number"
+            min="0"
+            step="any"
+            prepend-icon="mdi-timer-outline"
+            variant="outlined"
+            density="compact"
+            clearable
+            label="Time limit in hours (optional)"
+            hint="Training stops after this long and keeps the best model so far"
+            persistent-hint
+          />
+        </v-col>
       </v-row>
       <div class="d-flex flex-row mt-4">
         <v-checkbox
