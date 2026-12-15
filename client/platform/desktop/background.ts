@@ -204,7 +204,9 @@ async function cleanup() {
   await shutdownQueryService().catch(() => undefined);
   await closeChildren();
   cleanupDone = true;
-  app.quit();
+  // With nothing to stop this is reached while will-quit is still being
+  // handled, when Electron ignores another quit.
+  setImmediate(() => app.quit());
 }
 
 // In dev, Electron can attempt to load desktop.html before the Vite renderer
