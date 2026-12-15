@@ -209,6 +209,12 @@ export function progressOutput(jobState: AddonJob) {
         }
       } catch { /* Retain malformed output in the log for diagnosis. */ }
     }
+    // The installer prints the source URL on an indented line of its own. Keep
+    // it on the "Downloading" line so the pair reads as one wrapping sentence.
+    if (/^\s+from\s/.test(value) && /(?:^|\n)Downloading [^\n]*\n$/.test(current.log)) {
+      current.log = `${current.log.slice(0, -1)} ${value.trim()}\n`.slice(-65536);
+      return;
+    }
     if (value.startsWith('Downloading ')) current.phase = 'download';
     if (value.startsWith('Installing ')) {
       current.phase = 'install';
