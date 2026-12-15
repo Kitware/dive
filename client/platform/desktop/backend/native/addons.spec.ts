@@ -121,6 +121,28 @@ it('delegates installation with separate argv, preserving paths with spaces', as
   expect((await getAddons(settings)).job).toMatchObject({ running: false, log: 'Installed model\n' });
 });
 
+it('notifies the caller only when an installation succeeds', async () => {
+  const installed = vi.fn();
+  await installAddon(settings, { name: 'FISH' }, installed);
+  child.emit('close', 1);
+  await Promise.resolve();
+  expect(installed).not.toHaveBeenCalled();
+  await installAddon(settings, { name: 'FISH' }, installed);
+  child.emit('close', 0);
+  await vi.waitFor(() => expect(installed).toHaveBeenCalledTimes(1));
+});
+
+it('logs a failing install callback without failing the install', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const error = new Error('reload failed');
+  await installAddon(settings, { name: 'FISH' }, () => { throw error; });
+  child.emit('close', 0);
+  await vi.waitFor(() => expect(warn).toHaveBeenCalledWith(expect.stringContaining('FISH'), error));
+  const { job } = await getAddons(settings);
+  expect(job?.phase).toBe('complete');
+  expect(job?.error).toBeUndefined();
+});
+
 it('rejects simultaneous installs and reports errors without losing the log', async () => {
   const results = await Promise.allSettled([installAddon(settings, { name: 'FISH' }), installAddon(settings, { name: 'OLD' })]);
   expect(results.map((r) => r.status)).toEqual(['fulfilled', 'rejected']);

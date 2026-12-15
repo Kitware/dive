@@ -880,6 +880,11 @@ function onStereoDisparityError(callback: (data: unknown) => void): () => void {
   return window.diveDesktop.on('stereo-disparity-error', (data: unknown) => callback(data));
 }
 
+/** The service hosting interactive stereo stopped, so stereo must be enabled again. */
+function onStereoStopped(callback: () => void): () => void {
+  return window.diveDesktop.on('stereo-stopped', () => callback());
+}
+
 /**
  * REST api for larger-body messages
  */
@@ -1187,4 +1192,5 @@ export {
   stereoIsEnabled,
   onStereoDisparityReady,
   onStereoDisparityError,
+  onStereoStopped,
 };

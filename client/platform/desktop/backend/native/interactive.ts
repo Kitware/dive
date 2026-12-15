@@ -120,6 +120,31 @@ interface PendingRequest {
   timeout: NodeJS.Timeout;
 }
 
+/**
+ * Add-on provided pipeline configs. Which of them exist decides the models
+ * the service loads: the point segmenter (SAM2, else SAM3, else the core
+ * fallback) and whether a text-query model is available.
+ */
+const INTERACTIVE_MODEL_CONFIGS = [
+  'interactive_segmenter_sam2.conf',
+  'interactive_segmenter_sam3.conf',
+  'interactive_sam3_segmenter.conf',
+];
+
+/**
+ * Identifies an installation's add-on provided interactive configs. The
+ * modification time is included because updating a pack rewrites its configs
+ * under the same names.
+ */
+export function installedInteractiveModels(viamePath: string): string {
+  const pipelines = npath.join(viamePath, 'configs', 'pipelines');
+  const configs = INTERACTIVE_MODEL_CONFIGS
+    .map((name) => ({ name, path: npath.join(pipelines, name) }))
+    .filter((config) => fs.existsSync(config.path))
+    .map((config) => `${config.name}@${fs.statSync(config.path).mtimeMs}`);
+  return [npath.resolve(viamePath), ...configs].join('\n');
+}
+
 export class InteractiveServiceManager extends EventEmitter {
   private process: ChildProcess | null = null;
 
@@ -131,7 +156,11 @@ export class InteractiveServiceManager extends EventEmitter {
 
   private startPromise: Promise<void> | null = null;
 
-  private settings: Settings | null = null;
+  /** In-flight shutdown, so requests wait for it instead of using the dying process. */
+  private shutdownPromise: Promise<void> | null = null;
+
+  /** installedInteractiveModels() as of the running process's launch. */
+  private launchedModels: string | null = null;
 
   private requestCounter = 0;
 
@@ -146,7 +175,7 @@ export class InteractiveServiceManager extends EventEmitter {
 
   /** Is the shared process running? */
   isReady(): boolean {
-    return this.process !== null && this.process.exitCode === null;
+    return this.process !== null && this.process.exitCode === null && !this.shutdownPromise;
   }
 
   /** Is interactive stereo currently enabled? */
@@ -178,7 +207,6 @@ export class InteractiveServiceManager extends EventEmitter {
       return;
     }
     this.isStarting = true;
-    this.settings = settings;
     this.startPromise = this.doStart(settings);
     try {
       await this.startPromise;
@@ -188,7 +216,7 @@ export class InteractiveServiceManager extends EventEmitter {
   }
 
   private async doStart(settings: Settings): Promise<void> {
-    // Clean up any defunct process first.
+    // Clean up any defunct process first, or wait out one that is stopping.
     await this.shutdown();
 
     const platform = getCurrentPlatform();
@@ -213,6 +241,7 @@ export class InteractiveServiceManager extends EventEmitter {
         .find((candidate) => fs.existsSync(candidate))
         ?? npath.join(pipelines, 'interactive_segmenter_default.conf');
       const stereoConfig = npath.join(pipelines, 'interactive_stereo_default.conf');
+      this.launchedModels = installedInteractiveModels(settings.viamePath);
 
       // -s: ignore the per-user site-packages dir so a stray package in
       // ~/.local (e.g. a conflicting "coverage" that breaks numba import and
@@ -241,24 +270,28 @@ export class InteractiveServiceManager extends EventEmitter {
       const stderrLines: string[] = [];
       const maxStderrLines = 20;
 
-      this.process = observeChild(spawn(command, {
+      const child = observeChild(spawn(command, {
         shell: viameConstants.shell,
         cwd: settings.viamePath,
         stdio: ['pipe', 'pipe', 'pipe'],
       }));
+      this.process = child;
 
-      if (this.process.stdout) {
+      if (child.stdout) {
         this.readline = readline.createInterface({
-          input: this.process.stdout,
+          input: child.stdout,
           crlfDelay: Infinity,
         });
         this.readline.on('line', (line) => this.handleResponse(line));
       }
 
       let startupTimeout: NodeJS.Timeout | null = null;
+      // Per launch, unlike isStarting: a late event from this process must not
+      // fail the start of the one that replaced it.
+      let startupSettled = false;
 
-      if (this.process.stderr) {
-        this.process.stderr.on('data', (data: Buffer) => {
+      if (child.stderr) {
+        child.stderr.on('data', (data: Buffer) => {
           const message = data.toString().trim();
           if (message) {
             // eslint-disable-next-line no-console
@@ -274,6 +307,7 @@ export class InteractiveServiceManager extends EventEmitter {
                 clearTimeout(startupTimeout);
                 startupTimeout = null;
               }
+              startupSettled = true;
               resolve();
             }
           }
@@ -281,10 +315,10 @@ export class InteractiveServiceManager extends EventEmitter {
       }
 
       const rejectStartup = (context: InteractiveLoadErrorContext) => {
-        if (!this.isStarting) {
+        if (startupSettled) {
           return;
         }
-        this.isStarting = false;
+        startupSettled = true;
         if (startupTimeout) {
           clearTimeout(startupTimeout);
           startupTimeout = null;
@@ -296,28 +330,24 @@ export class InteractiveServiceManager extends EventEmitter {
         }))));
       };
 
-      this.process.on('exit', (code, signal) => {
+      child.on('exit', (code, signal) => {
         // eslint-disable-next-line no-console
         console.log(`[Interactive] Process exited with code ${code}, signal ${signal}`);
-        this.cleanup();
-        if (this.isStarting) {
-          rejectStartup({
-            reason: 'The service process exited before it became ready.',
-            exitCode: code,
-            signal,
-          });
-        }
+        this.cleanup(child);
+        rejectStartup({
+          reason: 'The service process exited before it became ready.',
+          exitCode: code,
+          signal,
+        });
       });
 
-      this.process.on('error', (err) => {
+      child.on('error', (err) => {
         console.error('[Interactive] Process error:', err);
-        this.cleanup();
-        if (this.isStarting) {
-          rejectStartup({
-            reason: 'Failed to start the service process.',
-            cause: err.message,
-          });
-        }
+        this.cleanup(child);
+        rejectStartup({
+          reason: 'Failed to start the service process.',
+          cause: err.message,
+        });
       });
 
       // Startup covers plugin loading only (~tens of seconds), not models.
@@ -756,7 +786,21 @@ export class InteractiveServiceManager extends EventEmitter {
 
   // ------------------------------------------------------------ lifecycle
 
-  private cleanup(): void {
+  /** Forget the loaded models, telling listeners if interactive stereo was on. */
+  private markModelsUnloaded(): void {
+    const stereoWasEnabled = this.stereoEnabled;
+    this.stereoEnabled = false;
+    this.segInitialized = false;
+    if (stereoWasEnabled) {
+      this.emit('stereo_stopped');
+    }
+  }
+
+  /** Drop the state of `child`, unless another process has already replaced it. */
+  private cleanup(child: ChildProcess): void {
+    if (this.process !== child) {
+      return;
+    }
     this.pendingRequests.forEach((pending) => {
       clearTimeout(pending.timeout);
       pending.reject(new Error('Interactive service terminated'));
@@ -769,43 +813,68 @@ export class InteractiveServiceManager extends EventEmitter {
     }
 
     this.process = null;
-    this.stereoEnabled = false;
-    this.segInitialized = false;
+    this.markModelsUnloaded();
     this.emit('shutdown');
   }
 
+  /**
+   * Stop the service when the SAM add-ons installed in the configured VIAME no
+   * longer match the ones it was launched with. The configs are chosen at
+   * launch, so a process started on the core fallback would otherwise keep
+   * using it after a SAM add-on is installed. It is not restarted here: the
+   * next segmentation request starts it again on the new configs, and
+   * 'stereo_stopped' tells the viewer that stereo has to be enabled again.
+   */
+  async reloadIfModelsChanged(settings: Settings): Promise<boolean> {
+    if (this.isStarting && this.startPromise) {
+      await this.startPromise.catch(() => { /* A failed start leaves nothing to reload. */ });
+    }
+    if (!this.process || this.launchedModels === null) {
+      return false;
+    }
+    if (installedInteractiveModels(settings.viamePath) === this.launchedModels) {
+      return false;
+    }
+    // eslint-disable-next-line no-console
+    console.log('[Interactive] Installed add-ons changed; the service will reload on next use.');
+    await this.shutdown();
+    return true;
+  }
+
   async shutdown(): Promise<void> {
-    if (!this.process) {
+    if (this.shutdownPromise) {
+      await this.shutdownPromise;
+      return;
+    }
+    const child = this.process;
+    if (!child) {
       return;
     }
     // eslint-disable-next-line no-console
     console.log('[Interactive] Shutting down interactive service...');
-    await new Promise<void>((resolve) => {
-      const reqId = this.generateRequestId();
-      const request = { id: reqId, command: 'shutdown' };
-      if (this.process?.stdin?.writable) {
-        this.process.stdin.write(`${JSON.stringify(request)}\n`);
-      }
+    this.shutdownPromise = new Promise<void>((resolve) => {
       const timeoutId = setTimeout(() => {
-        if (this.process) {
-          // eslint-disable-next-line no-console
-          console.log('[Interactive] Force killing interactive service...');
-          this.process.kill('SIGTERM');
-        }
-        this.cleanup();
+        // eslint-disable-next-line no-console
+        console.log('[Interactive] Force killing interactive service...');
+        child.kill('SIGTERM');
+        this.cleanup(child);
         resolve();
       }, 5000);
-      if (this.process) {
-        this.process.once('exit', () => {
-          clearTimeout(timeoutId);
-          this.cleanup();
-          resolve();
-        });
-      } else {
+      child.once('exit', () => {
         clearTimeout(timeoutId);
+        this.cleanup(child);
         resolve();
+      });
+      if (child.stdin?.writable) {
+        child.stdin.write(`${JSON.stringify({ id: this.generateRequestId(), command: 'shutdown' })}\n`);
       }
     });
+    this.markModelsUnloaded();
+    try {
+      await this.shutdownPromise;
+    } finally {
+      this.shutdownPromise = null;
+    }
   }
 }
 
@@ -817,6 +886,11 @@ export function getInteractiveServiceManager(): InteractiveServiceManager {
     serviceManager = new InteractiveServiceManager();
   }
   return serviceManager;
+}
+
+/** Stop a running service whose models were superseded by an add-on install. */
+export async function reloadInteractiveServiceIfModelsChanged(settings: Settings): Promise<boolean> {
+  return serviceManager ? serviceManager.reloadIfModelsChanged(settings) : false;
 }
 
 export async function shutdownInteractiveService(): Promise<void> {
