@@ -303,7 +303,11 @@ The format is a KWCOCO `categories` block and nothing else — no `images`, no `
 }
 ```
 
-This is the only species-list format DIVE reads. A file that carries media or annotations is an
+This is the format for the **Import** button and the **Species List** upload field. The Types
+dialog and asset store imports also read
+[VIAME TXT and CSV lists](Import-Categories.md#viame-txt-and-csv).
+
+A file that carries media or annotations is an
 ordinary [COCO / KWCOCO](#coco-and-kwcoco) annotation import, even when its annotation list is
 empty.
 
@@ -329,6 +333,10 @@ empty.
   import it is looked for in the folder the cameras share, then beside each camera; if the
   cameras carry different lists none is applied and the import dialog warns, so you can pick
   one in its Species List field.
+* **In an asset store (S3, GCS, or filesystem) import**, name it after the video, for example
+  `reef.species.json` for `reef.mp4`, or put it in the image-sequence folder. `.species.txt` and
+  `.species.csv` work here too. See
+  [Species lists](Deployment-AssetStore-Import.md#species-lists).
 
 ### Overwrite and additive imports
 

@@ -44,25 +44,135 @@ by this dialog.
 
 These formats follow VIAME's training label syntax: each row declares a canonical
 category followed by optional synonyms and `:parent=` fields. Extra fields are
-synonyms, not additional categories. TXT fields are separated by whitespace;
-quote names containing spaces. TXT also supports `#` comments.
+synonyms, not additional categories. Rows can be in any order, so a child may come
+before its parent.
+
+| | TXT | CSV |
+|---|-----|-----|
+| Fields separated by | Spaces or tabs | Commas |
+| Names containing spaces | Must be quoted: `"Etelis coruscans"` | No quotes needed |
+| Names containing commas | No special handling | Must be quoted: `"snapper, red"` |
+| Parent containing spaces | `:parent="sea life"` | `:parent=sea life` |
+| Comments | `#` to the end of the line | Not supported |
+| Header row | None | None; a header would be imported as a type |
+
+### Flat list
+
+One name per row, with no hierarchy.
+
+TXT:
 
 ```text
-# Canonical category, optional synonyms, optional parent
-animal
-"sea life" marine :parent=animal
-salmon :parent="sea life"
+# Names with spaces must be quoted
+"Etelis carbunculus"
+"Etelis coruscans"
+"Aphareus rutilans"
 ```
 
-CSV uses commas between fields, with standard double quoting for embedded commas,
-quotes, or newlines. No header row is required or interpreted.
+CSV:
 
-```csv
+```text
+Etelis carbunculus
+Etelis coruscans
+Aphareus rutilans
+```
+
+### Hierarchy
+
+Add `:parent=` to place a type under another. Both examples produce this tree:
+
+```text
+Lutjanidae
+├── Aphareus
+│   └── Aphareus rutilans
+└── Etelis
+    ├── Etelis carbunculus
+    └── Etelis coruscans
+```
+
+TXT:
+
+```text
+# Family
+Lutjanidae
+# Genera
+Aphareus :parent=Lutjanidae
+Etelis   :parent=Lutjanidae
+# Species
+"Aphareus rutilans"  :parent=Aphareus
+"Etelis carbunculus" :parent=Etelis
+"Etelis coruscans"   :parent=Etelis
+```
+
+CSV:
+
+```text
+Lutjanidae
+Aphareus,:parent=Lutjanidae
+Etelis,:parent=Lutjanidae
+Aphareus rutilans,:parent=Aphareus
+Etelis carbunculus,:parent=Etelis
+Etelis coruscans,:parent=Etelis
+```
+
+A parent without a row of its own appears as a hierarchy heading rather than a declared
+type. Give it a row, as above, if it should be a type in its own right.
+
+### Synonyms
+
+Fields other than `:parent=` are synonyms. They are useful when parents are written with
+a common name: here `snapper` refers to `Lutjanidae`.
+
+TXT:
+
+```text
+Lutjanidae snapper "true snapper"
+"Etelis carbunculus" ehu :parent=snapper
+"Etelis coruscans" onaga :parent=snapper
+```
+
+CSV:
+
+```text
+Lutjanidae,snapper,true snapper
+Etelis carbunculus,ehu,:parent=snapper
+Etelis coruscans,onaga,:parent=snapper
+```
+
+Both declare three types, with the two species under `Lutjanidae`. `ehu` and `onaga` do
+**not** become types and cannot be searched in the Type List. To keep a common name visible,
+make it part of the name: `Etelis carbunculus (ehu)`.
+
+### Quoting and spacing
+
+CSV uses standard double quoting for embedded commas, quotes, or newlines. Empty fields are
+ignored.
+
+```text
 animal
 sea life,marine,:parent=animal
 salmon,, :parent=sea life
 "fish, red",redfish,:parent=marine
+"a ""quoted"" name"
 ```
+
+TXT accepts double or single quotes, and a parent containing spaces is quoted after
+`:parent=`.
+
+```text
+animal
+"sea life" marine :parent=animal
+salmon :parent="sea life"
+'fish species' :parent=animal   # a comment can follow a row
+```
+
+### Using these files in asset store imports
+
+Asset store imports (S3, GCS, or filesystem) read the same TXT and CSV formats when the file
+is named after its video, such as `reef.species.txt` or `reef.species.csv` for `reef.mp4`. See
+[Species lists](Deployment-AssetStore-Import.md#species-lists).
+
+### Synonyms, encoding, and filenames
 
 Synonyms (including JSON `synonyms` arrays) are used to resolve parent references
 to canonical names during import. DIVE does not store synonym aliases; the preview

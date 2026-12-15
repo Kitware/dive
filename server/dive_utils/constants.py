@@ -78,6 +78,9 @@ metaRegex = re.compile(r"^.*\.?(meta|config)\.json$", re.IGNORECASE)
 # Kept separate from metaRegex: the zip-import meta discovery and the desktop
 # exported-dataset test both key off that pattern and must not see a species list.
 speciesRegex = re.compile(r"^.*\.?species\.json$", re.IGNORECASE)
+# The VIAME TXT/CSV spellings of a species list. These need the ".species" to be its own name
+# segment, so an annotation file such as "allspecies.csv" is never mistaken for a list.
+speciesTextRegex = re.compile(r"(^|\.)species\.(txt|csv)$", re.IGNORECASE)
 # .json or .csv file
 possibleAnnotationRegex = re.compile(r"\.(json|csv)$", re.IGNORECASE)
 
