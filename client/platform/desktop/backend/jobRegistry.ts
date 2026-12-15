@@ -67,12 +67,13 @@ function listJobRecords(): JobRecord[] {
 /** Record the end of a job in its manifest, keeping a cancel written earlier. */
 function finalizeManifest(update: DesktopJobUpdate): Promise<void> {
   const manifestPath = npath.join(update.workingDir, DiveJobManifestName);
-  const job: DesktopJob = { ...update };
-  delete (job as Partial<DesktopJobUpdate>).body;
   const write = (manifestWrites.get(manifestPath) ?? Promise.resolve())
     .then(async () => {
       const existing = await fs.readJson(manifestPath).catch(() => undefined);
-      const finalJob = buildTrainingExitManifest(job, job.exitCode, job.endTime as Date, existing);
+      // The manifest describes the run as launched. A pipeline's output conversion
+      // ends under the pipeline's key but reports its own command and arguments.
+      const finalJob = buildTrainingExitManifest({ ...update, ...existing }, update.exitCode, update.endTime as Date, existing);
+      delete (finalJob as Partial<DesktopJobUpdate>).body;
       await fs.writeFile(manifestPath, JSON.stringify(finalJob, null, 2));
     })
     .catch((err) => console.error(`Could not finalize ${manifestPath}`, err));
@@ -83,14 +84,19 @@ function finalizeManifest(update: DesktopJobUpdate): Promise<void> {
   return write;
 }
 
-/** The updater every job launch reports through. */
+/** Record an update; every job launch has to report through here. */
+function trackJobUpdate(update: DesktopJobUpdate) {
+  recordJobUpdate(update);
+  if (update.endTime && update.workingDir
+    && !SelfFinalizingJobTypes.includes(update.jobType)) {
+    finalizeManifest(update);
+  }
+}
+
+/** An updater that tracks the job and forwards its updates to the window. */
 function jobUpdater(sender: WebContents): DesktopJobUpdater {
   return (update: DesktopJobUpdate) => {
-    recordJobUpdate(update);
-    if (update.endTime && update.workingDir
-      && !SelfFinalizingJobTypes.includes(update.jobType)) {
-      finalizeManifest(update);
-    }
+    trackJobUpdate(update);
     if (!sender.isDestroyed()) {
       sender.send('job-update', update);
     }
@@ -108,4 +114,5 @@ export {
   listJobRecords,
   recordJobCancel,
   recordJobUpdate,
+  trackJobUpdate,
 };

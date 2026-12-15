@@ -5,7 +5,7 @@ import type { WebContents } from 'electron';
 
 import { DesktopJobUpdate, JobLogLineLimit, JobType } from 'platform/desktop/constants';
 import {
-  clearJobRecords, jobUpdater, listJobRecords, recordJobCancel, recordJobUpdate,
+  clearJobRecords, jobUpdater, listJobRecords, recordJobCancel, recordJobUpdate, trackJobUpdate,
 } from './jobRegistry';
 import { createLineSplitter } from './native/utils';
 
@@ -82,6 +82,23 @@ describe('jobRegistry', () => {
       await fs.remove(dir);
     }
   });
+});
+
+it('keeps the launched command in the manifest when a conversion ends the job', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dive-registry-'));
+  try {
+    const manifest = path.join(dir, 'dive_job_manifest.json');
+    await fs.writeJson(manifest, update({ workingDir: dir }));
+    trackJobUpdate(update({
+      workingDir: dir, jobType: 'conversion', command: 'ffmpeg', exitCode: 0, endTime: new Date(),
+    }));
+    await vi.waitFor(async () => expect(await fs.readJson(manifest)).toMatchObject({
+      jobType: 'pipeline', command: 'viame run', exitCode: 0, endTime: expect.any(String),
+    }));
+  } finally {
+    await fs.remove(dir);
+    clearJobRecords();
+  }
 });
 
 describe('createLineSplitter', () => {

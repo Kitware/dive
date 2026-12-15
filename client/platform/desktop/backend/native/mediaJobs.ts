@@ -245,7 +245,10 @@ async function convertMedia(
     // eslint-disable-next-line no-param-reassign
     args.meta.transcodingJobKey = jobBase.key;
   }
-  fs.writeFile(npath.join(jobWorkDir, DiveJobManifestName), JSON.stringify(jobBase, null, 2));
+  // A conversion continuing another job shares that job's folder and manifest.
+  if (!key) {
+    fs.writeFile(npath.join(jobWorkDir, DiveJobManifestName), JSON.stringify(jobBase, null, 2));
+  }
   // Emit an initial update immediately so UI reflects "converting" before ffmpeg writes logs.
   updater({
     ...jobBase,

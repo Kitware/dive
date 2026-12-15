@@ -10,6 +10,9 @@ import {
 
 /** How long a closed child gets to exit after SIGTERM before it is killed. */
 export const CloseGraceMs = 5_000;
+/** Training saves its model when stopped, which takes longer. */
+export const TrainingCloseGraceMs = 30_000;
+const ClosePollMs = 50;
 /**
  * After a job process exits, how long to keep reading output that its
  * descendants may still be writing before treating the job as finished.
@@ -19,9 +22,32 @@ export const OutputDrainMs = 10_000;
 const isWindows = process.platform === 'win32';
 const children: ChildProcess[] = [];
 const closedChildren = new WeakSet<ChildProcess>();
+/** Children whose close() has not finished yet. */
+const closing = new WeakMap<ChildProcess, Promise<void>>();
+/** Per-child grace periods that differ from CloseGraceMs. */
+const closeGrace = new WeakMap<ChildProcess, number>();
 
 function hasExited(child: ChildProcess) {
   return child.exitCode !== null || child.signalCode !== null;
+}
+
+/** Is the child, or on POSIX anything left in its process group, running? */
+function treeIsRunning(child: ChildProcess) {
+  if (child.pid === undefined) {
+    return false;
+  }
+  if (!hasExited(child)) {
+    return true;
+  }
+  if (isWindows) {
+    return false;
+  }
+  try {
+    process.kill(-child.pid, 0);
+    return true;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === 'EPERM';
+  }
 }
 
 /**
@@ -59,22 +85,27 @@ function signalProcessTree(child: ChildProcess, signal: NodeJS.Signals) {
   }
 }
 
+function forgetChild(child: ChildProcess) {
+  const index = children.indexOf(child);
+  if (index >= 0) {
+    children.splice(index, 1);
+  }
+}
+
 /**
  * Add child to list of outstanding processes,
- * remove it when the process exits
+ * remove it when the process and its descendants are gone
  */
 function observeChild<T extends ChildProcess>(child: T) {
   if (child.exitCode === null) {
     children.push(child);
-    child.once('close', () => closedChildren.add(child));
-    const forget = () => {
-      const index = children.indexOf(child);
-      if (index >= 0) {
-        children.splice(index, 1);
-      }
-    };
+    child.once('close', () => {
+      closedChildren.add(child);
+      if (!treeIsRunning(child)) forgetChild(child);
+    });
     child.on('exit', (code) => {
-      forget();
+      // Descendants that outlive the child still have to be stopped on quit.
+      if (!treeIsRunning(child)) forgetChild(child);
       // eslint-disable-next-line no-console
       console.info(`Process exited with code ${code}: ${child.spawnfile}`);
     });
@@ -82,7 +113,7 @@ function observeChild<T extends ChildProcess>(child: T) {
     child.on('error', (err) => {
       console.error(`Process error: ${child.spawnfile}`, err);
       if (!hasExited(child) && child.pid === undefined) {
-        forget();
+        forgetChild(child);
       }
     });
   }
@@ -96,14 +127,17 @@ function observeChild<T extends ChildProcess>(child: T) {
  * only reaches descendants whose parents are still alive; there `viame` itself
  * ends everything it started when it exits (see tools/viame.cxx in VIAME).
  */
-function spawnJob(command: string, args: string[], options: SpawnOptionsWithoutStdio) {
-  return observeChild(spawn(command, args, processTreeOptions(options)));
+function spawnJob(command: string, args: string[], options: SpawnOptionsWithoutStdio, closeGraceMs = CloseGraceMs) {
+  const child = observeChild(spawn(command, args, processTreeOptions(options)));
+  closeGrace.set(child, closeGraceMs);
+  return child;
 }
 
 /**
  * Resolve when a job process has finished: on 'close' once all of its output
  * has been read, or `drainMs` after 'exit' when descendants still hold the
- * pipes open (their leftover group is then killed). A spawn failure resolves
+ * pipes open (their leftover group is then killed, unless close() is still
+ * giving it time to stop). A spawn failure resolves
  * with the error. There is no limit on how long the process itself runs.
  */
 function whenProcessEnds(child: ChildProcess, drainMs = OutputDrainMs):
@@ -111,8 +145,10 @@ Promise<{ code: number | null; signal: NodeJS.Signals | null; error?: Error }> {
   return new Promise((resolve) => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const onExit = (code: number | null, signal: NodeJS.Signals | null) => {
-      timer = setTimeout(() => {
+      timer = setTimeout(async () => {
+        await closing.get(child);
         signalProcessTree(child, 'SIGKILL');
+        forgetChild(child);
         resolve({ code, signal });
       }, drainMs);
     };
@@ -132,30 +168,44 @@ Promise<{ code: number | null; signal: NodeJS.Signals | null; error?: Error }> {
   });
 }
 
-/**
- * Stop a child and its descendants: SIGTERM, then SIGKILL after `graceMs`.
- */
-function close(child: ChildProcess, graceMs = CloseGraceMs): Promise<void> {
-  return new Promise<void>((resolve) => {
-    if (hasExited(child) || child.pid === undefined) {
+async function closeTree(child: ChildProcess, graceMs: number): Promise<void> {
+  const deadline = Date.now() + graceMs;
+  let groupSignaled = false;
+  if (!hasExited(child)) {
+    if (isWindows) signalProcessTree(child, 'SIGTERM');
+    else child.kill('SIGTERM');
+  }
+  while (treeIsRunning(child)) {
+    if (hasExited(child) && !groupSignaled) {
+      groupSignaled = true;
+      signalProcessTree(child, 'SIGTERM');
+    }
+    if (Date.now() >= deadline) {
+      console.warn(`pid=${child.pid} did not stop after SIGTERM; killing`);
       signalProcessTree(child, 'SIGKILL');
-      resolve();
       return;
     }
-    const timer = setTimeout(() => {
-      console.warn(`pid=${child.pid} did not exit after SIGTERM; killing`);
-      signalProcessTree(child, 'SIGKILL');
-      resolve();
-    }, graceMs);
-    child.once('exit', (code, signal) => {
-      console.warn(`pid=${child.pid} exited with code=${code} and signal=${signal}`);
-      clearTimeout(timer);
-      // Descendants that ignored SIGTERM outlive the group leader.
-      signalProcessTree(child, 'SIGKILL');
-      resolve();
-    });
-    signalProcessTree(child, 'SIGTERM');
-  });
+    // eslint-disable-next-line no-await-in-loop
+    await new Promise((resolve) => { setTimeout(resolve, ClosePollMs); });
+  }
+}
+
+/**
+ * Stop a child and its descendants, and resolve once they are gone.
+ *
+ * The child alone gets SIGTERM first: VIAME trainers stop their own worker
+ * cleanly and save the model, which signaling that worker directly would cut
+ * short. Whatever is left when the child exits gets SIGTERM too, and anything
+ * still running after `graceMs` is killed.
+ */
+function close(child: ChildProcess, graceMs = closeGrace.get(child) ?? CloseGraceMs): Promise<void> {
+  const pending = closing.get(child);
+  if (pending) {
+    return pending;
+  }
+  const closed = closeTree(child, graceMs).finally(() => closing.delete(child));
+  closing.set(child, closed);
+  return closed;
 }
 
 /**

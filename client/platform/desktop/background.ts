@@ -9,6 +9,7 @@ import { closeAll as closeChildren } from './backend/native/processManager';
 import { shutdownQueryService } from './backend/native/videoSearch';
 import { listen, close as closeServer } from './backend/server';
 import ipcListen from './backend/ipcService';
+import { trackJobUpdate } from './backend/jobRegistry';
 import { registerRendererSender } from './backend/rendererMessages';
 import {
   CliOpenArgs, CliTranscodingNotice, parseCliArgs, runCliImport,
@@ -85,7 +86,10 @@ async function openFromCli(cliArgs: CliOpenArgs) {
   try {
     await runCliImport(
       cliArgs,
-      (update) => sendToRenderer('job-update', update),
+      (update) => {
+        trackJobUpdate(update);
+        sendToRenderer('job-update', update);
+      },
       (datasetId) => sendToRenderer('desktop:open-dataset', datasetId),
       notifyCliTranscoding,
     );
@@ -189,12 +193,17 @@ protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { secure: true, standard: true } },
 ]);
 
+let cleanupStarted = false;
+let cleanupDone = false;
 async function cleanup() {
+  if (cleanupStarted) return;
+  cleanupStarted = true;
   closeServer();
   // Graceful first: lets the query service stop its embedded postgres
   // before closeChildren() kills whatever is left.
   await shutdownQueryService().catch(() => undefined);
   await closeChildren();
+  cleanupDone = true;
   app.quit();
 }
 
@@ -329,11 +338,13 @@ app.on('activate', () => {
   }
 });
 
-// If the quit button from the context menu is used,
-// Intercept the before-quit event
-app.on('before-quit', () => {
-  closeChildren();
-  closeServer();
+// Quitting from a menu or shortcut skips window-all-closed. Hold the quit until
+// the job processes are gone. This runs once every window has closed, so a quit
+// canceled at the unsaved-changes prompt leaves the jobs running.
+app.on('will-quit', (event) => {
+  if (cleanupDone || !gotTheLock) return;
+  event.preventDefault();
+  cleanup();
 });
 
 // This method will be called when Electron has finished

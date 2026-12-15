@@ -4,9 +4,9 @@ import os from 'os';
 import path from 'path';
 
 import {
-  close, observeChild, processTreeOptions, whenProcessEnds,
+  close, closeAll, observeChild, processTreeOptions, spawnJob, whenProcessEnds,
 } from './processManager';
-import { appendJobLog, finishJob } from './utils';
+import { appendJobLog, finishJob, jobFileEchoMiddleware } from './utils';
 
 const posix = process.platform !== 'win32';
 const sh = (script: string) => observeChild(spawn(script, processTreeOptions({ shell: '/bin/bash' })));
@@ -68,6 +68,79 @@ describe.runIf(posix)('processManager', () => {
     await close(child, 1_000);
     await new Promise((resolve) => { setTimeout(resolve, 100); });
     expect(isAlive(grandchild)).toBe(false);
+  });
+
+  /** A worker that takes a moment to save when stopped with `signal`. */
+  async function writeWorker(signal: string) {
+    const out = path.join(dir, 'out');
+    const worker = path.join(dir, 'worker.sh');
+    await fs.writeFile(worker, `#!/bin/bash
+trap 'sleep 0.3; echo saved >> "${out}"; exit 0' ${signal}
+echo started >> "${out}"
+while true; do sleep 0.05; done
+`, { mode: 0o755 });
+    return { out, worker };
+  }
+  const started = (out: string) => vi.waitFor(() => expect(fs.existsSync(out)).toBe(true), { timeout: 5_000 });
+
+  it('close lets a descendant finish after the process leading the group exits', async () => {
+    const { out, worker } = await writeWorker('TERM');
+    const child = sh(`"${worker}" && true`);
+    child.stdout?.resume();
+    await started(out);
+    await close(child, 5_000);
+    expect(await fs.readFile(out, 'utf-8')).toBe('started\nsaved\n');
+  });
+
+  it('close leaves a process to stop its own worker', async () => {
+    // Like the VIAME trainers: the worker handles only the SIGINT its parent sends.
+    const { out, worker } = await writeWorker('INT');
+    const parent = path.join(dir, 'parent.js');
+    await fs.writeFile(parent, `
+      const worker = require('child_process').spawn(${JSON.stringify(worker)}, { stdio: 'ignore' });
+      process.on('SIGTERM', () => worker.kill('SIGINT'));
+      worker.on('exit', () => process.exit(0));
+    `);
+    const child = spawnJob(process.execPath, [parent], {});
+    child.stdout.resume();
+    await started(out);
+    await close(child, 5_000);
+    expect(await fs.readFile(out, 'utf-8')).toBe('started\nsaved\n');
+  });
+
+  it('does not cut the close grace period short when the output drain ends', async () => {
+    const { out, worker } = await writeWorker('TERM');
+    const child = sh(`"${worker}" && true`);
+    child.stdout?.resume();
+    await started(out);
+    const ended = whenProcessEnds(child, 50);
+    await close(child, 5_000);
+    await ended;
+    expect(await fs.readFile(out, 'utf-8')).toBe('started\nsaved\n');
+  });
+
+  it('closeAll stops descendants of a process that already exited', async () => {
+    const pidFile = path.join(dir, 'left.pid');
+    const child = sh(`sleep 30 & echo $! > ${pidFile}; exit 0`);
+    child.stdout?.resume();
+    await new Promise((resolve) => { child.once('exit', resolve); });
+    const left = Number((await fs.readFile(pidFile, 'utf-8')).trim());
+    expect(isAlive(left)).toBe(true);
+    await closeAll();
+    await vi.waitFor(() => expect(isAlive(left)).toBe(false));
+  });
+
+  it('finishJob reports an unterminated last line before the end', async () => {
+    const updates: string[] = [];
+    const updater = vi.fn((u) => updates.push(u.endTime ? 'end' : u.body.join()));
+    const child = sh('printf "ERROR: no such model" >&2; exit 2');
+    const job = { key: 'k' } as never;
+    child.stdout?.on('data', jobFileEchoMiddleware(job, updater));
+    child.stderr?.on('data', jobFileEchoMiddleware(job, updater));
+    await finishJob(child, job, updater, undefined, (code) => {
+      updater({ exitCode: code, endTime: new Date(), body: [] });
+    });
+    expect(updates).toEqual(['ERROR: no such model', 'end']);
   });
 
   it('close escalates to SIGKILL when SIGTERM is ignored', async () => {

@@ -96,6 +96,14 @@ function appendJobLog(logfile: string, text: string): Promise<void> {
   return next;
 }
 
+/** Unfinished output lines of running jobs, reported early by `flushJobOutput`. */
+const outputFlushers = new WeakMap<DesktopJob, Set<() => void>>();
+
+/** Report held-back partial lines now, so they precede the job's end. */
+function flushJobOutput(jobBase: DesktopJob) {
+  outputFlushers.get(jobBase)?.forEach((flush) => flush());
+}
+
 /**
  * Run `onEnd` with the exit code once the job process has finished, and make
  * sure the job always reports an end even if `onEnd` throws.
@@ -117,6 +125,7 @@ function finishJob(
   };
   return whenProcessEnds(child)
     .then(async ({ code, error }) => {
+      flushJobOutput(jobBase);
       if (error) {
         await fail(`Failed to run the job: ${error.message}`);
         return;
@@ -144,6 +153,12 @@ function jobFileEchoMiddleware(
       updater({ ...jobBase, body });
     }
   };
+  const flush = () => {
+    clearTimeout(partialLineTimer);
+    report(splitter.flush());
+  };
+  const flushers = outputFlushers.get(jobBase) ?? new Set();
+  outputFlushers.set(jobBase, flushers.add(flush));
   return (chunk: Buffer) => {
     const text = chunk.toString('utf-8');
     process.stdout.write(text);
@@ -154,7 +169,7 @@ function jobFileEchoMiddleware(
     report(splitter.push(text));
     // Show an unterminated line (a prompt, the last line before exit) once output pauses.
     clearTimeout(partialLineTimer);
-    partialLineTimer = setTimeout(() => report(splitter.flush()), PartialLineFlushMs);
+    partialLineTimer = setTimeout(flush, PartialLineFlushMs);
     partialLineTimer.unref?.();
   };
 }
@@ -305,6 +320,7 @@ export {
   getBinaryPath,
   appendJobLog,
   finishJob,
+  flushJobOutput,
   jobFileEchoMiddleware,
   createWorkingDirectory,
   createCustomWorkingDirectory,

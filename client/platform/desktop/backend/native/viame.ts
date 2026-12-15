@@ -12,7 +12,7 @@ import {
 } from 'platform/desktop/constants';
 import { cleanString } from 'platform/desktop/sharedUtils';
 import { serialize } from 'platform/desktop/backend/serializers/viame';
-import { spawnJob, whenProcessEnds } from 'platform/desktop/backend/native/processManager';
+import { spawnJob, TrainingCloseGraceMs, whenProcessEnds } from 'platform/desktop/backend/native/processManager';
 import { convertMedia } from 'platform/desktop/backend/native/mediaJobs';
 import { sendToRenderer } from 'platform/desktop/backend/rendererMessages';
 
@@ -38,7 +38,7 @@ import { prepareSingleCameraRun, finishSingleCameraRun } from './singleCameraPip
 import { offsetCsvFrames } from './pipelineFrameRange';
 import {
   jobFileEchoMiddleware, createWorkingDirectory, createCustomWorkingDirectory, splitExt,
-  buildTrainingExitManifest, finishJob, appendJobLog,
+  buildTrainingExitManifest, finishJob, flushJobOutput, appendJobLog,
 } from './utils';
 import { buildRegistrationPipelineArgs, ingestPipelineRegistration } from './cameraRegistration';
 import {
@@ -125,10 +125,8 @@ export interface ViameConstants {
  * The job updater function. Used to log additional messages to the
  * DesktopJob log
  * @param jobBase
- * The DesktopJob to update
- * @param outputDir
- * If new data must be converted, this is used as the baseWorkDir
- * for the conversion
+ * The DesktopJob to update. If new data must be converted, the conversion
+ * shares this job's working directory, log and manifest.
  */
 async function importNewMedia(
   sourceName: string,
@@ -137,7 +135,6 @@ async function importNewMedia(
   settings: Settings,
   updater: DesktopJobUpdater,
   jobBase: DesktopJob,
-  outputDir: string,
 ): Promise<boolean> {
   if (code !== 0) return false;
   const importPayload = await common.beginMediaImport(sourceName);
@@ -158,7 +155,7 @@ async function importNewMedia(
       false,
       0,
       jobBase.key,
-      outputDir,
+      jobBase.workingDir,
     );
     return true; // The conversion now owns the terminal update for this job key.
   }
@@ -630,6 +627,7 @@ async function runPipeline(
               association.stdout.on('data', jobFileEchoMiddleware(jobBase, updater, joblog));
               association.stderr.on('data', jobFileEchoMiddleware(jobBase, updater, joblog));
               const result = await whenProcessEnds(association);
+              flushJobOutput(jobBase);
               if (result.error) throw result.error;
               if (result.code !== 0) throw new Error(`Stereo association failed (exit ${result.code}).`);
             });
@@ -725,7 +723,6 @@ async function runPipeline(
             settings,
             updater,
             jobBase,
-            outputDir,
           );
           if (converting) return;
         }
@@ -964,7 +961,9 @@ async function train(
 
   const command = [
     `${viameConstants.setupScriptAbs} &&`,
-    `"${viameConstants.viameExe}" train`,
+    // exec makes the trainer the tracked process, so it receives the stop signal
+    // and can save its model. bash does not always replace itself on its own.
+    `${process.platform === 'win32' ? '' : 'exec '}"${viameConstants.viameExe}" train`,
     `--input-list "${inputFolderFileList}"`,
     `--input-truth "${groundTruthFileList}"`,
     `--config "${configFilePath}"`,
@@ -1010,7 +1009,7 @@ async function train(
   const job = spawnJob(command.join(' '), [], {
     shell: viameConstants.shell,
     cwd: jobWorkDir,
-  });
+  }, TrainingCloseGraceMs);
   if (job.pid === undefined) {
     throw new Error('Failed to spawn training process');
   }
