@@ -114,6 +114,7 @@ export default defineComponent({
       default: () => [],
     },
   },
+  emits: ['open', 'mark', 'assign', 'remove'],
   setup(props, { emit }) {
     const container = ref<HTMLDivElement | null>(null);
     const canvas = ref<HTMLCanvasElement | null>(null);
@@ -551,51 +552,51 @@ export default defineComponent({
     <div class="results-space-tools">
       <v-btn
         icon
-        small
+        size="small"
         title="Reset the view: center the query and undo any turn, slide or zoom"
         @click="resetView"
       >
-        <v-icon small>
+        <v-icon size="small">
           mdi-image-filter-center-focus
         </v-icon>
       </v-btn>
       <v-btn
         icon
-        small
+        size="small"
         :color="boxTool ? 'primary' : undefined"
         title="Draw a box to select every result it touches (or hold shift and drag)"
         @click="boxTool = !boxTool"
       >
-        <v-icon small>
+        <v-icon size="small">
           mdi-select-drag
         </v-icon>
       </v-btn>
       <v-btn
         icon
-        small
+        size="small"
         :color="spin ? 'primary' : undefined"
         title="Slowly rotate the view"
         @click="spin = !spin"
       >
-        <v-icon small>
+        <v-icon size="small">
           mdi-rotate-3d
         </v-icon>
       </v-btn>
     </div>
     <div
       v-if="hoveredCell"
-      class="results-space-tooltip text-caption"
+      class="results-space-tooltip text-body-small"
       :style="tooltipStyle"
     >
       <div>#{{ hoveredCell.rank }} · {{ hoveredCell.title }}</div>
-      <div class="grey--text">
+      <div class="text-grey">
         score {{ hoveredCell.score.toFixed(3) }} · distance {{ hoveredCell.distance.toFixed(2) }}
       </div>
     </div>
     <v-card
       v-if="selectedCells.length"
       class="results-space-selected pa-2"
-      outlined
+      border
     >
       <div class="d-flex align-center">
         <img
@@ -605,26 +606,26 @@ export default defineComponent({
         >
         <div
           v-if="selectedCell"
-          class="text-caption flex-grow-1"
+          class="text-body-small flex-grow-1"
         >
           <div>#{{ selectedCell.rank }} · {{ selectedCell.subtitle }}</div>
-          <div class="grey--text">
+          <div class="text-grey">
             score {{ selectedCell.score.toFixed(3) }} · distance {{ selectedCell.distance.toFixed(2) }}
           </div>
         </div>
         <div
           v-else
-          class="text-body-2 flex-grow-1"
+          class="text-body-medium flex-grow-1"
         >
           {{ selectedCells.length }} results selected
         </div>
         <v-btn
           icon
-          small
+          size="small"
           title="Clear the selection"
           @click="selected = []"
         >
-          <v-icon small>
+          <v-icon size="small">
             mdi-close
           </v-icon>
         </v-btn>
@@ -632,7 +633,7 @@ export default defineComponent({
       <div class="d-flex align-center mt-1">
         <v-btn
           icon
-          small
+          size="small"
           color="success"
           :title="selectedCell ? 'Mark as a correct match' : 'Mark all as correct matches'"
           @click="markSelected('positive')"
@@ -643,7 +644,7 @@ export default defineComponent({
         </v-btn>
         <v-btn
           icon
-          small
+          size="small"
           color="error"
           :title="selectedCell ? 'Mark as an incorrect match' : 'Mark all as incorrect matches'"
           @click="markSelected('negative')"
@@ -655,26 +656,26 @@ export default defineComponent({
         <v-btn
           v-if="selectedAdopted.length"
           icon
-          small
+          size="small"
           :title="selectedCell
             ? 'Delete this annotation' : `Delete ${selectedAdopted.length} annotations`"
           @click="removeSelected"
         >
-          <v-icon color="red lighten-1">
+          <v-icon color="red-lighten-1">
             mdi-delete-outline
           </v-icon>
         </v-btn>
         <v-spacer />
         <v-btn
           v-if="selectedCell"
-          small
-          text
+          size="small"
+          variant="text"
           title="Open in the annotation viewer (or double click)"
           @click="$emit('open', selectedCell.key)"
         >
           <v-icon
-            small
-            left
+            size="small"
+            start
           >
             mdi-open-in-new
           </v-icon>
@@ -685,7 +686,7 @@ export default defineComponent({
         v-if="editable"
         class="d-flex align-center mt-1"
       >
-        <span class="text-caption grey--text mr-2">Type</span>
+        <span class="text-body-small text-grey mr-2">Type</span>
         <ReviewTypeField
           class="flex-grow-1"
           :value="selectedType"
@@ -696,7 +697,7 @@ export default defineComponent({
     </v-card>
     <div
       v-if="loading"
-      class="results-space-status text-caption"
+      class="results-space-status text-body-small"
     >
       <v-progress-circular
         indeterminate
@@ -708,19 +709,19 @@ export default defineComponent({
     </div>
     <div
       v-else-if="error"
-      class="results-space-status text-caption error--text"
+      class="results-space-status text-body-small text-error"
     >
       {{ error }}
     </div>
     <div
       v-else-if="!points.length"
-      class="results-space-status text-caption grey--text"
+      class="results-space-status text-body-small text-grey"
     >
       No results to place.
     </div>
     <div
       v-else-if="missingCount"
-      class="results-space-status text-caption grey--text"
+      class="results-space-status text-body-small text-grey"
     >
       {{ missingCount }} result{{ missingCount === 1 ? '' : 's' }} without a stored descriptor left out.
     </div>

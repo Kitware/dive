@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { shallowMount } from '@vue/test-utils';
 import {
-  computed, markRaw, reactive, ref,
+  computed, h, markRaw, reactive, ref,
 } from 'vue';
 import type { ReviewItem } from 'dive-common/review/types';
 import VideoSearchResultsGrid from './VideoSearchResultsGrid.vue';
@@ -15,7 +15,7 @@ vi.mock('./VideoSearchResultsSpace.vue', () => ({
   default: {
     name: 'VideoSearchResultsSpace',
     props: ['points', 'cells', 'exemplarUrl', 'exemplarBox', 'loading', 'error', 'missingCount', 'editable', 'typeOptions'],
-    render: (h: (tag: string) => unknown) => h('div'),
+    render: () => h('div'),
   },
 }));
 
@@ -81,10 +81,13 @@ function mount(refs: string[]) {
     page: 0, hideReviewed: false, space: false, spaceCount: 2,
   });
   const wrapper = shallowMount(VideoSearchResultsGrid, {
-    propsData: {
-      inline: true, searchChips, memory, exemplarUrl: 'file:///exemplar.jpg', exemplarBox: [10, 20, 110, 80],
+    props: {
+      inline: true, searchChips: searchChips as never, memory, exemplarUrl: 'file:///exemplar.jpg', exemplarBox: [10, 20, 110, 80],
     },
-    stubs: ['v-card', 'v-toolbar', 'v-toolbar-title', 'v-btn', 'v-btn-toggle', 'v-icon', 'v-spacer', 'v-select', 'v-progress-linear', 'v-alert'],
+    global: {
+      renderStubDefaultSlot: true,
+      stubs: ['v-card', 'v-toolbar', 'v-toolbar-title', 'v-btn', 'v-btn-toggle', 'v-icon', 'v-spacer', 'v-select', 'v-progress-linear', 'v-alert'],
+    },
   });
   return {
     wrapper, search, searchChips, memory,
@@ -133,7 +136,7 @@ it('only places results in descriptor space once the 3D view is chosen, remember
   search.state.iteration = 1;
   await flush();
   expect(search.layoutResults).toHaveBeenLastCalledWith(['0:3', '0:2', '0:1']);
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 it('marks and opens results from the 3D view through the shared session', async () => {
@@ -145,7 +148,7 @@ it('marks and opens results from the 3D view through the shared session', async 
   expect(search.mark).toHaveBeenCalledWith('0:2', 'negative');
   space.vm.$emit('open', '0:2');
   expect(wrapper.emitted('open-result')?.[0]).toEqual(['a', 1, undefined]);
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 it('sets a mark on every selected result, leaving alone those that already carry it', async () => {
@@ -158,12 +161,12 @@ it('sets a mark on every selected result, leaving alone those that already carry
   // A mark toggles, so marking '0:2' again would have cleared it
   space.vm.$emit('mark', ['0:1', '0:2', '0:3'], 'positive');
   expect(search.mark.mock.calls).toEqual([['0:1', 'positive'], ['0:3', 'positive']]);
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 it('offers up to a thousand results in the 3D view', () => {
   const { wrapper } = mount(['0:1']);
   expect((wrapper.vm as unknown as { spaceCountChoices: number[] }).spaceCountChoices)
     .toEqual([10, 25, 50, 100, 250, 1000]);
-  wrapper.destroy();
+  wrapper.unmount();
 });

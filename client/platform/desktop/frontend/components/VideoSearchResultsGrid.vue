@@ -421,27 +421,27 @@ export default defineComponent({
           Search Results
         </v-toolbar-title>
         <v-btn-toggle
-          :value="space ? 'space' : 'grid'"
+          :model-value="space ? 'space' : 'grid'"
           mandatory
-          dense
+          density="compact"
           class="ml-4"
-          @change="space = $event === 'space'"
+          @update:model-value="space = $event === 'space'"
         >
           <v-btn
-            small
+            size="small"
             value="grid"
             title="Ranked chip grid"
           >
-            <v-icon small>
+            <v-icon size="small">
               mdi-view-grid-outline
             </v-icon>
           </v-btn>
           <v-btn
-            small
+            size="small"
             value="space"
             title="Top results around the query in 3D descriptor space"
           >
-            <v-icon small>
+            <v-icon size="small">
               mdi-cube-outline
             </v-icon>
           </v-btn>
@@ -534,40 +534,40 @@ export default defineComponent({
         v-if="space"
         class="d-flex align-center px-2 py-1 flex-grow-0"
       >
-        <span class="text-caption mr-3">{{ countLabel }}</span>
+        <span class="text-body-small mr-3">{{ countLabel }}</span>
         <v-select
-          :value="spaceCount"
+          :model-value="spaceCount"
           :items="spaceCountChoices"
           label="Results shown"
-          dense
-          outlined
+          density="compact"
+          variant="outlined"
           hide-details
           class="space-count"
-          @change="spaceCount = $event"
+          @update:model-value="spaceCount = $event"
         />
         <v-btn
-          small
+          size="small"
           :text="!hideReviewed"
-          :outlined="hideReviewed"
+          :variant="hideReviewed ? 'outlined' : undefined"
           :color="hideReviewed ? 'primary' : undefined"
           class="ml-2"
           title="Hide the results already marked correct or incorrect"
           @click="hideReviewed = !hideReviewed"
         >
           <v-icon
-            small
-            left
+            size="small"
+            start
           >
             {{ hideReviewed ? 'mdi-eye-off' : 'mdi-eye-off-outline' }}
           </v-icon>
           Hide reviewed
           <span
             v-if="reviewedCount"
-            class="ml-1 grey--text"
+            class="ml-1 text-grey"
           >({{ reviewedCount }})</span>
         </v-btn>
         <v-spacer />
-        <span class="text-caption grey--text">
+        <span class="text-body-small text-grey">
           Drag to orbit · middle drag to slide · wheel to zoom · shift drag to select
         </span>
       </div>
