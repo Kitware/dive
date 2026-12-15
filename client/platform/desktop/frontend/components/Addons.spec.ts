@@ -60,7 +60,7 @@ beforeEach(() => {
     readOnly: false,
     job: null,
     addons: [{
-      name: 'FISH', description: 'Fish model', url: 'https://example.test/fish.zip', requires: ['ONNX'], marker: 'models/fish.pt', status: 'not installed',
+      name: 'FISH', description: 'Fish model', url: 'https://example.test/fish.zip', requires: ['ONNX'], marker: 'models/fish.pt', md5: 'abc', status: 'not installed',
     }],
   };
   invoke = vi.fn(async (channel) => {
@@ -179,5 +179,14 @@ it('omits download progress for an imported archive and explains pending elevati
   const wrapper = mount(); await flush();
   expect(wrapper.find('[aria-label="Download progress"]').exists()).toBe(false);
   expect(wrapper.text()).toContain('Approve the Windows permission prompt');
+  wrapper.unmount();
+});
+
+it('offers the download as an update when the catalog lists a newer archive', async () => {
+  catalog.addons[0].status = 'update available';
+  const wrapper = mount(); await flush();
+  expect(wrapper.text()).toContain('update available');
+  await toArray(wrapper.findAll('button')).find((b) => b.text() === 'Download Update')!.trigger('click'); await flush();
+  expect(invoke).toHaveBeenCalledWith('desktop:addons-install', { name: 'FISH', archive: undefined });
   wrapper.unmount();
 });

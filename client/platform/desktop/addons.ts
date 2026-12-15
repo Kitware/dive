@@ -5,7 +5,10 @@ export interface ViameAddon {
   url: string;
   requires: string[];
   marker: string;
-  status: 'installed' | 'not installed' | 'unknown';
+  /** MD5 of the archive the catalog currently lists; empty when it lists none. */
+  md5: string;
+  /** 'update available' needs a record of the installed archive, which DIVE keeps from its own installs. */
+  status: 'installed' | 'update available' | 'not installed' | 'unknown';
 }
 export interface AddonInstallRequest {
   name: string;
