@@ -17,7 +17,11 @@ const platform = vi.hoisted(() => ({
 vi.mock('./linux', () => platform);
 vi.mock('./windows', () => platform);
 vi.mock('child_process', () => ({ spawn: vi.fn() }));
-vi.mock('./processManager', () => ({ observeChild: (child: unknown) => child }));
+vi.mock('./processManager', () => ({
+  close: (child: { kill: (signal: string) => void }) => child.kill('SIGTERM'),
+  observeChild: (child: unknown) => child,
+  processTreeOptions: (options: unknown) => options,
+}));
 
 /** A service process that starts at once, answers every request, and exits only when told to. */
 class FakeService extends EventEmitter {

@@ -24,7 +24,7 @@ import { EventEmitter } from 'events';
 import { Settings } from 'platform/desktop/constants';
 import { DEFAULT_STEREO_MATCH_METHOD } from 'dive-common/use/stereo/stereoMatcher';
 import type { StereoMatchMethod } from 'dive-common/use/stereo/stereoMatcher';
-import { observeChild } from './processManager';
+import { close as closeProcess, observeChild, processTreeOptions } from './processManager';
 import { resolveStereoConfig, resolveStereoConfigWithFallback } from './stereoConfig';
 import linux from './linux';
 import win32 from './windows';
@@ -270,11 +270,11 @@ export class InteractiveServiceManager extends EventEmitter {
       const stderrLines: string[] = [];
       const maxStderrLines = 20;
 
-      const child = observeChild(spawn(command, {
+      const child = observeChild(spawn(command, processTreeOptions({
         shell: viameConstants.shell,
         cwd: settings.viamePath,
         stdio: ['pipe', 'pipe', 'pipe'],
-      }));
+      })));
       this.process = child;
 
       if (child.stdout) {
@@ -856,7 +856,7 @@ export class InteractiveServiceManager extends EventEmitter {
       const timeoutId = setTimeout(() => {
         // eslint-disable-next-line no-console
         console.log('[Interactive] Force killing interactive service...');
-        child.kill('SIGTERM');
+        closeProcess(child);
         this.cleanup(child);
         resolve();
       }, 5000);

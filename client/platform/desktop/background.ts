@@ -9,6 +9,7 @@ import { closeAll as closeChildren } from './backend/native/processManager';
 import { shutdownQueryService } from './backend/native/videoSearch';
 import { listen, close as closeServer } from './backend/server';
 import ipcListen from './backend/ipcService';
+import { trackJobUpdate } from './backend/jobRegistry';
 import { registerRendererSender } from './backend/rendererMessages';
 import {
   CliOpenArgs, CliTranscodingNotice, parseCliArgs, runCliImport,
@@ -85,7 +86,10 @@ async function openFromCli(cliArgs: CliOpenArgs) {
   try {
     await runCliImport(
       cliArgs,
-      (update) => sendToRenderer('job-update', update),
+      (update) => {
+        trackJobUpdate(update);
+        sendToRenderer('job-update', update);
+      },
       (datasetId) => sendToRenderer('desktop:open-dataset', datasetId),
       notifyCliTranscoding,
     );
@@ -167,7 +171,8 @@ ipcMain.handle('desktop:confirm-close-unsaved', async (): Promise<'save' | 'disc
 // The argv Electron forwards to second-instance is Chromium's, which hoists
 // switches ahead of positionals and so detaches `--import <path>` from its
 // value; process.argv here is the raw one, so parse before handing it over.
-const gotTheLock = app.requestSingleInstanceLock(initialCliOpen ?? undefined);
+// The raw arguments go along for a relaunch, if this instance is already quitting.
+const gotTheLock = app.requestSingleInstanceLock({ ...initialCliOpen, argv: process.argv.slice(1) });
 if (!gotTheLock) {
   // A second launch carrying a dataset is not a mistake: the running instance
   // picks it up via the second-instance event below and opens it, so quit
@@ -189,13 +194,34 @@ protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { secure: true, standard: true } },
 ]);
 
+let cleanupStarted = false;
+let cleanupDone = false;
 async function cleanup() {
+  if (cleanupStarted) return;
+  cleanupStarted = true;
   closeServer();
   // Graceful first: lets the query service stop its embedded postgres
   // before closeChildren() kills whatever is left.
   await shutdownQueryService().catch(() => undefined);
   await closeChildren();
-  app.quit();
+  cleanupDone = true;
+  // With nothing to stop this is reached while will-quit is still being
+  // handled, when Electron ignores another quit.
+  setImmediate(() => app.quit());
+}
+
+let relaunching = false;
+function relaunchAfterQuit(args: string[], workingDirectory: string) {
+  if (relaunching) return;
+  relaunching = true;
+  try {
+    // Relative paths in the arguments belong to the new launch's directory.
+    process.chdir(workingDirectory);
+  } catch {
+    // Keep the current directory.
+  }
+  // The mounted executable of an AppImage goes away with this instance.
+  app.relaunch({ args, execPath: process.env.APPIMAGE || process.execPath });
 }
 
 // In dev, Electron can attempt to load desktop.html before the Vite renderer
@@ -322,18 +348,20 @@ app.on('window-all-closed', () => {
 app.on('activate', () => {
   // On macOS it's common to re-create a window in the app when the
   // dock icon is clicked and there are no other windows open.
-  if (win === null) {
+  if (win === null && !cleanupStarted) {
     createWindow().catch((err) => {
       dialog.showErrorBox('DIVE Desktop', err instanceof Error ? err.message : String(err));
     });
   }
 });
 
-// If the quit button from the context menu is used,
-// Intercept the before-quit event
-app.on('before-quit', () => {
-  closeChildren();
-  closeServer();
+// Quitting from a menu or shortcut skips window-all-closed. Hold the quit until
+// the job processes are gone. This runs once every window has closed, so a quit
+// canceled at the unsaved-changes prompt leaves the jobs running.
+app.on('will-quit', (event) => {
+  if (cleanupDone || !gotTheLock) return;
+  event.preventDefault();
+  cleanup();
 });
 
 // This method will be called when Electron has finished
@@ -362,12 +390,18 @@ if (gotTheLock) {
   });
 }
 
-app.on('second-instance', (_event, _argv, _workingDirectory, additionalData) => {
+app.on('second-instance', (_event, _argv, workingDirectory, additionalData) => {
   // A second launch carrying a dataset opens it in this window, rather than
   // being dropped on the floor by the single-instance lock. The args were
   // parsed by that instance and passed through the lock request, since the
   // forwarded argv no longer pairs flags with their values.
   //
+  // With the window closed and jobs still being stopped, this instance cannot
+  // take it: start over with the new arguments once it has quit.
+  if (!win && cleanupStarted) {
+    relaunchAfterQuit((additionalData as { argv?: string[] } | undefined)?.argv ?? [], workingDirectory);
+    return;
+  }
   // Queue until the renderer has called cli-open-pending (listener registered).
   // If there is no window yet (startup race, or macOS with all windows closed),
   // create one so the queued open can be pulled.
