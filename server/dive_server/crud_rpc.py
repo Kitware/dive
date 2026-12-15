@@ -1,4 +1,3 @@
-from datetime import datetime, timedelta
 import json
 from typing import Dict, List, Literal, NamedTuple, Optional, Set, Tuple, TypedDict, cast
 
@@ -2064,9 +2063,8 @@ def convert_large_image(
                 constants.JOBCONST_CREATOR: str(user['_id']),
             },
         )
-        Notification().createNotification(
+        Notification(
             type='job_status',
             data=job,
             user=user,
-            expires=datetime.now() + timedelta(seconds=30),
-        )
+        ).flush()
