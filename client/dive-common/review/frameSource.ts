@@ -1,3 +1,4 @@
+import { nativeVideoSourceFrame } from 'vue-media-annotator/components/annotators/nativeVideoFrames';
 /**
  * Per-dataset access to decoded frames for chip cropping. Image sequences
  * load their frame images directly; videos are decoded by a hidden
@@ -24,6 +25,11 @@ export interface FrameSource {
 export interface FrameSourceOptions {
   /** Decoded frames kept per dataset. */
   cacheSize?: number;
+  /**
+   * Frame image URL for a natively played video (no media URL, only a path
+   * the platform extracts frames from on demand).
+   */
+  nativeFrameUrl?: (videoPath: string, frame: number, fps: number) => Promise<string>;
   /** Upper bound on decoded pixel storage per source (RGBA bytes). */
   cacheBytes?: number;
 }
@@ -315,6 +321,16 @@ function createWholeFrameSource(config: DatasetConfig, options: FrameSourceOptio
   if (config.type === 'video') {
     if (config.videoUrl) {
       return videoFrameSource(config, cacheSize, cacheBytes);
+    }
+    const nativePath = (config as { nativeVideoPath?: string }).nativeVideoPath;
+    if (nativePath && options.nativeFrameUrl) {
+      // Review items use annotation frame numbers, just like the viewer.
+      const fps = config.originalFps || config.fps;
+      const { nativeFrameUrl } = options;
+      return imageFrameSource((frame) => nativeFrameUrl(nativePath, nativeVideoSourceFrame(frame, config.fps, fps), fps), null, cacheSize, cacheBytes);
+    }
+    if (nativePath) {
+      throw new Error('This platform cannot extract frames from an untranscoded video');
     }
     throw new Error('This video has no playable media');
   }

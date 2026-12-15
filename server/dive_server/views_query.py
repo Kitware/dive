@@ -211,7 +211,7 @@ class QueryResource(Resource):
             )
         params['outputFolderId'] = str(folder['_id'])
         params['datasetIds'] = dataset_ids
-        token = Token().createToken(user=user, days=14)
+        token = Token().createToken(user=user, days=constants.JOB_TOKEN_LEASE_DAYS)
         private = user.get(constants.UserPrivateQueueEnabledMarker, False)
         job = run_query.apply_async(
             queue=crud_rpc._get_queue_name(user, 'pipelines'),
