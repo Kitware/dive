@@ -214,7 +214,7 @@ export default defineComponent({
           <template #[`item.edit`]="{ item }">
             <v-btn
               color="info"
-              small
+              size="small"
               title="Edit pipeline settings"
               aria-label="Edit pipeline settings"
               :to="{ name: 'pipeline-editor', query: { type: item.type, pipe: item.pipe } }"

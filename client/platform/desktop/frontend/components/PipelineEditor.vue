@@ -260,25 +260,25 @@ async function convert(options: { layout: MultiCameraLayout; pairing?: StereoPai
 <template>
   <div>
     <v-progress-linear v-if="busy" indeterminate />
-    <v-alert v-if="error" type="error" dense dismissible @input="error = ''">
+    <v-alert v-if="error" type="error" density="compact" closable @update:model-value="error = ''">
       {{ error }}
     </v-alert>
     <template v-if="bundle && model">
       <div class="d-flex align-center flex-wrap mb-1">
-        <div class="text-h5 mr-3">
+        <div class="text-headline-medium mr-3">
           {{ pipe.name }}
         </div>
-        <v-chip small class="mr-2">
+        <v-chip size="small" class="mr-2">
           {{ bundle.builtin ? 'Shipped with VIAME' : 'Your pipeline' }}
         </v-chip>
-        <v-chip v-if="bundle.hasOriginal" small color="warning" class="mr-2">
+        <v-chip v-if="bundle.hasOriginal" size="small" color="warning" class="mr-2">
           Edited
         </v-chip>
-        <v-chip v-if="dirty" small color="info">
+        <v-chip v-if="dirty" size="small" color="info">
           Unsaved changes
         </v-chip>
       </div>
-      <div class="text-caption text--secondary mb-3 pipeline-path">
+      <div class="text-body-small text-medium-emphasis mb-3 pipeline-path">
         {{ bundle.path }}
       </div>
 
@@ -289,35 +289,35 @@ async function convert(options: { layout: MultiCameraLayout; pairing?: StereoPai
           :title="bundle.writable ? 'Save over this pipeline file' : 'This file cannot be written; save as a new pipeline instead'"
           @click="save"
         >
-          <v-icon left>
+          <v-icon start>
             mdi-content-save
           </v-icon>
           Save
         </v-btn>
         <v-btn v-if="canCopy" :disabled="busy" @click="openCopy">
-          <v-icon left>
+          <v-icon start>
             mdi-content-copy
           </v-icon>
           Save as new pipeline
         </v-btn>
-        <v-btn :disabled="busy || !dirty" text @click="discard">
+        <v-btn :disabled="busy || !dirty" variant="text" @click="discard">
           Discard changes
         </v-btn>
-        <v-btn v-if="bundle.hasOriginal" :disabled="busy || !bundle.writable" text color="warning" @click="restore">
-          <v-icon left>
+        <v-btn v-if="bundle.hasOriginal" :disabled="busy || !bundle.writable" variant="text" color="warning" @click="restore">
+          <v-icon start>
             mdi-restore
           </v-icon>
           Restore original
         </v-btn>
         <v-spacer />
-        <v-btn :disabled="busy || !canAddTracker" outlined @click="openStage('tracker')">
-          <v-icon left>
+        <v-btn :disabled="busy || !canAddTracker" variant="outlined" @click="openStage('tracker')">
+          <v-icon start>
             mdi-plus
           </v-icon>
           Add tracker
         </v-btn>
-        <v-btn :disabled="busy || !canAddClassifier" outlined @click="openStage('classifier')">
-          <v-icon left>
+        <v-btn :disabled="busy || !canAddClassifier" variant="outlined" @click="openStage('classifier')">
+          <v-icon start>
             mdi-plus
           </v-icon>
           Add classifier
@@ -325,25 +325,25 @@ async function convert(options: { layout: MultiCameraLayout; pairing?: StereoPai
         <v-btn
           :disabled="busy || !!camerasBlocker"
           :title="camerasBlocker || 'Save a stereo or multi-camera version of this pipeline'"
-          outlined
+          variant="outlined"
           @click="camerasDialog = true"
         >
-          <v-icon left>
+          <v-icon start>
             mdi-camera-burst
           </v-icon>
           Stereo / multi-camera
         </v-btn>
       </div>
 
-      <v-alert v-if="!bundle.writable" type="info" dense text>
+      <v-alert v-if="!bundle.writable" type="info" density="compact" variant="tonal">
         This pipeline file is read-only for your account.
         {{ canCopy ? 'Use "Save as new pipeline" to keep your edits.' : '' }}
       </v-alert>
-      <v-alert v-if="model.unresolvedIncludes.length" type="warning" dense text>
+      <v-alert v-if="model.unresolvedIncludes.length" type="warning" density="compact" variant="tonal">
         Parameters from these includes could not be read and are not shown:
         {{ model.unresolvedIncludes.join(', ') }}
       </v-alert>
-      <v-alert v-for="problem in problems" :key="problem" type="warning" dense text>
+      <v-alert v-for="problem in problems" :key="problem" type="warning" density="compact" variant="tonal">
         {{ problem }}
       </v-alert>
 
@@ -359,8 +359,8 @@ async function convert(options: { layout: MultiCameraLayout; pairing?: StereoPai
             label="Search parameters"
             prepend-inner-icon="mdi-magnify"
             clearable
-            outlined
-            dense
+            variant="outlined"
+            density="compact"
             hide-details
             class="mr-4"
           />
@@ -372,30 +372,29 @@ async function convert(options: { layout: MultiCameraLayout; pairing?: StereoPai
             class="mt-0"
           />
         </div>
-        <div v-if="!sections.length" class="text--secondary pa-4">
+        <div v-if="!sections.length" class="text-medium-emphasis pa-4">
           No parameters match. Turn off "Common parameters only" to see every setting.
         </div>
-        <v-expansion-panels v-model="openSections" multiple accordion>
+        <v-expansion-panels v-model="openSections" multiple variant="accordion">
           <v-expansion-panel v-for="section in sections" :key="`${section.kind}:${section.name}`">
-            <v-expansion-panel-header>
+            <v-expansion-panel-title>
               <div>
                 <span class="font-weight-medium">{{ section.name }}</span>
-                <span v-if="section.processType" class="text--secondary ml-2">{{ section.processType }}</span>
-                <v-chip v-if="!section.own" x-small class="ml-2">
+                <span v-if="section.processType" class="text-medium-emphasis ml-2">{{ section.processType }}</span>
+                <v-chip v-if="!section.own" size="x-small" class="ml-2">
                   from {{ baseName(section.file) }}
                 </v-chip>
               </div>
-              <div class="text-right text--secondary text-caption mr-2 flex-grow-0 text-no-wrap">
+              <div class="text-right text-medium-emphasis text-body-small mr-2 flex-grow-0 text-no-wrap">
                 {{ section.params.length }} of {{ section.total }}
               </div>
-            </v-expansion-panel-header>
-            <v-expansion-panel-content>
+            </v-expansion-panel-title>
+            <v-expansion-panel-text>
               <v-row
                 v-for="param in section.params"
                 :key="param.key"
-                dense
-                align="center"
-                class="param-row"
+                density="compact"
+                class="param-row align-center"
               >
                 <v-col cols="4">
                   <div v-if="param.diveParam" class="font-weight-medium">
@@ -404,41 +403,41 @@ async function convert(options: { layout: MultiCameraLayout; pairing?: StereoPai
                   <div class="param-key" :title="hint(param)">
                     {{ param.key }}
                   </div>
-                  <div v-if="hint(param)" class="text-caption text--secondary param-hint">
+                  <div v-if="hint(param)" class="text-body-small text-medium-emphasis param-hint">
                     {{ hint(param) }}
                   </div>
                 </v-col>
                 <v-col cols="6">
                   <v-switch
                     v-if="widget(param) === 'bool'"
-                    :input-value="isTrue(param.value)"
+                    :model-value="isTrue(param.value)"
                     :label="param.value"
                     hide-details
                     class="mt-0"
-                    @change="setValue(param, boolText(param, !!$event))"
+                    @update:model-value="setValue(param, boolText(param, !!$event))"
                   />
                   <v-select
                     v-else-if="widget(param) === 'choice'"
-                    :value="param.value"
+                    :model-value="param.value"
                     :items="param.diveParam ? param.diveParam.type_props : []"
-                    outlined
-                    dense
+                    variant="outlined"
+                    density="compact"
                     hide-details
-                    @change="setValue(param, $event)"
+                    @update:model-value="setValue(param, $event)"
                   />
                   <v-text-field
                     v-else
                     :key="`${param.key}=${param.value}`"
-                    :value="param.value"
+                    :model-value="param.value"
                     :rules="rules(param)"
-                    outlined
-                    dense
+                    variant="outlined"
+                    density="compact"
                     hide-details="auto"
                     class="param-value"
-                    @change="commit(param, $event)"
+                    @change="commit(param, ($event.target as HTMLInputElement).value)"
                   />
                 </v-col>
-                <v-col cols="2" class="text-caption text--secondary">
+                <v-col cols="2" class="text-body-small text-medium-emphasis">
                   <template v-if="param.line === undefined">
                     <!-- The section header already names the file when it is the same one. -->
                     <span v-if="param.file !== section.file" :title="param.file">from {{ baseName(param.file) }}</span>
@@ -446,12 +445,12 @@ async function convert(options: { layout: MultiCameraLayout; pairing?: StereoPai
                   <template v-else-if="param.inheritedValue !== undefined">
                     <v-btn
                       v-if="param.isOverride"
-                      x-small
-                      text
+                      size="x-small"
+                      variant="text"
                       :title="`Remove the override and use ${param.inheritedValue} from the included file`"
                       @click="resetOverride(param)"
                     >
-                      <v-icon x-small left>
+                      <v-icon size="x-small" start>
                         mdi-undo
                       </v-icon>
                       {{ param.inheritedValue }}
@@ -460,23 +459,23 @@ async function convert(options: { layout: MultiCameraLayout; pairing?: StereoPai
                   </template>
                 </v-col>
               </v-row>
-            </v-expansion-panel-content>
+            </v-expansion-panel-text>
           </v-expansion-panel>
         </v-expansion-panels>
       </div>
 
       <div v-else>
-        <p class="text-caption text--secondary">
+        <p class="text-body-small text-medium-emphasis">
           The pipeline file as it will be saved. Edits here apply when you click outside the box.
         </p>
         <v-textarea
           :key="text"
-          :value="text"
-          outlined
+          :model-value="text"
+          variant="outlined"
           auto-grow
           spellcheck="false"
           class="pipe-text"
-          @change="applyText($event, true)"
+          @change="applyText(($event.target as HTMLTextAreaElement).value, true)"
         />
       </div>
     </template>
@@ -511,15 +510,15 @@ async function convert(options: { layout: MultiCameraLayout; pairing?: StereoPai
           <v-text-field
             v-model="copyName"
             label="Pipeline name"
-            outlined
-            dense
+            variant="outlined"
+            density="compact"
             autofocus
             @keyup.enter="saveCopy"
           />
         </v-card-text>
         <v-card-actions>
           <v-spacer />
-          <v-btn text @click="copyDialog = false">
+          <v-btn variant="text" @click="copyDialog = false">
             Cancel
           </v-btn>
           <v-btn color="primary" :disabled="busy || !copyName.trim()" @click="saveCopy">

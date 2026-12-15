@@ -246,13 +246,13 @@ onBeforeMount(async () => {
         Choose a VIAME pipeline
         <v-spacer />
         <v-btn
-          outlined
+          variant="outlined"
           :to="{
             name: 'pipeline-editor',
             query: selectedPipeline ? { type: selectedPipeline.type, pipe: selectedPipeline.pipe } : {},
           }"
         >
-          <v-icon left>
+          <v-icon start>
             mdi-pencil
           </v-icon>
           {{ selectedPipeline ? 'Edit this pipeline' : 'Edit pipelines' }}

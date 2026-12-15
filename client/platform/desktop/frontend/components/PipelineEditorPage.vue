@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeMount, ref } from 'vue';
-import { useRoute } from 'vue-router/composables';
+import { useRoute } from 'vue-router';
 import { Pipe, Pipelines, useApi } from 'dive-common/apispec';
 import pipelineTypeDisplay from 'dive-common/pipelineTypeDisplay';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
@@ -81,12 +81,12 @@ onBeforeMount(async () => {
   <v-main>
     <navigation-bar />
     <v-container fluid>
-      <v-alert v-if="error" type="error" dense>
+      <v-alert v-if="error" type="error" density="compact">
         {{ error }}
       </v-alert>
       <v-row>
         <v-col cols="12" sm="4" lg="3">
-          <v-card outlined>
+          <v-card border>
             <v-card-title class="pb-0">
               Edit pipelines
             </v-card-title>
@@ -96,32 +96,33 @@ onBeforeMount(async () => {
                 label="Search pipelines"
                 prepend-inner-icon="mdi-magnify"
                 clearable
-                outlined
-                dense
+                variant="outlined"
+                density="compact"
                 hide-details
               />
             </v-card-text>
-            <v-list dense class="pipeline-list">
-              <template v-for="group in groups">
-                <v-subheader :key="`header-${group.type}`" class="text-capitalize">
+            <v-list density="compact" class="pipeline-list">
+              <template
+                v-for="group in groups"
+                :key="`header-${group.type}`"
+              >
+                <v-list-subheader class="text-capitalize">
                   {{ group.label }}
-                </v-subheader>
+                </v-list-subheader>
                 <v-list-item
                   v-for="pipe in group.pipes"
                   :key="`${group.type}:${pipe.pipe}`"
-                  :input-value="!!selected && selected.type === pipe.type && selected.pipe === pipe.pipe"
+                  :active="!!selected && selected.type === pipe.type && selected.pipe === pipe.pipe"
                   color="primary"
                   @click="select(pipe)"
                 >
-                  <v-list-item-content>
-                    <v-list-item-title>{{ pipe.name }}</v-list-item-title>
-                  </v-list-item-content>
+                  <v-list-item-title>{{ pipe.name }}</v-list-item-title>
                 </v-list-item>
               </template>
               <v-list-item v-if="!groups.length">
-                <v-list-item-content class="text--secondary">
+                <v-list-item-title class="text-medium-emphasis">
                   No pipelines found
-                </v-list-item-content>
+                </v-list-item-title>
               </v-list-item>
             </v-list>
           </v-card>
@@ -133,8 +134,8 @@ onBeforeMount(async () => {
             @created="onCreated"
             @dirty="dirty = $event"
           />
-          <v-card v-else outlined class="pa-6 text--secondary">
-            <p class="text-h6">
+          <v-card v-else border class="pa-6 text-medium-emphasis">
+            <p class="text-headline-small">
               Choose a pipeline to edit
             </p>
             <p>

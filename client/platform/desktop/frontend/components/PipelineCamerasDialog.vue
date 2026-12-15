@@ -9,13 +9,13 @@ import {
 import type { EditorModel } from 'dive-common/pipelineEditor/pipeText';
 
 const props = defineProps<{
-  value: boolean;
+  modelValue: boolean;
   model: EditorModel;
   /** Display name of the pipeline being converted. */
   pipeName: string;
   busy: boolean;
 }>();
-const emit = defineEmits(['input', 'convert']);
+const emit = defineEmits(['update:modelValue', 'convert']);
 
 const tracks = computed(() => writesTracks(props.model));
 const result = computed(() => (tracks.value ? 'tracks' : 'detections'));
@@ -59,7 +59,7 @@ const suggestedName = computed(() => `${baseName.value} ${layouts.value.find((l)
 const hasKeypoints = computed(() => props.model.sections.some((section) => section.params
   .some((param) => /keypoint|_kp[_.]/i.test(`${param.key} ${param.value}`))));
 
-watch(() => props.value, (open) => {
+watch(() => props.modelValue, (open) => {
   if (!open) return;
   layout.value = layouts.value.find((candidate) => !candidate.blocker)?.value ?? 'stereo';
   pairing.value = hasKeypoints.value ? 'keypoints' : 'boxes';
@@ -84,7 +84,7 @@ function confirm() {
 </script>
 
 <template>
-  <v-dialog :value="value" max-width="680" @input="emit('input', $event)">
+  <v-dialog :model-value="modelValue" max-width="680" @update:model-value="emit('update:modelValue', $event)">
     <v-card>
       <v-card-title>Make a stereo or multi-camera pipeline</v-card-title>
       <v-card-text>
@@ -106,7 +106,7 @@ function confirm() {
                 <div class="font-weight-medium">
                   {{ option.label }}
                 </div>
-                <div class="text-caption">
+                <div class="text-body-small">
                   {{ option.blocker || option.detail }}
                 </div>
               </div>
@@ -118,14 +118,15 @@ function confirm() {
             v-if="tracks"
             v-model="pairing"
             :items="pairings"
+            item-title="text"
             label="Pair left and right tracks by"
             hint="Lengths are measured from head and tail keypoints; without them tracks are paired and their classes averaged, but not measured."
             persistent-hint
-            outlined
-            dense
+            variant="outlined"
+            density="compact"
             class="mt-4 mb-2"
           />
-          <p v-else class="text-caption mt-3 mb-2">
+          <p v-else class="text-body-small mt-3 mb-2">
             Each matched left/right detection becomes a single-frame track carrying its length.
             Add a tracker first if objects should be followed across frames.
           </p>
@@ -133,21 +134,21 @@ function confirm() {
         <v-text-field
           v-model="name"
           label="Pipeline name"
-          outlined
-          dense
+          variant="outlined"
+          density="compact"
           class="mt-4"
           hide-details="auto"
-          @input="nameEdited = true"
+          @update:model-value="nameEdited = true"
           @keyup.enter="confirm"
         />
-        <p class="text-caption mt-3 mb-0">
+        <p class="text-body-small mt-3 mb-0">
           The new pipeline is one self-contained file: shared includes are written into it, and
           model files are used where they are now, not copied.
         </p>
       </v-card-text>
       <v-card-actions>
         <v-spacer />
-        <v-btn text @click="emit('input', false)">
+        <v-btn variant="text" @click="emit('update:modelValue', false)">
           Cancel
         </v-btn>
         <v-btn color="primary" :disabled="!ready" @click="confirm">

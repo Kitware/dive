@@ -13,12 +13,12 @@ import type { PipelineComponent, PipelineComponents } from 'dive-common/pipeline
 const BROWSE = 'browse';
 
 const props = defineProps<{
-  value: boolean;
+  modelValue: boolean;
   kind: 'tracker' | 'classifier';
   model: EditorModel;
   components: PipelineComponents;
 }>();
-const emit = defineEmits(['input', 'add-tracker', 'add-classifier']);
+const emit = defineEmits(['update:modelValue', 'add-tracker', 'add-classifier']);
 
 const wiring = computed(() => suggestWiring(props.model));
 /** A classifier can only be spliced in where this file reads the detections. */
@@ -43,7 +43,7 @@ const image = ref('');
 const name = ref('');
 const modelFile = ref('');
 
-watch(() => props.value, (open) => {
+watch(() => props.modelValue, (open) => {
   if (!open) return;
   selected.value = options.value[0]?.value ?? '';
   const suggested = wiring.value.detections ?? '';
@@ -107,12 +107,12 @@ function confirm() {
     };
     emit('add-classifier', options);
   }
-  emit('input', false);
+  emit('update:modelValue', false);
 }
 </script>
 
 <template>
-  <v-dialog :value="value" max-width="640" @input="emit('input', $event)">
+  <v-dialog :model-value="modelValue" max-width="640" @update:model-value="emit('update:modelValue', $event)">
     <v-card>
       <v-card-title>
         {{ kind === 'tracker' ? 'Add a tracker' : 'Add a classifier' }}
@@ -128,21 +128,22 @@ function confirm() {
         <v-select
           v-model="selected"
           :items="options"
+          item-title="text"
           :label="kind === 'tracker' ? 'Tracker' : 'Classifier'"
           :hint="component ? component.description : ''"
           persistent-hint
-          outlined
-          dense
+          variant="outlined"
+          density="compact"
           class="mb-3"
         />
         <v-text-field
           v-if="kind === 'classifier' && selected === BROWSE"
-          :value="modelFile"
+          :model-value="modelFile"
           label="Model file"
           placeholder="Choose a deployed .zip model"
           readonly
-          outlined
-          dense
+          variant="outlined"
+          density="compact"
           append-icon="mdi-folder-open"
           @click="browse"
           @click:append="browse"
@@ -150,31 +151,32 @@ function confirm() {
         <v-select
           v-model="detections"
           :items="detectionSources"
+          item-title="text"
           :label="kind === 'tracker' ? 'Detections to track' : 'Detections to classify'"
           :error-messages="detectionSources.length ? [] : ['This pipeline has no detection output to attach to']"
-          outlined
-          dense
+          variant="outlined"
+          density="compact"
         />
         <v-select
           v-model="image"
           :items="wiring.imageSources"
           label="Image source"
-          outlined
-          dense
+          variant="outlined"
+          density="compact"
         />
         <v-text-field
           v-if="kind === 'classifier'"
           v-model="name"
           label="Process name"
           :error-messages="nameError ? [nameError] : []"
-          outlined
-          dense
+          variant="outlined"
+          density="compact"
         />
         <v-alert
           v-if="kind === 'tracker' && !(wiring.timestamp && wiring.fileName)"
           type="warning"
-          dense
-          text
+          density="compact"
+          variant="tonal"
         >
           This pipeline has no detection writer to take the timestamp and image name from, so a
           tracker cannot be wired in automatically.
@@ -182,7 +184,7 @@ function confirm() {
       </v-card-text>
       <v-card-actions>
         <v-spacer />
-        <v-btn text @click="emit('input', false)">
+        <v-btn variant="text" @click="emit('update:modelValue', false)">
           Cancel
         </v-btn>
         <v-btn color="primary" :disabled="!ready" @click="confirm">
