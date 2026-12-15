@@ -466,25 +466,27 @@ export default defineComponent({
         @update:model-value="setView"
       >
         <v-btn
-          small
+          size="small"
+          height="28"
           value="results"
         >
           <v-icon
-            small
-            left
+            size="small"
+            start
           >
             mdi-view-grid
           </v-icon>
           Results
         </v-btn>
-        <v-btn small value="statistics">
-          <v-icon small left>
+        <v-btn size="small" value="statistics">
+          <v-icon size="small" start>
             mdi-chart-timeline-variant
           </v-icon>
           Statistics
         </v-btn>
         <v-btn
-          small
+          size="small"
+          height="28"
           value="datasets"
         >
           <v-icon

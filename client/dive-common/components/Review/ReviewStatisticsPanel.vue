@@ -7,6 +7,7 @@ import {
 
 export default defineComponent({
   name: 'ReviewStatisticsPanel',
+  emits: ['open-dataset'],
   setup(props, { emit }) {
     const review = useReview();
     const search = ref('');
@@ -32,9 +33,9 @@ export default defineComponent({
       emit('open-dataset', review.parentOf(row.id), timelineFrame(row, fraction));
     }
     const headers = computed(() => (table.value === 'categories'
-      ? [{ text: 'Category', value: 'name' }, { text: 'Tracks', value: 'count' }]
-      : [{ text: 'Attribute', value: 'name' }, { text: 'Value', value: 'value' },
-        { text: 'Scope', value: 'scope' }, { text: 'Occurrences', value: 'count' }]));
+      ? [{ title: 'Category', key: 'name' }, { title: 'Tracks', key: 'count' }]
+      : [{ title: 'Attribute', key: 'name' }, { title: 'Value', key: 'value' },
+        { title: 'Scope', key: 'scope' }, { title: 'Occurrences', key: 'count' }]));
     return {
       review,
       statistics,
@@ -57,7 +58,7 @@ export default defineComponent({
 <template>
   <div class="review-statistics">
     <v-progress-linear v-if="review.loading.value" indeterminate aria-label="Loading statistics" />
-    <v-alert v-if="incomplete" dense text type="info">
+    <v-alert v-if="incomplete" density="compact" variant="tonal" type="info">
       Statistics include loaded sequences only. {{ incomplete }} selected sequences are loading,
       queued, or failed. See Datasets for details and retry failed loads there.
     </v-alert>
@@ -66,39 +67,38 @@ export default defineComponent({
     </p>
     <template v-else>
       <h3>{{ statistics.trackCount }} camera tracks across {{ statistics.timelines.length }} sequences</h3>
-      <p class="text-caption">
+      <p class="text-body-small">
         Uses each sequence's saved category thresholds, independently of the Results filters.
         A track counts once for each qualifying category. Attributes count occurrences on qualifying
         tracks or detections; false and zero are included. Stereo cameras are counted separately.
       </p>
       <div class="d-flex align-center flex-wrap">
-        <v-btn-toggle v-model="table" mandatory dense>
-          <v-btn small value="categories">
+        <v-btn-toggle v-model="table" mandatory density="compact">
+          <v-btn size="small" value="categories">
             Categories
           </v-btn>
-          <v-btn small value="attributes">
+          <v-btn size="small" value="attributes">
             Attributes
           </v-btn>
         </v-btn-toggle>
-        <v-text-field v-model="search" label="Filter counts" clearable dense hide-details class="ml-4" />
+        <v-text-field v-model="search" label="Filter counts" clearable density="compact" hide-details class="ml-4" />
       </div>
       <v-data-table
         class="statistics-counts"
         :headers="headers"
         :items="table === 'categories' ? statistics.categories : statistics.attributes"
         :search="search || ''"
-        item-key="key"
+        item-value="key"
         :items-per-page="10"
-        :footer-props="{ 'items-per-page-options': [10, 25, 50] }"
-        sort-by="count"
-        :sort-desc="true"
-        dense
+        :items-per-page-options="[10, 25, 50]"
+        :sort-by="[{ key: 'count', order: 'desc' }]"
+        density="compact"
         no-data-text="No annotations meet the saved thresholds."
       />
       <h3 class="mt-4">
         Sequence timelines
       </h3>
-      <p class="text-caption">
+      <p class="text-body-small">
         Newest capture time first; undated sequences follow by name. Each row shows elapsed time
         (or frames if any camera lacks FPS) against the number of tracks present, on a count
         axis of its own that reaches that sequence's peak. The grey outline is the total;
@@ -112,22 +112,22 @@ export default defineComponent({
         <template #default="{ item }">
           <div class="timeline-row">
             <div class="d-flex align-center">
-              <v-btn text small class="timeline-name" :title="item.name" @click="$emit('open-dataset', review.parentOf(item.id))">
+              <v-btn variant="text" size="small" class="timeline-name" :title="item.name" @click="$emit('open-dataset', review.parentOf(item.id))">
                 {{ item.name }}
               </v-btn>
-              <span class="text-caption ml-2">{{ item.count }} tracks · {{ item.cameraCount }} camera{{ item.cameraCount === 1 ? '' : 's' }} · {{ dateLabel(item) }}</span>
+              <span class="text-body-small ml-2">{{ item.count }} tracks · {{ item.cameraCount }} camera{{ item.cameraCount === 1 ? '' : 's' }} · {{ dateLabel(item) }}</span>
             </div>
-            <div class="timeline-legend text-caption">
+            <div class="timeline-legend text-body-small">
               <span class="timeline-total">Total</span>
               <span v-for="series in item.series" :key="series.name" :style="{ color: review.colorFor(series.name) }">
                 {{ series.name }}
               </span>
             </div>
             <div class="timeline-plot">
-              <div class="timeline-axis-title text-caption">
+              <div class="timeline-axis-title text-body-small">
                 Tracks
               </div>
-              <div class="timeline-axis text-caption">
+              <div class="timeline-axis text-body-small">
                 <span v-for="tick in axisTicks(item)" :key="tick.count" :style="{ top: tick.top }">
                   {{ tick.count }}
                 </span>
@@ -174,7 +174,7 @@ export default defineComponent({
                 />
               </svg>
             </div>
-            <div class="timeline-extent d-flex justify-space-between text-caption">
+            <div class="timeline-extent d-flex justify-space-between text-body-small">
               <span>0</span>
               <span v-if="item.annotatedExtent">Annotated extent</span>
               <span>{{ endLabel(item) }}</span>
