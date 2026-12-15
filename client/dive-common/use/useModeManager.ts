@@ -18,6 +18,7 @@ import {
   clipPolygonToBounds,
   ROTATION_ATTRIBUTE_NAME,
 } from 'vue-media-annotator/utils';
+import { headTailLine } from 'vue-media-annotator/headTail';
 import type AlignedViewStore from 'vue-media-annotator/alignedView/AlignedViewStore';
 import {
   mapBounds, mapRotatedBounds, mapGeoJSONFeatures,
@@ -43,6 +44,7 @@ import SegmentationPointClick, {
 import {
   componentsBounds, isSegmentationPolygonKey, segmentationComponents, segmentationPolygonFeatures,
 } from 'dive-common/recipes/segmentationPolygons';
+import { boundsEnclosing } from './autoPopulate';
 import { linePointEdit } from './stereo/keypointTransfer';
 
 type SupportedFeature = GeoJSON.Feature<GeoJSON.Point | GeoJSON.Polygon | GeoJSON.LineString>;
@@ -87,7 +89,17 @@ export type NewAnnotationGeometryParams = {
   | { source: 'box'; bounds: [number, number, number, number] }
   | { source: 'line'; line: [number, number][] }
   | { source: 'points'; points: [number, number][] }
-  | { source: 'mask'; polygons: SegmentationPolygon[] }
+  | {
+    source: 'mask';
+    polygons: SegmentationPolygon[];
+    /** Box of the mask alone, before it was grown around any head/tail points. */
+    maskBounds?: [number, number, number, number];
+    /**
+     * Set when the mask replaces the shape of a detection that already had a
+     * head/tail line: the mask it had before (empty when it had none).
+     */
+    replaces?: SegmentationPolygon[];
+  }
 );
 
 export type StereoAnnotationCompleteParams =
@@ -1629,17 +1641,40 @@ export default function useModeManager({
    * A point-segmented mask is the first shape of a brand-new detection, so it
    * gets the same auto-populate pass (head/tail from the mask) as a drawn box,
    * again after every click that reshapes it. Refining an existing detection's
-   * mask does not.
+   * mask only lets an automatic head/tail line it already has follow the mask.
    */
-  function emitMaskGeometry(trackId: number, frameNum: number, polygons: SegmentationPolygon[]) {
-    if (!onNewAnnotationGeometry || polygons.length === 0
-      || preSegmentationFeatures.get(frameNum)?.hadFeature === true) return;
+  function emitMaskGeometry(
+    track: Track,
+    frameNum: number,
+    polygons: SegmentationPolygon[],
+    maskBounds: RectBounds,
+  ) {
+    if (!onNewAnnotationGeometry || polygons.length === 0) return;
+    const saved = preSegmentationFeatures.get(frameNum);
+    let replaces: SegmentationPolygon[] | undefined;
+    if (saved?.hadFeature === true) {
+      // An existing detection only gets its head/tail re-derived, and only
+      // when it has one; whether that line is still an automatic one is
+      // decided against the mask it is replacing.
+      const before = saved.geometryFeatures ?? [];
+      // The snapshot outlives a tool switch, so the line may be gone by now.
+      const current = track.getFeature(frameNum)[0]?.geometry?.features;
+      if (!headTailLine(before) || !headTailLine(current)) return;
+      replaces = before
+        .filter((f): f is GeoJSON.Feature<GeoJSON.Polygon> => f.geometry.type === 'Polygon')
+        .map((f) => ({
+          exterior: f.geometry.coordinates[0] as [number, number][],
+          holes: f.geometry.coordinates.slice(1) as [number, number][][],
+        }));
+    }
     onNewAnnotationGeometry({
       camera: selectedCamera.value,
-      trackId,
+      trackId: track.id,
       frameNum,
       source: 'mask',
       polygons,
+      maskBounds,
+      replaces,
     });
   }
 
@@ -1661,13 +1696,19 @@ export default function useModeManager({
       }
     });
     const { interpolate } = track.canInterpolate(frameNum);
+    const maskBounds = bounds || componentsBounds(components);
+    // The box holds everything on the detection: a head/tail point the mask
+    // does not reach (one the user placed, say) still belongs inside it.
+    const [existing] = track.getFeature(frameNum);
+    const linePoints = headTailLine(existing?.geometry?.features) ?? [];
     track.setFeature({
       frame: frameNum,
       flick: 0,
-      bounds: bounds || componentsBounds(components),
+      bounds: linePoints.length ? boundsEnclosing(maskBounds, linePoints) : maskBounds,
       keyframe: true,
       interpolate,
     }, polygons as GeoJSON.Feature<TrackSupportedFeature>[]);
+    return maskBounds;
   }
 
   /**
@@ -1726,13 +1767,13 @@ export default function useModeManager({
       }
 
       dropOtherPolygons(track, targetFrame);
-      applySegmentationPolygons(track, targetFrame, components, result.bounds);
+      const maskBounds = applySegmentationPolygons(track, targetFrame, components, result.bounds);
 
       mirrorFeatureToAlignedCameras(track.id, targetFrame);
 
       _nudgeEditingCanary();
 
-      if (result.controlPoints) emitMaskGeometry(track.id, targetFrame, components);
+      if (result.controlPoints) emitMaskGeometry(track, targetFrame, components, maskBounds);
 
       // Interactive stereo: as soon as the left polygon is predicted, generate
       // the other-camera polygon + head/tail lines + measurement automatically,

@@ -109,6 +109,71 @@ it('does not overwrite a manually annotated counterpart', async () => {
   expect(other.getFeature(0)[0]?.bounds).toEqual([1, 1, 3, 3]);
 });
 
+describe('re-segmenting a detection both cameras already have', () => {
+  const ends = (x: number): [number, number][] => [[x + 10, 2], [x, 2]];
+  const lineOf = (track: Track) => track.getFeatureGeometry(0, { type: 'LineString' })[0].geometry;
+  function pair(rightLine = ends(5)) {
+    const h = harness();
+    h.source.setFeature({ frame: 0 }, headTailFeatures(ends(20)));
+    const other = new Track(1, { begin: 0, end: 0 });
+    // Keyed as loaded from CSV, not as this session would key it.
+    other.setFeature({ frame: 0, keyframe: true, bounds: [5, 0, 15, 4] }, [
+      ...segmentationPolygonFeatures([shape(5)], 'loaded'), ...headTailFeatures(rightLine),
+    ]);
+    other.setFeatureAttribute(0, 'length', 7);
+    h.tracks.set('right', other);
+    const resegment = () => {
+      h.source.setFeature({ frame: 0 }, segmentationPolygonFeatures([shape(24)], 'SegmentationPolygon'));
+      h.service.handleNewAnnotationGeometry({
+        ...event, source: 'mask', polygons: [shape(24)], replaces: [shape(20)],
+      });
+      return h.service.handleStereoAnnotationComplete(event);
+    };
+    return { ...h, other, resegment };
+  }
+
+  it('carries an automatic counterpart along and measures the pair', async () => {
+    const {
+      other, source, resegment, stereo, error,
+    } = pair();
+    await resegment();
+    expect(error).not.toHaveBeenCalled();
+    expect(lineOf(source)).toMatchObject({ coordinates: ends(24) });
+    expect(other.getPolygonFeatures(0)).toHaveLength(1);
+    expect(lineOf(other)).toMatchObject({ coordinates: ends(10) });
+    expect(stereo.refreshMeasurement).toHaveBeenCalledTimes(1);
+  });
+
+  it('restores the counterpart when the segmentation is reset', async () => {
+    const { other, resegment, service } = pair();
+    await resegment();
+    service.handleStereoAnnotationReset({ trackId: 1, frameNum: 0, sourceCamera: 'left' });
+    expect(lineOf(other)).toMatchObject({ coordinates: ends(5) });
+    expect(other.getFeature(0)[0]?.attributes?.length).toBe(7);
+  });
+
+  it.each(['auto-compute off', 'line moved', 'transfer fails'])('clears the length instead of mismeasuring: %s', async (reason) => {
+    const moved: [number, number][] = [[15, 2], [8, 3]];
+    const line = reason === 'line moved' ? moved : ends(5);
+    const { other, resegment, stereo } = pair(line);
+    if (reason === 'auto-compute off') clientSettings.stereoSettings.autoComputeOtherCamera = false;
+    if (reason === 'transfer fails') mocks.predict.mockResolvedValue({ success: false, error: 'no' });
+    await resegment();
+    expect(stereo.refreshMeasurement).not.toHaveBeenCalled();
+    expect(lineOf(other)).toMatchObject({ coordinates: line });
+    expect(other.getFeature(0)[0]?.attributes).toMatchObject({ measurement_stale: true });
+    expect(other.getFeature(0)[0]?.attributes?.length).toBeUndefined();
+  });
+
+  it('measures against a line the user authored, without touching it', async () => {
+    const { other, resegment, stereo } = pair();
+    other.setFeatureAttribute(0, 'stereo_user_line', true);
+    await resegment();
+    expect(lineOf(other)).toMatchObject({ coordinates: ends(5) });
+    expect(stereo.refreshMeasurement).toHaveBeenCalledTimes(1);
+  });
+});
+
 it('stops replacing its generated counterpart once the user authors its line', async () => {
   const { service, tracks } = harness();
   await service.handleStereoAnnotationComplete(event);
