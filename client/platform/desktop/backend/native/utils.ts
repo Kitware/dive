@@ -18,7 +18,8 @@ function getBinaryPath(name: string) {
   const platform = process.env.npm_config_platform || os.platform();
   const filename = platform === 'win32' ? `${name}.exe` : name;
   const base = path.basename(filename);
-  const { resourcesPath } = process;
+  // Only set when running under Electron.
+  const { resourcesPath } = process as { resourcesPath?: string };
   const candidates = [
     ...(resourcesPath
       ? [
