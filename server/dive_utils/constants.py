@@ -80,7 +80,7 @@ metaRegex = re.compile(r"^.*\.?(meta|config)\.json$", re.IGNORECASE)
 speciesRegex = re.compile(r"^.*\.?species\.json$", re.IGNORECASE)
 # The VIAME TXT/CSV spellings of a species list. These need the ".species" to be its own name
 # segment, so an annotation file such as "allspecies.csv" is never mistaken for a list.
-speciesTextRegex = re.compile(r"(^|\.)species\.(txt|csv)$", re.IGNORECASE)
+speciesTextRegex = re.compile(r"(^|[./\\])species\.(txt|csv)$", re.IGNORECASE)
 # .json or .csv file
 possibleAnnotationRegex = re.compile(r"\.(json|csv)$", re.IGNORECASE)
 

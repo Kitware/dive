@@ -1291,6 +1291,58 @@ describe('native.common', () => {
       .toEqual(before);
   });
 
+  it.each([
+    ['rockfish.species.txt', 'Sebastes rockfish\n"Sebastes melanops" :parent=rockfish\n'],
+    ['rockfish.species.csv', 'Sebastes,rockfish\nSebastes melanops,:parent=rockfish\n'],
+  ])('imports %s as a species list', async (name, contents) => {
+    const imported = `/home/user/output/${name}`;
+    await fs.writeFile(imported, contents);
+    await common.saveConfig(settings, 'projectid1', {
+      customTypeStyling: { Sebastes: { color: '#ff0000' }, retired: {} },
+    });
+    const before = Object.keys((await common.loadDetections(settings, 'projectid1')).tracks);
+
+    const result = await common.dataFileImport(settings, 'projectid1', imported);
+
+    expect(result.warnings).toEqual([expect.stringContaining('Synonyms')]);
+    const config = await common.loadConfig(settings, 'projectid1', urlMapper);
+    expect(config.customTypeStyling)
+      .toEqual({ Sebastes: { color: '#ff0000' }, 'Sebastes melanops': {} });
+    expect(config.typeHierarchy).toEqual({ 'Sebastes melanops': 'Sebastes' });
+    expect(Object.keys((await common.loadDetections(settings, 'projectid1')).tracks))
+      .toEqual(before);
+  });
+
+  it.each([
+    ['cyclic.species.txt', 'a :parent=b\nb :parent=a', 'Type hierarchy is invalid: cycle a -> b -> a. No configuration was changed.'],
+    ['broken.species.csv', '"unterminated', 'Failed to import broken.species.csv: Unterminated quoted label.'],
+  ])('rejects %s without changing anything', async (name, contents, message) => {
+    const imported = `/home/user/output/${name}`;
+    await fs.writeFile(imported, contents);
+    const project = await common.getValidatedProjectDir(settings, 'projectid1');
+    const before = await fs.readFile(project.datasetFileAbsPath, 'utf8');
+
+    await expect(common.dataFileImport(settings, 'projectid1', imported)).rejects.toThrow(message);
+
+    expect(await fs.readFile(project.datasetFileAbsPath, 'utf8')).toBe(before);
+  });
+
+  it('prefers the species list named after the media and skips one named after another', async () => {
+    const dir = '/home/user/output/shared';
+    await fs.ensureDir(dir);
+    await Promise.all([
+      'reef.mp4', 'lagoon.mp4', 'cove.mp4', 'lagoon.species.csv', 'reef.species.txt',
+    ].map((name) => fs.writeFile(npath.join(dir, name), 'x')));
+
+    expect(await common.discoverSpeciesList(dir, 'reef.mp4')).toBe(npath.join(dir, 'reef.species.txt'));
+    expect(await common.discoverSpeciesList(dir, 'lagoon.mp4')).toBe(npath.join(dir, 'lagoon.species.csv'));
+    expect(await common.discoverSpeciesList(dir, 'cove.mp4')).toBeUndefined();
+
+    // A list named after no media file there is shared by all of them.
+    await fs.writeFile(npath.join(dir, 'rockfish.species.json'), 'x');
+    expect(await common.discoverSpeciesList(dir, 'cove.mp4')).toBe(npath.join(dir, 'rockfish.species.json'));
+  });
+
   it('overwrites the declared species list and adds to it on an additive import', async () => {
     const imported = '/home/user/output/overwrite.species.json';
     await common.saveConfig(settings, 'projectid1', {
@@ -2283,6 +2335,32 @@ describe('native.common', () => {
     await expect(common.beginMediaImport(
       '/home/user/data/imageLists/failInvalidImageMIME/image_list.txt',
     )).rejects.toThrowError('Found non-image type data in image list file');
+  });
+
+  it('finds a species CSV beside the media without taking it for annotations', async () => {
+    const list = '/home/user/data/imageLists/success/rockfish.species.csv';
+    await fs.writeFile(list, 'Sebastes\n');
+    const payload = await common.beginMediaImport(
+      '/home/user/data/imageLists/success/image_list.txt',
+    );
+    await fs.remove(list);
+    expect(payload.speciesFileAbsPath).toBe(list);
+    expect(payload.trackFileAbsPath).not.toBe(list);
+  });
+
+  it('reads the file in the species slot as a species list whatever its name', async () => {
+    const list = '/home/user/data/ehu_species.csv';
+    await fs.writeFile(list, 'Etelis\nEtelis carbunculus,:parent=Etelis\n');
+    const payload = await common.beginMediaImport(
+      '/home/user/data/imageLists/success/image_list.txt',
+    );
+    payload.speciesFileAbsPath = list;
+
+    const { meta } = await common.finalizeMediaImport(settings, payload);
+
+    const config = await common.loadConfig(settings, meta.id, urlMapper);
+    expect(config.customTypeStyling).toEqual({ Etelis: {}, 'Etelis carbunculus': {} });
+    expect(config.typeHierarchy).toEqual({ 'Etelis carbunculus': 'Etelis' });
   });
 
   it('imports media with a species list as the annotation file and still has a track file', async () => {

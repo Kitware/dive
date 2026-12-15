@@ -18,7 +18,7 @@ import { watch } from 'vue';
 
 import {
   fileVideoTypes, calibrationFileTypes,
-  inputAnnotationFileTypes, listFileTypes,
+  inputAnnotationFileTypes, isSpeciesListName, listFileTypes, speciesListFileTypes,
   largeImageDesktopTypes, transformFileTypes,
   metadataFileTypes,
 } from 'dive-common/constants';
@@ -95,7 +95,8 @@ async function openFromDisk(datasetType: DatasetType | 'bulk' | 'calibration' | 
   }
   if (datasetType === 'annotation') {
     filters = [
-      { name: 'annotation', extensions: inputAnnotationFileTypes },
+      // A species list may be imported from the same dialog, and may be TXT.
+      { name: 'annotation', extensions: [...inputAnnotationFileTypes, 'txt'] },
       allFiles,
     ];
   }
@@ -107,7 +108,7 @@ async function openFromDisk(datasetType: DatasetType | 'bulk' | 'calibration' | 
   }
   if (datasetType === 'species') {
     filters = [
-      { name: 'species list', extensions: ['json'] },
+      { name: 'species list', extensions: speciesListFileTypes },
       allFiles,
     ];
   }
@@ -137,9 +138,9 @@ async function openFromDisk(datasetType: DatasetType | 'bulk' | 'calibration' | 
   if (datasetType === 'annotation') {
     const allowed = new Set(inputAnnotationFileTypes.map((ext) => ext.toLowerCase()));
     if (!results.filePaths.every(
-      (item) => allowed.has(getExtension(item)),
+      (item) => allowed.has(getExtension(item)) || isSpeciesListName(item),
     )) {
-      throw Error('File Types did not match JSON or CSV');
+      throw Error('File Types did not match JSON or CSV. A TXT species list must be named to end in .species.txt');
     }
   }
   if (datasetType === 'config') {
@@ -148,8 +149,8 @@ async function openFromDisk(datasetType: DatasetType | 'bulk' | 'calibration' | 
     }
   }
   if (datasetType === 'species') {
-    if (!results.filePaths.every((item) => getExtension(item) === 'json')) {
-      throw Error('Species List must be KWCOCO JSON');
+    if (!results.filePaths.every((item) => speciesListFileTypes.includes(getExtension(item)))) {
+      throw Error('Species List must be a JSON, TXT, or CSV file');
     }
   }
   if (datasetType === 'large-image') {

@@ -166,11 +166,20 @@ salmon :parent="sea life"
 'fish species' :parent=animal   # a comment can follow a row
 ```
 
-### Using these files in asset store imports
+### Importing these files outside the Types dialog
 
-Asset store imports (S3, GCS, or filesystem) read the same TXT and CSV formats when the file
-is named after its video, such as `reef.species.txt` or `reef.species.csv` for `reef.mp4`. See
-[Species lists](Deployment-AssetStore-Import.md#species-lists).
+The same TXT and CSV files can be imported as a
+[species list](DataFormats.md#importing-a-species-list):
+
+* In the **Species List** field when uploading (Web) or importing (Desktop). Any name works.
+* With the viewer's **Import** button, or automatically when beside the media. The name must be
+  `species.txt` or `species.csv`, or end in `.species.txt` or `.species.csv`.
+* In asset store imports (S3, GCS, or filesystem), named after the video: `reef.species.txt` or
+  `reef.species.csv` for `reef.mp4`. See
+  [Species lists](Deployment-AssetStore-Import.md#species-lists).
+
+Unlike the Types dialog, these import with **Overwrite** by default, which replaces the dataset's
+declared types instead of adding to them.
 
 ### Synonyms, encoding, and filenames
 

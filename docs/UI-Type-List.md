@@ -150,7 +150,9 @@ every `supercategory` becomes a [hierarchy](#hierarchical-types) edge, so a taxo
 tree rather than a flat list.
 
 Import it from **Import** in the viewer, from the **Species List** field at upload, or by naming
-it to end in `species.json` and placing it beside the media. For S3 and other asset store
+it to end in `species.json` and placing it beside the media.
+[VIAME TXT and CSV lists](Import-Categories.md#viame-txt-and-csv) work the same way when named to
+end in `.species.txt` or `.species.csv`. For S3 and other asset store
 imports, name it after the video (`reef.species.json`, `.txt`, or `.csv`); see
 [Species lists](Deployment-AssetStore-Import.md#species-lists). **Overwrite** replaces the declared
 list; an additive import adds to it. Turning **Lock Types** on is a separate choice: the file

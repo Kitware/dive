@@ -5,11 +5,11 @@ import {
 
 import {
   ImageSequenceType, VideoType, DefaultVideoFPS, FPSOptions, LargeImageType,
-  inputAnnotationFileTypes, websafeVideoTypes, otherVideoTypes,
+  inputAnnotationFileTypes, speciesListFileTypes, websafeVideoTypes, otherVideoTypes,
   getImageSequenceFileAccept, getLargeImageFileAccept,
   metadataFileTypes,
 } from 'dive-common/constants';
-import suggestUploadSlots from 'platform/web-girder/uploadSlots';
+import suggestUploadSlots, { namedSpeciesFile } from 'platform/web-girder/uploadSlots';
 
 import {
   fileSuffixRegex,
@@ -90,7 +90,7 @@ export interface PendingUpload {
   annotationFile: File | null;
   /** Optional DIVE Configuration File (JSON attributes, styles, FPS, …). */
   configFile: File | null;
-  /** Optional KWCOCO species list declaring the types readers may choose from. */
+  /** Optional species list (KWCOCO JSON, VIAME TXT or CSV) declaring the types readers may choose from. */
   speciesFile: File | null;
   /** Optional dataset-level attachment used by pipelines and, for TXT/CSV, frame metadata. */
   metadataFile: File | null;
@@ -296,8 +296,11 @@ export default defineComponent({
     const filterFileUpload = (
       type: DatasetType | 'config' | 'annotation' | 'metadata' | 'species',
     ) => {
-      if (type === 'config' || type === 'species') {
+      if (type === 'config') {
         return '.json';
+      }
+      if (type === 'species') {
+        return speciesListFileTypes.map((item) => `.${item}`).join(',');
       }
       if (type === 'annotation') {
         return inputAnnotationFileTypes.map((item) => `.${item}`).join(',');
@@ -331,7 +334,7 @@ export default defineComponent({
       ...pendingUpload.mediaList,
       ...(pendingUpload.annotationFile ? [pendingUpload.annotationFile] : []),
       ...(pendingUpload.configFile ? [pendingUpload.configFile] : []),
-      ...(pendingUpload.speciesFile ? [pendingUpload.speciesFile] : []),
+      ...(pendingUpload.speciesFile ? [namedSpeciesFile(pendingUpload.speciesFile)] : []),
     ];
 
     const addPendingUpload = async (
@@ -1211,7 +1214,7 @@ export default defineComponent({
                     counter
                     prepend-icon="mdi-format-list-bulleted-type"
                     label="Species List (Optional)"
-                    hint="KWCOCO categories declaring the types readers can choose from."
+                    hint="Types readers can choose from: KWCOCO JSON, VIAME TXT, or VIAME CSV."
                     :disabled="pendingUpload.uploading"
                     :accept="filterFileUpload('species')"
                   />

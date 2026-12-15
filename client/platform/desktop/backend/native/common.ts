@@ -36,6 +36,7 @@ import {
   METADATA_ATTACHMENT_UNAVAILABLE, isFrameMetadataReadableName,
 } from 'dive-common/frameMetadata/readability';
 import { parentDatasetId, parseCompositeDatasetId } from 'dive-common/compositeDatasetId';
+import { parseCategoryFile } from 'dive-common/categoryImport';
 import declareSpeciesTypes from 'dive-common/speciesList';
 import type {
   ScoringDatasetSummary, ScoringResultFile, ScoringResultSummary,
@@ -51,7 +52,7 @@ import kpf from 'platform/desktop/backend/serializers/kpf';
 import { checkMedia } from 'platform/desktop/backend/native/mediaJobs';
 import {
   websafeImageTypes, websafeVideoTypes, otherImageTypes, otherVideoTypes, fileVideoTypes,
-  MultiType, JsonConfigRegEx, JsonSpeciesRegEx, largeImageDesktopTypes, metadataFileTypes,
+  MultiType, JsonConfigRegEx, TextSpeciesRegEx, isSpeciesListName, largeImageDesktopTypes, metadataFileTypes,
 } from 'dive-common/constants';
 import {
   JsonConfig, Settings, JsonConfigCurrentVersion, DesktopConfig,
@@ -515,11 +516,10 @@ async function _findCSVTrackFiles(searchPath: string) {
  * @returns object containing trackAbsPath and metaPath if it exists
  */
 async function _findJsonAndMetaTrackFile(basePath: string): Promise<
-  {trackFileAbsPath: string; configFileAbsPath?: string; speciesFileAbsPath?: string}> {
+  {trackFileAbsPath: string; configFileAbsPath?: string}> {
   const contents = await fs.readdir(basePath);
   const jsonFileCandidates: { fullPath: string; mtimeMs: number }[] = [];
   let configFileAbsPath: undefined | string;
-  let speciesFileAbsPath: undefined | string;
   await Promise.all(contents.map(async (name) => {
     const fullPath = npath.join(basePath, name);
     if (JsonTrackFileName.test(name)) {
@@ -542,10 +542,6 @@ async function _findJsonAndMetaTrackFile(basePath: string): Promise<
       } else if (!configFileAbsPath) {
         configFileAbsPath = fullPath;
       }
-    } else if (JsonSpeciesRegEx.test(name) && !speciesFileAbsPath) {
-      // A species list beside the media is applied after the dataset is created, the same
-      // way a discovered config.json is.
-      speciesFileAbsPath = fullPath;
     }
   }));
   if (jsonFileCandidates.length > 0) {
@@ -557,11 +553,9 @@ async function _findJsonAndMetaTrackFile(basePath: string): Promise<
     jsonFileCandidates.sort((a, b) => (
       b.mtimeMs - a.mtimeMs || b.fullPath.localeCompare(a.fullPath)
     ));
-    return {
-      trackFileAbsPath: jsonFileCandidates[0].fullPath, configFileAbsPath, speciesFileAbsPath,
-    };
+    return { trackFileAbsPath: jsonFileCandidates[0].fullPath, configFileAbsPath };
   }
-  return { trackFileAbsPath: '', configFileAbsPath, speciesFileAbsPath };
+  return { trackFileAbsPath: '', configFileAbsPath };
 }
 
 /**
@@ -1215,13 +1209,33 @@ async function discoverMetadataAttachment(directory: string): Promise<string | u
 }
 
 /**
- * The KWCOCO species list beside a dataset's media, if any: the first file in `directory`
- * whose name ends in `species.json`, in name order so the pick is stable. The single-dataset
- * import finds its list while it scans for a track file; the multicam import has no such
- * scan, so it asks here for the directory its cameras share.
+ * The species list beside a dataset's media, if any: the first file in `directory` named as
+ * one, in name order so the pick is stable.
+ *
+ * `mediaName` is given when the dataset is a single file that may share its folder with
+ * others. A list named after it (`reef.species.csv` for `reef.mp4`) then comes first, and one
+ * named after another media file there belongs to that dataset instead.
  */
-async function discoverSpeciesList(directory: string): Promise<string | undefined> {
-  const names = (await fs.readdir(directory)).filter((name) => JsonSpeciesRegEx.test(name)).sort();
+async function discoverSpeciesList(
+  directory: string,
+  mediaName?: string,
+): Promise<string | undefined> {
+  const contents = await fs.readdir(directory);
+  let names = contents.filter((name) => isSpeciesListName(name)).sort();
+  if (mediaName !== undefined) {
+    const listStem = (name: string) => name.replace(/\.?species\.[^.]+$/i, '').toLowerCase();
+    const mediaStem = (name: string) => npath.parse(name).name.toLowerCase();
+    const own = mediaStem(mediaName);
+    const others = new Set(contents
+      .filter((name) => [...fileVideoTypes, ...largeImageDesktopTypes]
+        .includes(npath.extname(name).slice(1).toLowerCase()))
+      .map(mediaStem)
+      .filter((stem) => stem !== own));
+    names = [
+      ...names.filter((name) => listStem(name) === own),
+      ...names.filter((name) => listStem(name) !== own && !others.has(listStem(name))),
+    ];
+  }
   const files = await Promise.all(names.map(async (name) => {
     const fullPath = npath.join(directory, name);
     return (await fs.stat(fullPath)).isFile() ? fullPath : undefined;
@@ -2129,6 +2143,7 @@ async function preflightIngestFiles(
   multiCamResults: Record<string, string> | undefined,
   additive: boolean,
   additivePrepend: string,
+  speciesList: boolean,
 ): Promise<IngestFilePlan[]> {
   let hierarchyCandidate = await loadCanonicalHierarchy(settings, datasetId);
   // Read lazily: only a species list needs the dataset's declared styling, and most
@@ -2148,10 +2163,57 @@ async function preflightIngestFiles(
       additivePrepend: '',
     })),
   ];
+  const stageSpeciesList = async (
+    entry: IngestFilePlan,
+    names: string[],
+    hierarchy: Record<string, string> | null | undefined,
+  ) => {
+    if (stylingCandidate === undefined) {
+      stylingCandidate = await loadCanonicalTypeStyling(settings, datasetId);
+    }
+    const write = resolveTypeHierarchy(
+      hierarchyCandidate,
+      true,
+      // A list that declares no parents sends an empty map: Overwrite clears the stored
+      // hierarchy along with the types it replaces, while an additive import leaves it
+      // alone. A species list is imported for its classes, so an unusable hierarchy fails
+      // the import rather than degrading to a flat list the way the category block of an
+      // annotation file does.
+      hierarchy ?? {},
+      additive ? 'additive' : 'overwrite',
+    );
+    const configMeta: StagedConfigImport = {};
+    if (write.action === 'set') {
+      hierarchyCandidate = write.hierarchy;
+      configMeta.typeHierarchy = { ...write.hierarchy };
+    } else if (write.action === 'delete') {
+      hierarchyCandidate = null;
+      configMeta.typeHierarchy = null;
+    }
+    stylingCandidate = declareSpeciesTypes(stylingCandidate, names, additive);
+    // eslint-disable-next-line no-param-reassign
+    entry.speciesStyling = { ...stylingCandidate };
+    // eslint-disable-next-line no-param-reassign
+    entry.configMeta = configMeta;
+  };
   for (let index = 0; index < plan.length; index += 1) {
     const entry = plan[index];
     const { path } = entry;
-    if (fs.existsSync(path) && fs.statSync(path).size > 0 && JsonFileName.test(path)) {
+    if (fs.existsSync(path) && fs.statSync(path).size > 0 && !JsonFileName.test(path)
+      && (speciesList || TextSpeciesRegEx.test(path))) {
+      // A TXT or CSV list is known by its name, or by the import slot it was chosen in.
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        const listed = parseCategoryFile(await fs.readFile(path, 'utf8'), npath.basename(path));
+        entry.configWarnings = listed.warnings;
+        // eslint-disable-next-line no-await-in-loop
+        await stageSpeciesList(entry, listed.types, listed.typeHierarchy);
+      } catch (error) {
+        throw new Error(error instanceof TypeHierarchyError
+          ? invalidHierarchyMessage(error.reason)
+          : `Failed to import ${npath.basename(path)}: ${(error as Error).message}`);
+      }
+    } else if (fs.existsSync(path) && fs.statSync(path).size > 0 && JsonFileName.test(path)) {
       // Configuration entries keep their parsed, fully resolved metadata in this
       // plan so execution cannot re-read the source or repeat hierarchy policy.
       let jsonObject;
@@ -2178,34 +2240,9 @@ async function preflightIngestFiles(
         }
         const { hierarchy, warnings } = coco.typeHierarchyFromCategories(jsonObject);
         entry.configWarnings = warnings;
-        const names = coco.speciesListFromCategories(jsonObject);
-        if (stylingCandidate === undefined) {
-          // eslint-disable-next-line no-await-in-loop
-          stylingCandidate = await loadCanonicalTypeStyling(settings, datasetId);
-        }
         try {
-          const write = resolveTypeHierarchy(
-            hierarchyCandidate,
-            true,
-            // A list that declares no supercategory sends an empty map: Overwrite clears the
-            // stored hierarchy along with the types it replaces, while an additive import
-            // leaves it alone. A species list is imported for its classes, so an unusable
-            // hierarchy fails the import rather than degrading to a flat list the way the
-            // category block of an annotation file does.
-            hierarchy ?? {},
-            additive ? 'additive' : 'overwrite',
-          );
-          const configMeta: StagedConfigImport = {};
-          if (write.action === 'set') {
-            hierarchyCandidate = write.hierarchy;
-            configMeta.typeHierarchy = { ...write.hierarchy };
-          } else if (write.action === 'delete') {
-            hierarchyCandidate = null;
-            configMeta.typeHierarchy = null;
-          }
-          stylingCandidate = declareSpeciesTypes(stylingCandidate, names, additive);
-          entry.speciesStyling = { ...stylingCandidate };
-          entry.configMeta = configMeta;
+          // eslint-disable-next-line no-await-in-loop
+          await stageSpeciesList(entry, coco.speciesListFromCategories(jsonObject), hierarchy);
         } catch (error) {
           if (error instanceof TypeHierarchyError) {
             throw new Error(invalidHierarchyMessage(error.reason));
@@ -2295,6 +2332,7 @@ async function ingestDataFiles(
   imageMap?: Map<string, number>,
   additive = false,
   additivePrepend = '',
+  speciesList = false,
 ): Promise<{
   processedFiles: string[];
   /**
@@ -2324,6 +2362,7 @@ async function ingestDataFiles(
     multiCamResults,
     additive,
     additivePrepend,
+    speciesList,
   );
   const importedConfigCopies: string[] = [];
   try {
@@ -2583,15 +2622,19 @@ async function checkDataset(
   return true;
 }
 
-async function findTrackandMetaFileinFolder(path: string) {
+async function findTrackandMetaFileinFolder(path: string, mediaName?: string) {
   const results = await _findJsonAndMetaTrackFile(path);
   let { trackFileAbsPath } = results;
-  const { configFileAbsPath, speciesFileAbsPath } = results;
+  const { configFileAbsPath } = results;
+  // A species list beside the media is applied after the dataset is created, the same way a
+  // discovered config.json is.
+  const speciesFileAbsPath = await discoverSpeciesList(path, mediaName);
   if (!trackFileAbsPath) {
     // Declared frame metadata sidecars stay in place for read-time discovery; the first
-    // remaining CSV is unconditionally the annotation track file.
+    // remaining CSV that is not a species list is unconditionally the annotation track file.
     const csvFileCandidates = (await _findCSVTrackFiles(path))
-      .filter((candidate) => !isFrameMetadataSourceName(candidate));
+      .filter((candidate) => !isFrameMetadataSourceName(candidate)
+        && !isSpeciesListName(candidate));
     if (csvFileCandidates.length) {
       [trackFileAbsPath] = csvFileCandidates;
     }
@@ -2907,7 +2950,10 @@ async function beginMediaImport(path: string): Promise<DesktopMediaImportRespons
   }
 
   const { trackFileAbsPath, configFileAbsPath, speciesFileAbsPath } = await
-  findTrackandMetaFileinFolder(relatedDataSearchPath);
+  findTrackandMetaFileinFolder(
+    relatedDataSearchPath,
+    jsonConfig.type === 'image-sequence' ? undefined : npath.basename(path),
+  );
   // The discovered attachment is a suggestion the import dialog shows and the user can clear or
   // replace, so it travels on the response rather than on jsonConfig.
   const metadata = await suggestMetadataAttachment(relatedDataSearchPath);
@@ -2945,7 +2991,8 @@ function validImageNamesMap(jsonConfig: JsonConfig) {
   return undefined;
 }
 
-async function dataFileImport(settings: Settings, id: string, path: string, additive = false, additivePrepend = '') {
+/** `speciesList` marks a file chosen as a species list, whatever its name. */
+async function dataFileImport(settings: Settings, id: string, path: string, additive = false, additivePrepend = '', speciesList = false) {
   const projectDirData = await getValidatedProjectDir(settings, id);
   const jsonConfig = await loadJsonConfig(projectDirData.datasetFileAbsPath);
   const existingDatasetInfo = jsonConfig.datasetInfo;
@@ -2957,6 +3004,7 @@ async function dataFileImport(settings: Settings, id: string, path: string, addi
     validImageNamesMap(jsonConfig),
     additive,
     additivePrepend,
+    speciesList,
   );
   const { parentId, cameraName } = parseCompositeDatasetId(id);
   const cameraMeta = { ...result.meta };
@@ -3308,7 +3356,7 @@ async function finalizeMediaImport(
   // After the configuration file, so a species list always declares against the styling that
   // file brought rather than the other way around.
   if (args.speciesFileAbsPath) {
-    await dataFileImport(settings, jsonConfig.id, args.speciesFileAbsPath);
+    await dataFileImport(settings, jsonConfig.id, args.speciesFileAbsPath, false, '', true);
   }
   const conversionJobArgs: ConversionArgs = {
     type: JobType.Conversion,

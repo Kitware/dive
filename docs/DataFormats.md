@@ -303,9 +303,11 @@ The format is a KWCOCO `categories` block and nothing else — no `images`, no `
 }
 ```
 
-This is the format for the **Import** button and the **Species List** upload field. The Types
-dialog and asset store imports also read
-[VIAME TXT and CSV lists](Import-Categories.md#viame-txt-and-csv).
+A species list can also be a [VIAME TXT or CSV file](Import-Categories.md#viame-txt-and-csv),
+imported in all the same ways. Nothing inside those files marks them as a species list, so
+outside the **Species List** field the name must be `species.txt` or `species.csv`, or end in
+`.species.txt` or `.species.csv`. Any other CSV is read as annotations. The rules below are for
+the JSON format.
 
 A file that carries media or annotations is an
 ordinary [COCO / KWCOCO](#coco-and-kwcoco) annotation import, even when its annotation list is
@@ -324,12 +326,17 @@ empty.
 
 ### Importing a species list
 
-* **In the viewer**, use **Import** and choose the file, on Web and on Desktop.
+* **In the viewer**, use **Import** and choose the file, on Web and on Desktop. TXT and CSV
+  lists must be named as above.
 * **At upload**, put it in the **Species List** field on the Web upload page or the Desktop
   import dialog. On Web it may be uploaded together with an annotation file and a DIVE
-  Configuration JSON; one species list per dataset.
-* **Beside the media**, name it to end in `species.json` (for example, `rockfish.species.json`)
-  and it is picked up automatically when the folder is imported. For a Desktop multicamera
+  Configuration JSON; one species list per dataset. A file chosen in this field may have any
+  name; Web stores it as `{name}.species.{json,txt,csv}`.
+* **Beside the media**, name it to end in `species.json`, `.species.txt`, or `.species.csv` (for
+  example, `rockfish.species.csv`) and it is picked up automatically when the folder is
+  imported. When Desktop imports a single video or large image, a list named after it
+  (`reef.species.csv` for `reef.mp4`) is preferred, and one named after another media file in
+  the folder is skipped. For a Desktop multicamera
   import it is looked for in the folder the cameras share, then beside each camera; if the
   cameras carry different lists none is applied and the import dialog warns, so you can pick
   one in its Species List field.

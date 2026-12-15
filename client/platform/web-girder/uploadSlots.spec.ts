@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import suggestUploadSlots from './uploadSlots';
+import suggestUploadSlots, { namedSpeciesFile } from './uploadSlots';
 
 function file(name: string): File {
   return new File([name], name, { type: 'application/octet-stream' });
@@ -118,5 +118,36 @@ describe('suggestUploadSlots', () => {
     ];
     const slots = suggestUploadSlots(picked);
     expect(accountedNames(slots)).toEqual(picked.map((f) => f.name).sort());
+  });
+});
+
+describe('TXT and CSV species lists', () => {
+  it.each(['txt', 'csv'])('slots a .species.%s beside an annotation CSV', (ext) => {
+    const slots = suggestUploadSlots([
+      file('reef.mp4'), file(`reef.species.${ext}`), file('reef.csv'),
+    ]);
+    expect(slots.speciesFile?.name).toBe(`reef.species.${ext}`);
+    expect(slots.annotationFile?.name).toBe('reef.csv');
+    expect(slots.mediaList.map((f) => f.name)).toEqual(['reef.mp4']);
+    expect(slots.unslotted).toEqual([]);
+  });
+
+  it('leaves a CSV that only mentions species in the annotation slot', () => {
+    const slots = suggestUploadSlots([file('reef.mp4'), file('allspecies.csv')]);
+    expect(slots.speciesFile).toBeNull();
+    expect(slots.annotationFile?.name).toBe('allspecies.csv');
+  });
+
+  it.each([
+    ['ehu_species.csv', 'ehu.species.csv'],
+    ['Deep 7.TXT', 'Deep 7.species.TXT'],
+    ['rockfish.json', 'rockfish.species.json'],
+    ['reef.species.csv', 'reef.species.csv'],
+    ['species.txt', 'species.txt'],
+    ['notes.yml', 'notes.yml'],
+  ])('uploads %s from the species slot as %s', async (name, expected) => {
+    const named = namedSpeciesFile(file(name));
+    expect(named.name).toBe(expected);
+    expect(named.size).toBe(name.length);
   });
 });
