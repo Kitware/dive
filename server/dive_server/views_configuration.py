@@ -1,5 +1,5 @@
-import csv
 from datetime import datetime, timedelta, timezone
+import logging
 import os
 from pathlib import Path
 from typing import Dict, List
@@ -19,7 +19,15 @@ import requests
 
 from dive_server import crud, crud_rpc, worker_capabilities
 from dive_tasks import tasks
-from dive_utils import TRUTHY_META_VALUES, constants, models, stereo_models, types
+from dive_utils import TRUTHY_META_VALUES, addons, constants, models, stereo_models, types
+
+logger = logging.getLogger(__name__)
+
+
+def _fetch_addon_catalog() -> List[addons.CatalogAddon]:
+    response = requests.get(constants.AddonsListURL, timeout=30)
+    response.raise_for_status()
+    return addons.parse_addon_catalog(response.content.decode('utf-8'))
 
 
 @setting_utilities.validator({constants.SETTINGS_CONST_JOBS_CONFIGS})
@@ -229,7 +237,7 @@ class ConfigurationResource(Resource):
     )
     def update_jobs_disabled(self, data):
         validated = crud.get_validated_model(models.JobsDisabledConfig, **data)
-        payload = validated.dict()
+        payload = validated.model_dump()
         if not payload.get('message'):
             payload['message'] = constants.DEFAULT_JOBS_DISABLED_MESSAGE
         Setting().set(constants.JOBS_DISABLED_CONFIG, payload)
@@ -239,24 +247,20 @@ class ConfigurationResource(Resource):
     @access.admin
     @autoDescribeRoute(Description("Upgrade addon pipelines"))
     def get_addons(self):
-        with requests.Session() as s:
-            addons_config: List = Setting().get(constants.INSTALLED_ADDONS_CONFIGS) or {
-                'downloaded': []
-            }
-            installed_addons = addons_config['downloaded']
-            download = s.get(constants.AddonsListURL)
-            decoded_content = download.content.decode('utf-8')
-            cr = csv.reader(decoded_content.splitlines(), delimiter=',', skipinitialspace=True)
-            rows = [item for item in cr if len(item) >= 5 and item[4].strip() != 'ALL-EXCEPT-DIVE']
-            return [
+        installed = Setting().get(constants.INSTALLED_ADDONS_CONFIGS) or {'downloaded': []}
+        rows = []
+        for addon in _fetch_addon_catalog():
+            zip_name = tasks._addon_zip_path_for_url(addon.url, Path()).name
+            rows.append(
                 [
-                    name,
-                    url,
-                    description,
-                    tasks._addon_zip_path_for_url(url, Path()).name in installed_addons,
+                    addon.name,
+                    addon.url,
+                    addon.description,
+                    zip_name in installed['downloaded'],
+                    addons.addon_update_available(addon, zip_name, installed),
                 ]
-                for name, url, description, *_ in rows
-            ]
+            )
+        return rows
 
     @access.admin
     @autoDescribeRoute(
@@ -280,13 +284,23 @@ class ConfigurationResource(Resource):
     )
     def upgrade_pipelines(self, force: bool, urls: List[str]):
         worker_capabilities.require_pipeline_worker()
-        token = Token().createToken(user=self.getCurrentUser(), days=1)
+        try:
+            catalog = {
+                addon.url: {'name': addon.name, 'md5': addon.md5}
+                for addon in _fetch_addon_catalog()
+            }
+        except requests.RequestException:
+            # The worker can still install from the URLs, without checking hashes.
+            logger.exception('Could not read the addon catalog')
+            catalog = {}
+        token = Token().createToken(user=self.getCurrentUser(), days=constants.JOB_TOKEN_LEASE_DAYS)
         Setting().set(constants.SETTINGS_CONST_JOBS_CONFIGS, None)
         tasks.upgrade_pipelines.apply_async(
             queue='pipelines',
             kwargs=dict(
                 urls=urls,
                 force=force,
+                catalog=catalog,
                 girder_job_title="Upgrade Pipelines",
                 girder_client_token=str(token["_id"]),
             ),
@@ -339,7 +353,7 @@ class ConfigurationResource(Resource):
         )
     )
     def start_annotation_stats(self):
-        token = Token().createToken(user=self.getCurrentUser(), days=1)
+        token = Token().createToken(user=self.getCurrentUser(), days=constants.JOB_TOKEN_LEASE_DAYS)
         from dive_tasks.annotation_stats import run_annotation_stats_job
 
         # One titled Girder job via girder_job_title (not createLocalJob + .delay(),

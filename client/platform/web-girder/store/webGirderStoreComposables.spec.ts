@@ -467,6 +467,60 @@ describe('web-girder store composables', () => {
       expect(browseLocation._id).toBe('p1');
       expect(browseLocation.name).toBe('Parent');
     });
+
+    describe('switching from a stereo dataset', () => {
+      const stereoMeta = { id: 'stereo1', type: MultiType, subType: 'stereo' };
+      const videoMeta = { id: 'video1', type: VideoType, subType: null };
+
+      beforeEach(() => {
+        vi.spyOn(api, 'resolveDatasetFolderId').mockImplementation(
+          async (id: string) => ({ folderId: id, compositeId: null }),
+        );
+        vi.spyOn(api, 'getFolder').mockImplementation(async (id: string) => ({
+          data: {
+            _id: id, _modelType: 'folder', parentId: 'p1', parentCollection: 'folder',
+          },
+        }) as never);
+        vi.spyOn(api, 'getDatasetMedia').mockResolvedValue({ data: { imageData: [] } } as never);
+      });
+
+      it('drops the stereo meta before the next dataset has loaded', async () => {
+        vi.spyOn(api, 'getDataset').mockImplementation(
+          async (id: string) => ({ data: id === 'stereo1' ? stereoMeta : videoMeta }) as never,
+        );
+        const { loadDataset, meta } = useDataset();
+        await loadDataset('stereo1');
+        expect(meta.value?.subType).toBe('stereo');
+
+        const pending = loadDataset('video1');
+        // Synchronous: the viewer's first render must not see the stereo subType.
+        expect(meta.value).toBeNull();
+        await pending;
+        expect(meta.value?.id).toBe('video1');
+      });
+
+      it('keeps the meta while the same dataset reloads', async () => {
+        vi.spyOn(api, 'getDataset').mockResolvedValue({ data: stereoMeta } as never);
+        const { loadDataset, meta } = useDataset();
+        await loadDataset('stereo1');
+        const pending = loadDataset('stereo1');
+        expect(meta.value?.subType).toBe('stereo');
+        await pending;
+      });
+
+      it('ignores a stereo response that arrives after the switch', async () => {
+        let finishStereo: (value: unknown) => void = () => {};
+        vi.spyOn(api, 'getDataset').mockImplementation((id: string) => (id === 'stereo1'
+          ? new Promise((resolve) => { finishStereo = resolve; })
+          : Promise.resolve({ data: videoMeta })) as never);
+        const { loadDataset, meta } = useDataset();
+        const stereo = loadDataset('stereo1');
+        await loadDataset('video1');
+        finishStereo({ data: stereoMeta });
+        await stereo;
+        expect(meta.value?.id).toBe('video1');
+      });
+    });
   });
 
   describe('useJobs', () => {

@@ -10,6 +10,7 @@
     "dist_desktop/**",
     ".electron/main/**",
     "node_modules/**",
+    "!node_modules/{canvas,docdash,glslang-validator-prebuilt-predownloaded,vtk.js}/**",
     "package.json"
   ],
   "extraFiles": [

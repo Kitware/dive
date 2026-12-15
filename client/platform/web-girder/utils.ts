@@ -2,7 +2,7 @@ import { UploadManager, Location } from '@girder/components';
 import {
   calibrationFileTypes, metadataFileTypes, inputAnnotationFileTypes, inputAnnotationTypes,
   getImageSequenceFileAccept, getLargeImageAllowedExtensions, getLargeImageFileAccept,
-  otherVideoTypes, transformFileTypes,
+  isSpeciesListName, otherVideoTypes, transformFileTypes,
   websafeVideoTypes, zipFileTypes,
 } from 'dive-common/constants';
 import { DatasetType } from 'dive-common/apispec';
@@ -74,7 +74,9 @@ async function openFromDisk(
     input.accept = calibrationFileTypes.map((item) => `.${item}`).join(',');
   } else if (datasetType === 'annotation') {
     input.accept = inputAnnotationTypes
-      .concat(inputAnnotationFileTypes.map((item) => `.${item}`)).join(',');
+      .concat(inputAnnotationFileTypes.map((item) => `.${item}`))
+      // A species list may be imported from the same dialog, and may be TXT.
+      .concat('.txt').join(',');
   } else if (datasetType === 'config') {
     input.accept = '.json';
     input.multiple = false;
@@ -98,8 +100,10 @@ async function openFromDisk(
         if (files) {
           const fileList = Array.from(files);
           if (datasetType === 'annotation') {
-            if (!fileList.every((item) => inputAnnotationTypes.includes(item.type))) {
-              reject(new Error('File Types did not match JSON or CSV'));
+            if (!fileList.every(
+              (item) => inputAnnotationTypes.includes(item.type) || isSpeciesListName(item.name),
+            )) {
+              reject(new Error('File Types did not match JSON or CSV. A TXT species list must be named to end in .species.txt'));
             }
           } else if (datasetType === 'large-image') {
             const allowed = new Set(getLargeImageAllowedExtensions().map((ext) => ext.toLowerCase()));

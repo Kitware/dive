@@ -128,7 +128,7 @@ export default class CameraStore {
   getPossibleTrack(trackId: Readonly<AnnotationId>, cameraName = 'singleCam'): Track | undefined {
     try {
       return this.getTrack(trackId, cameraName);
-    } catch (err) {
+    } catch {
       return undefined;
     }
   }
@@ -210,7 +210,7 @@ export default class CameraStore {
     const entry = computed(() => {
       const replicas: Track[] = [];
       this.camMap.value.forEach(({ trackStore }) => {
-        if (trackStore.annotationIds.value.includes(trackId)) {
+        if (trackStore.members.has(trackId)) {
           const track = trackStore.getPossible(trackId);
           if (track) {
             replicas.push(track);
@@ -331,18 +331,20 @@ export default class CameraStore {
   }
 
   remove(trackId: AnnotationId, cameraName = '') {
+    this.removeMany([trackId], cameraName);
+  }
+
+  /** Remove a set of tracks with one list update per camera; see BaseAnnotationStore.removeMany */
+  removeMany(trackIds: readonly AnnotationId[], cameraName = '') {
     this.camMap.value.forEach((camera) => {
-      if (
-        camera.trackStore.getPossible(trackId)
-        && (cameraName === '' || camera.trackStore.cameraName === cameraName)
-      ) {
-        camera.trackStore.remove(trackId);
-      }
-      if (cameraName === '' || camera.groupStore.cameraName === cameraName) {
-        camera.groupStore.trackRemove(trackId);
+      if (cameraName === '' || camera.trackStore.cameraName === cameraName) {
+        camera.trackStore.removeMany(
+          trackIds.filter((trackId) => camera.trackStore.getPossible(trackId)),
+        );
+        camera.groupStore.tracksRemoved(trackIds);
       }
     });
-    this.projectionCache.delete(trackId);
+    trackIds.forEach((trackId) => this.projectionCache.delete(trackId));
   }
 
   mergeTracks(targetId: AnnotationId, sourceIds: AnnotationId[]) {

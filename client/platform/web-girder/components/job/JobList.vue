@@ -45,9 +45,9 @@ export default defineComponent({
     async function loadJobs() {
       jobsRequest += 1;
       const request = jobsRequest;
-      // eslint-disable-next-line no-unused-expressions
+      // eslint-disable-next-line @typescript-eslint/no-unused-expressions
       girderRest.user;
-      // eslint-disable-next-line no-unused-expressions
+      // eslint-disable-next-line @typescript-eslint/no-unused-expressions
       refresh.value;
       const params: Record<string, unknown> = {
         limit: options.itemsPerPage + 1,
@@ -74,7 +74,7 @@ export default defineComponent({
     }
 
     async function loadTypeAndStatus() {
-      // eslint-disable-next-line no-unused-expressions
+      // eslint-disable-next-line @typescript-eslint/no-unused-expressions
       girderRest.user;
       const resp = await girderRest.get('job/typeandstatus');
       typeAndStatusList.value = resp.data;

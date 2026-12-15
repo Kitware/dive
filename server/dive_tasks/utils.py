@@ -770,7 +770,7 @@ def download_source_media(
         request.urlretrieve(url, filename=destination_path)
         return [str(destination_path)], dataset.type
     else:
-        raise Exception(f"unexpected metadata {str(dataset.dict())}")
+        raise Exception(f"unexpected metadata {str(dataset.model_dump())}")
 
 
 def upload_zipped_flat_media_files(

@@ -287,6 +287,21 @@ describe('useModeManager counterpart creation', () => {
   });
 });
 
+describe('useModeManager track removal', () => {
+  it('removes several tracks with one bulk removal', async () => {
+    const { cameraStore, modeManager } = makeHarness();
+    const { trackStore } = cameraStore.camMap.value.get('left')!;
+    [1, 2, 3].forEach((id) => trackStore.insert(new Track(id, {
+      confidencePairs: [['fish', 1]],
+      features: [{ frame: 0, bounds: [0, 0, 1, 1], keyframe: true }],
+    }), { imported: true }));
+    const removeMany = vi.spyOn(cameraStore, 'removeMany');
+    await modeManager.handler.removeTrack([1, 3], true);
+    expect(removeMany.mock.calls).toEqual([[[1, 3], '']]);
+    expect(trackStore.annotationIds.value).toEqual([2]);
+  });
+});
+
 describe('useModeManager multicamera merge', () => {
   it('canonicalizes every target and source replica before removing sources', () => {
     const changes: string[] = [];
@@ -781,6 +796,48 @@ describe('confirming a point segmentation', () => {
     expect(manager.selectedTrackId.value).toBeNull();
     expect(cameraStore.getPossibleTrack(empty, 'left')).toBeUndefined();
     expect(cameraStore.getPossibleTrack(drawn, 'left')).toBeDefined();
+  });
+});
+
+describe('confirming a point segmentation and leaving segmentation mode', () => {
+  it('keeps the mask and the selection, and stays out of segmentation on the next edit', async () => {
+    const recipe = new SegmentationPointClick();
+    const polygon: [number, number][] = [[0, 0], [10, 0], [10, 10]];
+    const predictFn = vi.fn().mockResolvedValue({ success: true, polygon, bounds: [0, 0, 10, 10] });
+    recipe.initialize({ predictFn, getImagePath: () => 'image.png' });
+    const { modeManager: manager, cameraStore } = makeHarness(undefined, [recipe]);
+    recipe.activate();
+    const id = manager.selectedTrackId.value!;
+    const track = cameraStore.getTrack(id, 'left');
+    manager.handler.updateGeoJSON('editing', 0, 0, {
+      type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [5, 5] },
+    }, 'SegmentationPolygon');
+    await vi.waitFor(() => expect(track.getPolygonFeatures(0)).toHaveLength(1));
+    expect(recipe.hasPendingPrediction()).toBe(true);
+
+    manager.handler.segmentationConfirmAndExit();
+    expect(recipe.active.value).toBe(false);
+    expect(manager.selectedTrackId.value).toBe(id);
+    expect(manager.editingTrack.value).toBe(false);
+    expect(manager.segmentationPoints.value.points).toEqual([]);
+    // Nothing is left to roll back once confirmed.
+    recipe.resetPoints();
+    expect(track.getPolygonFeatures(0)).toHaveLength(1);
+
+    manager.handler.trackEdit(id);
+    expect(manager.editingMode.value).toBe('rectangle');
+    expect(recipe.active.value).toBe(false);
+  });
+
+  it('removes a detection with nothing drawn', () => {
+    const recipe = new SegmentationPointClick();
+    const { modeManager: manager, cameraStore } = makeHarness(undefined, [recipe]);
+    recipe.activate();
+    const id = manager.selectedTrackId.value!;
+    manager.handler.segmentationConfirmAndExit();
+    expect(manager.selectedTrackId.value).toBeNull();
+    expect(cameraStore.getPossibleTrack(id, 'left')).toBeUndefined();
+    expect(recipe.active.value).toBe(false);
   });
 });
 

@@ -38,6 +38,7 @@ from dive_utils.constants import (
     largeImageRegEx,
     metadataFileRegex,
     possibleAnnotationRegex,
+    speciesTextRegex,
     videoRegex,
 )
 
@@ -205,8 +206,11 @@ def process_assetstore_import(event, meta: dict):
             # layout. Fall through so csv/json can follow the plain annotation path
             # (process_items / dangling) instead of being silently dropped.
 
-        # Plain annotations are json/csv only; .txt that is not frame metadata is ignored.
-        if not possibleAnnotationRegex.search(importPath):
+        # Plain annotations are json/csv only; .txt that is neither frame metadata nor a
+        # species list is ignored.
+        if not (
+            possibleAnnotationRegex.search(importPath) or speciesTextRegex.search(item['name'])
+        ):
             return
 
         # Look for parent folder with same name

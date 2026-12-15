@@ -54,7 +54,38 @@ if not native_progress:
         return DownloadResponse(original_urlopen(*args, **kwargs))
     urllib.request.urlopen = urlopen
 
-runpy.run_path(installer, run_name='__main__')
+def record_install():
+    # Remember which archive was installed, so DIVE can tell when the catalog
+    # lists a newer one. Done here because this process may be the elevated one.
+    request = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'record.json')
+    if not os.path.exists(request):
+        return
+    try:
+        with open(request, encoding='utf-8') as source:
+            addon = json.load(source)
+        marker = os.stat(addon['marker'])
+        try:
+            with open(addon['file'], encoding='utf-8') as source:
+                records = json.load(source)
+        except (OSError, ValueError):
+            records = {}
+        if not isinstance(records, dict):
+            records = {}
+        records[addon['name']] = dict(
+            md5=addon['md5'], size=marker.st_size, mtime=int(marker.st_mtime))
+        with open(addon['file'] + '.tmp', 'w', encoding='utf-8') as output:
+            json.dump(records, output, indent=2)
+        os.replace(addon['file'] + '.tmp', addon['file'])
+    except (OSError, ValueError) as error:
+        # The add-on itself is installed; only update detection is lost.
+        print('warning: could not record the installed version: %s' % error, flush=True)
+
+try:
+    runpy.run_path(installer, run_name='__main__')
+except SystemExit as result:
+    if result.code not in (None, 0):
+        raise
+record_install()
 `;
 
 export default addonRunner;

@@ -300,7 +300,7 @@ export default defineComponent({
           class="mt-3"
           prepend-inner-icon="mdi-format-list-bulleted-type"
           label="Species List (Optional)"
-          hint="Optional. KWCOCO categories declaring the types you can choose from."
+          hint="Optional. Types you can choose from: KWCOCO JSON, VIAME TXT, or VIAME CSV."
           persistent-hint
           @update:model-value="argCopy.speciesFileAbsPath = $event"
           @click="openUpload('species')"

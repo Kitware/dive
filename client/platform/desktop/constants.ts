@@ -327,7 +327,7 @@ export interface DesktopMediaImportResponse extends MediaImportResponse {
   useNativePlayback: boolean;
   /** Absolute path of an optional DIVE Configuration File (JSON) chosen at import. */
   configFileAbsPath?: string;
-  /** Absolute path of an optional KWCOCO species list chosen at import. */
+  /** Absolute path of an optional species list (KWCOCO JSON, VIAME TXT or CSV) chosen at import. */
   speciesFileAbsPath?: string;
   /** Absolute path of an optional Metadata File (pipeline sidecar) chosen at import. */
   // Absolute path of the one optional metadata attachment. Seeded by import-time discovery

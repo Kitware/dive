@@ -1265,9 +1265,7 @@ export default function useModeManager({
         return;
       }
     }
-    trackIds.forEach((trackId) => {
-      cameraStore.remove(trackId, cameraName);
-    });
+    cameraStore.removeMany(trackIds, cameraName);
 
     if (!multiSelectList.value.length) {
       editingMultiTrack.value = false;
@@ -1428,6 +1426,29 @@ export default function useModeManager({
     const confirmedId = selectedTrackId.value;
     if (confirmedId !== null) _removeIfEmpty(confirmedId);
     selectTrack(null, false);
+  }
+
+  /**
+   * Commit any pending segmentation and leave segmentation mode, unlike
+   * handleConfirmRecipe, which re-arms the recipe for the next detection.
+   * The detection stays selected but is no longer being edited.
+   */
+  function handleSegmentationConfirmAndExit() {
+    const activeSegRecipes = recipes.filter(
+      (r): r is SegmentationPointClick => r instanceof SegmentationPointClick && r.active.value,
+    );
+    if (!activeSegRecipes.length) return;
+    activeSegRecipes.forEach((r) => r.confirm());
+    // The confirmed polygons are now permanent.
+    preSegmentationFeatures.clear();
+    onStereoSegmentationFinalize?.();
+    // handleTrackEdit re-activates segmentation while the mode is Point, so
+    // fall back to the default mode for the next edit.
+    annotationModes.editing = 'rectangle';
+    _selectKey('');
+    const confirmedId = selectedTrackId.value;
+    const removed = confirmedId !== null && _removeIfEmpty(confirmedId);
+    selectTrack(removed ? null : confirmedId, false);
   }
 
   /**
@@ -1986,6 +2007,7 @@ export default function useModeManager({
       commitMerge: handleCommitMerge,
       confirmRecipe: handleConfirmRecipe,
       segmentationFinalizePending: handleSegmentationFinalizePending,
+      segmentationConfirmAndExit: handleSegmentationConfirmAndExit,
       groupAdd: handleAddGroup,
       deleteSelectedTracks: handleDeleteSelectedTracks,
       groupEdit: handleGroupEdit,

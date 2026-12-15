@@ -815,6 +815,7 @@ export default defineComponent({
     const trackFilters = new TrackFilterControls({
       sorted: cameraStore.sortedTracks,
       remove: removeTracks,
+      removeMany: (ids) => cameraStore.removeMany(ids),
       markChangesPending: (markChangesPending as MarkChangesPendingFilter),
       lookupGroups: cameraStore.lookupGroups.bind(cameraStore),
       getTracks: (track: AnnotationId) => cameraStore.getTrackAll(track),
@@ -1093,21 +1094,14 @@ export default defineComponent({
           trackStore.insert(newtracks[0]);
           trackStore.insert(newtracks[1]);
         }
-        if (groups.length) {
-          // If the track belonged to groups, add the new tracks
-          // to the same groups the old tracks belonged to.
-          const groupStore = cameraStore.camMap.value.get(selectedCamera.value)?.groupStore;
-          if (groupStore) {
-            groupStore.trackRemove(trackId);
-            groups.forEach((group) => {
-              group.removeMembers([trackId]);
-              group.addMembers({
-                [newtracks[0].id]: { ranges: [[newtracks[0].begin, newtracks[0].end]] },
-                [newtracks[1].id]: { ranges: [[newtracks[1].begin, newtracks[1].end]] },
-              });
-            });
-          }
-        }
+        // If the track belonged to groups, add the new tracks
+        // to the same groups the old tracks belonged to.
+        groups.forEach((group) => {
+          group.replaceMember(trackId, {
+            [newtracks[0].id]: { ranges: [[newtracks[0].begin, newtracks[0].end]] },
+            [newtracks[1].id]: { ranges: [[newtracks[1].begin, newtracks[1].end]] },
+          });
+        });
         handler.trackSelect(newtracks[1].id, wasEditing);
       }
     }
@@ -1833,7 +1827,7 @@ export default defineComponent({
             globalTypeStyles.value = shared.customTypeStyling ?? {};
             globalGroupStyles.value = shared.customGroupStyling ?? {};
             loadedGlobalStyles = true;
-          } catch (err) {
+          } catch {
             // Non-fatal: fall back to dataset-only styling.
             globalTypeStyles.value = {};
             globalGroupStyles.value = {};
@@ -2892,6 +2886,7 @@ export default defineComponent({
           :disabled="readonlyState || linkingState || !progress.loaded"
           @set-annotation-state="handler.setAnnotationState"
           @exit-edit="handler.trackAbort"
+          @confirm-segmentation="handler.segmentationConfirmAndExit"
           @cancel-auto-populate="$emit('cancel-auto-populate')"
           @text-query-init="$emit('text-query-init')"
           @text-query="onTextQuerySubmit"

@@ -35,8 +35,10 @@ import { cancelAddon, getAddons, installAddon } from './native/addons';
 import getViameVersion from './native/viameVersion';
 import type { AddonInstallRequest } from '../addons';
 import { listen } from './server';
+import { openLink, openPathInFileManager } from './shell';
 import {
   getInteractiveServiceManager,
+  reloadInteractiveServiceIfModelsChanged,
 } from './native/interactive';
 import * as videoSearch from './native/videoSearch';
 import {
@@ -97,7 +99,13 @@ function getDiveVersion() {
 
 export default function register() {
   ipcMain.handle('desktop:addons-list', () => getAddons(settings.get()));
-  ipcMain.handle('desktop:addons-install', (_, request: AddonInstallRequest) => installAddon(settings.get(), request));
+  // A newly installed SAM add-on replaces the models a running interactive
+  // service was launched with, so let it reload rather than wait for a restart.
+  ipcMain.handle('desktop:addons-install', (_, request: AddonInstallRequest) => installAddon(
+    settings.get(),
+    request,
+    () => reloadInteractiveServiceIfModelsChanged(settings.get()),
+  ));
   ipcMain.handle('desktop:addons-cancel', () => cancelAddon());
   /**
    * Platform-agnostic methods
@@ -121,7 +129,7 @@ export default function register() {
     return ret;
   });
   ipcMain.handle('open-link-in-browser', (_, url: string) => {
-    common.openLink(url);
+    openLink(url);
   });
   ipcMain.handle('desktop:show-open-dialog', (event, options: Electron.OpenDialogOptions) => {
     // Parent the dialog to the requesting window so it opens in front of (and
@@ -141,7 +149,7 @@ export default function register() {
   });
   ipcMain.handle('desktop:get-app-path', (_, name: Parameters<typeof app.getPath>[0]) => app.getPath(name));
   ipcMain.handle('desktop:open-path', async (_, targetPath: string) => (
-    common.openPathInFileManager(targetPath)
+    openPathInFileManager(targetPath)
   ));
   ipcMain.on('update-settings', async (_, s: Settings) => {
     settings.set(s);
@@ -580,16 +588,21 @@ export default function register() {
   }) => {
     const stereoService = getInteractiveServiceManager();
 
-    // Forward async disparity events to the renderer. The manager is a
+    // Forward async disparity and stop events to the renderer. The manager is a
     // long-lived singleton, so clear any prior forwarders before re-adding to
     // avoid accumulating listeners across enable cycles.
     stereoService.removeAllListeners('disparity_ready');
     stereoService.removeAllListeners('disparity_error');
+    stereoService.removeAllListeners('stereo_stopped');
     stereoService.on('disparity_ready', (data) => {
       event.sender.send('stereo-disparity-ready', data);
     });
     stereoService.on('disparity_error', (data) => {
       event.sender.send('stereo-disparity-error', data);
+    });
+    stereoService.on('stereo_stopped', () => {
+      // The service can also stop because the window is closing.
+      if (!event.sender.isDestroyed()) event.sender.send('stereo-stopped');
     });
 
     const result = await stereoService.enable(

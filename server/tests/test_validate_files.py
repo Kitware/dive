@@ -1,3 +1,5 @@
+import pytest
+
 from dive_server.crud_dataset import UNSUPPORTED_SIDE_FILE_REASON, validate_files
 from dive_utils import constants
 
@@ -266,7 +268,7 @@ def test_two_species_lists_are_rejected():
     result = validate_files(['image_0001.jpg', 'a.species.json', 'b.species.json'])
 
     assert result['ok'] is False
-    assert result['message'] == "Can only upload a single species list JSON per import"
+    assert result['message'] == "Can only upload a single species list per import"
 
 
 def test_two_configuration_jsons_are_still_rejected_beside_a_species_list():
@@ -274,3 +276,20 @@ def test_two_configuration_jsons_are_still_rejected_beside_a_species_list():
 
     assert result['ok'] is False
     assert result['message'] == "Can only upload a single configuration JSON per import"
+
+
+@pytest.mark.parametrize('name', ['reef.species.txt', 'reef.species.csv', 'cruise/species.csv'])
+def test_text_species_list_is_dataset_config_beside_annotations(name):
+    result = validate_files(['reef.mp4', 'reef.csv', name])
+
+    assert result['ok'] is True
+    assert result['roles']['datasetConfig'] == [name]
+    assert result['roles']['annotations'] == ['reef.csv']
+    assert result['roles']['ignored'] == []
+
+
+def test_species_lists_in_different_formats_are_rejected_together():
+    result = validate_files(['reef.mp4', 'a.species.json', 'b.species.csv'])
+
+    assert result['ok'] is False
+    assert result['message'] == "Can only upload a single species list per import"

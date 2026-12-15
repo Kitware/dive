@@ -1,5 +1,5 @@
 import isFrameMetadataSourceName from 'dive-common/frameMetadata/naming';
-import { JsonConfigRegEx, JsonSpeciesRegEx } from 'dive-common/constants';
+import { JsonConfigRegEx, isSpeciesListName, speciesListFileTypes } from 'dive-common/constants';
 import type { IgnoredUploadFile } from './api/dataset.service';
 
 export interface SuggestedUploadSlots {
@@ -35,6 +35,19 @@ function annotationCandidates(files: File[], configurationFiles: File[]): File[]
 }
 
 /**
+ * The file to upload from the species slot. The slot says what the file is, but the server only
+ * sees its name, so one with any other name is sent as `{name}.species.{ext}`.
+ */
+export function namedSpeciesFile(file: File): File {
+  const [, stem, extension] = /^(.*)\.([^.]*)$/.exec(file.name) ?? [];
+  if (isSpeciesListName(file.name) || !speciesListFileTypes.includes(extension?.toLowerCase())) {
+    return file;
+  }
+  const name = `${stem.replace(/[-_ ]species$/i, '')}.species.${extension}`;
+  return new File([file], name, { type: file.type, lastModified: file.lastModified });
+}
+
+/**
  * Auto-suggest a picked selection into the per-role upload slots.
  *
  * Only a reserved-name attachment is assigned to the metadata slot here;
@@ -51,7 +64,7 @@ export default function suggestUploadSlots(fileList: File[]): SuggestedUploadSlo
   // A species list is configuration with its own slot, so it never competes with the
   // dataset's own config.json or with its annotations for a place in the upload.
   const speciesFiles = rest.filter(
-    (f) => !configFiles.includes(f) && JsonSpeciesRegEx.test(f.name),
+    (f) => !configFiles.includes(f) && isSpeciesListName(f.name),
   );
   const [speciesFile = null, ...extraSpecies] = speciesFiles;
   const nonAnnotation = [...configFiles, ...speciesFiles];

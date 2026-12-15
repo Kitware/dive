@@ -42,7 +42,7 @@ import {
   runTextQueryPipeline,
   stereoEnable, stereoDisable, stereoSetFrame, stereoTransferLine, stereoTransferPoints,
   stereoMeasureLine, stereoAggregateLengths,
-  onStereoDisparityReady, onStereoDisparityError,
+  onStereoDisparityReady, onStereoDisparityError, onStereoStopped,
   openLink,
   setScoringAnnotationPreviewFile,
 } from 'platform/desktop/frontend/api';
@@ -1146,9 +1146,10 @@ export default defineComponent({
       ensureStereoFrame(frameNum);
     });
 
-    // Clean up disparity event listeners
+    // Clean up stereo event listeners
     let cleanupDisparityReady: (() => void) | null = null;
     let cleanupDisparityError: (() => void) | null = null;
+    let cleanupStereoStopped: (() => void) | null = null;
 
     onMounted(() => {
       cleanupDisparityReady = onStereoDisparityReady(() => {
@@ -1157,11 +1158,18 @@ export default defineComponent({
       cleanupDisparityError = onStereoDisparityError((data) => {
         console.warn('[Stereo] Disparity error:', data);
       });
+      // The service stopped underneath us (e.g. to load a new SAM add-on).
+      // Clearing this lets stereoServiceReady bring it back for the next annotation.
+      cleanupStereoStopped = onStereoStopped(() => {
+        stereoEnabled.value = false;
+        lastStereoFrame = -1;
+      });
     });
 
     onBeforeUnmount(() => {
       if (cleanupDisparityReady) cleanupDisparityReady();
       if (cleanupDisparityError) cleanupDisparityError();
+      if (cleanupStereoStopped) cleanupStereoStopped();
     });
 
     /**

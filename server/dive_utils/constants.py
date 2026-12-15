@@ -78,6 +78,9 @@ metaRegex = re.compile(r"^.*\.?(meta|config)\.json$", re.IGNORECASE)
 # Kept separate from metaRegex: the zip-import meta discovery and the desktop
 # exported-dataset test both key off that pattern and must not see a species list.
 speciesRegex = re.compile(r"^.*\.?species\.json$", re.IGNORECASE)
+# The VIAME TXT/CSV spellings of a species list. These need the ".species" to be its own name
+# segment, so an annotation file such as "allspecies.csv" is never mistaken for a list.
+speciesTextRegex = re.compile(r"(^|[./\\])species\.(txt|csv)$", re.IGNORECASE)
 # .json or .csv file
 possibleAnnotationRegex = re.compile(r"\.(json|csv)$", re.IGNORECASE)
 
@@ -197,3 +200,9 @@ MISALGINED_MARKER = "VideoMisaligned"
 JOBCONST_HEARTBEAT = 'dive_heartbeat'
 JOBCONST_ATTEMPTS = 'dive_attempts'
 JOBCONST_REAPED = 'dive_reaped'
+# A job's tokens expire this long after the job was scheduled or after its last
+# heartbeat, whichever is later. It bounds how long a task can wait in a queue
+# or for a redelivery, not how long it can run.
+JOB_TOKEN_LEASE_DAYS = 30
+# Header a worker sends its task's user token in, so a heartbeat renews it too
+JOB_CLIENT_TOKEN_HEADER = 'Dive-Client-Token'

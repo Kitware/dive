@@ -2,6 +2,8 @@ import { computed, ref } from 'vue';
 import { cloneDeep, isEqual } from 'lodash';
 import type CameraStore from 'vue-media-annotator/CameraStore';
 import type { MarkChangesPending } from 'vue-media-annotator/BaseAnnotationStore';
+import type TrackStore from 'vue-media-annotator/TrackStore';
+import type GroupStore from 'vue-media-annotator/GroupStore';
 import Track, { Feature, TrackData } from 'vue-media-annotator/track';
 import Group, { GroupData } from 'vue-media-annotator/Group';
 
@@ -168,11 +170,22 @@ export default class AnnotationHistory {
     this.restoring = true;
     try {
       prepare?.();
+      const storeFor = ({ camera, kind }: Location) => (
+        this.cameras.camMap.value.get(camera)![kind === 'track' ? 'trackStore' : 'groupStore']
+      );
       // Remove all affected entries before restoring them in their original order.
+      const affected = new Map<TrackStore | GroupStore, number[]>();
       step.forEach(({ location }) => {
-        const camera = this.cameras.camMap.value.get(location.camera)!;
-        const store = location.kind === 'track' ? camera.trackStore : camera.groupStore;
-        if (store.getPossible(location.id)) store.remove(location.id);
+        const store = storeFor(location);
+        if (!affected.has(store)) affected.set(store, []);
+        if (store.getPossible(location.id)) affected.get(store)!.push(location.id);
+      });
+      // Restored order, built on plain arrays and assigned once per store: splicing the
+      // reactive lists for each entry can hang the browser when undoing a bulk deletion.
+      const restoredIds = new Map<TrackStore | GroupStore, number[]>();
+      affected.forEach((ids, store) => {
+        store.removeMany(ids);
+        restoredIds.set(store, [...store.annotationIds.value]);
       });
       step.sort((a, b) => (a.before?.index ?? 0) - (b.before?.index ?? 0));
       step.forEach(({ location, before }) => {
@@ -193,11 +206,13 @@ export default class AnnotationHistory {
         } else {
           camera.groupStore.insert(Group.fromJSON(snapshot.data));
         }
-        const store = location.kind === 'track' ? camera.trackStore : camera.groupStore;
-        const ids = store.annotationIds.value;
-        ids.splice(ids.indexOf(location.id), 1);
-        ids.splice(Math.min(snapshot.index, ids.length), 0, location.id);
+        // An index past the end of the list appends.
+        restoredIds.get(storeFor(location))!.splice(snapshot.index, 0, location.id);
         this.baseline.set(key, before);
+      });
+      restoredIds.forEach((ids, store) => {
+        // eslint-disable-next-line no-param-reassign
+        store.annotationIds.value = ids;
       });
       this.refreshPositions(step.map(({ location }) => location));
     } finally {
