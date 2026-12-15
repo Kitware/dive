@@ -3,7 +3,7 @@ import {
   getMultiCamSubType,
   getMultiCamTooltip,
   isMultiCamDatasetConfig,
-  isMultiCamTrainingTarget,
+  includesMultiCamTrainingDataset,
   isStereoscopicDatasetConfig,
   orderedMultiCamCameraNames,
   referenceCameraName,
@@ -56,16 +56,16 @@ describe('multicamDisplay', () => {
     expect(isStereoscopicDatasetConfig({ type: 'video', subType: 'stereo' })).toBe(false);
   });
 
-  it('disables training for multicam parent and child camera selection', () => {
-    const parent = {
-      _id: 'parent-id',
-      meta: { type: 'multi', subType: 'multicam' },
-    };
-    const left = { _id: 'left-id', parentId: 'parent-id', meta: { type: 'video' } };
-    expect(isMultiCamTrainingTarget([parent], null)).toBe(true);
-    expect(isMultiCamTrainingTarget([], parent)).toBe(true);
-    expect(isMultiCamTrainingTarget([left], parent)).toBe(true);
-    expect(isMultiCamTrainingTarget([{ meta: { type: 'video' }, parentId: 'other' }], parent)).toBe(false);
+  it('asks for training cameras only when a whole multicam dataset is selected', () => {
+    const stereo = { _id: 'stereo-id', meta: { type: 'multi', subType: 'stereo' } };
+    const rig = { _id: 'rig-id', meta: { type: 'multi', subType: 'multicam' } };
+    const left = { _id: 'left-id', parentId: 'stereo-id', meta: { type: 'video' } };
+    const single = { _id: 'single-id', meta: { type: 'image-sequence' } };
+    expect(includesMultiCamTrainingDataset([stereo])).toBe(true);
+    expect(includesMultiCamTrainingDataset([single, rig])).toBe(true);
+    expect(includesMultiCamTrainingDataset([left])).toBe(false);
+    expect(includesMultiCamTrainingDataset([single])).toBe(false);
+    expect(includesMultiCamTrainingDataset([])).toBe(false);
   });
 });
 

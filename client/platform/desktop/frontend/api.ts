@@ -37,6 +37,7 @@ import {
 } from 'platform/desktop/constants';
 
 import type { StereoMatchMethod } from 'dive-common/use/stereo/stereoMatcher';
+import type { TrainingCameras } from 'dive-common/trainingCameras';
 import { gpuJobQueue, cpuJobQueue, jobHistory } from './store/jobs';
 import { invoke as ipcInvoke } from './ipc';
 
@@ -290,6 +291,7 @@ async function runTraining(
     folderId?: string;
   },
   monitorEmail?: string,
+  trainingCameras?: TrainingCameras,
 ): Promise<void> {
   const args: RunTraining = {
     type: JobType.RunTraining,
@@ -300,6 +302,7 @@ async function runTraining(
     labelText,
     fineTuneModel,
     monitorEmail,
+    ...(trainingCameras ? { trainingCameras } : {}),
   };
   gpuJobQueue.enqueue(args);
 }

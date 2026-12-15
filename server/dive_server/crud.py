@@ -4,6 +4,7 @@ from enum import Enum
 import functools
 import os
 from pathlib import Path
+import re
 from typing import List, Optional, Type
 
 from girder.constants import AccessType
@@ -224,21 +225,50 @@ def verify_dataset(folder: GirderModel):
     return True
 
 
-def assert_training_allowed_folder(user: GirderUserModel, folder: GirderModel):
-    """Reject training on multicamera parents and their per-camera child folders."""
-    if fromMeta(folder, constants.TypeMarker) == constants.MultiType:
-        raise RestException(
-            'Training is not supported on stereoscopic or multicamera datasets',
-            code=400,
+def _has_name_segment(name: str, segment: str) -> bool:
+    return segment in re.split(r'[^a-z0-9]+', name.lower())
+
+
+def select_training_cameras(ordered_camera_names: List[str], selection: str = 'all') -> List[str]:
+    """The cameras of a stereo or multicamera dataset to train on.
+
+    ``selection`` is ``all``, ``left`` or ``right``. Left and right are the
+    cameras named so (a ``left`` or ``right`` segment in the name), else the
+    first and last cameras in display order. Mirrors
+    client/dive-common/trainingCameras.ts.
+    """
+    if not ordered_camera_names or selection == 'all':
+        return list(ordered_camera_names)
+    named = [name for name in ordered_camera_names if _has_name_segment(name, selection)]
+    if len(named) == 1:
+        return named
+    return [ordered_camera_names[0 if selection == 'left' else -1]]
+
+
+def training_camera_folders(
+    user: GirderUserModel, folder: GirderModel, selection: str = 'all'
+) -> List[GirderModel]:
+    """The dataset folders that training on ``folder`` uses.
+
+    A stereo or multicamera dataset trains as its selected cameras, each a
+    complete dataset in a child folder; any other dataset, including a single
+    camera folder of such a dataset, trains as itself.
+    """
+    if fromMeta(folder, constants.TypeMarker) != constants.MultiType:
+        return [folder]
+    multi_cam = fromMeta(folder, constants.MultiCamMarker, default={}) or {}
+    cameras = multi_cam.get('cameras') or {}
+    order = [name for name in (multi_cam.get('cameraOrder') or []) if name in cameras]
+    order += [name for name in cameras if name not in order]
+    folders = []
+    for name in select_training_cameras(order, selection):
+        camera_folder = Folder().load(
+            cameras[name].get('folderId'), level=AccessType.READ, user=user
         )
-    parent_id = folder.get('parentId')
-    if parent_id:
-        parent = Folder().load(parent_id, level=AccessType.READ, user=user)
-        if parent is not None and fromMeta(parent, constants.TypeMarker) == constants.MultiType:
-            raise RestException(
-                'Training is not supported on cameras within a multicamera dataset',
-                code=400,
-            )
+        if camera_folder is None:
+            raise RestException(f'Cannot access camera "{name}" of dataset {folder["name"]}')
+        folders.append(camera_folder)
+    return folders
 
 
 def getCloneRoot(owner: GirderModel, source_folder: GirderModel):
