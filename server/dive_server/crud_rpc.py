@@ -1748,7 +1748,7 @@ def _postprocess(
     rle_job_token = None
 
     if not skipJobs and not isClone:
-        token = Token().createToken(user=user, days=2)
+        token = Token().createToken(user=user, days=constants.JOB_TOKEN_LEASE_DAYS)
 
         # extract ZIP Files if not already completed
         for item in zipItems:
@@ -2042,7 +2042,7 @@ def convert_large_image(
     isClone = dsFolder.get(constants.ForeignMediaIdMarker, None) is not None
 
     if not isClone:
-        token = Token().createToken(user=user, days=2)
+        token = Token().createToken(user=user, days=constants.JOB_TOKEN_LEASE_DAYS)
         convert_params = {
             'user_id': str(user["_id"]),
             'user_login': str(user["login"]),

@@ -280,7 +280,7 @@ class ConfigurationResource(Resource):
     )
     def upgrade_pipelines(self, force: bool, urls: List[str]):
         worker_capabilities.require_pipeline_worker()
-        token = Token().createToken(user=self.getCurrentUser(), days=1)
+        token = Token().createToken(user=self.getCurrentUser(), days=constants.JOB_TOKEN_LEASE_DAYS)
         Setting().set(constants.SETTINGS_CONST_JOBS_CONFIGS, None)
         tasks.upgrade_pipelines.apply_async(
             queue='pipelines',
@@ -339,7 +339,7 @@ class ConfigurationResource(Resource):
         )
     )
     def start_annotation_stats(self):
-        token = Token().createToken(user=self.getCurrentUser(), days=1)
+        token = Token().createToken(user=self.getCurrentUser(), days=constants.JOB_TOKEN_LEASE_DAYS)
         from dive_tasks.annotation_stats import run_annotation_stats_job
 
         # One titled Girder job via girder_job_title (not createLocalJob + .delay(),
