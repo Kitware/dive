@@ -42,6 +42,10 @@ Green dots are foreground points; red dots are background points.
 
 While in Point (segmentation) mode, click ==Reset Points :material-undo:== in the editing bar to clear prompt points and revert to the pre-segmentation polygon without leaving segmentation mode.
 
+### Confirming and leaving segmentation mode
+
+Click ==Confirm :material-check:== next to the reset button to keep the polygon and exit segmentation mode. The detection stays selected, and further clicks on the image no longer add points. Right-click also commits the polygon, but leaves segmentation ready for the next detection.
+
 ### Multi-frame and video
 
 * Points are tracked **per frame**. Switching frames saves the current frame's points and shows only the active frame's prompt dots.

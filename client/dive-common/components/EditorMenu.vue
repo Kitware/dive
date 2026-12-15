@@ -124,6 +124,7 @@ export default defineComponent({
     },
   },
   emits: [
+    'confirm-segmentation',
     'set-annotation-state',
     'update:tail-settings',
     'update:show-user-created-icon',
@@ -738,7 +739,7 @@ export default defineComponent({
           </v-tooltip>
         </outlined-labeled-group>
       </span>
-      <!-- Segmentation Reset / Cancel button -->
+      <!-- Segmentation Reset / Cancel and Confirm buttons -->
       <template v-if="activeSegmentationRecipe && editingMode === 'Point'">
         <v-btn
           variant="elevated"
@@ -763,6 +764,21 @@ export default defineComponent({
             v-if="segmentationPredicting && !segmentationCancelWarning"
             class="text-body-small ml-1"
           >(Esc)</span>
+        </v-btn>
+        <v-btn
+          variant="elevated"
+          color="success"
+          class="mx-1"
+          size="small"
+          data-testid="editbar-segmentation-confirm"
+          :disabled="segmentationPredicting"
+          title="Keep the segmentation and exit segmentation mode"
+          @click="$emit('confirm-segmentation')"
+        >
+          <v-icon start>
+            mdi-check
+          </v-icon>
+          Confirm
         </v-btn>
       </template>
       <!-- Auto-populate Cancel (promotes after 3s like magic wand) -->
