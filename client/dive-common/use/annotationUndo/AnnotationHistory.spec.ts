@@ -1,3 +1,4 @@
+import { watch } from 'vue';
 import { cloneDeep } from 'lodash';
 import CameraStore from 'vue-media-annotator/CameraStore';
 import Track from 'vue-media-annotator/track';
@@ -105,6 +106,20 @@ it('undoes a CameraStore.removeMany as one step, including the group it emptied'
   expect(h.groups.get(8).memberIds).toEqual([1, 2]);
   expect(h.groups.trackMap.get(1)).toContain(8);
   expect(h.history.canUndo.value).toBe(false);
+});
+
+it('restores scattered bulk deletions in place with one list update per pass', async () => {
+  const h = harness(); [1, 2, 3, 4, 5, 6].forEach((id) => h.add(id));
+  h.history.start();
+  h.cameras.removeMany([1, 2, 4]);
+  await Promise.resolve();
+  const lists: number[][] = [];
+  const stop = watch(h.store.annotationIds, (ids) => lists.push([...ids]), { flush: 'sync' });
+  expect(h.history.undo()).toBe(true);
+  stop();
+  // Only the final order replaces the list; nothing is removed or shifted on the way.
+  expect(lists).toEqual([[1, 2, 3, 4, 5, 6]]);
+  expect(h.store.intervalTree.search([0, 0])).toHaveLength(6);
 });
 
 it('restores deleted frames and interval-tree bounds without changing other frames', async () => {

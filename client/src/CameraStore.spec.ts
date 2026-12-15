@@ -738,6 +738,32 @@ describe('CameraStore bulk removal', () => {
     expect(both.getTrackAll(TRACK_ID)).toEqual([]);
   });
 
+  it('leaves the store untouched when one range is missing from the interval tree', () => {
+    const { trackStore, ids, markChangesPending } = makeBulkStore(4);
+    // Moving a bound without notifying leaves the tree holding the old range.
+    trackStore.get(ids[1]).end = 5;
+    expect(() => trackStore.removeMany(ids.slice(0, 3))).toThrow('not found in tree');
+    expect(trackStore.annotationIds.value).toEqual(ids);
+    expect([...trackStore.annotationMap.keys()]).toEqual(ids);
+    expect([...trackStore.members]).toEqual(ids);
+    expect(markChangesPending).not.toHaveBeenCalled();
+  });
+
+  it('keeps a group whose only member is replaced', () => {
+    const {
+      store, groupStore, ids, addGroup,
+    } = makeBulkStore(3);
+    addGroup(1, [ids[0]]);
+    groupStore.get(1).replaceMember(ids[0], {
+      [ids[1]]: { ranges: [[0, 2]] },
+      [ids[2]]: { ranges: [[3, 4]] },
+    });
+    expect(groupStore.get(1).memberIds).toEqual([ids[1], ids[2]]);
+    expect([groupStore.get(1).begin, groupStore.get(1).end]).toEqual([0, 4]);
+    expect(store.lookupGroups(ids[0])).toEqual([]);
+    expect(store.lookupGroups(ids[2]).map(({ id }) => id)).toEqual([1]);
+  });
+
   it('leaves the store untouched when an ID is missing from it', () => {
     const { trackStore, ids } = makeBulkStore(2);
     expect(() => trackStore.removeMany([ids[0], 9999])).toThrow('Annotation ID 9999 not found');

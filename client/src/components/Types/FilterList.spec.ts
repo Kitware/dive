@@ -98,6 +98,7 @@ function makeFilterListFixture({
   const filterControls = new TrackFilterControls({
     sorted: cameraStore.sortedTracks,
     remove: vi.fn(),
+    removeMany: vi.fn(),
     markChangesPending: vi.fn(),
     removeTypes: vi.fn(() => []),
     lookupGroups: () => [],
@@ -696,8 +697,8 @@ describe('FilterList hierarchy members', () => {
       expect(vm.confirmDeleteLabel).toBe('Delete tracks');
       vm.confirmDelete();
       // Track 1 is the only visible track, labeled leaf.
-      expect(filterControls.remove).toHaveBeenCalledWith(1);
-      expect(filterControls.remove).toHaveBeenCalledTimes(1);
+      expect(filterControls.removeMany).toHaveBeenCalledWith([1]);
+      expect(filterControls.removeMany).toHaveBeenCalledTimes(1);
       expect(removeLabels).not.toHaveBeenCalled();
       expect(deleteTypes).not.toHaveBeenCalled();
       expect(vm.deleteDialog.open).toBe(false);

@@ -1,7 +1,7 @@
 import {
   ref, Ref, computed, shallowReactive,
 } from 'vue';
-import IntervalTree, { type IntervalInput } from '@flatten-js/interval-tree';
+import IntervalTree from '@flatten-js/interval-tree';
 import type Track from './track';
 import type Group from './Group';
 import type { AnnotationId, ConfidencePair, NotifierFuncParams } from './BaseAnnotation';
@@ -196,9 +196,11 @@ export default abstract class BaseAnnotationStore<T extends Track | Group> {
   }
 
   /**
-   * Remove a set of annotations with a single annotationIds update.  Each update notifies
-   * every cached track projection, and splicing the reactive array notifies them again for
-   * every shifted index, so removing a large set one ID at a time can hang the browser.
+   * Remove a set of annotations with a single annotationIds update.  Splicing the reactive
+   * array instead would notify everything that reads the list once per shifted index, for
+   * every removed ID, which can hang the browser on a large set.
+   *
+   * Throws before changing anything if an annotation is missing from one of the indexes.
    */
   removeMany(annotationIds: readonly AnnotationId[], disableNotifications = false): void {
     const removed = new Set(annotationIds);
@@ -210,6 +212,11 @@ export default abstract class BaseAnnotationStore<T extends Track | Group> {
     if (this.annotationIds.value.length - remaining.length !== removed.size) {
       throw new Error(`Some of AnnotationIds ${Array.from(removed)} not found in annotationIds.`);
     }
+    values.forEach(({ id, begin, end }) => {
+      if (!this.intervalTree.exist([begin, end], id.toString())) {
+        throw new Error(`AnnotationId ${id} with range ${begin},${end} not found in tree.`);
+      }
+    });
     // Update the list before the map so that it never refers to a missing annotation.
     this.annotationIds.value = remaining;
     values.forEach((value) => this.detach(value, disableNotifications));
@@ -217,10 +224,7 @@ export default abstract class BaseAnnotationStore<T extends Track | Group> {
 
   /** Drop an annotation already taken out of annotationIds from the remaining indexes. */
   protected detach(value: OneOf<T, [Group, Track]>, disableNotifications: boolean): void {
-    const range = [value.begin, value.end];
-    if (!this.intervalTree.remove(range as IntervalInput, value.id.toString())) {
-      throw new Error(`AnnotationId ${value.id} with range ${range} not found in tree.`);
-    }
+    this.intervalTree.remove([value.begin, value.end], value.id.toString());
     value.setNotifier(undefined);
     this.annotationMap.delete(value.id);
     this.members.delete(value.id);
