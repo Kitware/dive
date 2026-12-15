@@ -784,6 +784,48 @@ describe('confirming a point segmentation', () => {
   });
 });
 
+describe('confirming a point segmentation and leaving segmentation mode', () => {
+  it('keeps the mask and the selection, and stays out of segmentation on the next edit', async () => {
+    const recipe = new SegmentationPointClick();
+    const polygon: [number, number][] = [[0, 0], [10, 0], [10, 10]];
+    const predictFn = vi.fn().mockResolvedValue({ success: true, polygon, bounds: [0, 0, 10, 10] });
+    recipe.initialize({ predictFn, getImagePath: () => 'image.png' });
+    const { modeManager: manager, cameraStore } = makeHarness(undefined, [recipe]);
+    recipe.activate();
+    const id = manager.selectedTrackId.value!;
+    const track = cameraStore.getTrack(id, 'left');
+    manager.handler.updateGeoJSON('editing', 0, 0, {
+      type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [5, 5] },
+    }, 'SegmentationPolygon');
+    await vi.waitFor(() => expect(track.getPolygonFeatures(0)).toHaveLength(1));
+    expect(recipe.hasPendingPrediction()).toBe(true);
+
+    manager.handler.segmentationConfirmAndExit();
+    expect(recipe.active.value).toBe(false);
+    expect(manager.selectedTrackId.value).toBe(id);
+    expect(manager.editingTrack.value).toBe(false);
+    expect(manager.segmentationPoints.value.points).toEqual([]);
+    // Nothing is left to roll back once confirmed.
+    recipe.resetPoints();
+    expect(track.getPolygonFeatures(0)).toHaveLength(1);
+
+    manager.handler.trackEdit(id);
+    expect(manager.editingMode.value).toBe('rectangle');
+    expect(recipe.active.value).toBe(false);
+  });
+
+  it('removes a detection with nothing drawn', () => {
+    const recipe = new SegmentationPointClick();
+    const { modeManager: manager, cameraStore } = makeHarness(undefined, [recipe]);
+    recipe.activate();
+    const id = manager.selectedTrackId.value!;
+    manager.handler.segmentationConfirmAndExit();
+    expect(manager.selectedTrackId.value).toBeNull();
+    expect(cameraStore.getPossibleTrack(id, 'left')).toBeUndefined();
+    expect(recipe.active.value).toBe(false);
+  });
+});
+
 describe('stereo copy of a point-segmented mask', () => {
   it('runs once per click and not again when the mask is confirmed', () => {
     const wasAutoCompute = clientSettings.stereoSettings.autoComputeOtherCamera;

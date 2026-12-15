@@ -149,6 +149,7 @@ While editing a polygon, right-click another polygon on the same detection to sw
 4. **Shift+click** or **middle-click** on areas to exclude (red background points).
 5. **Right-click** or press ++enter++ to confirm and commit the polygon.
 6. Press ++escape++ to cancel; use ==Reset Points== to clear points without leaving segment mode.
+7. Click ==Confirm== in the editing bar to keep the polygon and leave segment mode.
 
 ![Segmentation mode](images/CreationMode/SegmentationMode.png)
 

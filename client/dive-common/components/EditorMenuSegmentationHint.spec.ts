@@ -6,13 +6,13 @@ import SegmentationPointClick from '../recipes/segmentationpointclick';
 const USAGE = 'Left click: positive point. Esc to cancel. Middle click or shift+click for negative.';
 const BUSY = 'Computing segmentation… Press Esc to cancel.';
 
-function mountWithSegmentation() {
+function mountWithSegmentation(editingMode: false | 'Point' = false) {
   const recipe = new SegmentationPointClick();
   recipe.active.value = true;
   const wrapper = mount(EditorMenu, {
     props: {
       editingTrack: false,
-      editingMode: false,
+      editingMode,
       editingDetails: 'disabled',
       visibleModes: ['rectangle'],
       recipes: [markRaw(recipe)],
@@ -51,4 +51,17 @@ describe('point segmentation hint', () => {
     expect(wrapper.text()).toContain(USAGE);
     wrapper.unmount();
   });
+});
+
+it('emits confirm-segmentation from the Confirm button, which waits for a running predict', async () => {
+  const { wrapper, recipe } = mountWithSegmentation('Point');
+  const button = wrapper.find('[data-testid="editbar-segmentation-confirm"]');
+  recipe.predicting.value = true;
+  await wrapper.vm.$nextTick();
+  expect(button.attributes('disabled')).toBeDefined();
+  recipe.predicting.value = false;
+  await wrapper.vm.$nextTick();
+  await button.trigger('click');
+  expect(wrapper.emitted('confirm-segmentation')).toHaveLength(1);
+  wrapper.unmount();
 });

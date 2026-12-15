@@ -61,6 +61,7 @@ While segmentation is active:
 
 * The status indicator shows **Creating Segment** or **Editing Segment** with click instructions.
 * A **Reset Points** button appears to clear prompt points without leaving segmentation mode.
+* A **Confirm** button next to it keeps the polygon and exits segmentation mode.
 * Green and red dots show foreground and background prompt points on the image.
 * A loading spinner appears while the model loads or a prediction is in progress.
 

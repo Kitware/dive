@@ -2892,6 +2892,7 @@ export default defineComponent({
           :disabled="readonlyState || linkingState || !progress.loaded"
           @set-annotation-state="handler.setAnnotationState"
           @exit-edit="handler.trackAbort"
+          @confirm-segmentation="handler.segmentationConfirmAndExit"
           @cancel-auto-populate="$emit('cancel-auto-populate')"
           @text-query-init="$emit('text-query-init')"
           @text-query="onTextQuerySubmit"
