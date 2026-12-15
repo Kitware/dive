@@ -40,7 +40,7 @@ from dive_utils import (
 from dive_utils.base_model import DiveModel, LaxInt
 from dive_utils.constants import TrainingModelExtensions
 from dive_utils.scoring import DEFAULT_SCORING_PARAMS
-from dive_utils.serializers import dive, kpf, kwcoco, viame
+from dive_utils.serializers import dive, kpf, kwcoco, species, viame
 from dive_utils.type_hierarchy import (
     HierarchyWrite,
     TypeHierarchyError,
@@ -918,6 +918,17 @@ def _get_data_by_type(
     warnings = None
 
     # Discover the type of the mystery file
+    if constants.speciesTextRegex.search(file.get('name', '')):
+        # Declared by name: a TXT/CSV species list has no header to tell it from annotations.
+        listed = species.load_species_text(file_string, csv=file['exts'][-1].lower() == 'csv')
+        return {
+            'annotations': None,
+            'meta': None,
+            'attributes': None,
+            'type': crud.FileType.COCO_SPECIES_LIST,
+            'hierarchy': listed.hierarchy,
+            'species': listed.names,
+        }, listed.warnings
     if file['exts'][-1] == 'csv':
         as_type = crud.FileType.VIAME_CSV
     elif file['exts'][-1] == 'json':
@@ -1109,6 +1120,7 @@ def _unprocessed_data_items(folder: types.GirderModel) -> list:
                             {"lowerName": {"$regex": constants.csvRegex}},
                             {"lowerName": {"$regex": constants.jsonRegex}},
                             {"lowerName": {"$regex": constants.ymlRegex}},
+                            {"lowerName": {"$regex": constants.speciesTextRegex}},
                             # Reserved sidecar names include .txt, which no annotation
                             # extension covers. Sweeping them keeps all six behaving
                             # identically instead of leaving .txt undiscovered.
@@ -1148,6 +1160,8 @@ def _has_competing_annotation_imports(
         if item_id in rle_item_ids or is_declared_sidecar(item):
             continue
         name = item['name']
+        if constants.speciesTextRegex.search(name):
+            continue
         if constants.csvRegex.search(name) or constants.ymlRegex.search(name):
             return True
         cached = parsed_json_items.get(item_id)
@@ -1196,6 +1210,7 @@ def _parse_data_item(
                 'in the "Metadata File (Optional)" field on the upload page, or rename '
                 'it to frame-metadata.csv and re-upload.'
                 if constants.csvRegex.search(file['name'])
+                and not constants.speciesTextRegex.search(file['name'])
                 else ''
             )
             raise RestException(f'Failed to import {file["name"]}: {error}{hint}') from error
@@ -1300,16 +1315,17 @@ def _prepare_configuration_imports(
         # would let a frame-metadata.json contribute a typeHierarchy instruction.
         if is_declared_sidecar(item):
             continue
-        if not file.get('exts') or file['exts'][-1] != 'json':
+        is_json = bool(file.get('exts')) and file['exts'][-1] == 'json'
+        if not is_json and not constants.speciesTextRegex.search(file.get('name', '')):
             continue
         results, warnings = _parse_data_item(item, file, configuration_only=True)
         if results is None:
             continue
         parsed_json_items[str(item['_id'])] = (file, results, warnings)
         if results['type'] == crud.FileType.COCO_SPECIES_LIST:
-            species = results.get('species') or []
-            if species:
-                species_declarations.append(species)
+            declared_names = results.get('species') or []
+            if declared_names:
+                species_declarations.append(declared_names)
             # A species list is imported for its classes, so an unusable hierarchy fails the
             # import outright rather than degrading to a flat list the way the category block
             # of an annotation file does. A list that declares no supercategory sends an empty
@@ -1538,7 +1554,9 @@ def process_items(
     annotation_csv_items = [
         item
         for item in unprocessed_items
-        if constants.csvRegex.search(item['name']) and not is_declared_sidecar(item)
+        if constants.csvRegex.search(item['name'])
+        and not constants.speciesTextRegex.search(item['name'])
+        and not is_declared_sidecar(item)
     ]
     skipped_csv_items = annotation_csv_items[1:]
     if skipped_csv_items:

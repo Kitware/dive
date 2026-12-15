@@ -40,7 +40,7 @@ Multicam import is available from the standard upload dialog on [viame.kitware.c
 9. Enter a dataset name, choose the default display camera, and click ==Begin Import==.
 10. On Desktop, ==Begin Import== opens the import dialog, whose advanced options hold the
     Configuration File, [Species List](DataFormats.md#kwcoco-species-list), and Metadata File
-    fields. A file named to end in `species.json` in the folder the cameras share (or beside
+    fields. A file named to end in `species.json`, `.species.txt`, or `.species.csv` in the folder the cameras share (or beside
     one camera) is pre-filled there; a species list is stored on the dataset, so every camera
     shares the declared types.
 11. When file upload finishes, the upload dialog closes and you return to the data browser. A server job waits for camera postprocess (transcode, stitched split, image conversion) then links the multicam parent. The folder shows a **Processing** state until that job finishes; then **Launch Annotator** appears.

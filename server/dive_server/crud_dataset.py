@@ -2082,20 +2082,23 @@ def validate_files(files: List[str]):
     dataset_config = [
         f for f in files if constants.jsonRegex.search(f) and constants.metaRegex.search(f)
     ]
-    # A KWCOCO species list is configuration too: it declares the classes a dataset may use.
+    # A species list is configuration too: it declares the classes a dataset may use.
     # It rides the configuration slot rather than the annotation slot so a dataset can be
     # uploaded with both its annotations and the list the reader picks from.
     species_lists = [
         f
         for f in files
-        if constants.jsonRegex.search(f)
-        and constants.speciesRegex.search(f)
+        if (constants.speciesRegex.search(f) or constants.speciesTextRegex.search(f))
         and f not in set(dataset_config)
     ]
     dataset_config = dataset_config + species_lists
     dataset_config_set = set(dataset_config)
 
-    annotation_csvs = [f for f in files if constants.csvRegex.search(f) and f not in frame_meta_set]
+    annotation_csvs = [
+        f
+        for f in files
+        if constants.csvRegex.search(f) and f not in dataset_config_set and f not in frame_meta_set
+    ]
     annotation_ymls = [f for f in files if constants.ymlRegex.search(f)]
     annotation_jsons = [
         f
@@ -2129,7 +2132,7 @@ def validate_files(files: List[str]):
         message = "More than one metadata file was selected. Choose one file and try again."
     elif len(species_lists) > 1:
         ok = False
-        message = "Can only upload a single species list JSON per import"
+        message = "Can only upload a single species list per import"
     elif len(dataset_config) - len(species_lists) > 1:
         ok = False
         message = "Can only upload a single configuration JSON per import"
