@@ -128,7 +128,7 @@ export default class CameraStore {
   getPossibleTrack(trackId: Readonly<AnnotationId>, cameraName = 'singleCam'): Track | undefined {
     try {
       return this.getTrack(trackId, cameraName);
-    } catch (err) {
+    } catch {
       return undefined;
     }
   }

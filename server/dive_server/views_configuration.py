@@ -229,7 +229,7 @@ class ConfigurationResource(Resource):
     )
     def update_jobs_disabled(self, data):
         validated = crud.get_validated_model(models.JobsDisabledConfig, **data)
-        payload = validated.dict()
+        payload = validated.model_dump()
         if not payload.get('message'):
             payload['message'] = constants.DEFAULT_JOBS_DISABLED_MESSAGE
         Setting().set(constants.JOBS_DISABLED_CONFIG, payload)

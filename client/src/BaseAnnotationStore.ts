@@ -1,5 +1,5 @@
 import { ref, Ref, computed } from 'vue';
-import IntervalTree, { NumericTuple } from '@flatten-js/interval-tree';
+import IntervalTree, { type IntervalInput } from '@flatten-js/interval-tree';
 import type Track from './track';
 import type Group from './Group';
 import type { AnnotationId, ConfidencePair, NotifierFuncParams } from './BaseAnnotation';
@@ -52,7 +52,7 @@ export default abstract class BaseAnnotationStore<T extends Track | Group> {
    */
   annotationMap: Map<AnnotationId, OneOf<T, [Group, Track]>>;
 
-  intervalTree: IntervalTree;
+  intervalTree: IntervalTree<string>;
 
   /* Reactive state
    *
@@ -79,7 +79,7 @@ export default abstract class BaseAnnotationStore<T extends Track | Group> {
     this.cameraName = cameraName;
     this.annotationMap = new Map();
     this.annotationIds = ref([]);
-    this.intervalTree = new IntervalTree();
+    this.intervalTree = new IntervalTree<string>();
     this.canary = ref(0);
     this.enableSorting = ref(false);
     this.sorted = computed(() => {
@@ -185,7 +185,7 @@ export default abstract class BaseAnnotationStore<T extends Track | Group> {
   remove(annotationId: AnnotationId, disableNotifications = false): void {
     const value = this.get(annotationId);
     const range = [value.begin, value.end];
-    if (!this.intervalTree.remove(range as NumericTuple, annotationId.toString())) {
+    if (!this.intervalTree.remove(range as IntervalInput, annotationId.toString())) {
       throw new Error(`AnnotationId ${annotationId} with range ${range} not found in tree.`);
     }
     value.setNotifier(undefined);

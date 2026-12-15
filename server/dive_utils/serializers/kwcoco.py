@@ -820,7 +820,7 @@ def load_coco_as_tracks_and_attributes(
 
     converted: types.DIVEAnnotationSchema = {
         'tracks': {
-            str(trackId): track.dict(exclude_none=True) for trackId, track in tracks.items()
+            str(trackId): track.model_dump(exclude_none=True) for trackId, track in tracks.items()
         },
         'groups': {},
         'version': constants.AnnotationsCurrentVersion,

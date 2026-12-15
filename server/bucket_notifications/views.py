@@ -95,7 +95,7 @@ class BucketNotification(Resource):
         Configure routing rules for notifications received
         from GCP on buckets aready mapped as assetstores
         """
-        assetstore[AssetstoreRuleMarker] = NotificationRouterRule(**data).dict()
+        assetstore[AssetstoreRuleMarker] = NotificationRouterRule(**data).model_dump()
         Assetstore().save(assetstore)
         return assetstore
 
