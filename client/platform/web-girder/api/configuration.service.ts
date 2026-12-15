@@ -142,7 +142,8 @@ export interface AnnotationStatsJobResponse {
   jobId: string;
 }
 
-export type AddOns = [string, string, string, boolean][];
+/** Name, URL, description, installed, update available */
+export type AddOns = [string, string, string, boolean, boolean][];
 
 export interface DiveConfiguration {
   distributedWorker?: string;
