@@ -20,6 +20,8 @@ import ReviewGrid from 'dive-common/components/Review/ReviewGrid.vue';
 import ReviewGridControls from 'dive-common/components/Review/ReviewGridControls.vue';
 import ReviewCell from 'dive-common/components/Review/ReviewCell.vue';
 import QueryExemplar from 'dive-common/components/QueryExemplar.vue';
+import { QueryDocs } from 'dive-common/docsLinks';
+import DocsHelpButton from './DocsHelpButton.vue';
 import NavigationBar from './NavigationBar.vue';
 import QueryDatasetsPanel from './QueryDatasetsPanel.vue';
 import VideoSearchResultsGrid from './VideoSearchResultsGrid.vue';
@@ -47,7 +49,14 @@ const TextCellFooterPx = 44;
 export default defineComponent({
   name: 'QueryPage',
   components: {
-    NavigationBar, QueryDatasetsPanel, VideoSearchResultsGrid, QueryExemplar, ReviewGrid, ReviewGridControls, ReviewCell,
+    NavigationBar,
+    QueryDatasetsPanel,
+    VideoSearchResultsGrid,
+    QueryExemplar,
+    ReviewGrid,
+    ReviewGridControls,
+    ReviewCell,
+    DocsHelpButton,
   },
   setup() {
     const route = useRoute();
@@ -300,7 +309,12 @@ export default defineComponent({
       }
     }
 
+    /** The user guide section for what is on screen. */
+    const helpHref = computed(() => (view.value === 'query' && page.mode.value === 'text'
+      ? QueryDocs.textQueries : QueryDocs.searchByExample));
+
     return {
+      helpHref,
       page,
       view,
       showLayout,
@@ -377,6 +391,10 @@ export default defineComponent({
           </v-btn>
         </v-btn-toggle>
         <v-spacer />
+        <DocsHelpButton
+          :href="helpHref"
+          title="How to search, index and refine (user guide)"
+        />
       </div>
 
       <v-alert
@@ -467,6 +485,11 @@ export default defineComponent({
                     <span class="ml-1 text-grey">({{ page.datasets.value.length }})</span>
                   </v-btn>
                 </v-btn-toggle>
+                <v-spacer />
+                <DocsHelpButton
+                  :href="helpHref"
+                  title="How to search, index and refine (user guide)"
+                />
               </div>
               <div
                 class="d-flex align-center flex-wrap mb-3 mode-row"
