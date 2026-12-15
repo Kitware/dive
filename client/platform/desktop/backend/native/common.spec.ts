@@ -63,7 +63,6 @@ const pipelines = {
   'filter_enhance.pipe': '',
   'filter_extract_left.pipe': '',
   'filter_split_and_debayer.pipe': '',
-  'filter_to_kwa.pipe': '',
   'full_frame_classifier_local.pipe': '',
   'full_frame_classifier_svm.pipe': '',
   'utility_empty_frame_lbls_1fr.pipe': '',
@@ -3312,6 +3311,16 @@ describe('native.common', () => {
         onnxConvertible: true,
       }),
     ]);
+  });
+
+  it('lists arbitrary imported pipelines with nested weights and skips incomplete imports', async () => {
+    const folder = '/home/user/viamedata/DIVE_Pipelines/imported';
+    await fs.outputFile(`${folder}/custom_local.pipe`, '# Custom pipeline');
+    await fs.outputFile(`${folder}/second.pipe`, '# Another pipeline');
+    await fs.outputFile(`${folder}/models/weights.onnx`, 'weights');
+    await fs.outputFile('/home/user/viamedata/DIVE_Pipelines/.import-incomplete/custom.pipe', '');
+    const pipes = await common.getPipelineList(settings);
+    expect(pipes.trained.pipes.map((p) => p.name).sort()).toEqual(['imported custom_local', 'imported second']);
   });
 
   it('Full Annotation Loading and Attributes Testing', async () => {

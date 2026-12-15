@@ -291,6 +291,29 @@ it('re-hovers the handle under a stationary cursor after the edit annotation is 
   vi.useRealTimers();
 });
 
+it('moves and commits only the annotation whose handle was grabbed when a peer layer is live', async () => {
+  const h = harness(); await h.reopen();
+  const annotation = h.featureLayer.annotations()[0];
+  const process = vi.fn(() => true);
+  annotation.diveDragGuard = false; annotation.processEditAction = process;
+  h.layer.guardPeerDrags(annotation);
+  const drag = { annotation: { ...annotation, layer: () => h.featureLayer }, action: 'actionup' };
+
+  annotation.processEditAction({}); h.layer.handleEditAction(drag as any);
+  expect(process).toHaveBeenCalledTimes(1);
+  expect(h.update).toHaveBeenCalledTimes(1);
+
+  h.layer.peer = h.layer; h.layer.ownsDrag = false;
+  annotation.processEditAction({}); h.layer.handleEditAction(drag as any);
+  expect(process).toHaveBeenCalledTimes(1);
+  expect(h.update).toHaveBeenCalledTimes(1);
+
+  h.layer.ownsDrag = true;
+  annotation.processEditAction({}); h.layer.handleEditAction(drag as any);
+  expect(process).toHaveBeenCalledTimes(2);
+  expect(h.update).toHaveBeenCalledTimes(2);
+});
+
 it('persists line endpoints after point-click annotation on the same editor', async () => {
   const h = harness();
   // Segmentation clicks complete Point annotations before switching to the line.
@@ -319,6 +342,49 @@ it('persists line endpoints after point-click annotation on the same editor', as
   h.layer.disable();
   await h.reopen();
   expect(h.featureLayer.annotations()[0].geojson().geometry.coordinates).toEqual([[5, 15], [95, 20]]);
+});
+
+it('limits a companion box editor to its corner handles', () => {
+  const { layer } = harness();
+  layer.companion = true;
+  expect(layer.editHandleStyle().handles).toEqual({
+    vertex: true, edge: false, center: false, rotate: false, resize: false,
+  });
+});
+
+it('does not carry a middle click on another Point layer into the next left click', () => {
+  const consumed = harness();
+  const idle = harness();
+  [consumed, idle].forEach((h) => { h.layer.setType('Point'); h.layer.setMode('Point'); });
+  const emitted = vi.fn();
+  idle.layer.bus.$on('update:geojson', emitted);
+  const finish = (h: ReturnType<typeof harness>, x: number) => h.layer.handleEditStateChange({
+    annotation: {
+      layer: () => h.featureLayer,
+      state: () => 'done',
+      geojson: () => ({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [x, 5] } }),
+      style: vi.fn(),
+      editHandleStyle: vi.fn(),
+      highlightStyle: vi.fn(),
+    },
+  } as any);
+
+  document.dispatchEvent(new MouseEvent('mousedown', { button: 1 }));
+  consumed.layer.setShapeInProgress({ mouse: { buttons: { middle: true }, modifiers: {}, geo: { x: 1, y: 5 } } } as any);
+  expect(consumed.layer.lastClickWasBackground).toBe(false);
+  expect(idle.layer.lastClickWasBackground).toBe(true);
+
+  document.dispatchEvent(new MouseEvent('mousedown', { button: 0 }));
+  idle.layer.setShapeInProgress({ mouse: { buttons: {}, modifiers: {}, geo: { x: 2, y: 5 } } } as any);
+  finish(idle, 2);
+  expect(emitted).toHaveBeenCalledTimes(1);
+  expect(emitted.mock.calls[0][2].properties.background).toBeUndefined();
+
+  document.dispatchEvent(new MouseEvent('mousedown', { button: 0, shiftKey: true }));
+  idle.layer.setShapeInProgress({ mouse: { buttons: {}, modifiers: { shift: true }, geo: { x: 3, y: 5 } } } as any);
+  finish(idle, 3);
+  expect(emitted.mock.calls[1][2].properties.background).toBe(true);
+  [consumed, idle].forEach((h) => h.layer.destroy());
 });
 
 it('hands a point-mode right-click on another camera to the move instead of confirming', () => {
