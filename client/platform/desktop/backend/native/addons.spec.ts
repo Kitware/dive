@@ -8,7 +8,7 @@ import type { Settings } from 'platform/desktop/constants';
 import { runElevatedInstaller } from './addonsElevation';
 import {
   CATALOG_URL, cancelAddon, forgetLatestCatalog, getAddons, installAddon, markerPath, progressOutput,
-  readAddonCatalog,
+  readAddonCatalog, installRecordsPath,
 } from './addons';
 
 vi.mock('./addonsElevation', () => ({ runElevatedInstaller: vi.fn() }));
@@ -257,4 +257,39 @@ it('keeps the download source on the same log line as the add-on name', () => {
   const output = progressOutput(state);
   output.append(Buffer.from('Downloading FISH\n  from https://example.test/fish.zip\nInstalling FISH\n  from the archive\n'));
   expect(state.log).toBe('Downloading FISH from https://example.test/fish.zip\nInstalling FISH\n  from the archive\n');
+});
+
+it('reports an update only when the latest catalog lists a different archive than DIVE installed', async () => {
+  const marker = path.join(root, 'configs/pipelines/models/fish.pt');
+  await fs.outputFile(marker, 'model');
+  const status = async () => (await getAddons(settings)).addons[0].status;
+  const { size, mtimeMs } = await fs.stat(marker);
+  const record = { md5: 'abc', size, mtime: Math.floor(mtimeMs / 1000) };
+  online(csv);
+  expect(await status()).toBe('installed');
+  await fs.outputJSON(installRecordsPath(root), { FISH: record });
+  expect(await status()).toBe('installed');
+  await fs.outputJSON(installRecordsPath(root), { FISH: { ...record, md5: 'older' } });
+  expect(await status()).toBe('update available');
+  // Reinstalled by another tool: the record no longer describes the files.
+  await fs.outputFile(marker, 'replaced model');
+  expect(await status()).toBe('installed');
+  await fs.outputFile(installRecordsPath(root), 'not json');
+  expect(await status()).toBe('installed');
+});
+
+it('does not report updates from the bundled catalog', async () => {
+  const marker = path.join(root, 'configs/pipelines/models/fish.pt');
+  await fs.outputFile(marker, 'model');
+  const { size, mtimeMs } = await fs.stat(marker);
+  await fs.outputJSON(installRecordsPath(root), { FISH: { md5: 'newer', size, mtime: Math.floor(mtimeMs / 1000) } });
+  expect((await getAddons(settings)).addons[0].status).toBe('installed');
+});
+
+it('tells the runner which archive to record', async () => {
+  await installAddon(settings, { name: 'FISH' });
+  const runner = (vi.mocked(spawn).mock.calls[0][1] as string[])[1];
+  expect(await fs.readJSON(path.join(path.dirname(runner), 'record.json'))).toEqual({
+    file: installRecordsPath(root), name: 'FISH', md5: 'abc', marker: markerPath(root, 'models/fish.pt'),
+  });
 });
