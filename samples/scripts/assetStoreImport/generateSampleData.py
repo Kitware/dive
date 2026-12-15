@@ -23,6 +23,25 @@ FRAME_HEIGHT = 720
 VIDEO_FPS = 30
 
 ANNOTATION_FORMATS = ("dive-json", "viame-csv", "coco-json")
+SPECIES_FORMATS = ("json", "txt", "csv")
+
+# (name, parent, synonym), parents first. Family synonyms let the TXT/CSV lists refer to a
+# parent by its common name.
+SPECIES_TAXONOMY = (
+    ("Lutjanidae", None, "snapper"),
+    ("Etelis", "Lutjanidae", None),
+    ("Etelis carbunculus", "Etelis", "ehu"),
+    ("Etelis coruscans", "Etelis", "onaga"),
+    ("Pristipomoides", "Lutjanidae", None),
+    ("Pristipomoides filamentosus", "Pristipomoides", "opakapaka"),
+    ("Pristipomoides sieboldii", "Pristipomoides", "kalekale"),
+    ("Pristipomoides zonatus", "Pristipomoides", "gindai"),
+    ("Aphareus", "Lutjanidae", None),
+    ("Aphareus rutilans", "Aphareus", "lehi"),
+    ("Epinephelidae", None, "grouper"),
+    ("Hyporthodus", "Epinephelidae", None),
+    ("Hyporthodus quernus", "Hyporthodus", "hapuupuu"),
+)
 
 
 def _annotation_fps_choices(video_fps: int = VIDEO_FPS) -> list:
@@ -515,12 +534,112 @@ def write_frame_metadata_sidecar(
     return out
 
 
+def _random_species_rows(style: str) -> list:
+    """Pick random species as ``(name, parent, synonym)`` rows in the given style.
+
+    - ``flat``: species names only
+    - ``hierarchy``: the species and every ancestor, linked by parent
+    - ``synonyms``: the hierarchy plus synonyms, with parents named by synonym where one exists
+    """
+    taxa = {name: (parent, synonym) for name, parent, synonym in SPECIES_TAXONOMY}
+    parents = {parent for parent, _ in taxa.values()}
+    species = [name for name in taxa if name not in parents]
+    chosen = set(random.sample(species, random.randint(2, len(species))))
+    if style == "flat":
+        return [(name, None, None) for name in taxa if name in chosen]
+
+    for name in list(chosen):
+        parent = taxa[name][0]
+        while parent is not None:
+            chosen.add(parent)
+            parent = taxa[parent][0]
+    rows = []
+    for name, (parent, synonym) in taxa.items():
+        if name not in chosen:
+            continue
+        if style == "synonyms":
+            if parent is not None:
+                parent = taxa[parent][1] or parent
+            rows.append((name, parent, synonym))
+        else:
+            rows.append((name, parent, None))
+    return rows
+
+
+def _quote_txt(label: str) -> str:
+    """TXT fields are separated by whitespace, so names containing spaces are quoted."""
+    return f'"{label}"' if " " in label else label
+
+
+def write_species_list(
+    destination_dir: Path,
+    species_formats: tuple,
+    *,
+    paired_stem: str = None,
+):
+    """Write a random species list for assetstore import testing.
+
+    - Videos: pass ``paired_stem`` so the file is ``{stem}.species.{ext}`` (import moves it
+      into the video folder).
+    - Image sequences: omit ``paired_stem`` for ``species.{ext}`` or
+      ``{folder}.species.{ext}`` already inside the sequence folder.
+
+    Returns the path, or None when species lists are turned off.
+    """
+    if not species_formats:
+        return None
+    ext = random.choice(species_formats)
+    # A KWCOCO species list has no synonyms; only the TXT/CSV label formats do.
+    style = random.choice(["flat", "hierarchy"] + ([] if ext == "json" else ["synonyms"]))
+    rows = _random_species_rows(style)
+
+    names = (
+        [f"{paired_stem}.species"]
+        if paired_stem
+        else ["species", f"{destination_dir.name}.species"]
+    )
+    # Random words repeat, and a dataset takes one list: drop any it already has.
+    for name in names:
+        for other in SPECIES_FORMATS:
+            (destination_dir / f"{name}.{other}").unlink(missing_ok=True)
+    out = destination_dir / f"{random.choice(names)}.{ext}"
+
+    if ext == "json":
+        categories = [
+            {"id": index, "name": name, **({"supercategory": parent} if parent else {})}
+            for index, (name, parent, _) in enumerate(rows, start=1)
+        ]
+        out.write_text(json.dumps({"categories": categories}, indent=2), encoding="utf-8")
+    elif ext == "csv":
+        with open(out, "w", newline="", encoding="utf-8") as f:
+            writer = csv.writer(f)
+            for name, parent, synonym in rows:
+                writer.writerow(
+                    [name]
+                    + ([synonym] if synonym else [])
+                    + ([f":parent={parent}"] if parent else [])
+                )
+    else:
+        lines = [f"# Sample species list ({style})"]
+        for name, parent, synonym in rows:
+            fields = [_quote_txt(name)]
+            if synonym:
+                fields.append(_quote_txt(synonym))
+            if parent:
+                fields.append(f":parent={_quote_txt(parent)}")
+            lines.append(" ".join(fields))
+        out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    click.echo(f"Species list ({style}): {out}")
+    return out
+
+
 def create_video_content(
     base_dir: Path,
     max_videos: int,
     counter: dict,
     total: int,
     annotation_formats: tuple,
+    species_formats: tuple,
 ):
     """Create videos and associated annotation files.
 
@@ -563,6 +682,7 @@ def create_video_content(
             fps=annotation_fps,
             paired_stem=video_path.stem,
         )
+        write_species_list(video_path.parent, species_formats, paired_stem=video_path.stem)
 
 
 def create_image_sequence_content(
@@ -570,6 +690,7 @@ def create_image_sequence_content(
     counter: dict,
     total: int,
     annotation_formats: tuple,
+    species_formats: tuple,
 ):
     """Create image sequence from a temporary video and generate annotations."""
     if counter["count"] >= total:
@@ -599,6 +720,7 @@ def create_image_sequence_content(
         frame_count=num_frames,
         fps=VIDEO_FPS,
     )
+    write_species_list(seq_folder, species_formats)
 
 
 def create_folder_structure(
@@ -609,6 +731,7 @@ def create_folder_structure(
     counter: dict,
     total: int,
     annotation_formats: tuple,
+    species_formats: tuple,
 ):
     """Recursively create folders with either videos or image sequences."""
     if counter["count"] >= total:
@@ -616,9 +739,11 @@ def create_folder_structure(
 
     content_type = random.choice(["video", "images"])
     if content_type == "video":
-        create_video_content(base_dir, max_videos, counter, total, annotation_formats)
+        create_video_content(
+            base_dir, max_videos, counter, total, annotation_formats, species_formats
+        )
     else:
-        create_image_sequence_content(base_dir, counter, total, annotation_formats)
+        create_image_sequence_content(base_dir, counter, total, annotation_formats, species_formats)
 
     if counter["count"] >= total:
         return
@@ -638,13 +763,18 @@ def create_folder_structure(
                 counter,
                 total,
                 annotation_formats,
+                species_formats,
             )
         else:
             leaf_type = random.choice(["video", "images"])
             if leaf_type == "video":
-                create_video_content(subfolder, max_videos, counter, total, annotation_formats)
+                create_video_content(
+                    subfolder, max_videos, counter, total, annotation_formats, species_formats
+                )
             else:
-                create_image_sequence_content(subfolder, counter, total, annotation_formats)
+                create_image_sequence_content(
+                    subfolder, counter, total, annotation_formats, species_formats
+                )
 
 
 @click.command()
@@ -681,7 +811,16 @@ def create_folder_structure(
         "dive-json, viame-csv, coco-json"
     ),
 )
-def main(output, folders, max_depth, videos, total, annotation_formats):
+@click.option(
+    "--species-formats",
+    default="json,txt,csv",
+    show_default=True,
+    help=(
+        "Comma-separated species list formats to randomly choose per dataset: json, txt, csv. "
+        'Pass "" to write no species lists.'
+    ),
+)
+def main(output, folders, max_depth, videos, total, annotation_formats, species_formats):
     base_path = Path(output)
     base_path.mkdir(parents=True, exist_ok=True)
 
@@ -695,17 +834,28 @@ def main(output, folders, max_depth, videos, total, annotation_formats):
     if not format_choices:
         raise click.BadParameter("At least one annotation format is required.")
 
+    species_choices = tuple(fmt.strip() for fmt in species_formats.split(",") if fmt.strip())
+    invalid = [fmt for fmt in species_choices if fmt not in SPECIES_FORMATS]
+    if invalid:
+        raise click.BadParameter(
+            f"Unknown species list format(s): {', '.join(invalid)}. "
+            f"Choose from: {', '.join(SPECIES_FORMATS)}"
+        )
+
     counter = {"count": 0}
     click.echo(
         f"Generating up to {total} datasets in {base_path} "
-        f"(formats: {', '.join(format_choices)})..."
+        f"(formats: {', '.join(format_choices)}; "
+        f"species lists: {', '.join(species_choices) or 'none'})..."
     )
     for _ in range(folders):
         if counter["count"] >= total:
             break
         folder_path = base_path / fake.word()
         folder_path.mkdir(parents=True, exist_ok=True)
-        create_folder_structure(folder_path, 1, max_depth, videos, counter, total, format_choices)
+        create_folder_structure(
+            folder_path, 1, max_depth, videos, counter, total, format_choices, species_choices
+        )
 
     click.echo(f"Done! Created {counter['count']} datasets.")
 
