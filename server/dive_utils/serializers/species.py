@@ -14,7 +14,7 @@ SYNONYM_WARNING = (
     'Synonyms resolve parent references during import. '
     'DIVE stores canonical category names, not synonym aliases.'
 )
-_WHITESPACE = re.compile('[\\s﻿]')
+_WHITESPACE = re.compile('[\\s\ufeff]')
 
 
 class SpeciesList(NamedTuple):
@@ -117,7 +117,7 @@ def load_species_text(contents: str, csv: bool) -> SpeciesList:
     names: Dict[str, None] = {}
     aliases: Dict[str, str] = {}
     edges: List[Tuple[str, str]] = []
-    for name, *extras in _label_rows(contents.lstrip('﻿'), csv):
+    for name, *extras in _label_rows(contents.lstrip('\ufeff'), csv):
         names[name] = None
         for extra in extras:
             if extra.startswith(PARENT_PREFIX):
