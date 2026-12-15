@@ -4,6 +4,7 @@ import moment from 'moment';
 
 import {
   Settings, DesktopJob, RunPipeline, RunTraining,
+  DesktopJobUpdate,
   DesktopJobUpdater,
   ExportTrainedPipeline,
   JsonConfig,
@@ -39,6 +40,7 @@ import { offsetCsvFrames } from './pipelineFrameRange';
 import {
   jobFileEchoMiddleware, createWorkingDirectory, createCustomWorkingDirectory, splitExt,
   buildTrainingExitManifest, finishJob, flushJobOutput, appendJobLog,
+  throwIfJobCancelled,
 } from './utils';
 import { buildRegistrationPipelineArgs, ingestPipelineRegistration } from './cameraRegistration';
 import {
@@ -137,9 +139,11 @@ async function importNewMedia(
   jobBase: DesktopJob,
 ): Promise<boolean> {
   if (code !== 0) return false;
+  throwIfJobCancelled(jobBase.key);
   const importPayload = await common.beginMediaImport(sourceName);
   importPayload.jsonConfig.name = datasetName;
   const conversionJobArgs = await common.finalizeMediaImport(settings, importPayload);
+  throwIfJobCancelled(jobBase.key);
   if (conversionJobArgs.mediaList.length > 0) {
     // Convert the media, directly in this job
     updater({
@@ -182,7 +186,7 @@ function multiCamOrderFor(meta: JsonConfig, confirmed?: string[]): string[] {
   return confirmed;
 }
 
-async function runPipeline(
+async function launchPipeline(
   settings: Settings,
   runPipelineArgs: RunPipeline,
   updater: DesktopJobUpdater,
@@ -251,17 +255,6 @@ async function runPipeline(
     startTime: new Date(),
   };
   const reportPreparing = (message: string) => updater({ ...preparingJob, body: [message] });
-  // Closes out the placeholder entry when the job dies before it ever spawns;
-  // otherwise the Jobs tab keeps a job that can never finish, and its badge
-  // spins forever.
-  const failedToStart = (err: unknown) => {
-    updater({
-      ...preparingJob,
-      body: [`Job failed to start: ${err instanceof Error ? err.message : String(err)}`],
-      exitCode: 1,
-      endTime: new Date(),
-    });
-  };
   reportPreparing('Preparing job inputs...');
 
   const { parentId, cameraName } = parseCompositeDatasetId(datasetId);
@@ -553,9 +546,7 @@ async function runPipeline(
     cwd: jobWorkDir,
   });
   if (job.pid === undefined) {
-    const err = new Error('Failed to spawn pipeline process');
-    failedToStart(err);
-    throw err;
+    throw new Error('Failed to spawn pipeline process');
   }
 
   const jobBase: DesktopJob = {
@@ -616,6 +607,7 @@ async function runPipeline(
 
           if (singleCamera) {
             await finishSingleCameraRun(settings, singleCamera, [finalDetectorOutput, finalTrackOutput], jobWorkDir, async (directory) => {
+              throwIfJobCancelled(jobBase.key);
               updater({ ...jobBase, body: ['Associating stereo detections...'] });
               const association = spawnJob(`${viameConstants.setupScriptAbs} && "${viameConstants.viameExe}" run associate.pipe`, [], {
                 shell: viameConstants.shell,
@@ -747,6 +739,41 @@ async function runPipeline(
     });
   });
   return jobBase;
+}
+
+/**
+ * Run a pipeline. Its job is shown while the inputs are still being prepared,
+ * so a failure before the process starts has to end that job: otherwise it
+ * shows as running for good, and holds the GPU queue after a window reload.
+ */
+async function runPipeline(
+  settings: Settings,
+  runPipelineArgs: RunPipeline,
+  updater: DesktopJobUpdater,
+  ...rest: [
+    validateViamePath: (settings: Settings) => Promise<true | string>,
+    viameConstants: ViameConstants,
+    forceTranscodedVideo?: boolean,
+  ]
+): Promise<DesktopJob> {
+  let latest: DesktopJobUpdate | undefined;
+  const trackingUpdater: DesktopJobUpdater = (update) => {
+    latest = update;
+    updater(update);
+  };
+  try {
+    return await launchPipeline(settings, runPipelineArgs, trackingUpdater, ...rest);
+  } catch (err) {
+    if (latest && !latest.endTime) {
+      updater({
+        ...latest,
+        body: [`Job failed to start: ${err instanceof Error ? err.message : String(err)}`],
+        exitCode: 1,
+        endTime: new Date(),
+      });
+    }
+    throw err;
+  }
 }
 
 /**

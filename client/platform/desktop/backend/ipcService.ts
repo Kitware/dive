@@ -187,12 +187,12 @@ export default function register() {
     event.sender.send('cancel-job', {
       ...job, exitCode: -1, endTime: new Date(), cancelledJob: true,
     });
+    const pid = recordJobCancel(job);
     // Update manifest and log file if working directory is available
-    recordJobCancel(job);
     if (job.workingDir) {
       await updateJobFilesOnCancel(job.workingDir);
     }
-    closeChildById(job.pid);
+    closeChildById(pid);
   });
 
   ipcMain.handle('list-jobs', () => listJobRecords());

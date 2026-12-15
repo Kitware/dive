@@ -24,7 +24,7 @@ import { EventEmitter } from 'events';
 import { Settings } from 'platform/desktop/constants';
 import { DEFAULT_STEREO_MATCH_METHOD } from 'dive-common/use/stereo/stereoMatcher';
 import type { StereoMatchMethod } from 'dive-common/use/stereo/stereoMatcher';
-import { observeChild, processTreeOptions } from './processManager';
+import { close as closeProcess, observeChild, processTreeOptions } from './processManager';
 import { resolveStereoConfig, resolveStereoConfigWithFallback } from './stereoConfig';
 import linux from './linux';
 import win32 from './windows';
@@ -856,7 +856,7 @@ export class InteractiveServiceManager extends EventEmitter {
       const timeoutId = setTimeout(() => {
         // eslint-disable-next-line no-console
         console.log('[Interactive] Force killing interactive service...');
-        child.kill('SIGTERM');
+        closeProcess(child);
         this.cleanup(child);
         resolve();
       }, 5000);

@@ -12,7 +12,7 @@ import npath from 'path';
 import {
   DesktopJob, DesktopJobUpdate, DesktopJobUpdater, JobLogLineLimit, JobRecord,
 } from 'platform/desktop/constants';
-import { buildTrainingExitManifest, DiveJobManifestName } from './native/utils';
+import { buildTrainingExitManifest, DiveJobManifestName, markJobCancelled } from './native/utils';
 
 /** Job types that already write their own final manifest. */
 const SelfFinalizingJobTypes = ['training', 'scoring'];
@@ -51,13 +51,19 @@ function recordJobUpdate(update: DesktopJobUpdate) {
   }
 }
 
-function recordJobCancel(job: DesktopJob) {
+/**
+ * Record a cancel, and return the pid of the process the job is running now.
+ * The caller's copy can be out of date when a job runs several in turn.
+ */
+function recordJobCancel(job: DesktopJob): number {
+  markJobCancelled(job.key);
   const existing = records.get(job.key);
   if (existing) {
     existing.job = {
       ...existing.job, cancelledJob: true, exitCode: -1, endTime: new Date(),
     };
   }
+  return existing?.job.pid ?? job.pid;
 }
 
 function listJobRecords(): JobRecord[] {

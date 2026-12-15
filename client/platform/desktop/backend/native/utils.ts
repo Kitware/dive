@@ -96,6 +96,22 @@ function appendJobLog(logfile: string, text: string): Promise<void> {
   return next;
 }
 
+const cancelledJobKeys = new Set<string>();
+
+function markJobCancelled(key: string) {
+  cancelledJobKeys.add(key);
+}
+
+/**
+ * Stop a job that runs several processes from starting its next step after a
+ * cancel. A cancel that lands between two of them has no process to stop.
+ */
+function throwIfJobCancelled(key: string) {
+  if (cancelledJobKeys.has(key)) {
+    throw new Error('The job was cancelled.');
+  }
+}
+
 /** Unfinished output lines of running jobs, reported early by `flushJobOutput`. */
 const outputFlushers = new WeakMap<DesktopJob, Set<() => void>>();
 
@@ -321,6 +337,8 @@ export {
   appendJobLog,
   finishJob,
   flushJobOutput,
+  markJobCancelled,
+  throwIfJobCancelled,
   jobFileEchoMiddleware,
   createWorkingDirectory,
   createCustomWorkingDirectory,

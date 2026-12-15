@@ -11,7 +11,7 @@ import {
 import { spawnJob } from 'platform/desktop/backend/native/processManager';
 
 import {
-  jobFileEchoMiddleware, spawnResult, createWorkingDirectory, getBinaryPath, finishJob,
+  jobFileEchoMiddleware, spawnResult, createWorkingDirectory, getBinaryPath, finishJob, throwIfJobCancelled,
 } from './utils';
 // TODO:  Check to Refactor this
 import {
@@ -282,6 +282,7 @@ async function convertMedia(
           }
         }
 
+        throwIfJobCancelled(jobKey);
         if (mediaIndex === args.mediaList.length - 1) {
           await onComplete?.(jobKey, args.meta);
           updater({

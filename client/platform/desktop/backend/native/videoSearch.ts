@@ -45,7 +45,9 @@ import type {
   VideoSearchIndexStatus, VideoSearchIndexInfo, SearchIndexBackend,
 } from 'dive-common/apispec';
 import { serialize } from 'platform/desktop/backend/serializers/viame';
-import { observeChild, processTreeOptions, whenProcessEnds } from './processManager';
+import {
+  close as closeProcess, observeChild, processTreeOptions, whenProcessEnds,
+} from './processManager';
 import spawnIndexTool from './indexProcess';
 import * as common from './common';
 import {
@@ -827,7 +829,7 @@ export class QueryServiceManager extends EventEmitter {
         if (this.process) {
           // eslint-disable-next-line no-console
           console.log('[VideoSearch] Force killing query service...');
-          this.process.kill('SIGTERM');
+          closeProcess(this.process);
         }
         this.cleanup();
         resolve();

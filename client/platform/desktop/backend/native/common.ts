@@ -81,6 +81,7 @@ import {
 } from './cameraRegistration';
 import { prepareDatasetCalibration } from './calibrationConvert';
 import { realCalibrationName } from './datasetCalibration';
+import { isChildRunning } from './processManager';
 import { splitExt } from './utils';
 
 const AuxFolderName = 'auxiliary';
@@ -2475,6 +2476,8 @@ async function findResumableTrainingJobs(settings: Settings): Promise<DesktopJob
       if (manifest.jobType !== 'training') return;
       if (manifest.exitCode === 0) return;
       if (manifest.endTime === undefined && processIsRunning(manifest.pid)) return;
+      // A cancel records its end at once, while the trainer may still be saving
+      if (isChildRunning(manifest.pid)) return;
       // The trainer's intermediate state and the original input lists must survive
       const required = ['deep_training', 'input_folder_list.txt', 'input_truth_list.txt'];
       if (!required.every((f) => fs.existsSync(npath.join(workingDir, f)))) return;

@@ -57,6 +57,12 @@ describe('jobRegistry', () => {
     expect(listJobRecords()[0].job).toMatchObject({ cancelledJob: true, exitCode: -1 });
   });
 
+  it('cancels the process the job is running now, not the one the window knew', () => {
+    recordJobUpdate(update({ pid: 42 }));
+    recordJobUpdate(update({ pid: 43 }));
+    expect(recordJobCancel(update({ pid: 42 }))).toBe(43);
+  });
+
   it('records updates even when the window is gone', () => {
     const gone = sender(true);
     jobUpdater(gone)(update({ body: ['still running'] }));

@@ -4,7 +4,7 @@ import os from 'os';
 import path from 'path';
 
 import {
-  close, closeAll, observeChild, processTreeOptions, spawnJob, whenProcessEnds,
+  close, closeAll, isChildRunning, observeChild, processTreeOptions, spawnJob, whenProcessEnds,
 } from './processManager';
 import { appendJobLog, finishJob, jobFileEchoMiddleware } from './utils';
 
@@ -128,6 +128,25 @@ while true; do sleep 0.05; done
     expect(isAlive(left)).toBe(true);
     await closeAll();
     await vi.waitFor(() => expect(isAlive(left)).toBe(false));
+  });
+
+  it('closeAll also stops a job that starts while it is closing the others', async () => {
+    const first = sh('sleep 30');
+    let second: ReturnType<typeof sh> | undefined;
+    first.once('exit', () => { second = sh('sleep 30'); });
+    await closeAll();
+    expect(second?.pid).toBeDefined();
+    await vi.waitFor(() => expect(isAlive(second?.pid as number)).toBe(false));
+  });
+
+  it('reports a stopped job as running until it is gone', async () => {
+    const { out, worker } = await writeWorker('TERM');
+    const child = sh(`"${worker}" && true`);
+    await started(out);
+    const closed = close(child, 5_000);
+    expect(isChildRunning(child.pid as number)).toBe(true);
+    await closed;
+    expect(isChildRunning(child.pid as number)).toBe(false);
   });
 
   it('finishJob reports an unterminated last line before the end', async () => {

@@ -224,12 +224,25 @@ function closeChildById(pid: number): Promise<void> {
   return Promise.resolve();
 }
 
+/** Is the observed child with this pid, or a descendant it left behind, running? */
+function isChildRunning(pid: number): boolean {
+  return children.some((child) => child.pid === pid && treeIsRunning(child));
+}
+
 /**
- * Stop all remaining child processes
+ * Stop all remaining child processes, including any started in the meantime:
+ * stopping one job can let the next queued one start.
  */
-function closeAll() {
-  console.warn(`killing ${children.length} remaining child processes`);
-  return Promise.all(children.slice().map((child) => close(child)));
+async function closeAll(): Promise<void> {
+  const handled = new Set<ChildProcess>();
+  let remaining = children.slice();
+  console.warn(`killing ${remaining.length} remaining child processes`);
+  while (remaining.length) {
+    remaining.forEach((child) => handled.add(child));
+    // eslint-disable-next-line no-await-in-loop
+    await Promise.all(remaining.map((child) => close(child)));
+    remaining = children.filter((child) => !handled.has(child));
+  }
 }
 
 export {
@@ -241,4 +254,5 @@ export {
   close,
   closeChildById,
   closeAll,
+  isChildRunning,
 };
