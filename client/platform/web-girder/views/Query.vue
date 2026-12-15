@@ -337,7 +337,6 @@ export default defineComponent({
       <v-btn
         icon
         size="small"
-        variant="text"
         class="ml-2"
         :href="QueryDocs.web"
         target="_blank"

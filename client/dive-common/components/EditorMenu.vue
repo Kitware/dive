@@ -899,13 +899,13 @@ export default defineComponent({
           <v-spacer />
           <v-btn
             icon
-            small
+            size="small"
             title="How to use text queries (user guide)"
             aria-label="How to use text queries (user guide)"
             data-testid="text-query-docs-link"
             @click="$emit('open-external-link', QueryDocs.textQueries)"
           >
-            <v-icon small>
+            <v-icon size="small">
               mdi-help-circle-outline
             </v-icon>
           </v-btn>
