@@ -387,20 +387,20 @@ export default class TrackFilterControls extends BaseFilterControls<Track> {
     if (disposition === 'unused' && ids.size) return false;
     if (disposition === 'unknown' && ids.size && selected.has('unknown')) return false;
 
-    ids.forEach((id) => {
-      if (disposition === 'delete') {
-        this.remove(id);
-        return;
-      }
-      this.getTracks(id).forEach((track) => {
-        const removed = track.confidencePairs.filter(([name]) => selected.has(name));
-        if (!removed.length) return;
-        const retained = track.confidencePairs.filter(([name]) => !selected.has(name) && name !== 'unknown');
-        const previous = track.confidencePairs.find(([name]) => name === 'unknown');
-        const confidence = removed.reduce((max, [, score]) => Math.max(max, score), previous?.[1] ?? 0);
-        track.setConfidencePairs(setPairConfidence(retained, 'unknown', confidence));
+    if (disposition === 'delete') {
+      this.removeMany([...ids]);
+    } else {
+      ids.forEach((id) => {
+        this.getTracks(id).forEach((track) => {
+          const removed = track.confidencePairs.filter(([name]) => selected.has(name));
+          if (!removed.length) return;
+          const retained = track.confidencePairs.filter(([name]) => !selected.has(name) && name !== 'unknown');
+          const previous = track.confidencePairs.find(([name]) => name === 'unknown');
+          const confidence = removed.reduce((max, [, score]) => Math.max(max, score), previous?.[1] ?? 0);
+          track.setConfidencePairs(setPairConfidence(retained, 'unknown', confidence));
+        });
       });
-    });
+    }
     const deleted = new Set([...selected].filter((name) => this.deleteType(name)));
     const checked = this.checkedTypes.value.filter((name) => !deleted.has(name));
     if (ids.size && disposition === 'unknown' && !checked.includes('unknown')) checked.push('unknown');

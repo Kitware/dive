@@ -87,6 +87,26 @@ it('restores a bulk deletion and group membership together, preserving list orde
   expect(h.groups.trackMap.get(1)).toContain(8);
 });
 
+it('undoes a CameraStore.removeMany as one step, including the group it emptied', async () => {
+  const h = harness(); [1, 2, 3].forEach((id) => h.add(id));
+  h.groups.insert(new Group(8, {
+    begin: 0,
+    end: 0,
+    confidencePairs: [['school', 1]],
+    members: { 1: { ranges: [[0, 0]] }, 2: { ranges: [[0, 0]] } },
+  }), { imported: true });
+  h.history.start();
+  h.cameras.removeMany([2, 1]);
+  await Promise.resolve();
+  expect(h.store.annotationIds.value).toEqual([3]);
+  expect(h.groups.getPossible(8)).toBeUndefined();
+  expect(h.history.undo()).toBe(true);
+  expect(h.store.annotationIds.value).toEqual([1, 2, 3]);
+  expect(h.groups.get(8).memberIds).toEqual([1, 2]);
+  expect(h.groups.trackMap.get(1)).toContain(8);
+  expect(h.history.canUndo.value).toBe(false);
+});
+
 it('restores deleted frames and interval-tree bounds without changing other frames', async () => {
   const h = harness(); const track = h.add();
   track.setFeature({ frame: 10, keyframe: true, bounds: [20, 20, 30, 30] });

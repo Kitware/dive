@@ -1265,9 +1265,7 @@ export default function useModeManager({
         return;
       }
     }
-    trackIds.forEach((trackId) => {
-      cameraStore.remove(trackId, cameraName);
-    });
+    cameraStore.removeMany(trackIds, cameraName);
 
     if (!multiSelectList.value.length) {
       editingMultiTrack.value = false;

@@ -460,7 +460,7 @@ export default defineComponent({
       deleteDialog.notice = '';
       deleteDialog.error = '';
       if (deleteDialog.visibleAction === 'track') {
-        visibleTrackIds(types).forEach((id) => trackFilters.remove(id));
+        trackFilters.removeMany([...visibleTrackIds(types)]);
       } else if (deleteDialog.visibleAction === 'label') {
         trackFilters.removeTypeAnnotations(types);
       }

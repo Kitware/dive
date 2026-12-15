@@ -183,18 +183,37 @@ export default abstract class BaseAnnotationStore<T extends Track | Group> {
   }
 
   remove(annotationId: AnnotationId, disableNotifications = false): void {
-    const value = this.get(annotationId);
+    this.removeMany([annotationId], disableNotifications);
+  }
+
+  /**
+   * Remove a set of annotations with a single annotationIds update.  Each update notifies
+   * every cached track projection, and splicing the reactive array notifies them again for
+   * every shifted index, so removing a large set one ID at a time can hang the browser.
+   */
+  removeMany(annotationIds: readonly AnnotationId[], disableNotifications = false): void {
+    const removed = new Set(annotationIds);
+    if (removed.size === 0) {
+      return;
+    }
+    const values = Array.from(removed, (id) => this.get(id));
+    const remaining = this.annotationIds.value.filter((id) => !removed.has(id));
+    if (this.annotationIds.value.length - remaining.length !== removed.size) {
+      throw new Error(`Some of AnnotationIds ${Array.from(removed)} not found in annotationIds.`);
+    }
+    // Update the list before the map so that it never refers to a missing annotation.
+    this.annotationIds.value = remaining;
+    values.forEach((value) => this.detach(value, disableNotifications));
+  }
+
+  /** Drop an annotation already taken out of annotationIds from the remaining indexes. */
+  protected detach(value: OneOf<T, [Group, Track]>, disableNotifications: boolean): void {
     const range = [value.begin, value.end];
-    if (!this.intervalTree.remove(range as IntervalInput, annotationId.toString())) {
-      throw new Error(`AnnotationId ${annotationId} with range ${range} not found in tree.`);
+    if (!this.intervalTree.remove(range as IntervalInput, value.id.toString())) {
+      throw new Error(`AnnotationId ${value.id} with range ${range} not found in tree.`);
     }
     value.setNotifier(undefined);
-    this.annotationMap.delete(annotationId);
-    const listIndex = this.annotationIds.value.findIndex((v) => v === annotationId);
-    if (listIndex === -1) {
-      throw new Error(`AnnotationId ${annotationId} not found in annotationIds.`);
-    }
-    this.annotationIds.value.splice(listIndex, 1);
+    this.annotationMap.delete(value.id);
     if (!disableNotifications) {
       if (isTrack(value)) {
         this.markChangesPending({ action: 'delete', track: value, cameraName: this.cameraName });

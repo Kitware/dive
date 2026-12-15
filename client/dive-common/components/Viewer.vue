@@ -815,6 +815,7 @@ export default defineComponent({
     const trackFilters = new TrackFilterControls({
       sorted: cameraStore.sortedTracks,
       remove: removeTracks,
+      removeMany: (ids) => cameraStore.removeMany(ids),
       markChangesPending: (markChangesPending as MarkChangesPendingFilter),
       lookupGroups: cameraStore.lookupGroups.bind(cameraStore),
       getTracks: (track: AnnotationId) => cameraStore.getTrackAll(track),
@@ -1098,7 +1099,7 @@ export default defineComponent({
           // to the same groups the old tracks belonged to.
           const groupStore = cameraStore.camMap.value.get(selectedCamera.value)?.groupStore;
           if (groupStore) {
-            groupStore.trackRemove(trackId);
+            groupStore.tracksRemoved([trackId]);
             groups.forEach((group) => {
               group.removeMembers([trackId]);
               group.addMembers({
