@@ -43,6 +43,7 @@ import SegmentationPointClick, {
 import {
   componentsBounds, isSegmentationPolygonKey, segmentationComponents, segmentationPolygonFeatures,
 } from 'dive-common/recipes/segmentationPolygons';
+import { boundsEnclosing } from './autoPopulate';
 import { linePointEdit } from './stereo/keypointTransfer';
 
 type SupportedFeature = GeoJSON.Feature<GeoJSON.Point | GeoJSON.Polygon | GeoJSON.LineString>;
@@ -83,11 +84,26 @@ export type NewAnnotationGeometryParams = {
   camera: string;
   trackId: number;
   frameNum: number;
+  /**
+   * The shape was not drawn: it is the box interpolation gives this frame
+   * between two keyframes, and the frame is not a keyframe yet.
+   */
+  interpolated?: boolean;
 } & (
   | { source: 'box'; bounds: [number, number, number, number] }
   | { source: 'line'; line: [number, number][] }
   | { source: 'points'; points: [number, number][] }
-  | { source: 'mask'; polygons: SegmentationPolygon[] }
+  | {
+    source: 'mask';
+    polygons: SegmentationPolygon[];
+    /** Box of the mask alone, before it was grown around any head/tail points. */
+    maskBounds?: [number, number, number, number];
+    /**
+     * Set when the mask replaces the shape of a detection that already had a
+     * head/tail line: the mask it had before (empty when it had none).
+     */
+    replaces?: SegmentationPolygon[];
+  }
 );
 
 export type StereoAnnotationCompleteParams =
@@ -852,6 +868,26 @@ export default function useModeManager({
             source: 'box',
             bounds: bounds as [number, number, number, number],
           });
+          // The new keyframe may now interpolate across a gap to the keyframe
+          // beside it. Those frames get a box too, so they get the same pass.
+          const neighbor = features[1] ?? features[2];
+          if (neighbor) {
+            const first = Math.min(neighbor.frame, frameNum) + 1;
+            const last = Math.max(neighbor.frame, frameNum) - 1;
+            for (let between = first; between <= last; between += 1) {
+              const [feature] = track.getFeature(between);
+              if (feature?.bounds && !feature.keyframe) {
+                onNewAnnotationGeometry({
+                  camera: selectedCamera.value,
+                  trackId: completedTrackId,
+                  frameNum: between,
+                  interpolated: true,
+                  source: 'box',
+                  bounds: [...feature.bounds] as [number, number, number, number],
+                });
+              }
+            }
+          }
         }
 
         // Stereo: emit box annotation complete
@@ -1610,15 +1646,36 @@ export default function useModeManager({
    * again after every click that reshapes it. Refining an existing detection's
    * mask does not.
    */
-  function emitMaskGeometry(trackId: number, frameNum: number, polygons: SegmentationPolygon[]) {
-    if (!onNewAnnotationGeometry || polygons.length === 0
-      || preSegmentationFeatures.get(frameNum)?.hadFeature === true) return;
+  function emitMaskGeometry(
+    trackId: number,
+    frameNum: number,
+    polygons: SegmentationPolygon[],
+    maskBounds: RectBounds,
+  ) {
+    if (!onNewAnnotationGeometry || polygons.length === 0) return;
+    const saved = preSegmentationFeatures.get(frameNum);
+    let replaces: SegmentationPolygon[] | undefined;
+    if (saved?.hadFeature === true) {
+      // An existing detection only gets its head/tail re-derived, and only
+      // when it has one; whether that line is still an automatic one is
+      // decided against the mask it is replacing.
+      const before = saved.geometryFeatures ?? [];
+      if (!before.some((f) => f.geometry.type === 'LineString' && f.properties?.key === 'HeadTails')) return;
+      replaces = before
+        .filter((f): f is GeoJSON.Feature<GeoJSON.Polygon> => f.geometry.type === 'Polygon')
+        .map((f) => ({
+          exterior: f.geometry.coordinates[0] as [number, number][],
+          holes: f.geometry.coordinates.slice(1) as [number, number][][],
+        }));
+    }
     onNewAnnotationGeometry({
       camera: selectedCamera.value,
       trackId,
       frameNum,
       source: 'mask',
       polygons,
+      maskBounds,
+      replaces,
     });
   }
 
@@ -1640,13 +1697,19 @@ export default function useModeManager({
       }
     });
     const { interpolate } = track.canInterpolate(frameNum);
+    const maskBounds = bounds || componentsBounds(components);
+    // The box holds everything on the detection: a head/tail point the mask
+    // does not reach (one the user placed, say) still belongs inside it.
+    const [existing] = track.getFeature(frameNum);
+    const endpoints = [existing?.head, existing?.tail].filter((p): p is [number, number] => !!p);
     track.setFeature({
       frame: frameNum,
       flick: 0,
-      bounds: bounds || componentsBounds(components),
+      bounds: endpoints.length ? boundsEnclosing(maskBounds, endpoints) : maskBounds,
       keyframe: true,
       interpolate,
     }, polygons as GeoJSON.Feature<TrackSupportedFeature>[]);
+    return maskBounds;
   }
 
   /**
@@ -1705,13 +1768,13 @@ export default function useModeManager({
       }
 
       dropOtherPolygons(track, targetFrame);
-      applySegmentationPolygons(track, targetFrame, components, result.bounds);
+      const maskBounds = applySegmentationPolygons(track, targetFrame, components, result.bounds);
 
       mirrorFeatureToAlignedCameras(track.id, targetFrame);
 
       _nudgeEditingCanary();
 
-      if (result.controlPoints) emitMaskGeometry(track.id, targetFrame, components);
+      if (result.controlPoints) emitMaskGeometry(track.id, targetFrame, components, maskBounds);
 
       // Interactive stereo: as soon as the left polygon is predicted, generate
       // the other-camera polygon + head/tail lines + measurement automatically,
