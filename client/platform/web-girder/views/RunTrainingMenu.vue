@@ -300,15 +300,15 @@ export default defineComponent({
                 {{ simplifyTrainingName(item.name || String(item)) }}
               </template>
             </v-select>
-            <v-row dense>
+            <v-row density="compact">
               <v-col cols="12" sm="6">
                 <v-file-input
                   v-model="labelFile"
                   icon="mdi-folder-open"
                   label="Labels .txt, .csv, or .json (optional)"
                   hint="Combine or rename output classes using a labels .txt, .csv, or .json file"
-                  outlined
-                  dense
+                  variant="outlined"
+                  density="compact"
                   persistent-hint
                   clearable
                   @click:clear="clearLabelText"
@@ -319,8 +319,8 @@ export default defineComponent({
                   v-model="monitorEmail"
                   :rules="emailRules"
                   prepend-icon="mdi-email-outline"
-                  outlined
-                  dense
+                  variant="outlined"
+                  density="compact"
                   clearable
                   label="Email progress reports to (optional)"
                   hint="Sends training progress, error and completion reports; requires mail to be configured on the training worker"
