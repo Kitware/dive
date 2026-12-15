@@ -939,7 +939,7 @@ def test_camera_patch_rejects_invalid_camera_metadata_before_parent_write(monkey
 
     def update_metadata(target, data):
         validated = crud_dataset.MetadataMutableUpdateArgs(**data)
-        target['meta'].update(validated.dict(exclude_none=True))
+        target['meta'].update(validated.model_dump(exclude_none=True))
         writes.append(target['_id'])
         return target['meta']
 
@@ -1128,4 +1128,4 @@ def test_update_metadata_preserves_worms_provenance(_verify, folder_cls, crud_fo
     crud_dataset.update_metadata(folder, {'confidenceFilters': {'default': 0.5}})
     assert folder['meta']['taxonomySources'] == sources
     validated = models.MetadataMutable(**folder['meta'])
-    assert validated.dict(exclude_none=True)['taxonomySources'] == sources
+    assert validated.model_dump(exclude_none=True)['taxonomySources'] == sources

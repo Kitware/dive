@@ -237,7 +237,7 @@ class ConfigurationResource(Resource):
     )
     def update_jobs_disabled(self, data):
         validated = crud.get_validated_model(models.JobsDisabledConfig, **data)
-        payload = validated.dict()
+        payload = validated.model_dump()
         if not payload.get('message'):
             payload['message'] = constants.DEFAULT_JOBS_DISABLED_MESSAGE
         Setting().set(constants.JOBS_DISABLED_CONFIG, payload)
@@ -293,7 +293,7 @@ class ConfigurationResource(Resource):
             # The worker can still install from the URLs, without checking hashes.
             logger.exception('Could not read the addon catalog')
             catalog = {}
-        token = Token().createToken(user=self.getCurrentUser(), days=1)
+        token = Token().createToken(user=self.getCurrentUser(), days=constants.JOB_TOKEN_LEASE_DAYS)
         Setting().set(constants.SETTINGS_CONST_JOBS_CONFIGS, None)
         tasks.upgrade_pipelines.apply_async(
             queue='pipelines',
@@ -353,7 +353,7 @@ class ConfigurationResource(Resource):
         )
     )
     def start_annotation_stats(self):
-        token = Token().createToken(user=self.getCurrentUser(), days=1)
+        token = Token().createToken(user=self.getCurrentUser(), days=constants.JOB_TOKEN_LEASE_DAYS)
         from dive_tasks.annotation_stats import run_annotation_stats_job
 
         # One titled Girder job via girder_job_title (not createLocalJob + .delay(),

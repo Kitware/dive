@@ -44,8 +44,11 @@ services:
       - RABBITMQ_DEFAULT_PASS=${RABBITMQ_DEFAULT_PASS:-guest}
       - RABBITMQ_DEFAULT_VHOST=${RABBITMQ_DEFAULT_VHOST:-default}
       - RABBITMQ_DISTRIBUTED_WORKER=${RABBITMQ_DISTRIBUTED_WORKER:-0}
-      # Allow long pipeline/training jobs to run with acks_late (5 days; default is 30 minutes).
-      - "RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS=-rabbit consumer_timeout 432000000"
+      # No delivery acknowledgement timeout: tasks are acked late, and a training
+      # run can last weeks. With a timeout, a task outliving it has its channel
+      # closed, which stops the worker's consumer and queues the task to run
+      # again from the start. Dead workers are found by DIVE's job heartbeats.
+      - "RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS=-rabbit consumer_timeout undefined"
 
   mongo:
     image: mongo:5.0

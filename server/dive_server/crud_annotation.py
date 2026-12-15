@@ -2,13 +2,13 @@ from typing import Callable, Generator, Iterable, List, Optional, Tuple
 
 from girder.constants import AccessType
 from girder.models.folder import Folder
-from pydantic import Field
-from pydantic.main import BaseModel
+from pydantic import ConfigDict, Field
 import pymongo
 from pymongo.cursor import Cursor
 
 from dive_server import crud, crud_dataset
 from dive_utils import constants, fromMeta, models, types
+from dive_utils.base_model import DiveModel, LaxInt
 from dive_utils.serializers import viame
 
 DATASET = 'dataset'
@@ -69,7 +69,7 @@ class BaseItem(crud.PydanticModel):
 class TrackItem(BaseItem):
     PROJECT_FIELDS = {
         **{'_id': 0},
-        **{key: 1 for key in models.Track.schema()['properties'].keys()},
+        **{key: 1 for key in models.Track.model_fields.keys()},
     }
     NAME = 'trackItem'
     MODEL = models.TrackItemSchema
@@ -78,7 +78,7 @@ class TrackItem(BaseItem):
 class GroupItem(BaseItem):
     PROJECT_FIELDS = {
         **{'_id': 0},
-        **{key: 1 for key in models.Group.schema()['properties'].keys()},
+        **{key: 1 for key in models.Group.model_fields.keys()},
     }
     NAME = 'groupItem'
     MODEL = models.GroupItemSchema
@@ -258,23 +258,22 @@ def get_annotation_csv_generator(
     return filename, downloadGenerator
 
 
-class TrackUpdateArgs(BaseModel):
-    delete: List[int] = Field(default_factory=list)
+class TrackUpdateArgs(DiveModel):
+    delete: List[LaxInt] = Field(default_factory=list)
     upsert: List[models.Track] = Field(default_factory=list)
 
 
-class GroupUpdateArgs(BaseModel):
-    delete: List[int] = Field(default_factory=list)
+class GroupUpdateArgs(DiveModel):
+    delete: List[LaxInt] = Field(default_factory=list)
     upsert: List[models.Group] = Field(default_factory=list)
 
 
-class AnnotationUpdateArgs(BaseModel):
+class AnnotationUpdateArgs(DiveModel):
     tracks: TrackUpdateArgs = Field(default_factory=TrackUpdateArgs)
     groups: GroupUpdateArgs = Field(default_factory=GroupUpdateArgs)
-    set: Optional[str]
+    set: Optional[str] = None
 
-    class Config:
-        extra = 'ignore'
+    model_config = ConfigDict(extra='ignore')
 
 
 def save_annotations(
@@ -417,10 +416,10 @@ def get_annotations(
         'version': constants.AnnotationsCurrentVersion,
     }
     for t in tracks:
-        serialized = models.Track(**t).dict(exclude_none=True)
+        serialized = models.Track(**t).model_dump(exclude_none=True)
         annotations['tracks'][serialized['id']] = serialized
     for g in groups:
-        serialized = models.Group(**g).dict(exclude_none=True)
+        serialized = models.Group(**g).model_dump(exclude_none=True)
         annotations['groups'][serialized['id']] = serialized
     return annotations
 
@@ -440,7 +439,7 @@ def add_annotations(
     }
     max_track_id = -1
     for t in tracks:
-        serialized = models.Track(**t).dict(exclude_none=True)
+        serialized = models.Track(**t).model_dump(exclude_none=True)
         annotations['tracks'][serialized['id']] = serialized
         max_track_id = max(max_track_id, serialized['id'])
     # Now add in the new tracks while renaming them

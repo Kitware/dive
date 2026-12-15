@@ -526,6 +526,9 @@ def test_enqueue_calibration_conversion_in_request_lets_girder_worker_create_job
         crud_dataset.enqueue_calibration_conversion({'login': 'tester'}, 'cal-id', 'cal.npz')
     kwargs = convert_task.apply_async.call_args.kwargs
     assert kwargs['kwargs']['girder_job_title'] == 'Converting calibration cal.npz'
+    # It can wait behind multi-day pipelines, so its token needs the full lease
+    token_kwargs = token_cls.return_value.createToken.call_args.kwargs
+    assert token_kwargs['days'] == constants.JOB_TOKEN_LEASE_DAYS
     assert 'headers' not in kwargs
 
 

@@ -6,7 +6,7 @@
  * like DIVA KPF into DIVE Json.
  */
 
-import yaml from 'js-yaml';
+import { load as loadYaml } from 'js-yaml';
 import fs from 'fs-extra';
 import { concat, flattenDeep, uniqBy } from 'lodash';
 import { Feature } from 'vue-media-annotator/track';
@@ -219,15 +219,15 @@ export default class KPF {
     texts.forEach((text) => {
       activityJson = concat(
         activityJson,
-        (yaml.load(text) as any[]).filter((a) => !!a.act).map((a) => ({ ...a.act })),
+        (loadYaml(text) as any[]).filter((a) => !!a.act).map((a) => ({ ...a.act })),
       );
       geometryJson = concat(
         geometryJson,
-        (yaml.load(text) as any[]).filter((a) => !!a.geom).map((a) => ({ ...a.geom })),
+        (loadYaml(text) as any[]).filter((a) => !!a.geom).map((a) => ({ ...a.geom })),
       );
       typeJson = concat(
         typeJson,
-        (yaml.load(text) as any[]).filter((a) => !!a.types).map((a) => ({ ...a.types })),
+        (loadYaml(text) as any[]).filter((a) => !!a.types).map((a) => ({ ...a.types })),
       );
     });
     return new KPF(activityJson, geometryJson, typeJson);

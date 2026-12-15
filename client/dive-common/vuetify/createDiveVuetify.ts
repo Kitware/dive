@@ -89,7 +89,7 @@ const girderIconAliases = {
   folder: 'mdi-folder',
   folderNonPublic: 'mdi-folder-key',
   folderNew: 'mdi-folder-plus',
-  github: 'mdi-github-circle',
+  github: 'mdi-github',
   globe: 'mdi-earth',
   globus: 'mdi-earth',
   google: 'mdi-google',
