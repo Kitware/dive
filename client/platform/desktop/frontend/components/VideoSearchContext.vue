@@ -252,7 +252,7 @@ export default defineComponent({
           Search from<br>selected track
         </v-btn>
         <v-btn
-          large
+          size="large"
           block
           class="query-launch-button mb-3"
           :disabled="!indexes.length || !!state.busy || launching"

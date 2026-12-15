@@ -31,9 +31,9 @@ export default defineComponent({
 <template>
   <v-alert
     type="info"
-    dense
-    text
-    class="text-body-2 mb-2"
+    density="compact"
+    variant="tonal"
+    class="text-body-medium mb-2"
   >
     <div class="mb-1">
       <strong>{{ model }}</strong> is not installed.
@@ -50,8 +50,8 @@ export default defineComponent({
       <li>Check again once it finishes.</li>
     </ol>
     <v-btn
-      small
-      outlined
+      size="small"
+      variant="outlined"
       color="primary"
       class="mt-2"
       :loading="checking"

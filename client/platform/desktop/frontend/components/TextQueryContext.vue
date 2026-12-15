@@ -140,20 +140,21 @@ export default defineComponent({
       <v-select
         v-model="queryType"
         :items="queryTypeItems"
+        item-title="text"
         label="Model"
-        dense
-        outlined
+        density="compact"
+        variant="outlined"
         hide-details
       />
       <v-btn
         icon
-        small
+        size="small"
         class="ml-1"
         title="Refresh model list"
         :loading="checking"
         @click="refreshModels"
       >
-        <v-icon small>
+        <v-icon size="small">
           mdi-refresh
         </v-icon>
       </v-btn>
@@ -166,15 +167,15 @@ export default defineComponent({
       <v-alert
         v-if="isSam3 && missing"
         type="info"
-        dense
-        text
-        class="text-body-2"
+        density="compact"
+        variant="tonal"
+        class="text-body-medium"
       >
         SAM3 text query needs the SAM3 Text Query Segmentation and Tracking
         Models add-on.
         <v-btn
-          small
-          outlined
+          size="small"
+          variant="outlined"
           color="primary"
           class="mt-2"
           :to="{ name: 'addons' }"
@@ -195,19 +196,19 @@ export default defineComponent({
         v-if="vlmModel && !missing"
         v-model="vlmMode"
         mandatory
-        dense
+        density="compact"
         class="mb-3 d-flex"
       >
         <v-btn
           value="find"
-          small
+          size="small"
           class="flex-grow-1"
         >
           Find objects
         </v-btn>
         <v-btn
           value="ask"
-          small
+          size="small"
           class="flex-grow-1"
         >
           Ask
@@ -219,8 +220,8 @@ export default defineComponent({
           v-model="text"
           label="Objects to find"
           placeholder="e.g., fish swimming near coral"
-          dense
-          outlined
+          density="compact"
+          variant="outlined"
           hide-details
           class="mb-2"
           @keyup.enter="search"
@@ -232,33 +233,33 @@ export default defineComponent({
           min="0.1"
           max="0.9"
           step="0.05"
-          dense
+          density="compact"
           hide-details
           class="mb-1"
         />
         <v-checkbox
           v-model="allFrames"
           label="Apply to all frames (runs as a job)"
-          dense
+          density="compact"
           hide-details
         />
         <v-checkbox
           v-if="allFrames"
           v-model="tracked"
           label="Track results across frames"
-          dense
+          density="compact"
           hide-details
         />
         <v-checkbox
-          :input-value="replaceForced || replaceExisting"
+          :model-value="replaceForced || replaceExisting"
           :disabled="replaceForced"
           label="Replace existing annotations"
           :hint="replaceForced ? 'Tracked vision-model results always replace existing annotations' : ''"
           :persistent-hint="replaceForced"
           :hide-details="!replaceForced"
-          dense
+          density="compact"
           class="mb-2"
-          @change="replaceExisting = !!$event"
+          @update:model-value="replaceExisting = !!$event"
         />
         <v-btn
           block
@@ -271,7 +272,7 @@ export default defineComponent({
         </v-btn>
         <div
           v-if="!isSam3"
-          class="text-caption text--secondary mt-2"
+          class="text-body-small text-medium-emphasis mt-2"
         >
           Boxes from a vision-language model carry no confidence score.
         </div>

@@ -213,8 +213,8 @@ export default defineComponent({
     <v-alert
       v-if="!vlm"
       type="info"
-      dense
-      text
+      density="compact"
+      variant="tonal"
     >
       Vision model queries are unavailable for this dataset.
     </v-alert>
@@ -222,10 +222,11 @@ export default defineComponent({
       <v-select
         v-model="scope"
         :items="scopeItems"
+        item-title="text"
         :disabled="busy"
         label="Ask about"
-        dense
-        outlined
+        density="compact"
+        variant="outlined"
         hide-details
         class="mb-1"
       />
@@ -233,7 +234,7 @@ export default defineComponent({
         v-if="modelInfo && modelInfo.thinking"
         v-model="think"
         label="Extra thinking before answering (slower)"
-        dense
+        density="compact"
         hide-details
         class="mt-1 mb-2"
       />
@@ -246,11 +247,11 @@ export default defineComponent({
         >
           <div
             v-if="turn.role === 'user'"
-            class="text-caption text--secondary"
+            class="text-body-small text-medium-emphasis"
           >
             {{ turn.subject }}
           </div>
-          <div class="vlm-turn__text text-body-2">
+          <div class="vlm-turn__text text-body-medium">
             {{ turn.content }}
           </div>
           <div
@@ -259,14 +260,14 @@ export default defineComponent({
           >
             <span
               v-if="turn.savedAs"
-              class="text-caption success--text"
+              class="text-body-small text-success"
             >
               Saved as {{ turn.savedAs }}
             </span>
             <v-btn
               v-else-if="canSave(turn)"
-              x-small
-              text
+              size="x-small"
+              variant="text"
               color="primary"
               class="px-1"
               @click="saveAnswer(turn)"
@@ -284,15 +285,15 @@ export default defineComponent({
         placeholder="e.g., What species is this? Is it tagged?"
         rows="2"
         auto-grow
-        dense
-        outlined
+        density="compact"
+        variant="outlined"
         hide-details
         @keydown.enter.exact.prevent="ask"
       />
       <div class="d-flex align-center mt-2">
         <v-btn
-          small
-          text
+          size="small"
+          variant="text"
           :disabled="busy || !turns.length"
           @click="clear"
         >
@@ -300,7 +301,7 @@ export default defineComponent({
         </v-btn>
         <v-spacer />
         <v-btn
-          small
+          size="small"
           color="primary"
           :loading="busy"
           :disabled="!question.trim()"
@@ -312,31 +313,32 @@ export default defineComponent({
       <v-alert
         v-if="error"
         type="error"
-        dense
-        text
-        class="text-caption mt-2"
+        density="compact"
+        variant="tonal"
+        class="text-body-small mt-2"
       >
         {{ error }}
       </v-alert>
 
       <v-divider class="my-3" />
-      <div class="text-subtitle-2 mb-1">
+      <div class="text-label-large mb-1">
         Save answers as
       </div>
       <div class="d-flex">
         <v-text-field
           v-model="attributeName"
           label="Attribute name"
-          dense
-          outlined
+          density="compact"
+          variant="outlined"
           hide-details
           class="mr-2"
         />
         <v-select
           v-model="attributeTarget"
           :items="[{ text: 'Track', value: 'track' }, { text: 'Detection', value: 'detection' }]"
-          dense
-          outlined
+          item-title="text"
+          density="compact"
+          variant="outlined"
           hide-details
           style="max-width: 120px"
         />
