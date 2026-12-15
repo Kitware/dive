@@ -1074,6 +1074,7 @@ export default defineComponent({
         @abort="abort"
         @error="errorHandler"
       >
+        <!-- @vue-expect-error UploadGirder is an untyped JS component, so vue-tsc sees no slots on it -->
         <template #default="{ upload }">
           <v-card
             v-for="(pendingUpload, i) of pendingUploads"

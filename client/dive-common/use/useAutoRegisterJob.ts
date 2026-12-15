@@ -291,7 +291,7 @@ export function createAutoRegisterJobService(deps: AutoRegisterJobDeps): AutoReg
     let meta;
     try {
       meta = await deps.loadMetadata(deps.datasetId.value);
-    } catch (err) {
+    } catch {
       status.value = null;
       error.value = 'Auto Register finished, but the dataset could not be reloaded; reopen it to see the results.';
       return;

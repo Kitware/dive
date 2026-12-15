@@ -395,7 +395,7 @@ export default defineComponent({
         }
         try {
           await imgInternal.image.decode();
-        } catch (error) {
+        } catch {
           if (imgInternal.frame !== data.frame) {
             return;
           }

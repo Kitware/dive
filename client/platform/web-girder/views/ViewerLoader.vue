@@ -374,7 +374,7 @@ export default defineComponent({
       try {
         const { data } = await girderRest.get(`folder/${parentDatasetId(datasetId)}`);
         writable = (data?._accessLevel ?? GIRDER_ACCESS_WRITE) >= GIRDER_ACCESS_WRITE;
-      } catch (e) {
+      } catch {
         writable = true;
       }
       if (request === accessRequest) {
