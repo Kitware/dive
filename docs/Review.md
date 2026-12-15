@@ -74,7 +74,7 @@ The default grid is 5 columns by 4 rows. Set the columns and rows directly, or u
 
 Use the arrow keys, Page Up / Page Down, Home and End to page through the results. Paging quickly only loads the page you stop on; pages passed over are skipped.
 
-Chips are rendered at the resolution of the cell they fill. A box a few pixels across still has only a few pixels of image behind it, but it is resampled once at full cell size rather than being stretched by the browser, so small objects come out as sharp as the source allows.
+Videos are read through a hidden player, or, for videos imported for native playback without transcoding, through the desktop's frame extractor. Chips are rendered at the resolution of the cell they fill. A box a few pixels across still has only a few pixels of image behind it, but it is resampled once at full cell size rather than being stretched by the browser, so small objects come out as sharp as the source allows.
 
 ### Editing types
 
@@ -109,7 +109,7 @@ track ID across cameras share one grid cell, showing each camera's view.
 
 ## Search results
 
-On DIVE Desktop, the Query page shows ranked similarity results across indexed datasets in the same chip grid, with the same editing. Accept or reject entries with their corner buttons and **Refine** to re-rank; **Hide reviewed** (right of the context slider) takes the accepted and rejected entries out of the grid so only the unmarked ones remain.
+On DIVE Desktop, the Video Search panel launches searches on the Query page, which shows ranked similarity results across indexed datasets in the same chip grid, with the same editing. Accept or reject entries with their corner buttons and **Refine** to re-rank; **Hide reviewed** (right of the context slider) takes the accepted and rejected entries out of the grid so only the unmarked ones remain.
 
 Every result is also an annotation in waiting. Typing a type under a chip, or editing its box (the edit action or a right click), gives the result a track of its own in its dataset, built from the result's frames and boxes; the dataset's existing annotations are never edited in place. Such entries show their track id and can be deleted.
 
