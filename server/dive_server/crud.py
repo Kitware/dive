@@ -12,7 +12,7 @@ from girder.models.folder import Folder
 from girder.models.item import Item
 from girder.models.model_base import AccessControlledModel, Model
 import pydantic
-from pydantic.main import BaseModel
+from pydantic import BaseModel
 
 from dive_utils import asbool, constants, fromMeta, models, strNumericCompare
 from dive_utils.type_hierarchy import TypeHierarchyError
@@ -28,11 +28,15 @@ class FileType(Enum):
     COCO_SPECIES_LIST = 6
 
 
-def get_validated_model(model: BaseModel, **kwargs):
+def get_validated_model(model: Type[BaseModel], **kwargs):
     try:
         return model(**kwargs)
     except pydantic.ValidationError as err:
-        raise ValidationException(err)
+        details = [
+            f'{".".join(str(part) for part in error["loc"])}: {error["msg"]}'
+            for error in err.errors(include_url=False)
+        ]
+        raise ValidationException('\n'.join([f'Invalid {model.__name__}', *details]))
 
 
 class PydanticModel(Model):
@@ -41,14 +45,14 @@ class PydanticModel(Model):
     def initialize(self, name: str, schema: Type[BaseModel]):
         self.name = name
         self.schema = schema
-        self.exposeFields(AccessType.READ, schema.schema()['properties'].keys())
+        self.exposeFields(AccessType.READ, schema.model_fields.keys())
 
     def validate(self, doc: dict):
         validated = self.schema(**doc)
-        return validated.dict()
+        return validated.model_dump()
 
     def create(self, item: BaseModel):
-        return self.save(item.dict())
+        return self.save(item.model_dump())
 
 
 class PydanticAccessControlModel(PydanticModel, AccessControlledModel):
@@ -111,7 +115,7 @@ def saveImportAttributes(folder, attributes, user):
     for attribute in attributes.values():
         validated: models.Attribute = models.Attribute(**attribute)
         if attribute['key'] not in attributes_dict:
-            attributes_dict[str(validated.key)] = validated.dict(exclude_none=True)
+            attributes_dict[str(validated.key)] = validated.model_dump(exclude_none=True)
 
     folder['meta']['attributes'] = attributes_dict
     Folder().save(folder)

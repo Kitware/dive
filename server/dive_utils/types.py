@@ -1,7 +1,9 @@
 from typing import Any, Dict, List, Optional, Tuple
 
-from pydantic import BaseModel
+from pydantic import ConfigDict
 from typing_extensions import NotRequired, TypedDict
+
+from dive_utils.base_model import DiveModel
 
 __all__ = [
     "Attributes",
@@ -49,22 +51,21 @@ class GirderUserModel(GirderModel):
     login: str
 
 
-class TrainingModelDescription(BaseModel):
+class TrainingModelDescription(DiveModel):
     name: str  # fileanme
     type: str  # extension for the type
 
     # might not be in the root so we need a full path
-    path: Optional[str]
+    path: Optional[str] = None
     # If the model is stored in girder, this is
     # the ID of the folder containing the model
-    folderId: Optional[str]
+    folderId: Optional[str] = None
 
 
 class TrainingModelTuneArgs(TrainingModelDescription):
     """Update schema for mutable metadata fields"""
 
-    class Config:
-        extra = 'forbid'
+    model_config = ConfigDict(extra='forbid')
 
 
 class DiveParam(TypedDict, total=False):

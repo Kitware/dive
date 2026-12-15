@@ -129,7 +129,7 @@ def test_get_dataset_includes_multicam_media(_verify, folder_cls, get_media_mock
     assert result.multiCamMedia.cameraOrder == ['left', 'right']
     assert set(result.multiCamMedia.cameras.keys()) == {'left', 'right'}
     assert result.multiCamMedia.cameras['left'].imageData[0].filename == 'left_20230615_143022.png'
-    assert 'multiCam' not in result.dict()
+    assert 'multiCam' not in result.model_dump()
 
 
 @patch('dive_server.crud_dataset.crud.verify_dataset')
@@ -153,7 +153,7 @@ def test_get_dataset_includes_metadata_file_markers(_verify):
     assert isinstance(result, GirderMetadataStatic)
     assert result.metadataFileItemId == 'md-item-id'
     assert result.metadataFileOriginalName == 'flight_log.csv'
-    as_dict = result.dict(exclude_none=True)
+    as_dict = result.model_dump(exclude_none=True)
     assert as_dict['metadataFileItemId'] == 'md-item-id'
     assert as_dict['metadataFileOriginalName'] == 'flight_log.csv'
 

@@ -222,8 +222,8 @@ class AnnotationResource(Resource):
         validated: crud_annotation.AnnotationUpdateArgs = crud.get_validated_model(
             crud_annotation.AnnotationUpdateArgs, **body
         )
-        upsert_tracks = [track.dict(exclude_none=True) for track in validated.tracks.upsert]
-        upsert_groups = [group.dict(exclude_none=True) for group in validated.groups.upsert]
+        upsert_tracks = [track.model_dump(exclude_none=True) for track in validated.tracks.upsert]
+        upsert_groups = [group.model_dump(exclude_none=True) for group in validated.groups.upsert]
         user = self.getCurrentUser()
         return crud_annotation.save_annotations(
             folder,

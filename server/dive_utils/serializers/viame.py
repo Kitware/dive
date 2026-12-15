@@ -647,7 +647,9 @@ def load_csv_as_tracks_and_attributes(
     trackarr = tracks.items()
     calculate_attribute_types(metadata_attributes, test_vals)
     annotations: types.DIVEAnnotationSchema = {
-        'tracks': {str(trackId): track.dict(exclude_none=True) for trackId, track in trackarr},
+        'tracks': {
+            str(trackId): track.model_dump(exclude_none=True) for trackId, track in trackarr
+        },
         'groups': {},
         'version': constants.AnnotationsCurrentVersion,
     }

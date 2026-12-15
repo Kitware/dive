@@ -248,7 +248,7 @@ class DatasetResource(Resource):
         )
     )
     def get_meta(self, folder):
-        return crud_dataset.get_dataset(folder, self.getCurrentUser()).dict(exclude_none=True)
+        return crud_dataset.get_dataset(folder, self.getCurrentUser()).model_dump(exclude_none=True)
 
     @access.user
     @autoDescribeRoute(
@@ -302,13 +302,13 @@ class DatasetResource(Resource):
     )
     def get_configuration(self, folder):
         # A dataset configuration consists of MetadataMutable properties.
-        expose = MetadataMutable.schema()['properties'].keys()
+        expose = MetadataMutable.model_fields.keys()
         try:
             hierarchy = crud_dataset.type_hierarchy_for_export(folder, self.getCurrentUser())
         except RestException as error:
             return _raw_rest_error(self, error)
         setContentDisposition(f'{folder["name"]}.config.json')
-        configuration = crud_dataset.get_dataset(folder, self.getCurrentUser()).dict(
+        configuration = crud_dataset.get_dataset(folder, self.getCurrentUser()).model_dump(
             exclude_none=True, include=expose
         )
         configuration.pop('typeHierarchy', None)
@@ -323,7 +323,7 @@ class DatasetResource(Resource):
         )
     )
     def get_media(self, folder):
-        return crud_dataset.get_media(folder, self.getCurrentUser()).dict(exclude_none=True)
+        return crud_dataset.get_media(folder, self.getCurrentUser()).model_dump(exclude_none=True)
 
     @access.user
     @autoDescribeRoute(
