@@ -285,13 +285,13 @@ export default defineComponent({
                 </v-btn>
                 <v-btn
                   v-if="job.job.workingDir"
-                  text
-                  small
-                  class="mb-2 primary--text text--lighten-3 text-decoration-none"
+                  variant="text"
+                  size="small"
+                  class="mb-2 text-primary-lighten-3 text-decoration-none"
                   @click="openFullLog(job.job)"
                 >
                   <v-icon
-                    color="primary lighten-3"
+                    color="primary-lighten-3"
                     class="pr-2"
                   >
                     mdi-text-box-outline
@@ -344,29 +344,29 @@ export default defineComponent({
           {{ fullLog.job ? fullLog.job.title : '' }}
           <v-spacer />
           <v-btn
-            small
-            depressed
+            size="small"
+            variant="flat"
             class="mr-2"
             :loading="fullLog.loading"
             @click="loadFullLog"
           >
             <v-icon
-              small
-              left
+              size="small"
+              start
             >
               mdi-refresh
             </v-icon>
             Refresh
           </v-btn>
           <v-btn
-            small
-            depressed
+            size="small"
+            variant="flat"
             :disabled="!fullLog.path"
             @click="showLogFile"
           >
             <v-icon
-              small
-              left
+              size="small"
+              start
             >
               mdi-folder-open
             </v-icon>
@@ -377,13 +377,13 @@ export default defineComponent({
           <v-alert
             v-if="fullLog.error"
             type="error"
-            dense
+            density="compact"
           >
             {{ fullLog.error }}
           </v-alert>
           <div
             v-if="fullLog.truncated"
-            class="text-caption mb-1"
+            class="text-body-small mb-1"
           >
             Showing the end of a large log. Use "Show file" for all of it.
           </div>

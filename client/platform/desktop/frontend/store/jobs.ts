@@ -229,13 +229,13 @@ export async function restoreJobs(): Promise<void> {
     } else if (restored.endTime !== undefined && restored.exitCode === null) {
       restored.exitCode = abnormalTerminationExitCode;
     }
-    set<DesktopJobHistory>(jobHistory.value, job.key, {
+    jobHistory.value[job.key] = {
       job: restored,
       truncatedLogs: logs,
       totalLogLength,
       // Its failure, if any, was already reported before the reload.
       errorNotified: restored.endTime !== undefined,
-    });
+    };
     if (restored.endTime !== undefined) {
       return;
     }
