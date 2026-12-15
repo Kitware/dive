@@ -3512,39 +3512,21 @@ html {
   max-width: 120px !important;
   font-size: 0.8em;
 
-  // Let the wrappers shrink to the box. Only the selected text is clipped:
-  // the label floats above the wrappers and clipping them would cut it off.
+  // Let the field shrink to the box. Only the selected text is clipped: the
+  // label floats above the field and clipping it would cut it off.
   .v-input__control,
-  .v-input__slot,
-  .v-select__slot {
+  .v-field {
     min-width: 0;
     max-width: 100%;
-  }
-
-  .v-select__selections {
-    min-width: 0;
-    max-width: 100%;
-    overflow: hidden;
   }
 
   // The left padding stays as Vuetify sets it, so the label lines up with
   // the gap left for it in the outline
-  .v-input__slot {
+  .v-field {
     padding-right: 4px !important;
   }
 
-  .v-select__selection--comma {
-    max-width: 100%;
-    margin-right: 0;
-  }
-
-  .v-select__selections input {
-    flex: 0 0 0;
-    width: 0;
-    padding: 0;
-  }
-
-  .v-input__append-inner {
+  .v-field__append-inner {
     padding-left: 0;
   }
 }

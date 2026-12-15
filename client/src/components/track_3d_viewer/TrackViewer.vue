@@ -449,8 +449,7 @@ export default defineComponent({
     <v-btn
       class="vtk-button vtk-reset"
       icon
-      small
-      dark
+      size="small"
       title="Reset view"
       @click="resetView"
     >
@@ -459,8 +458,7 @@ export default defineComponent({
     <v-btn
       class="vtk-button vtk-rotate-left"
       icon
-      small
-      dark
+      size="small"
       title="Rotate left"
       @click="rotateView(-1)"
     >
@@ -469,8 +467,7 @@ export default defineComponent({
     <v-btn
       class="vtk-button vtk-rotate-right"
       icon
-      small
-      dark
+      size="small"
       title="Rotate right"
       @click="rotateView(1)"
     >
