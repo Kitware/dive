@@ -26,7 +26,7 @@ import { EventEmitter } from 'events';
 import { Settings } from 'platform/desktop/constants';
 import { DEFAULT_STEREO_MATCH_METHOD } from 'dive-common/use/stereo/stereoMatcher';
 import type { StereoMatchMethod } from 'dive-common/use/stereo/stereoMatcher';
-import { observeChild } from './processManager';
+import { observeChild, processTreeOptions } from './processManager';
 import { resolveStereoConfig, resolveStereoConfigWithFallback } from './stereoConfig';
 import linux from './linux';
 import win32 from './windows';
@@ -239,11 +239,11 @@ export class InteractiveServiceManager extends EventEmitter {
       const stderrLines: string[] = [];
       const maxStderrLines = 20;
 
-      this.process = observeChild(spawn(command, {
+      this.process = observeChild(spawn(command, processTreeOptions({
         shell: viameConstants.shell,
         cwd: settings.viamePath,
         stdio: ['pipe', 'pipe', 'pipe'],
-      }));
+      })));
 
       if (this.process.stdout) {
         this.readline = readline.createInterface({

@@ -12,7 +12,7 @@ import {
 import { MultiCamImportArgs } from 'dive-common/apispec';
 import type { ConvertPipelineArgs, SavePipelineCopyArgs } from 'dive-common/pipelineEditor/types';
 import {
-  DesktopJobUpdate, RunPipeline, RunTraining, Settings, ExportDatasetArgs,
+  RunPipeline, RunTraining, Settings, ExportDatasetArgs,
   ExportMulticamEverythingArgs,
   DesktopMediaImportResponse,
   ExportTrainedPipeline,
@@ -35,6 +35,7 @@ import beginMultiCamImport from './native/multiCamImport';
 import scanMultiCamBatch from './native/multiCollectImport';
 import scanStereoBatch from './native/stereoCollectImport';
 import settings from './state/settings';
+import { jobUpdater, listJobRecords, recordJobCancel } from './jobRegistry';
 import { cancelAddon, getAddons, installAddon } from './native/addons';
 import getViameVersion from './native/viameVersion';
 import type { AddonInstallRequest } from '../addons';
@@ -192,11 +193,14 @@ export default function register() {
       ...job, exitCode: -1, endTime: new Date(), cancelledJob: true,
     });
     // Update manifest and log file if working directory is available
+    recordJobCancel(job);
     if (job.workingDir) {
       await updateJobFilesOnCancel(job.workingDir);
     }
     closeChildById(job.pid);
   });
+
+  ipcMain.handle('list-jobs', () => listJobRecords());
 
   /**
    * Platform-dependent methods
@@ -373,9 +377,7 @@ export default function register() {
   ipcMain.handle('finalize-import', async (event, args: DesktopMediaImportResponse) => common.finalizeMediaImport(settings.get(), args));
 
   ipcMain.handle('convert', async (event, args: ConversionArgs) => {
-    const updater = (update: DesktopJobUpdate) => {
-      event.sender.send('job-update', update);
-    };
+    const updater = jobUpdater(event.sender);
     const currentSettings: Settings = settings.get();
     const job: DesktopJob = await convertMedia(
       currentSettings,
@@ -399,27 +401,19 @@ export default function register() {
     return ret;
   });
   ipcMain.handle('run-pipeline', async (event, args: RunPipeline) => {
-    const updater = (update: DesktopJobUpdate) => {
-      event.sender.send('job-update', update);
-    };
+    const updater = jobUpdater(event.sender);
     return currentPlatform.runPipeline(settings.get(), args, updater);
   });
   ipcMain.handle('export-trained-pipeline', async (event, args: ExportTrainedPipeline) => {
-    const updater = (update: DesktopJobUpdate) => {
-      event.sender.send('job-update', update);
-    };
+    const updater = jobUpdater(event.sender);
     return currentPlatform.exportTrainedPipeline(settings.get(), args, updater);
   });
   ipcMain.handle('run-training', async (event, args: RunTraining) => {
-    const updater = (update: DesktopJobUpdate) => {
-      event.sender.send('job-update', update);
-    };
+    const updater = jobUpdater(event.sender);
     return currentPlatform.train(settings.get(), args, updater);
   });
   ipcMain.handle('run-scoring', async (event, args: RunScoring) => {
-    const updater = (update: DesktopJobUpdate) => {
-      event.sender.send('job-update', update);
-    };
+    const updater = jobUpdater(event.sender);
     return currentPlatform.runScoring(settings.get(), args, updater);
   });
   ipcMain.handle('list-scoring-sources', async (_, { datasetId }: { datasetId: string }) => (
@@ -443,6 +437,9 @@ export default function register() {
   ipcMain.handle('discard-resumable-training', async (_event, workingDir: string) => {
     await common.discardResumableTraining(settings.get(), workingDir);
   });
+  ipcMain.handle('read-job-log', async (_event, workingDir: string) => (
+    common.readJobLog(settings.get(), workingDir)
+  ));
 
   /**
    * Interactive Segmentation Service
@@ -703,9 +700,7 @@ export default function register() {
   ));
 
   ipcMain.handle('video-search-build-index', async (event, args: BuildSearchIndex) => {
-    const updater = (update: DesktopJobUpdate) => {
-      event.sender.send('job-update', update);
-    };
+    const updater = jobUpdater(event.sender);
     // The build job needs the shared database to itself (and re-ingesting
     // invalidates whatever the open session has cached in memory).
     const manager = videoSearch.getQueryServiceManager();

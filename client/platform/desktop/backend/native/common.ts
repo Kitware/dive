@@ -2433,9 +2433,9 @@ async function processTrainedPipeline(settings: Settings, args: RunTraining, wor
   return folderContents;
 }
 
-function processIsRunning(pid: number): boolean {
+function signalTargetExists(target: number): boolean {
   try {
-    process.kill(pid, 0);
+    process.kill(target, 0);
     return true;
   } catch (err) {
     // ESRCH: no such process. EPERM/EACCES: process exists but we cannot signal it
@@ -2443,6 +2443,14 @@ function processIsRunning(pid: number): boolean {
     const { code } = err as NodeJS.ErrnoException;
     return code === 'EPERM' || code === 'EACCES';
   }
+}
+
+/**
+ * The manifest pid is the job's shell, which leads the job's process group on
+ * POSIX. The trainer can outlive that shell, so the group counts as running too.
+ */
+function processIsRunning(pid: number): boolean {
+  return signalTargetExists(pid) || (process.platform !== 'win32' && signalTargetExists(-pid));
 }
 
 /**
@@ -2494,6 +2502,36 @@ async function discardResumableTraining(settings: Settings, workingDir: string):
     throw new Error(`${workingDir} is not a job working directory`);
   }
   await fs.remove(resolved);
+}
+
+const JobLogTailBytes = 4 * 1024 * 1024;
+
+/** The end of a job's runlog.txt, up to `JobLogTailBytes`. */
+async function readJobLog(settings: Settings, workingDir: string):
+Promise<{ text: string; truncated: boolean; path: string }> {
+  const resolved = npath.resolve(workingDir);
+  const parent = npath.dirname(resolved);
+  if (![JobsFolderName, JobsOutputFolderName].some((name) => parent === npath.resolve(settings.dataPath, name))) {
+    throw new Error(`${workingDir} is not a job working directory`);
+  }
+  const logPath = npath.join(resolved, 'runlog.txt');
+  if (!(await fs.pathExists(logPath))) {
+    return { text: '', truncated: false, path: logPath };
+  }
+  const { size } = await fs.stat(logPath);
+  const start = Math.max(0, size - JobLogTailBytes);
+  const handle = await fs.open(logPath, 'r');
+  try {
+    const buffer = Buffer.alloc(size - start);
+    await fs.read(handle, buffer, 0, buffer.length, start);
+    let text = buffer.toString('utf-8');
+    if (start > 0) {
+      text = text.slice(text.indexOf('\n') + 1);
+    }
+    return { text, truncated: start > 0, path: logPath };
+  } finally {
+    await fs.close(handle);
+  }
 }
 
 async function _initializeAppDataDir(settings: Settings) {
@@ -3123,7 +3161,7 @@ export async function completeConversion(settings: Settings, datasetId: string, 
   if (meta.transcodingJobKey === transcodingJobKey) {
     // eslint-disable-next-line no-param-reassign
     meta.transcodingJobKey = undefined;
-    saveConfig(settings, datasetId, meta);
+    await saveConfig(settings, datasetId, meta);
   }
 }
 
@@ -3131,7 +3169,7 @@ export async function failConversion(settings: Settings, datasetId: string, meta
   await getValidatedProjectDir(settings, datasetId);
   // eslint-disable-next-line no-param-reassign
   meta.error = errorMessage;
-  saveConfig(settings, datasetId, meta);
+  await saveConfig(settings, datasetId, meta);
 }
 
 /**
@@ -3688,6 +3726,7 @@ export {
   processTrainedPipeline,
   findResumableTrainingJobs,
   discardResumableTraining,
+  readJobLog,
   saveAttributes,
   saveAttributeTrackFilters,
   findImagesInFolder,

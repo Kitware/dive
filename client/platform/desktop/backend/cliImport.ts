@@ -306,8 +306,8 @@ export async function runCliImport(
     currentSettings,
     conversionArgs,
     updater,
-    (jobKey, meta) => {
-      common.completeConversion(currentSettings, datasetId, jobKey, meta);
+    async (jobKey, meta) => {
+      await common.completeConversion(currentSettings, datasetId, jobKey, meta);
       onReady(datasetId);
     },
     (_jobKey, meta, errorMessage) => common.failConversion(currentSettings, datasetId, meta, errorMessage),

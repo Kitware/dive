@@ -359,6 +359,10 @@ async function discardResumableTraining(job: DesktopJob): Promise<void> {
   return invoke<void>('discard-resumable-training', job.workingDir);
 }
 
+function readJobLog(job: DesktopJob): Promise<{ text: string; truncated: boolean; path: string }> {
+  return invoke('read-job-log', job.workingDir);
+}
+
 function importMedia(path: string): Promise<DesktopMediaImportResponse> {
   return invoke<DesktopMediaImportResponse>('import-media', { path });
 }
@@ -1156,6 +1160,7 @@ export {
   listResumableTrainingJobs,
   resumeTraining,
   discardResumableTraining,
+  readJobLog,
   runScoring,
   watchScoringJob,
   listScoringSources,
