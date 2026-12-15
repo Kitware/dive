@@ -28,13 +28,13 @@ export default defineComponent({
 <template>
   <v-btn
     icon
-    small
+    size="small"
     :title="title"
     :aria-label="title"
     data-testid="docs-help-button"
     @click="open"
   >
-    <v-icon small>
+    <v-icon size="small">
       mdi-help-circle-outline
     </v-icon>
   </v-btn>
