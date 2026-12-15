@@ -244,6 +244,19 @@ onBeforeMount(async () => {
     <div class="mb-4">
       <v-card-title class="text-headline-large px-0">
         Choose a VIAME pipeline
+        <v-spacer />
+        <v-btn
+          variant="outlined"
+          :to="{
+            name: 'pipeline-editor',
+            query: selectedPipeline ? { type: selectedPipeline.type, pipe: selectedPipeline.pipe } : {},
+          }"
+        >
+          <v-icon start>
+            mdi-pencil
+          </v-icon>
+          {{ selectedPipeline ? 'Edit this pipeline' : 'Edit pipelines' }}
+        </v-btn>
       </v-card-title>
       <v-card-text class="px-0">
         <v-row>

@@ -137,6 +137,32 @@ Mail delivery is configured on the machine that runs training, not in DIVE.  Set
 | [object_classifier_netharn_resnet](https://github.com/VIAME/VIAME/blob/master/configs/pipelines/train_object_classifier_netharn_resnet.conf) | both | |
 | yolo | desktop only | can train, but resulting model **is not runnable with desktop** yet |
 
+## Editing pipelines
+
+DIVE Desktop can change a pipeline's settings and add stages to it without opening the `.pipe` file by hand.  Open the ==Pipelines== tab and click ==Edit pipelines==, or click the pencil next to one of your models in the ==Models== tab.
+
+* **Parameters** lists each process in the pipeline with its settings.  ==Common parameters only== narrows the list to the values people usually tune, such as thresholds, scales and model files; turn it off or use the search box to reach every setting.
+* A setting that comes from a shared file the pipeline includes (for example the default tracker) is changed for this pipeline only: DIVE writes an override into the pipeline's own file and leaves the shared file alone.  The small undo button next to an overridden value removes the override.
+* ==Add tracker== links a detector's output into tracks, using one of VIAME's shared trackers or the tracker from one of your own pipelines.
+* ==Add classifier== inserts a second model that re-scores the class of each detection, taken from an existing pipeline or from a deployed NetHarn model file you choose.
+* **Text** shows the whole file for anything the form does not cover.
+
+There are two ways to keep your edits:
+
+* ==Save== writes over the pipeline's file.  DIVE keeps the unedited version, and ==Restore original== brings it back.  Pipelines shipped with VIAME or an add-on are replaced when VIAME or the add-on is reinstalled, which drops edits saved this way.
+* ==Save as new pipeline== leaves the pipeline you started from untouched and adds the edited one to your own pipelines (the **trained** category).  This is available for detectors, trackers and your own pipelines.  Model files are not copied, so the new pipeline keeps working only while the models it refers to stay where they are.
+
+### Stereo and multi-camera versions
+
+==Stereo / multi-camera== turns a single-camera detector or tracker into one that runs on several cameras, and saves it as a new pipeline of yours.  Every stage of the pipeline, with the settings and any tracker or classifier you have added, is repeated for each camera.
+
+* **Stereo pair with measurement** runs on the left and right cameras, then pairs the two cameras' results and measures them using the dataset's stereo calibration.  A detector pipeline produces one single-frame track per matched left/right detection; a tracker pipeline pairs whole tracks, either by box overlap (any detector) or by head and tail keypoints (detectors that produce them).  Lengths need head and tail keypoints when tracks are paired.  The new pipeline is listed under **Stereo** and offered for stereo datasets.
+* **2 cameras** and **3 cameras** run the pipeline on each camera on its own and write one result per camera.  The cameras are kept on the same frames.  The new pipeline is listed under **2-cam** or **3-cam** and offered for multi-camera datasets with that many cameras.
+
+The new pipeline is a single self-contained file: the shared files the original included are written into it, so later changes to those shared files do not reach it.  It can be opened in the editor like any other pipeline, where each camera's stages appear separately (`detector1`, `detector2`, ...) along with the stereo `measurer`.  Delete it from the ==Models== tab.
+
+Pipeline editing is not available in DIVE Web.
+
 ## Pipeline Import and Export
 
 Pipelines created outside of VIAME Web can be upload and shared with other users.  See [Pipeline Import and Export](Pipeline-Import-Export.md) for upload steps and [pipe file headers](Pipeline-Import-Export.md#pipe-file-headers) (including `# Metadata File:` and `# Image List Keys:`).
