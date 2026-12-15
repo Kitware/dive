@@ -9,7 +9,7 @@ from dive_utils.type_hierarchy import TypeHierarchyError
 
 def test_txt_comments_quotes_synonyms_bom_crlf_and_parents():
     result = load_species_text(
-        '﻿# labels\r\n"sea life" marine\r\n"red fish" rf :parent=marine # comment\r\n'
+        '\ufeff# labels\r\n"sea life" marine\r\n"red fish" rf :parent=marine # comment\r\n'
         'shark :parent="sea life"',
         csv=False,
     )
