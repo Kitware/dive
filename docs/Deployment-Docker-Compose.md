@@ -225,9 +225,12 @@ After initial deployment, DIVE Server will require an addon upgrade in order to 
 
 * Whether you `force` or not, only those pipelines from addons from the exact urls passed will be enabled on the server.
 * An old addon can be disabled by simply omitting its download from the upgrade payload.
+* Cached zipfiles are compared with the MD5 listed in the addon catalog, and are downloaded again only when they differ. The Admin page shows **Update available** for these addons. Servers upgraded from an older DIVE version must run one addon upgrade before updates can be detected.
+* Each download is checked against the catalog MD5 before it replaces the cached zipfile. If it fails, the existing zipfile is kept.
 * `force` should be used to force re-download of all URLs in the payload even if their zipfiles have been cached.
 * An upgrade run is always required if the "common" pipelines in the base image change.  These are updated for every run, and do not require `force`.
-* See the job log to verify the exact actions taken by an upgrade job.
+* See the job log to verify the exact actions taken by an upgrade job. Download progress for each addon is written there, and to the progress field of the Girder job. Canceling the job stops the current download within about 30 seconds.
+* New pipelines are extracted beside the enabled ones and swapped in at the end, so a canceled or failed job leaves the enabled pipelines unchanged. The addons volume needs room for both copies during an upgrade.
 * Optional patches are updated occasionally and you can find the [latest urls here](https://github.com/VIAME/VIAME/blob/main/cmake/download_viame_addons.csv).
 
 ![Upgrade Pipelines Swagger](images/UpgradePipelinesSwagger.png)
