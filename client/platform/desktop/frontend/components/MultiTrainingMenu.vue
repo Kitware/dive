@@ -434,8 +434,8 @@ export default defineComponent({
             min="0"
             step="any"
             prepend-icon="mdi-timer-outline"
-            outlined
-            dense
+            variant="outlined"
+            density="compact"
             clearable
             label="Time limit in hours (optional)"
             hint="Training stops after this long and keeps the best model so far"

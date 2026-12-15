@@ -284,14 +284,14 @@ export default defineComponent({
                 </div>
                 <div v-if="job.job.exitCode === null && stopSupportedKeys.includes(job.job.key)">
                   <v-btn
-                    text
-                    small
-                    class="mb-2 warning--text text--lighten-3 text-decoration-none"
+                    variant="text"
+                    size="small"
+                    class="mb-2 text-warning-lighten-3 text-decoration-none"
                     :disabled="job.job.pid <= 0 || stopRequestedKeys.includes(job.job.key)"
                     @click="stopAndKeepModel(job.job)"
                   >
                     <v-icon
-                      color="warning lighten-3"
+                      color="warning-lighten-3"
                       class="pr-2"
                     >
                       mdi-content-save-check-outline
