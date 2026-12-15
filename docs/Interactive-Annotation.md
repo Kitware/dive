@@ -59,7 +59,7 @@ Instead of (or in addition to) point-click Segment mode, you can have DIVE segme
 | Setting | Behavior |
 |---------|----------|
 | **Auto-populate mask** | After you draw a new box or head/tail line, DIVE runs the segmentation model and stores the resulting polygon(s) on the detection. A box is sent as the prompt and the mask is confined to it; a line is prompted with points along the line. |
-| **Auto-populate points** | After a new box (or a confirmed point-click mask on a brand-new detection), DIVE derives head/tail keypoints from the segmentation the way VIAME keypoint pipelines do. After a new line, it tightens the bounding box to the mask. |
+| **Auto-populate points** | After a new box (or a confirmed point-click mask on a brand-new detection), DIVE derives head/tail keypoints from the segmentation the way VIAME keypoint pipelines do. After a new line, it tightens the bounding box to the mask. When an existing detection is point-segmented again, head/tail points that are still the automatic ones follow the new mask; a line you placed, moved or added points to is kept. On a stereo pair the other camera follows as described under [Interactive Stereo](#interactive-stereo). |
 
 Manual edits made while auto-populate is still running are kept; DIVE does not overwrite geometry you changed. Failures are reported in the UI; a successful mask is kept even if head/tail extraction fails.
 
@@ -82,7 +82,7 @@ Interactive stereo assists annotation on **two-camera stereo datasets** with a c
 | Setting | Behavior |
 |---------|----------|
 | **Update lengths when modified** | When you edit a head/tail line on a detection linked across both cameras, DIVE recomputes stereo measurements (length, midpoint, range, RMS). |
-| **Auto-compute location on other camera** | When you draw an annotation on one camera and the other camera has no detection yet, DIVE warps it to the other view using dense stereo disparity. |
+| **Auto-compute location on other camera** | When you draw an annotation on one camera and the other camera has no detection yet, DIVE warps it to the other view using dense stereo disparity. Re-segmenting a detection whose automatic head/tail moves with the new mask also updates the other camera's mask and line, if that line is still automatic too. Otherwise the other camera is left as it is, and the length is cleared until it is segmented too or a line is edited. |
 
 Enabling either toggle loads the interactive stereo service. A loading dialog appears while models initialize.
 

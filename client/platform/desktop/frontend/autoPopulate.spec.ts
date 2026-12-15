@@ -1,7 +1,7 @@
 import type { SegmentationPredictResponse } from 'dive-common/apispec';
 import Track from 'vue-media-annotator/track';
 import { headTailFeatures } from 'vue-media-annotator/headTail';
-import populateAnnotation from './autoPopulate';
+import populateAnnotation, { hasAutomaticLine } from './autoPopulate';
 
 function harness() {
   const track = new Track(1, { features: [{ frame: 0, keyframe: true, bounds: [0, 0, 10, 10] }] });
@@ -240,6 +240,37 @@ it('re-derives an untouched automatic head/tail when an existing detection is se
   expect(await resegment(moved)).toBe('applied');
   expect(moved.track.getFeature(0)[0]).toMatchObject({ head: [1, 1], tail: [5, 9], bounds: [0, 0, 40, 30] });
   expect(moved.services.keypoints).toHaveBeenCalledTimes(1);
+});
+
+it('keeps a line the user gave spine points, even with both ends where they were derived', async () => {
+  const mask = [{ exterior: [[0, 0], [10, 0], [10, 10]] as [number, number][], holes: [] }];
+  const h = harness();
+  h.track.setFeature({ frame: 0, keyframe: true }, headTailFeatures([[1, 1], [6, 3], [9, 9]]));
+  const onLineReplaced = vi.fn();
+  // Neither the replaced mask nor the line derived this session claims it.
+  await populateAnnotation({
+    camera: 'singleCam', trackId: 1, frameNum: 0, source: 'mask', polygons: components, replaces: mask,
+  }, {
+    mask: false, points: true, ownLine: [[1, 1], [9, 9]], onLineReplaced,
+  }, h.services);
+  expect(h.track.getFeatureGeometry(0, { type: 'LineString' })[0].geometry)
+    .toMatchObject({ coordinates: [[1, 1], [6, 3], [9, 9]] });
+  expect(onLineReplaced).not.toHaveBeenCalled();
+});
+
+it('tells an automatic line from one the user placed', async () => {
+  const h = harness();
+  const automatic = (own?: [number, number][]) => hasAutomaticLine(h.track, 0, own, h.services.keypoints);
+  expect(await automatic()).toBe(false);
+  h.track.setFeature({ frame: 0, keyframe: true }, headTailFeatures([[9, 9], [1, 1]]));
+  expect(await automatic()).toBe(false); // no mask to have come from
+  expect(await automatic([[9, 9], [1, 1]])).toBe(true);
+  h.track.setFeature({ frame: 0, keyframe: true }, [{
+    type: 'Feature', properties: { key: '' }, geometry: { type: 'Polygon', coordinates: [[[0, 0], [10, 0], [10, 10], [0, 0]]] },
+  }]);
+  expect(await automatic()).toBe(true);
+  h.track.setFeature({ frame: 0, keyframe: true }, headTailFeatures([[9, 9], [4, 1]]));
+  expect(await automatic()).toBe(false);
 });
 
 it('segments from given prompt points, boxes the mask, and reports it even when nothing is stored', async () => {

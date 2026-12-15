@@ -38,6 +38,12 @@ export function orderedHeadTail(features: GeoJSON.Feature<Shape>[]): GeoJSON.Pos
   return [head, ...spine.map(([, p]) => p), tail];
 }
 
+/** Every vertex of the stored head/tail line, spine points included; null when there is none. */
+export function headTailLine(features: GeoJSON.Feature[] | undefined): [number, number][] | null {
+  const line = features?.find((f) => f.properties?.key === 'HeadTails' && f.geometry.type === 'LineString');
+  return line?.geometry.type === 'LineString' ? line.geometry.coordinates as [number, number][] : null;
+}
+
 /** Line geometry is authoritative when present; otherwise reconstruct from points. */
 export function syncHeadTail(features: GeoJSON.Feature<Shape>[]): GeoJSON.Feature<Shape>[] {
   const line = features.find((f) => f.properties?.key === 'HeadTails' && f.geometry.type === 'LineString');

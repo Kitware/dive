@@ -18,6 +18,7 @@ import {
   clipPolygonToBounds,
   ROTATION_ATTRIBUTE_NAME,
 } from 'vue-media-annotator/utils';
+import { headTailLine } from 'vue-media-annotator/headTail';
 import type AlignedViewStore from 'vue-media-annotator/alignedView/AlignedViewStore';
 import {
   mapBounds, mapRotatedBounds, mapGeoJSONFeatures,
@@ -1619,10 +1620,10 @@ export default function useModeManager({
    * A point-segmented mask is the first shape of a brand-new detection, so it
    * gets the same auto-populate pass (head/tail from the mask) as a drawn box,
    * again after every click that reshapes it. Refining an existing detection's
-   * mask does not.
+   * mask only lets an automatic head/tail line it already has follow the mask.
    */
   function emitMaskGeometry(
-    trackId: number,
+    track: Track,
     frameNum: number,
     polygons: SegmentationPolygon[],
     maskBounds: RectBounds,
@@ -1635,7 +1636,9 @@ export default function useModeManager({
       // when it has one; whether that line is still an automatic one is
       // decided against the mask it is replacing.
       const before = saved.geometryFeatures ?? [];
-      if (!before.some((f) => f.geometry.type === 'LineString' && f.properties?.key === 'HeadTails')) return;
+      // The snapshot outlives a tool switch, so the line may be gone by now.
+      const current = track.getFeature(frameNum)[0]?.geometry?.features;
+      if (!headTailLine(before) || !headTailLine(current)) return;
       replaces = before
         .filter((f): f is GeoJSON.Feature<GeoJSON.Polygon> => f.geometry.type === 'Polygon')
         .map((f) => ({
@@ -1645,7 +1648,7 @@ export default function useModeManager({
     }
     onNewAnnotationGeometry({
       camera: selectedCamera.value,
-      trackId,
+      trackId: track.id,
       frameNum,
       source: 'mask',
       polygons,
@@ -1676,11 +1679,11 @@ export default function useModeManager({
     // The box holds everything on the detection: a head/tail point the mask
     // does not reach (one the user placed, say) still belongs inside it.
     const [existing] = track.getFeature(frameNum);
-    const endpoints = [existing?.head, existing?.tail].filter((p): p is [number, number] => !!p);
+    const linePoints = headTailLine(existing?.geometry?.features) ?? [];
     track.setFeature({
       frame: frameNum,
       flick: 0,
-      bounds: endpoints.length ? boundsEnclosing(maskBounds, endpoints) : maskBounds,
+      bounds: linePoints.length ? boundsEnclosing(maskBounds, linePoints) : maskBounds,
       keyframe: true,
       interpolate,
     }, polygons as GeoJSON.Feature<TrackSupportedFeature>[]);
@@ -1749,7 +1752,7 @@ export default function useModeManager({
 
       _nudgeEditingCanary();
 
-      if (result.controlPoints) emitMaskGeometry(track.id, targetFrame, components, maskBounds);
+      if (result.controlPoints) emitMaskGeometry(track, targetFrame, components, maskBounds);
 
       // Interactive stereo: as soon as the left polygon is predicted, generate
       // the other-camera polygon + head/tail lines + measurement automatically,

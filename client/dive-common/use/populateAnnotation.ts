@@ -1,5 +1,5 @@
 import type Track from 'vue-media-annotator/track';
-import { headTailFeatures } from 'vue-media-annotator/headTail';
+import { headTailFeatures, headTailLine } from 'vue-media-annotator/headTail';
 import { SegmentationPolygonKey } from 'dive-common/recipes/segmentationpointclick';
 import type { NewAnnotationGeometryParams } from 'dive-common/use/useModeManager';
 import {
@@ -32,6 +32,8 @@ export interface AutoPopulateOptions {
   ownLine?: [number, number][] | null;
   /** Receives the head/tail this routine derived. */
   onLine?: (line: [number, number][]) => void;
+  /** An existing detection's head/tail was just moved to follow its new mask. */
+  onLineReplaced?: () => void;
 }
 
 function sameLine(a: [number, number][] | null | undefined, b: [number, number][] | null | undefined): boolean {
@@ -57,7 +59,7 @@ function nearlySameLine(a: [number, number][], b: [number, number][]): boolean {
 async function lineDerivedFrom(
   line: [number, number][],
   mask: SegmentationPolygon[],
-  services: AutoPopulateServices,
+  services: Pick<AutoPopulateServices, 'keypoints'>,
 ): Promise<boolean> {
   const polygons = mask.filter((polygon) => polygon.exterior.length >= 3);
   if (!polygons.length) return false;
@@ -68,6 +70,26 @@ async function lineDerivedFrom(
   } catch {
     return false;
   }
+}
+
+/**
+ * Whether the detection's head/tail is untouched: the line this session derived
+ * (ownLine), or the one its own mask yields.
+ */
+export async function hasAutomaticLine(
+  track: Track | undefined,
+  frameNum: number,
+  ownLine: [number, number][] | null | undefined,
+  keypoints: AutoPopulateServices['keypoints'],
+): Promise<boolean> {
+  const line = headTailLine(track?.getFeature(frameNum)[0]?.geometry?.features);
+  if (!track || !line) return false;
+  if (sameLine(line, ownLine)) return true;
+  const mask = track.getPolygonFeatures(frameNum).map(({ geometry }) => ({
+    exterior: geometry.coordinates[0] as [number, number][],
+    holes: geometry.coordinates.slice(1) as [number, number][][],
+  }));
+  return lineDerivedFrom(line, mask, { keypoints });
 }
 
 async function predictMask(
@@ -115,7 +137,9 @@ export default async function populateAnnotation(
   const { track, feature } = target;
   const features = feature.geometry?.features ?? [];
   const hasPolygon = features.some((f) => f.geometry.type === 'Polygon');
-  const currentLine = feature.head && feature.tail ? [feature.head, feature.tail] : null;
+  // Every vertex counts: a line given spine points is the user's, even when
+  // its two ends are still where they were derived.
+  const currentLine = headTailLine(features);
   let hasLine = features.some((f) => f.geometry.type === 'LineString')
     && !sameLine(currentLine, options.ownLine);
   const replaces = params.source === 'mask' ? params.replaces : undefined;
@@ -163,6 +187,7 @@ export default async function populateAnnotation(
           ? { bounds: boundsEnclosing(params.maskBounds, line) } : {}),
       }, headTailFeatures(line));
       options.onLine?.(line);
+      if (replaces && currentLine && !sameLine(currentLine, line)) options.onLineReplaced?.();
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       throw new Error(`${addedMask ? 'Mask added, but head/tail extraction failed' : 'Head/tail extraction failed'}: ${message}`);

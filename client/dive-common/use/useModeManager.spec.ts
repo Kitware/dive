@@ -623,6 +623,31 @@ describe('auto-populate of point-segmented masks', () => {
       Math.min(maskBounds[0], 1), Math.min(maskBounds[1], 1), Math.max(maskBounds[2], 30), Math.max(maskBounds[3], 40),
     ]);
   });
+
+  it('boxes every vertex of a loaded line on the first click, and leaves a deleted line deleted', () => {
+    const recipe = new SegmentationPointClick();
+    const { cameraStore, modeManager: manager, newGeometryEvents } = makeHarness(undefined, [recipe]);
+    const id = manager.handler.trackAdd();
+    manager.handler.updateRectBounds(0, 0, [0, 0, 10, 10]);
+    const track = cameraStore.getTrack(id, 'left');
+    track.setFeature({ frame: 0, keyframe: true }, headTailFeatures([[1, 1], [60, 70], [2, 2]]));
+    // As loaded from CSV: the line geometry alone, no head/tail fields.
+    delete track.features[0].head;
+    delete track.features[0].tail;
+    newGeometryEvents.length = 0;
+    const click = () => recipe.bus.$emit('prediction-ready', {
+      polygon, bounds: null, frameNum: 0, controlPoints: { points: [[5, 5]], labels: [1] },
+    });
+    click();
+    const [, , right, bottom] = track.getFeature(0)[0]!.bounds!;
+    expect(right).toBeGreaterThanOrEqual(60);
+    expect(bottom).toBeGreaterThanOrEqual(70);
+    expect(newGeometryEvents).toHaveLength(1);
+
+    new HeadTail().delete(0, track, 'HeadTails', 'LineString');
+    click();
+    expect(newGeometryEvents).toHaveLength(1);
+  });
 });
 
 describe('useModeManager point segmentation masks', () => {

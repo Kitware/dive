@@ -15,7 +15,7 @@ import {
   componentsBounds, segmentationComponents, segmentationPolygonFeatures, isSegmentationPolygonKey,
 } from 'dive-common/recipes/segmentationPolygons';
 import { SegmentationPolygonKey } from 'dive-common/recipes/segmentationpointclick';
-import populateAnnotation from 'dive-common/use/populateAnnotation';
+import populateAnnotation, { hasAutomaticLine } from 'dive-common/use/populateAnnotation';
 import { autoPopulateTarget } from 'dive-common/use/autoPopulate';
 import SamOnnx from 'dive-common/use/segmentation/SamOnnx';
 import type { SamModelProgress } from 'dive-common/use/segmentation/SamOnnx';
@@ -24,6 +24,7 @@ import {
 } from 'dive-common/use/segmentation/maskGeometry';
 import type { RgbaImage } from 'dive-common/use/stereo/image';
 import { STEREO_USER_LINE_ATTR } from 'dive-common/use/stereo/useStereoOnnxTransfer';
+import resegmentedLines from 'dive-common/use/stereo/resegmentedLines';
 import type useStereoOnnxWeb from './useStereoOnnxWeb';
 
 type Point = [number, number];
@@ -56,6 +57,7 @@ export default function useWebSegmentation(
   const versions = new Map<string, number>();
   const previews = new Map<string, Preview>();
   const ownLines = new Map<string, Point[]>();
+  const resegmented = resegmentedLines();
   const active = new Map<string, number>();
   const finalized = new Map<string, number>();
   const generated = new Map<string, string>();
@@ -97,6 +99,8 @@ export default function useWebSegmentation(
     return feature?.head && feature.tail ? [feature.head, feature.tail] : null;
   }
 
+  const keypoints = async (polygon: Point[], components?: SegmentationPolygon[]) => maskKeypoints(components ?? [{ exterior: polygon, holes: [] }]);
+
   async function populate(params: NewAnnotationGeometryParams, knownMask?: SegmentationPolygon[], orientLike?: Point[] | null) {
     const viewer = getViewer(); const generation = epoch;
     // Capture before model loading or auto-advance changes a video frame.
@@ -111,6 +115,7 @@ export default function useWebSegmentation(
       knownMask,
       onMask: (mask) => { polygons = mask; },
       onLine: (line) => ownLines.set(keyOf(params), line),
+      onLineReplaced: () => resegmented.mark(params.trackId, params.frameNum, params.camera),
     }, {
       getTrack: () => (getViewer() === viewer && epoch === generation ? trackAt(params) : undefined),
       getMedia: async () => ({ imagePath: params.camera }),
@@ -120,7 +125,7 @@ export default function useWebSegmentation(
         points: [...request.points, [params.bounds[0], params.bounds[1]], [params.bounds[2], params.bounds[3]]],
         pointLabels: [...request.pointLabels, 2, 3],
       } : request, captured),
-      keypoints: async (polygon, components) => maskKeypoints(components ?? [{ exterior: polygon, holes: [] }]),
+      keypoints,
     });
     return result === 'changed' ? null : polygons;
   }
@@ -146,6 +151,7 @@ export default function useWebSegmentation(
   }
 
   async function handleStereoAnnotationComplete(params: StereoAnnotationCompleteParams) {
+    if (params.type === 'line' || params.type === 'point') resegmented.forget(params.trackId, params.frameNum);
     if (params.type === 'line') trackAt(params)?.setFeatureAttribute(params.frameNum, STEREO_USER_LINE_ATTR, true);
     const key = keyOf(params);
     const version = (versions.get(key) ?? 0) + 1;
@@ -157,11 +163,22 @@ export default function useWebSegmentation(
     const otherCamera: string | undefined = viewer.multiCamList.find((c: string) => c !== params.camera);
     const capturedOther = otherCamera && (params.type === 'segmentation' || sourceJob)
       ? stereo.getFrame(otherCamera, params.frameNum) : undefined;
+    let sourceMoved: Identity | null = null;
     try {
       const sourceMask = sourceJob ? await sourceJob : [];
       if (!valid() || sourceMask === null) return;
       const camera: string | undefined = viewer.multiCamList.find((c: string) => c !== params.camera);
+      const counterpart = camera ? trackAt({ ...params, camera }) : undefined;
+      const measurable = params.type !== 'segmentation' || !camera || resegmented.measurable(
+        params.trackId,
+        params.frameNum,
+        params.camera,
+        camera,
+        counterpart?.getFeature(params.frameNum)[0]?.attributes?.[STEREO_USER_LINE_ATTR] === true,
+      );
+      if (camera && !measurable) sourceMoved = { ...params, camera };
       if (!camera || !clientSettings.stereoSettings.autoComputeOtherCamera) {
+        if (!measurable) counterpart?.invalidateMeasurement(params.frameNum);
         if (params.type !== 'segmentation') await stereo.handleStereoAnnotationComplete(params);
         return;
       }
@@ -179,11 +196,17 @@ export default function useWebSegmentation(
       const prior = trackAt(mapped);
       const priorFeature = prior?.getFeature(params.frameNum)[0];
       let preview = previews.get(key);
-      if (priorFeature && (priorFeature.attributes?.[STEREO_USER_LINE_ATTR] === true
+      // The source's automatic line moved to a new mask: a counterpart that is
+      // still automatic too is carried along rather than left behind.
+      const follows = !measurable && await hasAutomaticLine(prior, params.frameNum, ownLines.get(keyOf(mapped)), keypoints);
+      if (!valid()) return;
+      if (!follows && priorFeature && (priorFeature.attributes?.[STEREO_USER_LINE_ATTR] === true
         || (preview?.written !== signature(prior, params.frameNum)
           && generated.get(keyOf(mapped)) !== signature(prior, params.frameNum)))) {
         // A user-authored counterpart is never replaced by an automatic mask.
-        await stereo.refreshMeasurement(params.trackId, params.frameNum);
+        // Nor is its line measured against one that moved to a new mask.
+        if (measurable) await stereo.refreshMeasurement(params.trackId, params.frameNum);
+        else prior?.invalidateMeasurement(params.frameNum);
         return;
       }
       if (!preview) {
@@ -192,6 +215,7 @@ export default function useWebSegmentation(
       }
       const sourceUnchanged = autoPopulateTarget(() => trackAt(params), params.frameNum);
       const targetBefore = signature(prior, params.frameNum);
+      const replaces = follows ? polygonsAt(mapped) : undefined;
       const components = params.type === 'segmentation' ? polygonsAt(params) : sourceMask;
       // Desktop samples the source mask even for click segmentation; negative
       // clicks have already carved the source mask and its holes.
@@ -247,7 +271,7 @@ export default function useWebSegmentation(
       if (params.type === 'segmentation' || settings().autoPopulateMask) {
         const keys = new Set(geometries.map((g) => g.properties?.key));
         track.getPolygonFeatures(params.frameNum).forEach((p) => {
-          if (isSegmentationPolygonKey(p.key, SegmentationPolygonKey) && !keys.has(p.key)) {
+          if ((follows || isSegmentationPolygonKey(p.key, SegmentationPolygonKey)) && !keys.has(p.key)) {
             track!.removeFeatureGeometry(params.frameNum, { key: p.key, type: 'Polygon' });
           }
         });
@@ -265,14 +289,19 @@ export default function useWebSegmentation(
           }));
           track.setFeature({ frame: params.frameNum, keyframe: true, bounds }, features);
         } else {
-          const populated = await populate({ ...mapped, source: 'mask', polygons: targetMask }, targetMask, lineAt(params));
+          const populated = await populate({
+            ...mapped, source: 'mask', polygons: targetMask, replaces,
+          }, targetMask, lineAt(params));
           if (populated === null) return;
         }
       }
       preview.written = signature(track, params.frameNum);
+      resegmented.forget(params.trackId, params.frameNum);
       if (valid()) await stereo.refreshMeasurement(params.trackId, params.frameNum);
       if (params.type !== 'segmentation' || finalized.get(key) === version) previews.delete(key);
     } catch (err) {
+      // The counterpart could not follow; its length no longer holds.
+      if (valid() && sourceMoved) trackAt(sourceMoved)?.invalidateMeasurement(params.frameNum);
       if (valid()) onError(`Stereo segmentation: ${(err as Error).message}`);
     } finally {
       active.set(key, Math.max(0, (active.get(key) ?? 1) - 1));
@@ -298,9 +327,14 @@ export default function useWebSegmentation(
     ownLines.delete(key);
     if (preview) ownLines.delete(keyOf({ ...source, camera: preview.camera }));
     jobs.delete(key);
+    if (resegmented.unmark(params.trackId, params.frameNum, params.sourceCamera)) {
+      stereo.refreshMeasurement(params.trackId, params.frameNum)
+        .catch((err: unknown) => onError(`Stereo measurement: ${(err as Error).message}`));
+    }
   }
 
   function handleStereoSegmentationFinalize(params?: StereoSegmentationFinalizeParams) {
+    params?.frameNums.forEach((f) => resegmented.settle(params.trackId, f));
     new Set([...previews.keys(), ...active.keys()]).forEach((key) => {
       if (!params || params.frameNums.some((f) => key.endsWith(`:${params.trackId}:${f}`))) {
         if (active.has(key)) finalized.set(key, versions.get(key) ?? 0);
@@ -324,6 +358,7 @@ export default function useWebSegmentation(
     if (previous?.[0] === viewer.segmentationRecipe) viewer.handler?.segmentationFinalizePending?.();
     epoch += 1;
     jobs.clear(); versions.clear(); previews.clear(); ownLines.clear(); generated.clear(); finalized.clear();
+    resegmented.clear();
     jobCount.value = 0;
     sam.dispose().catch(() => {});
     Promise.all([
