@@ -24,7 +24,7 @@ The script generateSampleData.py creates a folder structure containing:
 - Frame metadata:
     - Videos: a sibling sidecar named `{videoStem}_metadata.{csv|json|txt}` or `{videoStem}-metadata.{csv|json|txt}`. Assetstore import moves it into the video folder as `frame_metadata.{ext}` and postprocess links it as the dataset metadata file.
     - Image sequences: a reserved `frame_metadata.{csv|json|txt}` or `frame-metadata.{csv|json|txt}` file inside the sequence folder (already in place for postprocess attachment).
-- Species lists: each dataset gets one random list of types, as KWCOCO JSON, VIAME TXT, or VIAME CSV. The content is a flat list or a hierarchy; TXT and CSV lists may also use synonyms. The script prints each file and its style.
+- Species lists: each dataset gets one random list of types, as KWCOCO JSON, VIAME TXT, or VIAME CSV. The content is a flat list or a hierarchy; TXT and CSV lists may also use synonyms. One or two listed species are used by the sample annotations and at least one is left empty; every dataset also has a track whose type is a random word that is not in the list. The script prints each file, its style, and which species are annotated or empty.
     - Videos: a sibling named `{videoStem}.species.{json|txt|csv}`, which import moves into the video folder.
     - Image sequences: `species.{json|txt|csv}` or `{folder}.species.{json|txt|csv}` inside the sequence folder.
 
@@ -114,7 +114,7 @@ Example Output
     - You should be able to open DIVE Datasets and they should have random annotations in them.
     - Video datasets with VIAME CSV should keep the annotation FPS from the CSV `# metadata` line (see `_annfps{N}` in the filename). Other videos use video FPS. Image sequences should default to 1FPS.
     - Video and image-sequence datasets should show an attached frame-metadata file (`frame_metadata` / `frame-metadata` with `.csv`/`.json`/`.txt`). Videos get it via the paired `{stem}_metadata` / `{stem}-metadata` sidecar; image sequences already include the reserved name in-folder.
-    - Every dataset should list the types from its species list. Turn on **Show Empty** in the Type List settings to see them, since the sample annotations use other, random type names.
+    - Every dataset should list the types from its species list. The Type List shows the annotated species and one or more random, unlisted types; turn on **Show Empty** in its settings to also see the empty species. Sample confidences are random, so a track below the default 0.1 threshold is hidden until you lower the confidence filter.
 
 
 Notes

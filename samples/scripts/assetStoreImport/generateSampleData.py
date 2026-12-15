@@ -181,8 +181,12 @@ def geometry_bounds(coords):
     return [min(xs), min(ys), max(xs), max(ys)]
 
 
-def build_tracks(num_frames: int):
-    """Build track dict keyed by string id (DIVE annotation schema)."""
+def build_tracks(num_frames: int, species: list = None):
+    """Build track dict keyed by string id (DIVE annotation schema).
+
+    The first track always has a random word as its type. The others cycle through
+    ``species`` when given, so a dataset mixes types its species list does and does not name.
+    """
     num_tracks = random.randint(3, 5)
     tracks = {}
 
@@ -197,6 +201,7 @@ def build_tracks(num_frames: int):
         base_size = random.randint(40, 80)
         growth_rate = random.uniform(0.05, 0.15)
 
+        type_name = species[(i - 1) % len(species)] if species and i > 0 else fake.word()
         track_attributes = _random_track_attributes()
         features = []
         for frame in range(num_frames):
@@ -231,7 +236,7 @@ def build_tracks(num_frames: int):
             "id": track_id,
             "meta": {"shape": shape_type},
             "attributes": track_attributes,
-            "confidencePairs": [[fake.word(), float(random.randrange(0, 100) / 100)]],
+            "confidencePairs": [[type_name, float(random.randrange(0, 100) / 100)]],
             "begin": begin,
             "end": end,
             "features": features,
@@ -453,9 +458,10 @@ def write_annotations(
     frame_filenames: list = None,
     dataset_name: str = "sample-dataset",
     fps: int = VIDEO_FPS,
+    species: list = None,
 ):
     """Write annotations as DIVE JSON, VIAME CSV, or COCO JSON."""
-    tracks = build_tracks(num_frames)
+    tracks = build_tracks(num_frames, species)
     dataset_info = generate_random_dataset_info()
     if annotation_format == "viame-csv":
         generate_annotation_viame_csv(
@@ -576,7 +582,7 @@ def write_species_list(
     species_formats: tuple,
     *,
     paired_stem: str = None,
-):
+) -> list:
     """Write a random species list for assetstore import testing.
 
     - Videos: pass ``paired_stem`` so the file is ``{stem}.species.{ext}`` (import moves it
@@ -584,10 +590,11 @@ def write_species_list(
     - Image sequences: omit ``paired_stem`` for ``species.{ext}`` or
       ``{folder}.species.{ext}`` already inside the sequence folder.
 
-    Returns the path, or None when species lists are turned off.
+    Returns one or two of the listed species for the annotations to use. At least one listed
+    species is always left without annotations. Empty when species lists are turned off.
     """
     if not species_formats:
-        return None
+        return []
     ext = random.choice(species_formats)
     # A KWCOCO species list has no synonyms; only the TXT/CSV label formats do.
     style = random.choice(["flat", "hierarchy"] + ([] if ext == "json" else ["synonyms"]))
@@ -629,8 +636,14 @@ def write_species_list(
                 fields.append(f":parent={_quote_txt(parent)}")
             lines.append(" ".join(fields))
         out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    parents = {parent for _, parent, _ in SPECIES_TAXONOMY}
+    species = [name for name, _, _ in rows if name not in parents]
+    annotated = random.sample(species, random.randint(1, min(2, len(species) - 1)))
+    empty = [name for name in species if name not in annotated]
     click.echo(f"Species list ({style}): {out}")
-    return out
+    click.echo(f"  annotated: {', '.join(annotated)}; empty: {', '.join(empty)}")
+    return annotated
 
 
 def create_video_content(
@@ -667,6 +680,7 @@ def create_video_content(
         create_random_video(video_path, duration)
         counter["count"] += 1
 
+        species = write_species_list(base_dir, species_formats, paired_stem=stem)
         ext = _annotation_extension(annotation_format)
         annotation_suffix = _random_annotation_suffix()
         write_annotations(
@@ -675,6 +689,7 @@ def create_video_content(
             annotation_format=annotation_format,
             dataset_name=video_path.stem,
             fps=annotation_fps,
+            species=species,
         )
         write_frame_metadata_sidecar(
             video_path.parent,
@@ -682,7 +697,6 @@ def create_video_content(
             fps=annotation_fps,
             paired_stem=video_path.stem,
         )
-        write_species_list(video_path.parent, species_formats, paired_stem=video_path.stem)
 
 
 def create_image_sequence_content(
@@ -708,19 +722,20 @@ def create_image_sequence_content(
     annotation_format = random.choice(annotation_formats)
     ext = _annotation_extension(annotation_format)
     annotation_file = seq_folder / (seq_folder.stem + ext)
+    species = write_species_list(seq_folder, species_formats)
     write_annotations(
         num_frames,
         annotation_file,
         annotation_format=annotation_format,
         frame_filenames=frame_filenames,
         dataset_name=seq_folder.stem,
+        species=species,
     )
     write_frame_metadata_sidecar(
         seq_folder,
         frame_count=num_frames,
         fps=VIDEO_FPS,
     )
-    write_species_list(seq_folder, species_formats)
 
 
 def create_folder_structure(
