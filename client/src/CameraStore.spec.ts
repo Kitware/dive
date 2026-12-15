@@ -473,6 +473,19 @@ describe('CameraStore projection cache', () => {
     expect(after.features[3]?.bounds).toEqual([3, 3, 1, 1]);
   });
 
+  it('keeps other projections when a track is added or removed', () => {
+    const { store } = makeTwoCameraStore();
+    const before = store.getTrackProjection(TRACK_ID);
+    const { trackStore } = store.camMap.value.get('left')!;
+    trackStore.insert(new Track(99, {
+      confidencePairs: confidencePairs([['crab', 1]]),
+      features: features(),
+    }), { imported: true });
+    expect(store.getTrackProjection(TRACK_ID)).toBe(before);
+    store.remove(99);
+    expect(store.getTrackProjection(TRACK_ID)).toBe(before);
+  });
+
   it('serves a replacement track after removal', () => {
     const { store } = makeTwoCameraStore();
     store.getTrackProjection(TRACK_ID);

@@ -210,7 +210,7 @@ export default class CameraStore {
     const entry = computed(() => {
       const replicas: Track[] = [];
       this.camMap.value.forEach(({ trackStore }) => {
-        if (trackStore.annotationIds.value.includes(trackId)) {
+        if (trackStore.members.has(trackId)) {
           const track = trackStore.getPossible(trackId);
           if (track) {
             replicas.push(track);

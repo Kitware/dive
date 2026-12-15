@@ -1,4 +1,6 @@
-import { ref, Ref, computed } from 'vue';
+import {
+  ref, Ref, computed, shallowReactive,
+} from 'vue';
 import IntervalTree, { type IntervalInput } from '@flatten-js/interval-tree';
 import type Track from './track';
 import type Group from './Group';
@@ -59,11 +61,16 @@ export default abstract class BaseAnnotationStore<T extends Track | Group> {
    * annotationIds is a list of ID keys into annotationMap.  Used to watch for add and remove
    * events that change the quantity of annotations
    *
+   * members holds the same IDs as annotationIds.  Use members.has(id) to depend on whether
+   * one annotation exists without depending on the rest of the list.
+   *
    * canary is updated whenever an annotation being watched changes.  Used to watch for
    * update events on existing annotations.  If your computed function relies on a property
    * of an annotation, it must depend() on the canary.
    */
   annotationIds: Ref<AnnotationId[]>;
+
+  members: Set<AnnotationId>;
 
   sorted: Ref<SortedAnnotation<Track | Group>[]>;
 
@@ -79,6 +86,7 @@ export default abstract class BaseAnnotationStore<T extends Track | Group> {
     this.cameraName = cameraName;
     this.annotationMap = new Map();
     this.annotationIds = ref([]);
+    this.members = shallowReactive(new Set<AnnotationId>());
     this.intervalTree = new IntervalTree<string>();
     this.canary = ref(0);
     this.enableSorting = ref(false);
@@ -165,6 +173,7 @@ export default abstract class BaseAnnotationStore<T extends Track | Group> {
       this.notify(params);
     });
     this.annotationMap.set(value.id, value);
+    this.members.add(value.id);
     this.intervalTree.insert([value.begin, value.end], value.id.toString());
     if (args && args.afterId) {
       /* Insert specifically after another annotationId */
@@ -214,6 +223,7 @@ export default abstract class BaseAnnotationStore<T extends Track | Group> {
     }
     value.setNotifier(undefined);
     this.annotationMap.delete(value.id);
+    this.members.delete(value.id);
     if (!disableNotifications) {
       if (isTrack(value)) {
         this.markChangesPending({ action: 'delete', track: value, cameraName: this.cameraName });
@@ -225,6 +235,7 @@ export default abstract class BaseAnnotationStore<T extends Track | Group> {
 
   clearAll() {
     this.annotationMap.clear();
+    this.members.clear();
     this.intervalTree.clear();
     this.annotationIds.value = [];
   }
