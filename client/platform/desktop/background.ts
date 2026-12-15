@@ -9,6 +9,7 @@ import { closeAll as closeChildren } from './backend/native/processManager';
 import { shutdownQueryService } from './backend/native/videoSearch';
 import { listen, close as closeServer } from './backend/server';
 import ipcListen from './backend/ipcService';
+import { registerRendererSender } from './backend/rendererMessages';
 import {
   CliOpenArgs, CliTranscodingNotice, parseCliArgs, runCliImport,
 } from './backend/cliImport';
@@ -399,8 +400,9 @@ if (process.platform === 'win32') {
   });
 }
 
-export default function sendToRenderer(channel: string, payload?: unknown) {
+function sendToRenderer(channel: string, payload?: unknown) {
   if (win) {
     win.webContents.send(channel, payload);
   }
 }
+registerRendererSender(sendToRenderer);

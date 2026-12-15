@@ -34,6 +34,7 @@ import { cancelAddon, getAddons, installAddon } from './native/addons';
 import getViameVersion from './native/viameVersion';
 import type { AddonInstallRequest } from '../addons';
 import { listen } from './server';
+import { openLink, openPathInFileManager } from './shell';
 import {
   getInteractiveServiceManager,
 } from './native/interactive';
@@ -120,7 +121,7 @@ export default function register() {
     return ret;
   });
   ipcMain.handle('open-link-in-browser', (_, url: string) => {
-    common.openLink(url);
+    openLink(url);
   });
   ipcMain.handle('desktop:show-open-dialog', (event, options: Electron.OpenDialogOptions) => {
     // Parent the dialog to the requesting window so it opens in front of (and
@@ -140,7 +141,7 @@ export default function register() {
   });
   ipcMain.handle('desktop:get-app-path', (_, name: Parameters<typeof app.getPath>[0]) => app.getPath(name));
   ipcMain.handle('desktop:open-path', async (_, targetPath: string) => (
-    common.openPathInFileManager(targetPath)
+    openPathInFileManager(targetPath)
   ));
   ipcMain.on('update-settings', async (_, s: Settings) => {
     settings.set(s);
