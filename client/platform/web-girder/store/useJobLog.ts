@@ -1,9 +1,10 @@
 import {
   computed, onBeforeUnmount, ref, Ref, watch,
 } from 'vue';
-import { GirderJob } from '@girder/components/src';
+import type { GirderJob } from 'platform/web-girder/components/job/status';
 
 import girderRest from 'platform/web-girder/plugins/girder';
+import notificationBus from 'platform/web-girder/plugins/notifications';
 import { isJobFinished } from './useJobs';
 
 /** Lines rendered by default; the full log is one toggle away. */
@@ -151,15 +152,15 @@ export function useJobLog(jobId: Ref<string>) {
     }
   }, PollMs);
 
-  girderRest.$on('message:job_log', onLog);
-  girderRest.$on('message:job_status', onStatus);
-  girderRest.$on('notifications:connected', onVisible);
+  notificationBus.on('message:job_log', onLog);
+  notificationBus.on('message:job_status', onStatus);
+  notificationBus.on('start', onVisible);
   document.addEventListener('visibilitychange', onVisible);
   onBeforeUnmount(() => {
     window.clearInterval(poll);
-    girderRest.$off('message:job_log', onLog);
-    girderRest.$off('message:job_status', onStatus);
-    girderRest.$off('notifications:connected', onVisible);
+    notificationBus.off('message:job_log', onLog);
+    notificationBus.off('message:job_status', onStatus);
+    notificationBus.off('start', onVisible);
     document.removeEventListener('visibilitychange', onVisible);
   });
 

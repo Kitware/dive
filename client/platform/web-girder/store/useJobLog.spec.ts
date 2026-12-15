@@ -1,21 +1,22 @@
-import { mount, Wrapper } from '@vue/test-utils';
-import Vue, { defineComponent, ref } from 'vue';
+import { mount, VueWrapper } from '@vue/test-utils';
+import { defineComponent, h, ref } from 'vue';
 
 import girderRest from 'platform/web-girder/plugins/girder';
+import notificationBus from 'platform/web-girder/plugins/notifications';
 import {
   LogTailLines, OtherUserStaleLogMs, StaleLogMs, tailStart, useJobLog,
 } from './useJobLog';
 
 type LogState = ReturnType<typeof useJobLog>;
 
-function mountLog(): { wrapper: Wrapper<Vue>; state: LogState } {
+function mountLog(): { wrapper: VueWrapper; state: LogState } {
   let state!: LogState;
   const wrapper = mount(defineComponent({
     setup() {
       state = useJobLog(ref('job1'));
       return {};
     },
-    render: (h) => h('div'),
+    render: () => h('div'),
   }));
   return { wrapper, state };
 }
@@ -59,10 +60,10 @@ describe('useJobLog', () => {
     expect(state.job.value).not.toHaveProperty('log');
     expect(state.running.value).toBe(true);
 
-    girderRest.$emit('message:job_log', { data: { _id: 'job1', text: 'three\n', overwrite: false } });
-    girderRest.$emit('message:job_log', { data: { _id: 'other', text: 'nope\n', overwrite: false } });
+    notificationBus.emit('message:job_log', { data: { _id: 'job1', text: 'three\n', overwrite: false } });
+    notificationBus.emit('message:job_log', { data: { _id: 'other', text: 'nope\n', overwrite: false } });
     expect(state.log.value).toBe('one\ntwo\nthree\n');
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   it('re-fetches the full log when the job finishes', async () => {
@@ -71,12 +72,12 @@ describe('useJobLog', () => {
       .mockResolvedValueOnce(serverJob(3, ['start\n', 'missed\n', 'done\n']) as never);
     const { wrapper, state } = mountLog();
     await flush();
-    girderRest.$emit('message:job_status', { data: { _id: 'job1', status: 3 } });
+    notificationBus.emit('message:job_status', { data: { _id: 'job1', status: 3 } });
     await flush();
     expect(get).toHaveBeenCalledTimes(2);
     expect(state.log.value).toBe('start\nmissed\ndone\n');
     expect(state.running.value).toBe(false);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   it('polls a running job whose log has gone quiet', async () => {
@@ -87,7 +88,7 @@ describe('useJobLog', () => {
     expect(get).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(StaleLogMs + 10_000);
     expect(get.mock.calls.length).toBeGreaterThan(1);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   it('does not poll a finished job', async () => {
@@ -96,7 +97,7 @@ describe('useJobLog', () => {
     const { wrapper } = mountLog();
     await vi.advanceTimersByTimeAsync(StaleLogMs * 3);
     expect(get).toHaveBeenCalledTimes(1);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   it('keeps log events that arrive during a fetch without duplicating them', async () => {
@@ -107,12 +108,12 @@ describe('useJobLog', () => {
     const { wrapper, state } = mountLog();
     await flush();
     const pending = state.refresh();
-    girderRest.$emit('message:job_log', { data: { _id: 'job1', text: 'two\n', overwrite: false } });
-    girderRest.$emit('message:job_log', { data: { _id: 'job1', text: 'three\n', overwrite: false } });
+    notificationBus.emit('message:job_log', { data: { _id: 'job1', text: 'two\n', overwrite: false } });
+    notificationBus.emit('message:job_log', { data: { _id: 'job1', text: 'three\n', overwrite: false } });
     finishFetch(serverJob(2, ['one\n', 'two\n']));
     await pending;
     expect(state.log.value).toBe('one\ntwo\nthree\n');
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   it.each([false, true])('preserves a repeated append or overwrite during refresh (%s)', async (overwrite) => {
@@ -120,12 +121,12 @@ describe('useJobLog', () => {
     const { wrapper, state } = mountLog();
     await flush();
     const pending = state.refresh();
-    girderRest.$emit('message:job_log', { data: { _id: 'job1', text: 'repeat', overwrite } });
+    notificationBus.emit('message:job_log', { data: { _id: 'job1', text: 'repeat', overwrite } });
     await pending;
     expect(state.log.value).toBe(overwrite ? 'repeat' : 'repeatoldrepeat');
-    girderRest.$emit('notifications:connected');
+    notificationBus.emit('start');
     expect(get).toHaveBeenCalledTimes(3);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   it("polls another user's running job sooner, since its log events are not delivered", async () => {
@@ -137,7 +138,7 @@ describe('useJobLog', () => {
     await vi.advanceTimersByTimeAsync(0);
     await vi.advanceTimersByTimeAsync(OtherUserStaleLogMs + 6_000);
     expect(get.mock.calls.length).toBeGreaterThan(1);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   it('shows only the tail of a long log until asked for all of it', async () => {
@@ -149,15 +150,15 @@ describe('useJobLog', () => {
     expect(state.hiddenChars.value).toBeGreaterThan(0);
     state.showFullLog.value = true;
     expect(state.visibleLog.value.startsWith('line0\n')).toBe(true);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   it('stops listening once unmounted', async () => {
     vi.spyOn(girderRest, 'get').mockResolvedValue(serverJob(2, []) as never);
     const { wrapper, state } = mountLog();
     await flush();
-    wrapper.destroy();
-    girderRest.$emit('message:job_log', { data: { _id: 'job1', text: 'late\n', overwrite: false } });
+    wrapper.unmount();
+    notificationBus.emit('message:job_log', { data: { _id: 'job1', text: 'late\n', overwrite: false } });
     expect(state.log.value).toBe('');
   });
 });

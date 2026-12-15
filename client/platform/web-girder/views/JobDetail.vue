@@ -2,7 +2,7 @@
 import {
   computed, defineComponent, nextTick, ref, toRef, watch,
 } from 'vue';
-import { all, getByValue } from '@girder/components/src/components/Job/status';
+import { all, getByValue } from 'platform/web-girder/components/job/status';
 
 import girderRest from 'platform/web-girder/plugins/girder';
 import { useJobLog } from '../store/useJobLog';
@@ -114,19 +114,19 @@ export default defineComponent({
       >
         <v-icon>mdi-arrow-left</v-icon>
       </v-btn>
-      <div class="text-h6 mr-4">
+      <div class="text-headline-small mr-4">
         {{ job ? (job.title || job.type || jobId) : jobId }}
       </div>
       <v-chip
         v-if="status"
-        small
+        size="small"
         :color="status.color"
-        text-color="white"
+        variant="flat"
         class="mr-4"
       >
         <v-icon
-          small
-          left
+          size="small"
+          start
           :class="running ? 'mdi-spin' : undefined"
         >
           {{ status.icon }}
@@ -135,67 +135,67 @@ export default defineComponent({
       </v-chip>
       <span
         v-if="job"
-        class="text-caption grey--text mr-4"
+        class="text-body-small text-grey mr-4"
       >
         Updated {{ new Date(job.updated).toLocaleString() }}
       </span>
       <v-spacer />
       <v-btn
         v-if="job && job.dataset_id"
-        small
-        depressed
+        size="small"
+        variant="flat"
         class="mr-2"
         :to="{ name: 'viewer', params: { id: job.dataset_id } }"
       >
         <v-icon
-          small
-          left
+          size="small"
+          start
         >
           mdi-eye
         </v-icon>
         Dataset
       </v-btn>
       <v-btn
-        small
-        depressed
+        size="small"
+        variant="flat"
         class="mr-2"
         :loading="loading"
         @click="refresh"
       >
         <v-icon
-          small
-          left
+          size="small"
+          start
         >
           mdi-refresh
         </v-icon>
         Refresh
       </v-btn>
       <v-btn
-        small
-        depressed
+        size="small"
+        variant="flat"
         class="mr-2"
         :disabled="!job"
         @click="downloadLog"
       >
         <v-icon
-          small
-          left
+          size="small"
+          start
         >
           mdi-download
         </v-icon>
         Log
       </v-btn>
       <v-btn
-        small
-        depressed
+        size="small"
+        variant="flat"
         class="mr-2"
         :href="`/girder/#job/${jobId}`"
         target="_blank"
         rel="noopener noreferrer"
       >
         <v-icon
-          small
-          left
+          size="small"
+          start
         >
           mdi-open-in-new
         </v-icon>
@@ -203,8 +203,8 @@ export default defineComponent({
       </v-btn>
       <v-btn
         v-if="running"
-        small
-        depressed
+        size="small"
+        variant="flat"
         color="error"
         :loading="canceling"
         :disabled="cancelRequested"
@@ -216,13 +216,13 @@ export default defineComponent({
     <v-alert
       v-if="error || cancelError"
       type="error"
-      dense
+      density="compact"
     >
       {{ error || cancelError }}
     </v-alert>
     <div
       v-if="hiddenChars"
-      class="text-caption mb-1"
+      class="text-body-small mb-1"
     >
       Showing the end of the log.
       <a @click="showFullLog = true">Show the full log</a>
@@ -235,14 +235,14 @@ export default defineComponent({
       >{{ visibleLog }}</pre>
       <v-btn
         v-if="!follow"
-        small
+        size="small"
         color="primary"
         class="jump-to-end"
         @click="scrollToEnd"
       >
         <v-icon
-          small
-          left
+          size="small"
+          start
         >
           mdi-arrow-collapse-down
         </v-icon>
