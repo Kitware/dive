@@ -815,6 +815,7 @@ export default defineComponent({
     const trackFilters = new TrackFilterControls({
       sorted: cameraStore.sortedTracks,
       remove: removeTracks,
+      removeMany: (ids) => cameraStore.removeMany(ids),
       markChangesPending: (markChangesPending as MarkChangesPendingFilter),
       lookupGroups: cameraStore.lookupGroups.bind(cameraStore),
       getTracks: (track: AnnotationId) => cameraStore.getTrackAll(track),
@@ -1093,21 +1094,14 @@ export default defineComponent({
           trackStore.insert(newtracks[0]);
           trackStore.insert(newtracks[1]);
         }
-        if (groups.length) {
-          // If the track belonged to groups, add the new tracks
-          // to the same groups the old tracks belonged to.
-          const groupStore = cameraStore.camMap.value.get(selectedCamera.value)?.groupStore;
-          if (groupStore) {
-            groupStore.trackRemove(trackId);
-            groups.forEach((group) => {
-              group.removeMembers([trackId]);
-              group.addMembers({
-                [newtracks[0].id]: { ranges: [[newtracks[0].begin, newtracks[0].end]] },
-                [newtracks[1].id]: { ranges: [[newtracks[1].begin, newtracks[1].end]] },
-              });
-            });
-          }
-        }
+        // If the track belonged to groups, add the new tracks
+        // to the same groups the old tracks belonged to.
+        groups.forEach((group) => {
+          group.replaceMember(trackId, {
+            [newtracks[0].id]: { ranges: [[newtracks[0].begin, newtracks[0].end]] },
+            [newtracks[1].id]: { ranges: [[newtracks[1].begin, newtracks[1].end]] },
+          });
+        });
         handler.trackSelect(newtracks[1].id, wasEditing);
       }
     }

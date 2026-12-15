@@ -59,26 +59,38 @@ export default class GroupStore extends BaseAnnotationStore<Group> {
     return group;
   }
 
-  remove(annotationId: number, disableNotifications = false): void {
-    const group = this.get(annotationId);
+  protected detach(group: Group, disableNotifications: boolean): void {
     group.memberIds.forEach((id) => {
       this.trackMap.remove(id, group.id);
     });
-    super.remove(annotationId, disableNotifications);
+    super.detach(group, disableNotifications);
   }
 
   /**
-   * Notify the group store that a track has been removed
+   * Notify the group store that tracks have been removed
    */
-  trackRemove(annotationId: number) {
-    this.lookupGroups(annotationId).forEach((group) => {
-      /** Remove deleted track from group reference */
-      group.removeMembers([annotationId]);
+  tracksRemoved(trackIds: readonly AnnotationId[]) {
+    const removedMembers = new Map<Group, AnnotationId[]>();
+    trackIds.forEach((trackId) => {
+      this.lookupGroups(trackId).forEach((group) => {
+        const members = removedMembers.get(group);
+        if (members) {
+          members.push(trackId);
+        } else {
+          removedMembers.set(group, [trackId]);
+        }
+      });
+    });
+    const emptied: AnnotationId[] = [];
+    removedMembers.forEach((members, group) => {
+      /** Remove deleted tracks from group reference */
+      group.removeMembers(members);
       if (group.memberIds.length === 0) {
         /** If you removed the last track, delete the group */
-        this.remove(group.id);
+        emptied.push(group.id);
       }
     });
+    this.removeMany(emptied);
   }
 
   lookupGroups(trackId: AnnotationId) {

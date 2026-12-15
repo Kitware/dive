@@ -287,6 +287,21 @@ describe('useModeManager counterpart creation', () => {
   });
 });
 
+describe('useModeManager track removal', () => {
+  it('removes several tracks with one bulk removal', async () => {
+    const { cameraStore, modeManager } = makeHarness();
+    const { trackStore } = cameraStore.camMap.value.get('left')!;
+    [1, 2, 3].forEach((id) => trackStore.insert(new Track(id, {
+      confidencePairs: [['fish', 1]],
+      features: [{ frame: 0, bounds: [0, 0, 1, 1], keyframe: true }],
+    }), { imported: true }));
+    const removeMany = vi.spyOn(cameraStore, 'removeMany');
+    await modeManager.handler.removeTrack([1, 3], true);
+    expect(removeMany.mock.calls).toEqual([[[1, 3], '']]);
+    expect(trackStore.annotationIds.value).toEqual([2]);
+  });
+});
+
 describe('useModeManager multicamera merge', () => {
   it('canonicalizes every target and source replica before removing sources', () => {
     const changes: string[] = [];
