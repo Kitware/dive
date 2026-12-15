@@ -133,6 +133,7 @@ export default defineComponent({
       } as TrainingConfigs,
       annotatedFramesOnly: false,
       monitorEmail: '' as string | null,
+      timeLimitHours: '' as string | null,
       trainingCameras: DEFAULT_TRAINING_CAMERAS as TrainingCameras,
     });
 
@@ -230,6 +231,7 @@ export default defineComponent({
           labelText.value || undefined,
           foundTrainingModel,
           (data.monitorEmail || '').trim() || undefined,
+          Number(data.timeLimitHours) > 0 ? Number(data.timeLimitHours) : undefined,
           includesMultiCamDataset.value ? data.trainingCameras : undefined,
         );
         router.push({ name: 'jobs' });
@@ -422,6 +424,21 @@ export default defineComponent({
             clearable
             label="Email progress reports to (optional)"
             hint="Sends training progress, error and completion reports; requires mail to be configured for VIAME"
+            persistent-hint
+          />
+        </v-col>
+        <v-col cols="12" sm="6">
+          <v-text-field
+            v-model="data.timeLimitHours"
+            type="number"
+            min="0"
+            step="any"
+            prepend-icon="mdi-timer-outline"
+            variant="outlined"
+            density="compact"
+            clearable
+            label="Time limit in hours (optional)"
+            hint="Training stops after this long and keeps the best model so far"
             persistent-hint
           />
         </v-col>

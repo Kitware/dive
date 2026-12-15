@@ -150,6 +150,8 @@ export interface DiveConfiguration {
   trainingEnabled?: boolean;
   jobsDisabled?: boolean;
   jobsDisabledMessage?: string;
+  /** Deployment cap on a training job's time limit, in hours; null when unset. */
+  maxTrainingHours?: number | null;
 }
 
 export interface JobsDisabledConfig {
