@@ -720,7 +720,7 @@ export default class EditAnnotationLayer extends BaseLayer<GeoJSON.Feature> {
     const process = annotation.processEditAction;
     // eslint-disable-next-line no-param-reassign
     annotation.processEditAction = (evt: GeoEvent) => (
-      this.peer && !this.ownsDrag ? undefined : process(evt));
+      this.peer && !this.ownsDrag ? undefined : process.call(annotation, evt));
     // eslint-disable-next-line no-param-reassign
     annotation.diveDragGuard = true;
   }

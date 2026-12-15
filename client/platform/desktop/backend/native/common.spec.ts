@@ -16,6 +16,19 @@ import * as common from './common';
 import { createWorkingDirectory, buildTrainingExitManifest } from './utils';
 import beginMultiCamImport from './multiCamImport';
 
+/**
+ * mock-fs doesn't emulate opendir, which fs-extra's copy walks directories with. Serve it from
+ * readdir, which mock-fs does emulate. fs-extra binds fs methods on load, so patch them first.
+ */
+vi.hoisted(() => {
+  const nodeFs = process.getBuiltinModule('fs');
+  nodeFs.opendir = ((path: string, callback: (err: Error | null, dir?: unknown) => void) => {
+    nodeFs.readdir(path, { withFileTypes: true }, (err, entries) => {
+      callback(err, entries && { async* [Symbol.asyncIterator]() { yield* entries; } });
+    });
+  }) as unknown as typeof nodeFs.opendir;
+});
+
 vi.mock('fs-extra', async () => {
   const actual = await vi.importActual<typeof import('fs-extra') & { default: typeof import('fs-extra') }>('fs-extra');
   const fsNode = await import('node:fs');

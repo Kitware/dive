@@ -11,7 +11,7 @@ from girder.models.token import Token
 from girder.notification import Notification
 from girder_jobs.models.job import Job, JobStatus
 from girder_plugin_worker.status import CustomJobStatus
-from pydantic import BaseModel, Field
+from pydantic import ConfigDict, Field
 import pymongo
 from typing_extensions import NotRequired
 
@@ -35,6 +35,7 @@ from dive_utils import (
     models,
     types,
 )
+from dive_utils.base_model import DiveModel, LaxInt
 from dive_utils.constants import TrainingModelExtensions
 from dive_utils.scoring import DEFAULT_SCORING_PARAMS
 from dive_utils.serializers import dive, kpf, kwcoco, viame
@@ -47,24 +48,23 @@ from dive_utils.type_hierarchy import (
 )
 
 
-class RunTrainingArgs(BaseModel):
+class RunTrainingArgs(DiveModel):
     folderIds: List[str]
-    labelText: Optional[str]
-    fineTuneModel: Optional[types.TrainingModelTuneArgs]
+    labelText: Optional[str] = None
+    fineTuneModel: Optional[types.TrainingModelTuneArgs] = None
 
 
-class ScoringSourceModel(BaseModel):
+class ScoringSourceModel(DiveModel):
     datasetId: str
-    set: Optional[str]
-    revision: Optional[int]
-    file: Optional[str]
-    label: Optional[str]
+    set: Optional[str] = None
+    revision: Optional[LaxInt] = None
+    file: Optional[str] = None
+    label: Optional[str] = None
 
-    class Config:
-        extra = 'ignore'
+    model_config = ConfigDict(extra='ignore')
 
 
-class ScoringParamsModel(BaseModel):
+class ScoringParamsModel(DiveModel):
     iouThreshold: float = DEFAULT_SCORING_PARAMS['iouThreshold']
     confidenceThreshold: float = DEFAULT_SCORING_PARAMS['confidenceThreshold']
     matchMode: Literal['box', 'polygon'] = DEFAULT_SCORING_PARAMS['matchMode']
@@ -74,29 +74,27 @@ class ScoringParamsModel(BaseModel):
     tracking: bool = DEFAULT_SCORING_PARAMS['tracking']
     keypointThreshold: float = DEFAULT_SCORING_PARAMS['keypointThreshold']
     sweep: bool = DEFAULT_SCORING_PARAMS['sweep']
-    sweepInterval: int = DEFAULT_SCORING_PARAMS['sweepInterval']
+    sweepInterval: LaxInt = DEFAULT_SCORING_PARAMS['sweepInterval']
     filterEstimator: Literal['none', 'min', 'avg', 'avg_minus_1p', 'idf1', 'mota'] = (
         DEFAULT_SCORING_PARAMS['filterEstimator']
     )
     defaultLabel: Optional[str] = DEFAULT_SCORING_PARAMS['defaultLabel']
     labelSynonyms: Optional[str] = DEFAULT_SCORING_PARAMS['labelSynonyms']
 
-    class Config:
-        extra = 'ignore'
+    model_config = ConfigDict(extra='ignore')
 
 
-class ScoringPairModel(BaseModel):
+class ScoringPairModel(DiveModel):
     computed: ScoringSourceModel
     truth: ScoringSourceModel
 
-    class Config:
-        extra = 'ignore'
+    model_config = ConfigDict(extra='ignore')
 
 
-class RunScoringArgs(BaseModel):
-    pairs: List[ScoringPairModel] = Field(..., min_items=1)
+class RunScoringArgs(DiveModel):
+    pairs: List[ScoringPairModel] = Field(..., min_length=1)
     params: ScoringParamsModel = Field(default_factory=ScoringParamsModel)
-    title: Optional[str]
+    title: Optional[str] = None
 
 
 def _get_queue_name(user: types.GirderUserModel, default="celery") -> str:
@@ -757,7 +755,7 @@ def run_training(
 def _scoring_source_dict(source: ScoringSourceModel) -> types.ScoringSourceJob:
     return cast(
         types.ScoringSourceJob,
-        {key: value for key, value in source.dict().items() if value is not None},
+        {key: value for key, value in source.model_dump().items() if value is not None},
     )
 
 
@@ -840,7 +838,7 @@ def run_scoring(
             title += f" (+{len(pairs) - 1} more)"
     params: types.ScoringJob = {
         'pairs': pairs,
-        'params': args.params.dict(),
+        'params': args.params.model_dump(),
         'title': title,
         'results_folder_id': storage_id,
         'user_id': str(user['_id']),
@@ -941,7 +939,7 @@ def _get_data_by_type(
             raw_hierarchy = data_dict.get('typeHierarchy')
             if hierarchy_present:
                 normalize_type_hierarchy(raw_hierarchy)
-            data_dict = models.MetadataMutable(**data_dict).dict(exclude_none=True)
+            data_dict = models.MetadataMutable(**data_dict).model_dump(exclude_none=True)
             if hierarchy_present:
                 # Pydantic drops explicit null. Preserve the raw instruction so additive
                 # import can distinguish an empty no-op from an explicit deletion.

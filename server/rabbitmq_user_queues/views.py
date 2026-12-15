@@ -71,7 +71,7 @@ class RabbitUserQueue(Resource):
         client.set_vhost_permissions(
             settings.vhost, newUserQueue.username, pattern, pattern, pattern
         )
-        user[UserQueueMarker] = newUserQueue.dict()
+        user[UserQueueMarker] = newUserQueue.model_dump()
         User().save(user)
         logger.info(f"Created new RabbitMQ Creds for {newUserQueue.username}")
         return newUserQueue.with_broker_url(settings.broker_url_template)

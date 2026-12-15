@@ -94,7 +94,7 @@ export function useFolderDatasets(selection: Ref<GirderModel[]>) {
         { reload },
       );
       if (!controller.signal.aborted) datasets.value = resolved;
-    } catch (err) {
+    } catch {
       if (!controller.signal.aborted) {
         error.value = 'Unable to load sequences in the selected folders. Reselect the folders to retry.';
       }

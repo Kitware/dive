@@ -71,7 +71,7 @@ async function isValidJson(filePath: string): Promise<boolean> {
   try {
     await fs.readJSON(filePath);
     return true;
-  } catch (err) {
+  } catch {
     return false;
   }
 }

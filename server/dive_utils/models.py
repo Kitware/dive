@@ -2,48 +2,40 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional, Set, Tuple, Union
 
 from bson.objectid import ObjectId
-from pydantic import BaseModel, Field, StrictStr, validator
-from typing_extensions import Literal
+from pydantic import BeforeValidator, ConfigDict, Field, StrictStr, ValidationInfo, field_validator
+from typing_extensions import Annotated, Literal
 
 from dive_utils import constants, types
+from dive_utils.base_model import DiveModel, LaxInt, LaxStr
+
+# Accepts anything bson can read as an id and stores an ObjectId.
+PydanticObjectId = Annotated[Any, BeforeValidator(ObjectId)]
 
 
-class PydanticObjectId(str):
-    """https://stackoverflow.com/a/69431643"""
-
-    @classmethod
-    def __get_validators__(cls):
-        yield cls.validate
-
-    @classmethod
-    def validate(cls, v):
-        return ObjectId(v)
-
-
-class GeoJSONGeometry(BaseModel):
+class GeoJSONGeometry(DiveModel):
     type: str
     # support point, line, or polygon,
     coordinates: Union[List[float], List[List[float]], List[List[List[float]]]]
 
 
-class GeoJSONFeature(BaseModel):
+class GeoJSONFeature(DiveModel):
     type: str
     geometry: GeoJSONGeometry
-    # str first in the Union to keep numeric strings like "1" from coercing to bool/float
-    properties: Dict[str, Union[str, float, bool]]
+    # Always stored as strings, whatever the client sent.
+    properties: Dict[str, LaxStr]
 
 
-class GeoJSONFeatureCollection(BaseModel):
+class GeoJSONFeatureCollection(DiveModel):
     type: str
     features: List[GeoJSONFeature]
 
 
-class Feature(BaseModel):
+class Feature(DiveModel):
     """Feature represents a single detection in a track."""
 
-    frame: int
-    flick: Optional[int]
-    bounds: List[int]
+    frame: LaxInt
+    flick: Optional[LaxInt] = None
+    bounds: List[LaxInt]
     attributes: Optional[Dict[str, Any]] = {}
     geometry: Optional[GeoJSONFeatureCollection] = None
     head: Optional[Tuple[float, float]] = None
@@ -54,13 +46,13 @@ class Feature(BaseModel):
     notes: Optional[List[str]] = None
 
 
-class BaseAnnotation(BaseModel):
-    begin: Optional[int]
-    end: Optional[int]
-    id: int
-    confidencePairs: List[Tuple[str, float]] = Field(default_factory=lambda: [])
+class BaseAnnotation(DiveModel):
+    begin: Optional[LaxInt] = None
+    end: Optional[LaxInt] = None
+    id: LaxInt
+    confidencePairs: List[Tuple[LaxStr, float]] = Field(default_factory=lambda: [])
     attributes: Dict[str, Any] = Field(default_factory=lambda: {})
-    meta: Optional[Dict[str, Any]]
+    meta: Optional[Dict[str, Any]] = None
 
     def exceeds_thresholds(self, thresholds: Dict[str, float], typeFilter: Set[str] = None) -> bool:
         defaultThresh = thresholds.get('default', 0)
@@ -93,17 +85,17 @@ class BaseAnnotation(BaseModel):
 
 
 class Track(BaseAnnotation):
-    begin: int
-    end: int
+    begin: LaxInt
+    end: LaxInt
     features: List[Feature] = Field(default_factory=lambda: [])
 
-    @validator('features')
+    @field_validator('features')
     @classmethod
-    def validateFeatures(cls, v: List[Feature], values: dict):
+    def validateFeatures(cls, v: List[Feature], info: ValidationInfo):
         if len(v) > 0:
-            trackId = values.get('id')
-            begin = values.get('begin')
-            end = values.get('end')
+            trackId = info.data.get('id')
+            begin = info.data.get('begin')
+            end = info.data.get('end')
             if v[0].frame != begin:
                 raise ValueError(
                     f'trackId={trackId} begin={begin} does not match features[0]={v[0].frame}'
@@ -115,8 +107,8 @@ class Track(BaseAnnotation):
         return v
 
 
-class GroupMember(BaseModel):
-    ranges: List[List[int]]
+class GroupMember(DiveModel):
+    ranges: List[List[LaxInt]]
 
 
 class Group(BaseAnnotation):
@@ -127,114 +119,116 @@ class Group(BaseAnnotation):
 
 class TrackItemSchema(Track):
     dataset: PydanticObjectId
-    set: Optional[str]
-    rev_created: int = 0
-    rev_deleted: Optional[int]
+    set: Optional[str] = None
+    rev_created: LaxInt = 0
+    rev_deleted: Optional[LaxInt] = None
 
 
 class GroupItemSchema(Group):
     dataset: PydanticObjectId
-    set: Optional[str]
-    rev_created: int = 0
-    rev_deleted: Optional[int]
+    set: Optional[str] = None
+    rev_created: LaxInt = 0
+    rev_deleted: Optional[LaxInt] = None
 
 
-class RevisionLog(BaseModel):
+class RevisionLog(DiveModel):
     dataset: PydanticObjectId
     author_id: PydanticObjectId
     author_name: str
-    revision: int
-    additions: int = 0
-    deletions: int = 0
+    revision: LaxInt
+    additions: LaxInt = 0
+    deletions: LaxInt = 0
     created: datetime = Field(default_factory=datetime.utcnow)
-    description: Optional[str]
-    set: Optional[str]
+    description: Optional[str] = None
+    set: Optional[str] = None
 
 
-class NumericAttributeOptions(BaseModel):
+class NumericAttributeOptions(DiveModel):
     type: Literal['combo', 'slider']
-    range: Optional[List[float]]
-    steps: Optional[float]
+    range: Optional[List[float]] = None
+    steps: Optional[float] = None
 
 
-class StringAttributeOptions(BaseModel):
+class StringAttributeOptions(DiveModel):
     type: Literal['locked', 'freeform']
 
 
-class RenderingDisplayDimension(BaseModel):
+class RenderingDisplayDimension(DiveModel):
     type: Literal['px', '%', 'auto']
     val: float
 
 
-class RenderingAttributes(BaseModel):
+class RenderingAttributes(DiveModel):
     typeFilter: List[str]
-    selected: Optional[bool]
-    hideEmpty: Optional[bool]
+    selected: Optional[bool] = None
+    hideEmpty: Optional[bool] = None
     displayName: str
     displayColor: str
     displayTextSize: float
     valueColor: str
     valueTextSize: float
-    order: int
+    order: LaxInt
     location: Literal['inside', 'outside']
-    corner: Optional[Literal['SW', 'SE', 'NW']]
+    corner: Optional[Literal['SW', 'SE', 'NW']] = None
     box: bool
     boxColor: str
     boxThickness: float
-    boxBackground: Optional[str]
-    boxOpacity: Optional[float]
+    boxBackground: Optional[str] = None
+    boxOpacity: Optional[float] = None
     layout: Literal['vertical', 'horizontal']
     displayWidth: RenderingDisplayDimension
     displayHeight: RenderingDisplayDimension
 
 
-class Attribute(BaseModel):
+class Attribute(DiveModel):
     belongs: Literal['track', 'detection']
     datatype: Literal['text', 'number', 'boolean']
-    values: Optional[List[str]]
-    valueColors: Optional[Dict[str, str]]
+    values: Optional[List[LaxStr]] = None
+    valueColors: Optional[Dict[str, str]] = None
     name: str
     key: str
-    color: Optional[str]
-    user: Optional[bool]
-    editor: Optional[Union[NumericAttributeOptions, StringAttributeOptions]]
-    render: Optional[RenderingAttributes]
+    color: Optional[str] = None
+    user: Optional[bool] = None
+    editor: Optional[Union[NumericAttributeOptions, StringAttributeOptions]] = None
+    render: Optional[RenderingAttributes] = None
 
 
-class CustomStyle(BaseModel):
-    color: Optional[str]
-    strokeWidth: Optional[float]
-    opacity: Optional[float]
-    fill: Optional[bool]
-    showLabel: Optional[bool]
-    showConfidence: Optional[bool]
+class CustomStyle(DiveModel):
+    color: Optional[str] = None
+    strokeWidth: Optional[float] = None
+    opacity: Optional[float] = None
+    fill: Optional[bool] = None
+    showLabel: Optional[bool] = None
+    showConfidence: Optional[bool] = None
 
 
-class AttributeMatch(BaseModel):
-    op: Optional[Literal['=', '≠', '>', '<', '>=', '<=', 'range', 'in', 'rangeFilter', 'contains']]
-    val: Any
-    userDefined: Optional[bool]
-    range: Optional[List[float]]
+class AttributeMatch(DiveModel):
+    op: Optional[
+        Literal['=', '≠', '>', '<', '>=', '<=', 'range', 'in', 'rangeFilter', 'contains']
+    ] = None
+    val: Any = None
+    userDefined: Optional[bool] = None
+    range: Optional[List[float]] = None
 
 
-class AttributeTrackFilter(BaseModel):
-    typeFilter: Optional[List[str]]
+class AttributeTrackFilter(DiveModel):
+    typeFilter: Optional[List[str]] = None
     name: str
     attribute: str
     type: Literal['track', 'detection']
-    ignoreUndefined: Optional[bool]
+    ignoreUndefined: Optional[bool] = None
     filter: AttributeMatch
-    enabled: Optional[bool]
-    primaryDisplay: Optional[bool]
+    enabled: Optional[bool] = None
+    primaryDisplay: Optional[bool] = None
 
 
-class CorrespondencePoint(BaseModel):
-    id: int
+class CorrespondencePoint(DiveModel):
+    id: LaxInt
     a: Tuple[float, float]
     b: Tuple[float, float]
 
 
-class CameraObservation(BaseModel):
+class CameraObservation(DiveModel):
     """The correspondence points contributed by one image pair of a camera
     pair (registration format v2). The image names are the identity; ``frame``
     is a dataset-local index the client re-resolves from them at load time.
@@ -245,14 +239,14 @@ class CameraObservation(BaseModel):
 
     imageA: str
     imageB: str
-    frame: Optional[int]
+    frame: Optional[LaxInt] = None
     enabled: bool = True
     source: str = 'manual'
-    stats: Optional[Dict[str, Any]]
+    stats: Optional[Dict[str, Any]] = None
     points: List[CorrespondencePoint]
 
 
-class PairHomography(BaseModel):
+class PairHomography(DiveModel):
     AtoB: List[List[float]]
     BtoA: List[List[float]]
 
@@ -266,50 +260,50 @@ CameraRole = Literal['eo', 'ir', 'uv']
 TrainingSplit = Literal['train', 'validation', 'test']
 
 
-class TaxonomySource(BaseModel):
-    aphiaId: int
+class TaxonomySource(DiveModel):
+    aphiaId: LaxInt
     scientificName: StrictStr
     rank: StrictStr
 
 
-class MetadataMutable(BaseModel):
-    version = (
+class MetadataMutable(DiveModel):
+    version: LaxInt = (
         constants.JsonMetaCurrentVersion
     )  # maintain compatibility with desktop for the subset of fields that overlap.
-    customTypeStyling: Optional[Dict[str, CustomStyle]]
-    customGroupStyling: Optional[Dict[str, CustomStyle]]
-    confidenceFilters: Optional[Dict[str, float]]
-    timeFilters: Optional[List[int]]
-    imageEnhancements: Optional[Dict[str, Any]]
-    attributes: Optional[Dict[str, Attribute]]
-    attributeTrackFilters: Optional[Dict[str, AttributeTrackFilter]]
-    datasetInfo: Optional[types.DatasetInfo]
+    customTypeStyling: Optional[Dict[str, CustomStyle]] = None
+    customGroupStyling: Optional[Dict[str, CustomStyle]] = None
+    confidenceFilters: Optional[Dict[str, float]] = None
+    timeFilters: Optional[List[LaxInt]] = None
+    imageEnhancements: Optional[Dict[str, Any]] = None
+    attributes: Optional[Dict[str, Attribute]] = None
+    attributeTrackFilters: Optional[Dict[str, AttributeTrackFilter]] = None
+    datasetInfo: Optional[types.DatasetInfo] = None
     typeHierarchy: Optional[TypeHierarchy] = None
     taxonomySources: Optional[Dict[str, TaxonomySource]] = None
     # Per-camera-pair alignment homographies, keyed by directional "left::right".
     # Each value holds the 3x3 AtoB / BtoA matrices.
-    cameraHomographies: Optional[Dict[str, PairHomography]]
+    cameraHomographies: Optional[Dict[str, PairHomography]] = None
     # The per-image-pair correspondence observations behind those homographies,
     # keyed the same way. Each entry lists the observations (image-pair
     # identity, enabled flag, producer source, stats, and points) that pool
     # into that pair's fit.
-    cameraCorrespondences: Optional[Dict[str, List[CameraObservation]]]
+    cameraCorrespondences: Optional[Dict[str, List[CameraObservation]]] = None
     # The fit model used to compute each pair's homography (translation / rigid /
     # similarity / affine / homography), keyed the same way. Missing entries
     # default to 'similarity' client-side.
-    cameraTransformTypes: Optional[Dict[str, CameraTransformType]]
+    cameraTransformTypes: Optional[Dict[str, CameraTransformType]] = None
     # Free-form producer provenance for the camera calibration (e.g. an external
     # model step's version / swathe / generation time). Never interpreted by
     # DIVE; preserved verbatim so refined calibrations can be traced back to the
     # model version they were made against.
-    cameraRegistrationSource: Optional[Dict[str, Any]]
+    cameraRegistrationSource: Optional[Dict[str, Any]] = None
     # Sensor role per multicam camera name, inferred at import from the camera
     # and image names and editable afterwards; used to place cameras onto a
     # pipeline's declared camera slots. Cameras with no known role are absent.
-    cameraRoles: Optional[Dict[str, CameraRole]]
+    cameraRoles: Optional[Dict[str, CameraRole]] = None
     # Role in training runs; null clears it, absent leaves it unchanged.
-    trainingSplit: Optional[TrainingSplit]
-    fps: Optional[float]
+    trainingSplit: Optional[TrainingSplit] = None
+    fps: Optional[float] = None
 
     @staticmethod
     def is_dive_configuration(value: dict):
@@ -320,7 +314,7 @@ class MetadataMutable(BaseModel):
         if 'tracks' in value or 'groups' in value:
             return False
 
-        keys = list(MetadataMutable.schema()['properties'].keys())
+        keys = list(MetadataMutable.model_fields.keys())
 
         # Remove version: its appearance is not enough to indicate that
         # the value is actually a configuration object.
@@ -329,20 +323,20 @@ class MetadataMutable(BaseModel):
         return 'typeHierarchy' in value or any([value.get(key, False) for key in keys])
 
 
-class MediaResource(BaseModel):
+class MediaResource(DiveModel):
     url: str
     id: str
     filename: str
 
 
-class MultiCamCameraMeta(BaseModel):
+class MultiCamCameraMeta(DiveModel):
     """Per-camera entry stored on the parent folder meta.multiCam.cameras."""
 
     folderId: str
     type: str
 
 
-class MultiCamMetaStorage(BaseModel):
+class MultiCamMetaStorage(DiveModel):
     """Parent-folder multiCam metadata (storage shape)."""
 
     defaultDisplay: str
@@ -353,7 +347,7 @@ class MultiCamMetaStorage(BaseModel):
     calibrationOriginalName: Optional[str] = None
 
 
-class MultiCamMediaCamera(BaseModel):
+class MultiCamMediaCamera(DiveModel):
     """Per-camera media returned to the client (matches dive-common MultiCamMedia)."""
 
     type: str
@@ -361,7 +355,7 @@ class MultiCamMediaCamera(BaseModel):
     videoUrl: str = ''
 
 
-class MultiCamMedia(BaseModel):
+class MultiCamMedia(DiveModel):
     cameras: Dict[str, MultiCamMediaCamera]
     defaultDisplay: str
     cameraOrder: List[str] = Field(default_factory=list)
@@ -375,15 +369,13 @@ class GirderMetadataStatic(MetadataMutable):
     name: str
     createdAt: str
     type: str
-    # Casting order matters, float first, then fall back to int
-    fps: Union[float, int]
+    fps: float
     annotate: bool
 
     # Optional
-    # Casting order matters, float first, then fall back to int
-    originalFps: Optional[Union[float, int]]
-    ffprobe_info: Optional[Dict[str, Any]]
-    foreign_media_id: Optional[str]
+    originalFps: Optional[float] = None
+    ffprobe_info: Optional[Dict[str, Any]] = None
+    foreign_media_id: Optional[str] = None
     subType: Optional[Literal['stereo', 'multicam']] = None
     multiCamMedia: Optional[MultiCamMedia] = None
     # Optional per-dataset metadata file (folder meta; mirrors calibrationItemId
@@ -393,18 +385,18 @@ class GirderMetadataStatic(MetadataMutable):
     metadataFileOriginalName: Optional[str] = None
 
 
-class DatasetSourceMedia(BaseModel):
+class DatasetSourceMedia(DiveModel):
     imageData: List[MediaResource]
-    video: Optional[MediaResource]
-    sourceVideo: Optional[MediaResource]
+    video: Optional[MediaResource] = None
+    sourceVideo: Optional[MediaResource] = None
 
 
-class PrivateQueueEnabledResponse(BaseModel):
+class PrivateQueueEnabledResponse(DiveModel):
     enabled: bool
-    token: Optional[dict]
+    token: Optional[dict] = None
 
 
-class CocoMetadata(BaseModel):
+class CocoMetadata(DiveModel):
     categories: Dict[int, dict]
     keypoint_categories: Dict[int, dict]
     images: Dict[int, dict]
@@ -416,25 +408,23 @@ class CocoMetadata(BaseModel):
     ordered_category_names: List[Optional[str]] = Field(default_factory=list)
 
 
-class BrandData(BaseModel):
-    vuetify: Optional[dict]
-    favicon: Optional[str]
-    logo: Optional[str]
-    name: Optional[str]
-    loginMessage: Optional[str]
-    alertMessage: Optional[str]
-    trainingMessage: Optional[str]
+class BrandData(DiveModel):
+    vuetify: Optional[dict] = None
+    favicon: Optional[str] = None
+    logo: Optional[str] = None
+    name: Optional[str] = None
+    loginMessage: Optional[str] = None
+    alertMessage: Optional[str] = None
+    trainingMessage: Optional[str] = None
 
-    class Config:
-        extra = 'forbid'
+    model_config = ConfigDict(extra='forbid')
 
 
-class JobsDisabledConfig(BaseModel):
+class JobsDisabledConfig(DiveModel):
     disabled: bool = False
     message: Optional[str] = None
 
-    class Config:
-        extra = 'forbid'
+    model_config = ConfigDict(extra='forbid')
 
 
 # interpolate all features [a, b)

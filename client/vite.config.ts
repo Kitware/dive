@@ -129,6 +129,9 @@ export default defineConfig(({ mode }) => {
       // Vuetify through Vite, which hands CSS to vitest (empty by default: `css.include`).
       server: { deps: { inline: ['vuetify'] } },
       setupFiles: ['test/setup/vuetify.ts'],
+      // vite-plugin-vuetify keeps its generated style modules in memory, so modules restored
+      // from Vitest's on-disk cache import styles that no longer exist.
+      fsModuleCache: false,
       projects: [
         {
           extends: true,

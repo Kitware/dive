@@ -1833,7 +1833,7 @@ export default defineComponent({
             globalTypeStyles.value = shared.customTypeStyling ?? {};
             globalGroupStyles.value = shared.customGroupStyling ?? {};
             loadedGlobalStyles = true;
-          } catch (err) {
+          } catch {
             // Non-fatal: fall back to dataset-only styling.
             globalTypeStyles.value = {};
             globalGroupStyles.value = {};

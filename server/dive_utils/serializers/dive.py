@@ -27,11 +27,11 @@ def migrate(jsonData: Any) -> types.DIVEAnnotationSchema:
     version = jsonData.get('version', 1)
     if version == constants.AnnotationsCurrentVersion:
         tracks = {
-            str(trackId): models.Track(**track).dict(exclude_none=True)
+            str(trackId): models.Track(**track).model_dump(exclude_none=True)
             for trackId, track in jsonData['tracks'].items()
         }
         groups = {
-            str(groupId): models.Group(**group).dict(exclude_none=True)
+            str(groupId): models.Group(**group).model_dump(exclude_none=True)
             for groupId, group in jsonData['groups'].items()
         }
         migrated: types.DIVEAnnotationSchema = types.DIVEAnnotationSchema(
