@@ -6,13 +6,20 @@ with no heartbeat for ``STALE_HEARTBEAT_SECONDS`` lost its worker (OOM kill,
 container restart, host loss) and is moved to ERROR, or to CANCELED when it was
 already being canceled. Jobs that never sent a heartbeat (queued, or run by an
 older worker image) are left alone, so there is no limit on how long a job runs.
+
+The tokens a task reports and uploads with are leased: each heartbeat pushes
+their expiry ``JOB_TOKEN_LEASE_DAYS`` past now. Girder gives a job token 7 days
+and DIVE's user tokens 14, counted from scheduling, so without the lease a job
+running longer than that loses its credentials mid-run, its heartbeats are
+refused, and it is reaped here as dead although its worker is still running.
 """
 
 import datetime
 import logging
 import threading
-from typing import List
+from typing import List, Optional
 
+import cherrypy
 from girder.api import access
 from girder.api.describe import Description, autoDescribeRoute
 from girder.api.rest import boundHandler
@@ -27,6 +34,9 @@ logger = logging.getLogger(__name__)
 
 STALE_HEARTBEAT_SECONDS = 15 * 60
 REAP_INTERVAL_SECONDS = 2 * 60
+# Renew a token only when it has less than this left on its lease, so a
+# heartbeat a minute writes a token about once a day rather than every minute.
+TOKEN_RENEW_SLACK = datetime.timedelta(days=1)
 
 LIVE_STATUSES = [
     JobStatus.RUNNING,
@@ -55,6 +65,29 @@ def record_heartbeat(job_model, job: dict, start: bool) -> dict:
     }
 
 
+def renew_job_tokens(
+    token_model,
+    job: dict,
+    now: datetime.datetime,
+    client_token: Optional[str] = None,
+) -> None:
+    """
+    Push the expiry of a job's tokens to ``JOB_TOKEN_LEASE_DAYS`` from ``now``.
+
+    Renews every token scoped to this job, which Girder creates for status and
+    log updates, and ``client_token``, the user token the task downloads and
+    uploads with, when it belongs to the job's owner. Never shortens a token.
+    """
+    expires = now + datetime.timedelta(days=constants.JOB_TOKEN_LEASE_DAYS)
+    due = {'expires': {'$lt': expires - TOKEN_RENEW_SLACK}}
+    renew = {'$set': {'expires': expires}}
+    token_model.update({'scope': 'jobs.job_' + str(job['_id']), **due}, renew, multi=True)
+    if client_token and job.get('userId') is not None:
+        token_model.update(
+            {'_id': client_token, 'userId': job['userId'], **due}, renew, multi=False
+        )
+
+
 def require_heartbeat_access(resource, job_model, job: dict) -> None:
     """Same rule as Girder's job update: write access, or this job's own token."""
     user = resource.getCurrentUser()
@@ -80,6 +113,12 @@ def require_heartbeat_access(resource, job_model, job: dict) -> None:
 )
 def job_heartbeat(self, job, start):
     require_heartbeat_access(self, Job(), job)
+    renew_job_tokens(
+        Token(),
+        job,
+        _now(),
+        cherrypy.request.headers.get(constants.JOB_CLIENT_TOKEN_HEADER),
+    )
     return record_heartbeat(Job(), job, start)
 
 
@@ -121,7 +160,8 @@ def reap_stale_jobs(job_model, now: datetime.datetime) -> List[str]:
         last_seen = job[constants.JOBCONST_HEARTBEAT]
         canceling = job['status'] == JobStatus.CANCELING
         message = (
-            f'\nThe worker running this job stopped responding (last heartbeat {last_seen} UTC). '
+            f'\nThe worker running this job stopped responding (last heartbeat {last_seen} UTC), '
+            'or can no longer reach or authenticate with this server. '
             f'Marking the job {"canceled" if canceling else "failed"}.\n'
         )
         try:

@@ -197,3 +197,9 @@ MISALGINED_MARKER = "VideoMisaligned"
 JOBCONST_HEARTBEAT = 'dive_heartbeat'
 JOBCONST_ATTEMPTS = 'dive_attempts'
 JOBCONST_REAPED = 'dive_reaped'
+# A job's tokens expire this long after the job was scheduled or after its last
+# heartbeat, whichever is later. It bounds how long a task can wait in a queue
+# or for a redelivery, not how long it can run.
+JOB_TOKEN_LEASE_DAYS = 30
+# Header a worker sends its task's user token in, so a heartbeat renews it too
+JOB_CLIENT_TOKEN_HEADER = 'Dive-Client-Token'
