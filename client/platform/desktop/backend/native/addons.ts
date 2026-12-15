@@ -309,7 +309,11 @@ export async function installAddon(
         current.phase = 'complete'; current.installProgress = 100;
         if (!current.localArchive) current.downloadProgress = 100;
         // Let the caller pick up what the pack added; never fail the install over it.
-        if (onInstalled) Promise.resolve().then(onInstalled).catch(() => { /* Reported by the callee. */ });
+        if (onInstalled) {
+          Promise.resolve().then(onInstalled).catch((error) => {
+            console.warn(`[Add-ons] Follow-up after installing ${current.name} failed:`, error);
+          });
+        }
       } else if (!current.error) {
         if (code === 1223) current.error = 'Administrator permission was canceled. Try again and approve the Windows permission prompt.';
         else {
