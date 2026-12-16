@@ -19,6 +19,15 @@ _EO_CAMERA_NAME = re.compile(r'(^|_)EO(_|$)', re.IGNORECASE)
 _IR_CAMERA_NAME = re.compile(r'(^|_)IR(_|$)', re.IGNORECASE)
 
 
+_EMAIL_ADDRESS = re.compile(r'[^\s@]+@[^\s@]+\.[^\s@]+')
+
+
+def is_valid_email(address: str) -> bool:
+    """Loose single-mailbox check matching the client's isValidEmail."""
+    # A leading dash would reach `viame train` as an option
+    return bool(_EMAIL_ADDRESS.fullmatch(address)) and not address.startswith('-')
+
+
 def asbool(value: Union[str, None, bool]) -> bool:
     """Convert freeform mongo metadata value into a boolean"""
     return str(value).lower() in TRUTHY_META_VALUES

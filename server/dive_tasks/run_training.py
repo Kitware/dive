@@ -1,7 +1,10 @@
 from contextlib import suppress
+import glob
+import os
 from pathlib import Path
 import shlex
 import tempfile
+import time
 from typing import Dict, List, Tuple
 
 from girder_client import GirderClient
@@ -105,6 +108,46 @@ def write_training_lists(
     return data_list_path, truth_list_path
 
 
+# Written beside the model by `viame train --monitor-email`
+TRAINING_MONITOR_FILES = frozenset(
+    {
+        'train.log',
+        'train.log.old',
+        'monitor.json',
+        'monitor.pid',
+        'monitor.out',
+        'monitor.identity.json',
+        'monitor_status.log',
+    }
+)
+TRAINING_MONITOR_EXIT_SECONDS = 30.0
+
+
+def training_result_paths(results_path: Path) -> List[Path]:
+    return sorted(p for p in results_path.iterdir() if p.name not in TRAINING_MONITOR_FILES)
+
+
+def wait_for_training_monitor(
+    results_path: Path, timeout: float = TRAINING_MONITOR_EXIT_SECONDS
+) -> None:
+    """Let the detached monitor read the run's log for its end report."""
+    pid_file = results_path / 'monitor.pid'
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        # The monitor removes its pid file on exit
+        try:
+            pid = int(pid_file.read_text().strip())
+        except (OSError, ValueError):
+            return
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return
+        except OSError:
+            pass
+        time.sleep(0.5)
+
+
 @app.task(bind=True, acks_late=True, ignore_result=True)
 def train_pipeline(self: Task, params: TrainingJob):
     """Train a pipeline by making a call to viame train"""
@@ -201,6 +244,13 @@ def train_pipeline(self: Task, params: TrainingJob):
         if annotated_frames_only:
             command.append("--gt-frames-only")
 
+        # VIAME starts its training monitor next to the run, which emails
+        # progress and completion reports. Mail delivery is configured on the
+        # worker through VIAME_SMTP_SERVER (and VIAME_SMTP_USER / _PASSWORD).
+        if params.get('monitor_email'):
+            command.append("--monitor-email")
+            command.append(shlex.quote(str(params['monitor_email'])))
+
         if label_text:
             labels_path = input_path / "labels.txt"
             with open(labels_path, "w+") as labels_file:
@@ -229,35 +279,41 @@ def train_pipeline(self: Task, params: TrainingJob):
             'cwd': output_path,
             'env': conf.gpu_process_env,
         }
-        with gpu_memory_slot(
-            {},
-            reserve_all=True,
-            check_canceled=utils.gpu_slot_cancel_check(self, context, manager),
-            log=manager.write,
-        ) as lease_lost:
-            manager.updateStatus(JobStatus.RUNNING)
-            utils.stream_subprocess(
-                self,
-                context,
-                manager,
-                popen_kwargs,
-                abort_event=lease_lost,
-                abort_message=LEASE_LOST_MESSAGE,
+        try:
+            with gpu_memory_slot(
+                {},
+                reserve_all=True,
+                check_canceled=utils.gpu_slot_cancel_check(self, context, manager),
+                log=manager.write,
+            ) as lease_lost:
+                manager.updateStatus(JobStatus.RUNNING)
+                utils.stream_subprocess(
+                    self,
+                    context,
+                    manager,
+                    popen_kwargs,
+                    abort_event=lease_lost,
+                    abort_message=LEASE_LOST_MESSAGE,
+                )
+
+            # Check that there are results in the output path
+            result_paths = training_result_paths(training_results_path)
+            if not result_paths:
+                raise RuntimeError("Training output didn't produce results, discarding...")
+
+            manager.updateStatus(JobStatus.PUSHING_OUTPUT)
+            # This is the name of the folder that is uploaded to the
+            # "Training Results" girder folder
+            girder_output_folder = gc.createFolder(
+                results_folder_id,
+                pipeline_name,
+                metadata={
+                    constants.TrainedPipelineMarker: True,
+                    "trained_on": dataset_input_list,
+                },
             )
-
-        # Check that there are results in the output path
-        if len(list(training_results_path.glob("*"))) == 0:
-            raise RuntimeError("Training output didn't produce results, discarding...")
-
-        manager.updateStatus(JobStatus.PUSHING_OUTPUT)
-        # This is the name of the folder that is uploaded to the
-        # "Training Results" girder folder
-        girder_output_folder = gc.createFolder(
-            results_folder_id,
-            pipeline_name,
-            metadata={
-                constants.TrainedPipelineMarker: True,
-                "trained_on": dataset_input_list,
-            },
-        )
-        gc.upload(f"{training_results_path}/*", girder_output_folder["_id"])
+            for result_path in result_paths:
+                gc.upload(glob.escape(str(result_path)), girder_output_folder["_id"])
+        finally:
+            if params.get('monitor_email'):
+                wait_for_training_monitor(training_results_path)

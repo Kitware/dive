@@ -2399,6 +2399,17 @@ async function ingestDataFiles(
     processedFiles, annotationsSaved, meta, warnings: outwarnings, speciesStyling,
   };
 }
+/** Written beside the model by `viame train --monitor-email`; its monitor reads them after the run */
+const TrainingMonitorFiles = new Set([
+  'train.log',
+  'train.log.old',
+  'monitor.json',
+  'monitor.pid',
+  'monitor.out',
+  'monitor.identity.json',
+  'monitor_status.log',
+]);
+
 /**
  * Need to take the trained pipeline if it exists and place it in the DIVE_Pipelines folder
  */
@@ -2410,7 +2421,8 @@ async function processTrainedPipeline(settings: Settings, args: RunTraining, wor
   if (!exists) {
     throw new Error(`Path: ${trainedDir} does not exist`);
   }
-  const folderContents = await fs.readdir(trainedDir);
+  const folderContents = (await fs.readdir(trainedDir))
+    .filter((item) => !TrainingMonitorFiles.has(item));
   const pipes = folderContents.filter((p) => p.match(allowedPatterns));
 
   if (!pipes.length) {
