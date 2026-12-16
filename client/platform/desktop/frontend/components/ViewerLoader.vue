@@ -53,6 +53,7 @@ import {
 import { boundsEnclosing } from 'dive-common/use/autoPopulate';
 import { StitchedSide, tagStitchedPath } from 'vue-media-annotator/stitchedStereo';
 import { invoke as ipcInvoke, send as ipcSend } from 'platform/desktop/frontend/ipc';
+import type { SegmentFrameFunc } from 'dive-common/use/segmentation/useSegmentInterpolated';
 import populateAnnotation, { hasAutomaticLine } from '../autoPopulate';
 import shouldTransferStereoSegmentation from '../stereoSegmentation';
 import Export from './Export.vue';
@@ -2289,6 +2290,41 @@ export default defineComponent({
       await autoPopulateInitialization;
     }
 
+    /** Where a camera's frame can be read from, whichever frame is displayed. */
+    async function autoPopulateFrame(camera: string, frameNum: number) {
+      const datasetId = camera === 'singleCam' ? props.id : `${props.id}/${camera}`;
+      let loading = autoPopulateMedia.get(datasetId);
+      if (!loading) {
+        loading = loadConfig(datasetId).catch((err) => {
+          autoPopulateMedia.delete(datasetId);
+          throw err;
+        });
+        autoPopulateMedia.set(datasetId, loading);
+      }
+      const meta = await loading;
+      return {
+        imagePath: buildImagePathGetter(meta)(frameNum),
+        frameTime: meta.type === 'video' ? frameNum / meta.fps : undefined,
+      };
+    }
+
+    /** One frame of a "Segment gap" run, which reports progress and errors itself. */
+    const segmentInterpolatedFrame: SegmentFrameFunc = (params, options) => {
+      const cameraStore = viewerRef.value?.cameraStore;
+      return populateAnnotation(params, {
+        mask: options.mask,
+        points: options.points,
+        onLine: (line) => derivedLines.set(autoPopulateKey(params.camera, params.trackId, params.frameNum), line),
+      }, {
+        getTrack: () => (options.cancelled() ? undefined : cameraStore?.getPossibleTrack(params.trackId, params.camera)),
+        getMedia: () => autoPopulateFrame(params.camera, params.frameNum),
+        ensureReady: ensureAutoPopulateReady,
+        predict: segmentationPredict,
+        keypoints: segmentationPolygonKeypoints,
+        write: options.write,
+      });
+    };
+
     async function autoPopulateGeometry(
       params: NewAnnotationGeometryParams,
       stereo?: { orientLike: [number, number][] | null; fitBoxToMask: boolean; knownMask?: SegmentationPolygon[] },
@@ -2297,9 +2333,6 @@ export default defineComponent({
       const cameraStore = viewerRef.value?.cameraStore;
       if ((!autoPopulateMask && !autoPopulatePoints) || !cameraStore) return { status: 'skipped', polygons: [] };
       let polygons: SegmentationPolygon[] = [];
-      // Resolve the requested camera independently of recipe initialization and
-      // whichever camera is selected when asynchronous work finishes.
-      const datasetId = params.camera === 'singleCam' ? props.id : `${props.id}/${params.camera}`;
       const key = autoPopulateKey(params.camera, params.trackId, params.frameNum);
       autoPopulateActive.value += 1;
       try {
@@ -2313,21 +2346,7 @@ export default defineComponent({
           ...stereo,
         }, {
           getTrack: () => cameraStore.getPossibleTrack(params.trackId, params.camera),
-          getMedia: async () => {
-            let loading = autoPopulateMedia.get(datasetId);
-            if (!loading) {
-              loading = loadConfig(datasetId).catch((err) => {
-                autoPopulateMedia.delete(datasetId);
-                throw err;
-              });
-              autoPopulateMedia.set(datasetId, loading);
-            }
-            const meta = await loading;
-            return {
-              imagePath: buildImagePathGetter(meta)(params.frameNum),
-              frameTime: meta.type === 'video' ? params.frameNum / meta.fps : undefined,
-            };
-          },
+          getMedia: () => autoPopulateFrame(params.camera, params.frameNum),
           ensureReady: ensureAutoPopulateReady,
           predict: segmentationPredict,
           keypoints: segmentationPolygonKeypoints,
@@ -2484,27 +2503,12 @@ export default defineComponent({
     }
 
     /** A brand-new box or line just got drawn, or a brand-new mask point-segmented. */
-    let interpolatedAutoPopulate: Promise<unknown> = Promise.resolve();
-
     function handleNewAnnotationGeometry(params: NewAnnotationGeometryParams) {
       const { autoPopulateMask, autoPopulatePoints } = clientSettings.trackSettings.newTrackSettings;
       if (!autoPopulateMask && !autoPopulatePoints) return;
       if (params.source === 'mask' && !autoPopulatePoints) return;
       const key = autoPopulateKey(params.camera, params.trackId, params.frameNum);
-      // A keyframe can bring a long run of interpolated frames with it. Those
-      // go to the service one at a time, so none waits out its request timeout
-      // behind the rest.
-      const run = () => autoPopulateGeometry(params);
-      let started: Promise<AutoPopulateOutcome>;
-      if (params.interpolated) {
-        const queued = interpolatedAutoPopulate.then(run, run);
-        interpolatedAutoPopulate = queued;
-        // Entered while queueing, so the whole run lands as one undo step.
-        started = viewerRef.value?.runAnnotationOperation(() => queued) ?? queued;
-      } else {
-        started = run();
-      }
-      const job: Promise<AutoPopulateOutcome> = started.finally(() => {
+      const job: Promise<AutoPopulateOutcome> = autoPopulateGeometry(params).finally(() => {
         if (pendingAutoPopulate.get(key) === job) pendingAutoPopulate.delete(key);
       });
       pendingAutoPopulate.set(key, job);
@@ -2701,6 +2705,7 @@ export default defineComponent({
       handleStereoWarpImported,
       handleStereoAnnotationReset,
       handleNewAnnotationGeometry,
+      segmentInterpolatedFrame,
       autoPopulateActive,
       autoPopulateMessage,
       handleStereoSegmentationFinalize,
@@ -2734,6 +2739,7 @@ export default defineComponent({
       :text-query-available="textQueryAvailable"
       :check-text-query-available="refreshTextQueryAvailability"
       :stereo-view-link="stereoViewLink"
+      :segment-frame="segmentInterpolatedFrame"
       @return-to-current-annotations="returnToCurrentAnnotations"
       @change-camera="changeCamera"
       @large-image-warning="largeImageWarning()"

@@ -69,6 +69,19 @@ Manual edits made while auto-populate is still running are kept; DIVE does not o
 
 With [interactive stereo](#interactive-stereo) **Auto-compute location on other camera** enabled, the stereo-mapped copy of a new box or line gets the same auto-populate pass once the transfer succeeds. When auto-populate mask is on, a new box is preferably mapped through its mask rather than by warping box corners alone.
 
+### Segment interpolated frames
+
+Auto-populate only segments the frame you draw on. To segment the [interpolated](Annotation-QuickStart.md#interpolation-mode) frames between two keyframes, select the track, move to a frame in the gap (or to the keyframe at either end) and click ==:material-auto-fix: Segment gap== in the [editing bar](UI-Navigation-Editing-Bar.md). On a keyframe with a gap on both sides, the gap before it is used.
+
+Before anything runs, DIVE shows how many frames will be segmented and, once it has timed a few segmentations in this session, about how long that takes. Raise **Segment every N frames** to cover a long gap faster; the frames left out keep their interpolated box.
+
+* **The segmented frames become keyframes.** Moving the keyframes at either end afterwards no longer moves them, so correct the track before segmenting it.
+* Frames get a mask and/or head/tail points according to the **Auto-populate** settings; with both off, a mask.
+* You can keep working during a run. Frames you draw on are left alone, and frames whose box changes are segmented with their new box. Failed frames are reported at the end.
+* ==Cancel== stops the run and keeps the frames already segmented. Undo removes what the run added separately from your own edits; undoing during a run also stops it.
+* On stereo and multicamera datasets only the selected camera is segmented.
+* In DIVE Web this works on image sequences only, because video frames that are not displayed cannot be read in the browser.
+
 ### Stereo datasets
 
 On stereo datasets, confirming a segmentation on one camera can warp the resulting polygon to the paired camera when [interactive stereo](#interactive-stereo) auto-compute is enabled.

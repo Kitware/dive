@@ -17,6 +17,8 @@ import {
 import { SegmentationPolygonKey } from 'dive-common/recipes/segmentationpointclick';
 import populateAnnotation, { hasAutomaticLine } from 'dive-common/use/populateAnnotation';
 import { autoPopulateTarget } from 'dive-common/use/autoPopulate';
+import { resetSegmentationTimes } from 'dive-common/use/segmentation/segmentationTiming';
+import type { SegmentFrameFunc, SegmentFrameOptions } from 'dive-common/use/segmentation/useSegmentInterpolated';
 import SamOnnx from 'dive-common/use/segmentation/SamOnnx';
 import type { SamModelProgress } from 'dive-common/use/segmentation/SamOnnx';
 import {
@@ -101,14 +103,14 @@ export default function useWebSegmentation(
 
   const keypoints = async (polygon: Point[], components?: SegmentationPolygon[]) => maskKeypoints(components ?? [{ exterior: polygon, holes: [] }]);
 
-  async function populate(params: NewAnnotationGeometryParams, knownMask?: SegmentationPolygon[], orientLike?: Point[] | null) {
+  async function populate(params: NewAnnotationGeometryParams, knownMask?: SegmentationPolygon[], orientLike?: Point[] | null, run?: SegmentFrameOptions) {
     const viewer = getViewer(); const generation = epoch;
     // Capture before model loading or auto-advance changes a video frame.
     const captured = params.source === 'mask' || knownMask ? undefined : stereo.getFrame(params.camera, params.frameNum);
     let polygons: SegmentationPolygon[] = [];
     const result = await populateAnnotation(params, {
-      mask: settings().autoPopulateMask,
-      points: settings().autoPopulatePoints,
+      mask: run?.mask ?? settings().autoPopulateMask,
+      points: run?.points ?? settings().autoPopulatePoints,
       ownLine: ownLines.get(keyOf(params)),
       orientLike,
       fitBoxToMask: !!knownMask,
@@ -117,7 +119,7 @@ export default function useWebSegmentation(
       onLine: (line) => ownLines.set(keyOf(params), line),
       onLineReplaced: () => resegmented.mark(params.trackId, params.frameNum, params.camera),
     }, {
-      getTrack: () => (getViewer() === viewer && epoch === generation ? trackAt(params) : undefined),
+      getTrack: () => (getViewer() === viewer && epoch === generation && !run?.cancelled() ? trackAt(params) : undefined),
       getMedia: async () => ({ imagePath: params.camera }),
       ensureReady: async () => {},
       predict: (request) => predict(params.camera, params.frameNum, params.source === 'box' ? {
@@ -126,11 +128,14 @@ export default function useWebSegmentation(
         pointLabels: [...request.pointLabels, 2, 3],
       } : request, captured),
       keypoints,
+      write: run?.write,
     });
     return result === 'changed' ? null : polygons;
   }
 
-  let interpolatedQueue: Promise<unknown> = Promise.resolve();
+  /** One frame of a "Segment gap" run, which reports progress and errors itself. */
+  const segmentInterpolatedFrame: SegmentFrameFunc = async (params, run) => (
+    await populate(params, undefined, undefined, run) ? 'applied' : 'changed');
 
   function handleNewAnnotationGeometry(params: NewAnnotationGeometryParams) {
     if ((!settings().autoPopulateMask && !settings().autoPopulatePoints)
@@ -138,23 +143,9 @@ export default function useWebSegmentation(
     const key = keyOf(params);
     jobCount.value += 1;
     const generation = epoch;
-    // Interpolated frames run one at a time, after the frame that was drawn.
-    const run = () => (epoch === generation ? populate(params) : Promise.resolve(null));
-    let started: Promise<SegmentationPolygon[] | null>;
-    if (params.interpolated) {
-      const queued = interpolatedQueue.then(run, run);
-      interpolatedQueue = queued;
-      // Entered while queueing, so the whole run lands as one undo step.
-      started = getViewer()?.runAnnotationOperation?.(() => queued) ?? queued;
-    } else {
-      started = run();
-    }
-    const job = started.catch((err) => {
+    const job = populate(params).catch((err) => {
       if (epoch !== generation) return null;
       const message = (err as Error).message || '';
-      // Off-screen video frames have no pixels to read here; only frames of
-      // an image sequence can be segmented without being displayed.
-      if (params.interpolated && /not ready for segmentation/i.test(message)) return [];
       if (!/cancelled|model changed/i.test(message)) {
         onError(`Auto-populate: ${message}`);
       }
@@ -376,6 +367,7 @@ export default function useWebSegmentation(
     jobs.clear(); versions.clear(); previews.clear(); ownLines.clear(); generated.clear(); finalized.clear();
     resegmented.clear();
     jobCount.value = 0;
+    resetSegmentationTimes();
     sam.dispose().catch(() => {});
     Promise.all([
       sam.setModel(settings().segmentationModel),
@@ -400,6 +392,7 @@ export default function useWebSegmentation(
     progress,
     busy,
     cancel,
+    segmentInterpolatedFrame,
     handleNewAnnotationGeometry,
     handleStereoAnnotationComplete,
     handleStereoAnnotationReset,

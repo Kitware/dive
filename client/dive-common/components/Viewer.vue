@@ -65,6 +65,9 @@ import ControlsContainer from 'dive-common/components/ControlsContainer.vue';
 import Sidebar from 'dive-common/components/Sidebar.vue';
 import BottomPanel from 'dive-common/components/BottomPanel.vue';
 import { useModeManager, useSave, useLassoMode } from 'dive-common/use';
+import useSegmentInterpolated, {
+  framesBetween, interpolatedRange, SegmentFrameFunc,
+} from 'dive-common/use/segmentation/useSegmentInterpolated';
 import { createAutoRegisterJobService, provideAutoRegisterJob } from 'dive-common/use/useAutoRegisterJob';
 import type {
   StereoAnnotationCompleteParams,
@@ -101,6 +104,7 @@ import RegistrationToolsVue from './CameraRegistration/RegistrationTools.vue';
 import MultiCamToolbar from './MultiCamToolbar.vue';
 import AlignedViewToggle from './AlignedViewToggle.vue';
 import PrimaryAttributeTrackFilter from './PrimaryAttributeTrackFilter.vue';
+import SegmentInterpolated from './SegmentInterpolated.vue';
 import UserSettingsDialog from './UserSettingsDialog.vue';
 import UnsavedChangesDialog from './UnsavedChangesDialog.vue';
 
@@ -126,6 +130,7 @@ const SIDEBAR_MODE_STORAGE_KEY = 'dive.viewer.sidebarMode';
 
 export default defineComponent({
   components: {
+    SegmentInterpolated,
     ControlsContainer,
     BottomPanel,
     DeleteControls,
@@ -219,6 +224,16 @@ export default defineComponent({
     stereoViewLink: {
       type: Function as PropType<StereoViewLinkFunc | undefined>,
       default: undefined,
+    },
+    /** Segments one interpolated frame; without it, gaps cannot be segmented. */
+    segmentFrame: {
+      type: Function as PropType<SegmentFrameFunc | undefined>,
+      default: undefined,
+    },
+    /** Whether segmentFrame can read video frames that are not displayed. */
+    segmentOffScreenVideo: {
+      type: Boolean,
+      default: true,
     },
     /** True while browser auto-populate (mask/points) is embedding or predicting. */
     autoPopulateBusy: {
@@ -483,8 +498,11 @@ export default defineComponent({
     } = useSave(datasetId, readonlyState);
 
     let annotationHistory: AnnotationHistory | undefined;
+    /** Bumped on every annotation edit; tracks themselves are not reactive. */
+    const annotationRevision = ref(0);
     const markChangesPending: typeof markSaveChangesPending = (change) => {
       markSaveChangesPending(change);
+      annotationRevision.value += 1;
       if (change && change.action !== 'meta' && (change.track || change.group)) {
         annotationHistory?.record({
           ...change, action: change.action, cameraName: change.cameraName ?? 'singleCam',
@@ -961,12 +979,71 @@ export default defineComponent({
       },
     });
 
+    // Segmenting the frames interpolated between two keyframes: only ever on
+    // request, since it can take long and turns those frames into keyframes.
+    const segmentInterpolated = useSegmentInterpolated();
+    function dependOnAnnotations() {
+      return annotationRevision.value;
+    }
+    const segmentGap = computed((previous?: [number, number] | null): [number, number] | null => {
+      dependOnAnnotations();
+      if (!props.segmentFrame || !progress.loaded || readonlyState.value || linkingState.value
+        || selectedTrackId.value === null
+        || (cameraTypesByCamera.value[selectedCamera.value] ?? datasetType.value) === 'large-image') return null;
+      let frameNum = time.frame.value;
+      try {
+        frameNum = aggregateController.value.getController(selectedCamera.value).frame.value;
+      } catch { /* that camera has not mounted yet */ }
+      const range = interpolatedRange(
+        cameraStore.getPossibleTrack(selectedTrackId.value, selectedCamera.value),
+        frameNum,
+      );
+      // The same array while the gap is the same, so scrubbing through it renders nothing.
+      return range && previous && range.join() === previous.join() ? previous : range;
+    });
+    const segmentGapUnavailable = computed(() => (!props.segmentOffScreenVideo
+      && (cameraTypesByCamera.value[selectedCamera.value] ?? datasetType.value) === 'video'
+      ? 'Video frames that are not displayed cannot be segmented in the browser. Use DIVE Desktop, or an image sequence.' : ''));
+    /** What a run stores follows the auto-populate settings; with both off, a mask. */
+    const segmentGapStores = computed(() => {
+      const { autoPopulateMask, autoPopulatePoints } = clientSettings.trackSettings.newTrackSettings;
+      return { mask: autoPopulateMask || !autoPopulatePoints, points: autoPopulatePoints };
+    });
+    async function startSegmentGap({ range, step }: { range: [number, number]; step: number }) {
+      if (!props.segmentFrame || selectedTrackId.value === null) return;
+      const camera = selectedCamera.value;
+      const trackId = selectedTrackId.value;
+      const undoGroup = {};
+      const result = await segmentInterpolated.run(
+        { camera, trackId, frames: framesBetween(range, step) },
+        () => cameraStore.getPossibleTrack(trackId, camera),
+        props.segmentFrame,
+        { ...segmentGapStores.value, write: (apply) => annotationUndo.grouped(undoGroup, apply) },
+      );
+      if (!result?.failed) return;
+      await prompt({
+        title: 'Segment interpolated frames',
+        text: [
+          `Segmented ${result.segmented} of ${result.total} frames on track ${trackId}; ${result.failed} failed.`,
+          ...(result.gaveUp ? ['Stopped because several frames in a row failed.'] : []),
+          `Last error: ${result.lastError}`,
+        ],
+        positiveButton: 'OK',
+      });
+    }
+    // Nothing may be written to annotations being replaced, or made read-only.
+    watch([() => progress.loaded, readonlyState], () => segmentInterpolated.cancel());
+    onBeforeUnmount(segmentInterpolated.cancel);
+
     const canUndoAnnotation = computed(() => annotationUndo.canUndo.value
       && progress.loaded && !readonlyState.value && !saveInProgress.value
       && !segmentationRecipe.predicting.value && !segmentationRecipe.loading.value
       && !registrationActive.value);
     function undoAnnotation() {
-      if (canUndoAnnotation.value) annotationUndo.undo(handler.prepareAnnotationUndo);
+      if (!canUndoAnnotation.value) return;
+      // A run still going would put back what is being undone.
+      segmentInterpolated.cancel();
+      annotationUndo.undo(handler.prepareAnnotationUndo);
     }
     const onUndoKeydown = (event: KeyboardEvent) => annotationUndoShortcut(event, undoAnnotation, canUndoAnnotation.value);
     window.addEventListener('keydown', onUndoKeydown);
@@ -2598,6 +2675,12 @@ export default defineComponent({
       progress,
       progressValue,
       saveInProgress,
+      segmentGap,
+      segmentGapUnavailable,
+      segmentGapStores,
+      segmentGapProgress: segmentInterpolated.progress,
+      startSegmentGap,
+      cancelSegmentGap: segmentInterpolated.cancel,
       canUndoAnnotation,
       undoAnnotation,
       runAnnotationOperation,
@@ -2910,6 +2993,17 @@ export default defineComponent({
             <multi-cam-toolbar />
           </template>
         </EditorMenu>
+        <SegmentInterpolated
+          v-if="segmentGap || segmentGapProgress"
+          :range="segmentGap"
+          :progress="segmentGapProgress"
+          :mask="segmentGapStores.mask"
+          :points="segmentGapStores.points"
+          :unavailable="segmentGapUnavailable"
+          :camera="multiCamList.length > 1 ? selectedCamera : ''"
+          @start="startSegmentGap"
+          @cancel="cancelSegmentGap"
+        />
         <v-select
           v-if="showMultiCamToolbar && multiCamList.length > 1"
           :model-value="selectedCamera"

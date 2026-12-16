@@ -1030,7 +1030,7 @@ it.each(['Detection', 'Track'] as const)('toolbar creation uses the configured %
   }
 });
 
-it('offers the frames a new keyframe interpolates across for auto-populate, with their interpolated boxes', () => {
+it('auto-populates only the drawn keyframe, never the frames it interpolates across', () => {
   const previous = JSON.parse(JSON.stringify(clientSettings.trackSettings.newTrackSettings));
   try {
     const settings = clientSettings.trackSettings.newTrackSettings;
@@ -1044,18 +1044,9 @@ it('offers the frames a new keyframe interpolates across for auto-populate, with
     expect(newGeometryEvents[0].interpolated).toBeUndefined();
     newGeometryEvents.length = 0;
     modeManager.handler.updateRectBounds(4, 0, [40, 0, 50, 10]);
-    expect(newGeometryEvents).toEqual([
-      {
-        camera: 'left', trackId, frameNum: 4, source: 'box', bounds: [40, 0, 50, 10],
-      },
-      ...[1, 2, 3].map((frameNum) => ({
-        camera: 'left', trackId, frameNum, interpolated: true, source: 'box', bounds: [10 * frameNum, 0, 10 + 10 * frameNum, 10],
-      })),
-    ]);
-    // Adjusting a keyframe, or drawing with interpolation off, adds none.
-    newGeometryEvents.length = 0;
-    modeManager.handler.updateRectBounds(4, 0, [44, 0, 54, 10]);
-    expect(newGeometryEvents).toEqual([]);
+    expect(newGeometryEvents).toEqual([{
+      camera: 'left', trackId, frameNum: 4, source: 'box', bounds: [40, 0, 50, 10],
+    }]);
   } finally {
     clientSettings.trackSettings.newTrackSettings = previous;
   }

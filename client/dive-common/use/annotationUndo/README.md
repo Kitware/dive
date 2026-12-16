@@ -39,7 +39,10 @@ new AnnotationHistory(cameraStore, 50); // override for this instance
    snapshots (preserving list order). Restore mutations are not recorded.
 5. `run()` wraps async stereo transfer so its results stay in the same step; undo
    is blocked while that work is busy.
-6. `reset()` / reload clears history. Saving does not: undoing a saved edit creates
+6. `grouped()` applies one write of a long background task (segmenting
+   interpolated frames). Those writes share a step, user edits made meanwhile keep
+   their own, and undo stays available throughout.
+7. `reset()` / reload clears history. Saving does not: undoing a saved edit creates
    a new pending save through the normal pipeline.
 
 ## Behavior
