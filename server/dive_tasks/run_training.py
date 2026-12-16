@@ -16,7 +16,7 @@ from dive_tasks import utils
 from dive_tasks.gpu_slots import LEASE_LOST_MESSAGE, gpu_memory_slot
 from dive_tasks.manager import patch_manager
 from dive_tasks.viame_config import Config
-from dive_utils import constants
+from dive_utils import constants, model_pack
 from dive_utils.types import ExportTrainedPipelineJob, TrainingJob
 
 
@@ -279,6 +279,8 @@ def train_pipeline(self: Task, params: TrainingJob):
             'cwd': output_path,
             'env': conf.gpu_process_env,
         }
+        # The monitor's files stay beside the trainer's output, wherever results end up
+        monitor_path = training_results_path
         try:
             with gpu_memory_slot(
                 {},
@@ -295,6 +297,20 @@ def train_pipeline(self: Task, params: TrainingJob):
                     abort_event=lease_lost,
                     abort_message=LEASE_LOST_MESSAGE,
                 )
+
+            # Current VIAME packs the whole output into one zip; older releases and
+            # SVM trainers leave a folder (category_models before the rename)
+            pack_path = output_path / "trained_model.zip"
+            if pack_path.exists():
+                # Extraction never overwrites; trained_model may already hold trainer files
+                training_results_path = utils.make_directory(
+                    output_path / "trained_model_unpacked"
+                )
+                model_pack.extract_model_pack(pack_path, training_results_path)
+            elif not training_result_paths(training_results_path):
+                legacy_path = output_path / "category_models"
+                if legacy_path.exists() and any(legacy_path.iterdir()):
+                    training_results_path = legacy_path
 
             # Check that there are results in the output path
             result_paths = training_result_paths(training_results_path)
@@ -316,4 +332,4 @@ def train_pipeline(self: Task, params: TrainingJob):
                 gc.upload(glob.escape(str(result_path)), girder_output_folder["_id"])
         finally:
             if params.get('monitor_email'):
-                wait_for_training_monitor(training_results_path)
+                wait_for_training_monitor(monitor_path)
