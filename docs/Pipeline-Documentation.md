@@ -77,7 +77,7 @@ Datasets can optionally be labeled **Train**, **Validation**, or **Test** with t
 
 ### Stereo and multicamera datasets
 
-Stereo and multicamera datasets can be selected for training alongside single camera datasets.  When the selection includes one, the training menu asks which of its cameras to train on: **All cameras**, **Left camera only** or **Right camera only**.  Each camera trains as a dataset of its own, with that camera's images and annotations, and takes the split labeled on its dataset.  The left and right cameras are the ones named so (a camera name containing `left` or `right`); otherwise the first and last cameras in display order.  A single camera picked inside a multicamera dataset on web trains as that camera alone.  On desktop, stitched stereo (side-by-side frames) cannot be trained on until its cameras are imported as separate media.
+Stereo and multicamera datasets can be selected for training alongside single camera datasets.  When the selection includes one, the training menu asks which of its cameras to train on: **All cameras**, **Left camera only** or **Right camera only**.  Each camera trains as a dataset of its own, with that camera's images and annotations, and takes the split labeled on its dataset.  The left and right cameras are the ones named so (such as `left`, `leftCam` or `cam-right`); otherwise the first and last cameras in display order, never one named for the other side.  A single camera picked inside a multicamera dataset on web trains as that camera alone.  On desktop, stitched stereo (side-by-side frames) cannot be trained on until its cameras are imported as separate media.
 
 ### Overview
 

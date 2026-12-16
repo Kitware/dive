@@ -229,24 +229,28 @@ def verify_dataset(folder: GirderModel):
     return True
 
 
-def _has_name_segment(name: str, segment: str) -> bool:
-    return segment in re.split(r'[^a-z0-9]+', name.lower())
+def _is_named_for_side(name: str, side: str) -> bool:
+    words = re.split(r'[^a-z]+', re.sub(r'([a-z])([A-Z])', r'\1 \2', name).lower())
+    return any(re.fullmatch(rf'(cam(era)?)?{side}(cam(era)?)?', word) for word in words)
 
 
 def select_training_cameras(ordered_camera_names: List[str], selection: str = 'all') -> List[str]:
     """The cameras of a stereo or multicamera dataset to train on.
 
     ``selection`` is ``all``, ``left`` or ``right``. Left and right are the
-    cameras named so (a ``left`` or ``right`` segment in the name), the first
-    such for left and the last for right, else the first and last cameras in
-    display order. Mirrors
+    cameras named so (``left``, ``leftCam``, ``cam-right``, ``right1``), the
+    first such for left and the last for right, else the first and last cameras
+    in display order that are not named for the other side. Empty when every
+    camera is named for the side that was not selected. Mirrors
     client/dive-common/trainingCameras.ts.
     """
-    if not ordered_camera_names or selection == 'all':
+    if selection == 'all':
         return list(ordered_camera_names)
-    named = [name for name in ordered_camera_names if _has_name_segment(name, selection)]
-    candidates = named or ordered_camera_names
-    return [candidates[0 if selection == 'left' else -1]]
+    other_side = 'right' if selection == 'left' else 'left'
+    candidates = [name for name in ordered_camera_names if _is_named_for_side(name, selection)] or [
+        name for name in ordered_camera_names if not _is_named_for_side(name, other_side)
+    ]
+    return candidates[:1] if selection == 'left' else candidates[-1:]
 
 
 def training_camera_folders(
@@ -262,9 +266,12 @@ def training_camera_folders(
         return [folder]
     multi_cam = fromMeta(folder, constants.MultiCamMarker, default={}) or {}
     cameras = multi_cam.get('cameras') or {}
-    order = multicam_camera_order(multi_cam)
+    selected = select_training_cameras(multicam_camera_order(multi_cam), selection)
+    if not selected:
+        wanted = 'cameras' if selection == 'all' else f'{selection} camera'
+        raise RestException(f'Dataset {folder["name"]} has no {wanted} to train on')
     folders = []
-    for name in select_training_cameras(order, selection):
+    for name in selected:
         camera_folder = Folder().load(
             cameras[name].get('folderId'), level=AccessType.READ, user=user
         )

@@ -72,6 +72,22 @@ describe('trainingDatasets', () => {
     expect(result.map(({ split }) => split)).toEqual(['test', 'test']);
   });
 
+  it('marks transcoded cameras misaligned when their dataset is', async () => {
+    useConfigs([
+      rig('pair', { left: {}, right: {} }, { transcodedMisalign: true }),
+      single('pair/left', { type: 'video', transcodedVideoFile: 'left.mp4' }),
+      single('pair/right', { type: 'video', transcodedVideoFile: '' }),
+    ]);
+    const result = await trainingDatasets(settings, 'pair', 'all');
+    expect(result.map(({ meta }) => !!meta.transcodedMisalign)).toEqual([true, false]);
+  });
+
+  it('refuses a dataset without the selected camera', async () => {
+    useConfigs([rig('lone', { left: {} }), rig('empty', {})]);
+    await expect(trainingDatasets(settings, 'lone', 'right')).rejects.toThrow('no right camera');
+    await expect(trainingDatasets(settings, 'empty', undefined)).rejects.toThrow('no cameras');
+  });
+
   it('refuses stitched stereo cameras', async () => {
     useConfigs([rig('stitched', { left: { stitchedSide: 'left' }, right: { stitchedSide: 'right' } })]);
     await expect(trainingDatasets(settings, 'stitched', 'left'))

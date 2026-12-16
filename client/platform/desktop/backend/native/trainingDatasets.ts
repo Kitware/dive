@@ -20,7 +20,9 @@ export function isMultiCamCameraId(datasetId: string): boolean {
 /**
  * The datasets one selected id trains as: itself, or for a stereo or
  * multicamera dataset its selected cameras, each a project of its own at
- * parentId/camera. A camera takes the split labeled on its dataset.
+ * parentId/camera. A camera takes the split labeled on its dataset, and its
+ * transcodedMisalign flag: conversion runs after the camera projects are
+ * written and records it on the dataset alone.
  */
 export async function trainingDatasets(
   settings: Settings,
@@ -39,6 +41,10 @@ export async function trainingDatasets(
     orderedMultiCamCameraNames(meta.multiCam),
     trainingCameras,
   );
+  if (cameras.length === 0) {
+    const wanted = !trainingCameras || trainingCameras === 'all' ? 'cameras' : `${trainingCameras} camera`;
+    throw new Error(`Dataset ${meta.name} has no ${wanted} to train on`);
+  }
   return Promise.all(cameras.map(async (camera) => {
     if (meta.multiCam?.cameras[camera]?.stitchedSide) {
       throw new Error(
@@ -50,7 +56,9 @@ export async function trainingDatasets(
     const cameraMeta = await common.loadJsonConfig(cameraInfo.datasetFileAbsPath);
     return {
       projectInfo: cameraInfo,
-      meta: cameraMeta,
+      meta: meta.transcodedMisalign && cameraMeta.transcodedVideoFile
+        ? { ...cameraMeta, transcodedMisalign: true }
+        : cameraMeta,
       split: parentSplit ?? splitOf(cameraMeta),
     };
   }));

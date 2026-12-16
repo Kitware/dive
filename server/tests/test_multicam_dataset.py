@@ -60,6 +60,19 @@ class TestSelectTrainingCameras:
     def test_not_inside_a_longer_word(self):
         assert crud.select_training_cameras(['bright', 'leftover'], 'right') == ['leftover']
 
+    def test_camel_case_numbered_and_joined_names(self):
+        cameras = ['center', 'leftCam', 'RightCamera']
+        assert crud.select_training_cameras(cameras, 'left') == ['leftCam']
+        assert crud.select_training_cameras(cameras[::-1], 'right') == ['RightCamera']
+        cameras = ['center', 'left1', 'rightcam', 'aft']
+        assert crud.select_training_cameras(cameras, 'left') == ['left1']
+        assert crud.select_training_cameras(cameras, 'right') == ['rightcam']
+
+    def test_never_the_camera_named_for_the_other_side(self):
+        assert crud.select_training_cameras(['center', 'left'], 'right') == ['center']
+        assert crud.select_training_cameras(['right', 'center'], 'left') == ['center']
+        assert crud.select_training_cameras(['left'], 'right') == []
+
     def test_first_and_last_in_display_order(self):
         assert crud.select_training_cameras(['cam1', 'cam2'], 'left') == ['cam1']
         assert crud.select_training_cameras(['eo', 'ir', 'uv'], 'right') == ['uv']
@@ -107,6 +120,15 @@ class TestTrainingCameraFolders:
         folder_cls.return_value.load.return_value = None
         with pytest.raises(RestException, match='Cannot access camera "left"'):
             crud.training_camera_folders({'login': 'tester'}, _multi_parent_folder(), 'left')
+
+    def test_dataset_without_the_selected_camera_is_an_error(self):
+        parent = _multi_parent_folder()
+        del parent['meta']['multiCam']['cameras']['right']
+        with pytest.raises(RestException, match='no right camera to train on'):
+            crud.training_camera_folders({'login': 'tester'}, parent, 'right')
+        parent['meta']['multiCam'] = {}
+        with pytest.raises(RestException, match='no cameras to train on'):
+            crud.training_camera_folders({'login': 'tester'}, parent)
 
 
 class TestRunTrainingMultiCam:
