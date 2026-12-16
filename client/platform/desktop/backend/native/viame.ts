@@ -11,7 +11,7 @@ import {
   JobsOutputFolderName,
   RunScoring,
 } from 'platform/desktop/constants';
-import { cleanString } from 'platform/desktop/sharedUtils';
+import { cleanString, escapeDoubleQuoted } from 'platform/desktop/sharedUtils';
 import { serialize } from 'platform/desktop/backend/serializers/viame';
 import { observeChild } from 'platform/desktop/backend/native/processManager';
 import { convertMedia } from 'platform/desktop/backend/native/mediaJobs';
@@ -549,9 +549,9 @@ async function runPipeline(
   // Add any custom pipeline parameters
   const kwiverParams = runPipelineArgs.pipelineParams?.kwiverParams;
   if (kwiverParams) {
-    const escapeValue = (val: string) => val.replace(/["$]/g, '\\$&');
+    const posixShell = process.platform !== 'win32';
     Object.entries(kwiverParams).forEach(([key, value]) => {
-      command.push(`-s ${key}="${escapeValue(value.toString())}"`);
+      command.push(`-s ${key}="${escapeDoubleQuoted(value.toString(), posixShell)}"`);
     });
   }
 

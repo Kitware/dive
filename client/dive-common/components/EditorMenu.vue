@@ -918,6 +918,7 @@ export default defineComponent({
               v-if="textQueryModelItems.length > 1"
               v-model="textQueryModel"
               :items="textQueryModelItems"
+              item-title="text"
               label="Model"
               variant="outlined"
               density="compact"
