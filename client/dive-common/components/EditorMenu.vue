@@ -107,6 +107,11 @@ export default defineComponent({
       type: Boolean,
       default: false,
     },
+    /** Another mode owns the 0-9 keys, so the tool number shortcuts are not bound. */
+    digitHotkeysReserved: {
+      type: Boolean,
+      default: false,
+    },
     /** Re-checks whether the SAM3 add-on is installed at press time. */
     checkTextQueryAvailable: {
       type: Function as PropType<() => Promise<boolean>>,
@@ -311,7 +316,8 @@ export default defineComponent({
     });
 
     const mousetrap = computed((): Mousetrap[] => [
-      ...flatten(editButtons.value.map((b) => b.mousetrap || [])),
+      ...flatten(editButtons.value.map((b) => b.mousetrap || []))
+        .filter((m) => !props.digitHotkeysReserved || !/^[0-9]$/.test(String(m.bind))),
       ...(autoPopulateBusyVisible.value ? [{
         bind: 'esc',
         handler: () => { cancelAutoPopulate(); },

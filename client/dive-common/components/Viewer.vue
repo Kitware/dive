@@ -2922,6 +2922,7 @@ export default defineComponent({
             groupEditActive: editingGroupId !== null,
             lassoModeActive: !readonlyState && lassoModeActive,
             lassoDrawing: !readonlyState && lassoDrawing,
+            digitHotkeysReserved: frameLabelMousetrap.length > 0,
             textQueryEnabled,
             textQueryAvailable,
             checkTextQueryAvailable,

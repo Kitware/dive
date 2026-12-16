@@ -52,6 +52,15 @@ describe('annotation toolbar', () => {
     wrapper.unmount();
   });
 
+  it('leaves the number keys unbound while another mode reserves them', () => {
+    const recipe = new HeadTail();
+    const wrapper = mountMenu({ digitHotkeysReserved: true, recipes: [recipe] });
+    const vm = wrapper.vm as unknown as InstanceType<typeof EditorMenu>;
+    expect(vm.mousetrap.filter((m) => /^[0-9]$/.test(String(m.bind)))).toEqual([]);
+    expect(vm.mousetrap.length).toBeGreaterThan(0);
+    wrapper.unmount();
+  });
+
   it('opens text query without creating an empty annotation', async () => {
     const wrapper = mountMenu({ textQueryEnabled: true, textQueryAvailable: true });
     const vm = wrapper.vm as unknown as InstanceType<typeof EditorMenu>;
