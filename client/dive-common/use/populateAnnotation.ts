@@ -116,6 +116,12 @@ async function predictMask(
     : [{ exterior: response.polygon ?? [], holes: [] }];
 }
 
+/**
+ * Earlier frames of a run become keyframes with whole-pixel boxes, which moves
+ * the box interpolation gives a frame still queued by up to half a pixel.
+ */
+const INTERPOLATED_BOX_TOLERANCE = 1;
+
 /** Apply independent mask/point results without losing a valid mask if points fail. */
 export default async function populateAnnotation(
   params: NewAnnotationGeometryParams,
@@ -123,7 +129,14 @@ export default async function populateAnnotation(
   services: AutoPopulateServices,
 ): Promise<'applied' | 'changed'> {
   const currentTarget = autoPopulateTarget(services.getTrack, params.frameNum);
-  if (!currentTarget()) return 'changed';
+  const initial = currentTarget();
+  if (!initial) return 'changed';
+  const { bounds } = initial.feature;
+  if (params.interpolated && params.source === 'box'
+    && (initial.feature.keyframe || !bounds
+      || params.bounds.some((value, axis) => Math.abs(value - bounds[axis]) > INTERPOLATED_BOX_TOLERANCE))) {
+    return 'changed';
+  }
   await services.ensureReady();
   if (!currentTarget()) return 'changed';
   const polygons = (params.source === 'mask' ? params.polygons : options.knownMask ?? await predictMask(params, services))
@@ -150,9 +163,22 @@ export default async function populateAnnotation(
     if (!currentTarget()) return 'changed';
     hasLine = !derived;
   }
+  // Geometry can only be stored on a keyframe. An interpolated frame becomes
+  // one on the first write to it, keeping the box it was prompted with so
+  // rounding does not compound along a run.
+  const keyframe = () => {
+    const [current] = track.getFeature(params.frameNum);
+    if (!current || current.keyframe) return { frame: params.frameNum, keyframe: true };
+    return {
+      frame: params.frameNum,
+      keyframe: true,
+      bounds: params.interpolated && params.source === 'box' ? params.bounds : current.bounds,
+      interpolate: current.interpolate,
+    };
+  };
   const addedMask = options.mask && !hasPolygon;
   if (addedMask) {
-    track.setFeature({ frame: params.frameNum, keyframe: true }, polygons.map((polygon, index) => ({
+    track.setFeature(keyframe(), polygons.map((polygon, index) => ({
       type: 'Feature',
       geometry: {
         type: 'Polygon',
@@ -163,10 +189,10 @@ export default async function populateAnnotation(
   }
   const maskBounds = polygonBounds(polygons.flatMap((polygon) => polygon.exterior));
   if ((options.points && params.source === 'line') || params.source === 'points') {
-    track.setFeature({ frame: params.frameNum, keyframe: true, bounds: maskBounds });
+    track.setFeature({ ...keyframe(), bounds: maskBounds });
   } else if (options.fitBoxToMask && params.source === 'box'
     && boundsIoU(params.bounds, maskBounds) < MAPPED_BOX_MIN_IOU) {
-    track.setFeature({ frame: params.frameNum, keyframe: true, bounds: maskBounds });
+    track.setFeature({ ...keyframe(), bounds: maskBounds });
   }
   if (options.points && params.source !== 'line' && !hasLine) {
     // Snapshot again after our own mask write, before awaiting the next service call.
@@ -180,8 +206,7 @@ export default async function populateAnnotation(
       // A replaced line keeps the head on the end it was already on.
       const line = orientLineLike([keypoints.head, keypoints.tail], options.orientLike ?? (replaces && currentLine) ?? []);
       track.setFeature({
-        frame: params.frameNum,
-        keyframe: true,
+        ...keyframe(),
         // The box was grown around the line being replaced; fit it to the new one.
         ...(params.source === 'mask' && params.maskBounds
           ? { bounds: boundsEnclosing(params.maskBounds, line) } : {}),
