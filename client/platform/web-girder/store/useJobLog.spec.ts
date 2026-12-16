@@ -101,6 +101,28 @@ describe('useJobLog', () => {
     wrapper.unmount();
   });
 
+  it('backs off between retries while the snapshot keeps failing', async () => {
+    vi.useFakeTimers();
+    const get = vi.spyOn(girderRest, 'get').mockRejectedValue(new Error('offline'));
+    const { wrapper } = mountLog();
+    await vi.advanceTimersByTimeAsync(36_000);
+    expect(get).toHaveBeenCalledTimes(4);
+    wrapper.unmount();
+  });
+
+  it('stops polling a running job after a permanent error', async () => {
+    vi.useFakeTimers();
+    const get = vi.spyOn(girderRest, 'get')
+      .mockResolvedValueOnce(serverJob(2, ['x\n']) as never)
+      .mockRejectedValue(Object.assign(new Error('gone'), { response: { status: 404 } }));
+    const { wrapper, state } = mountLog();
+    await vi.advanceTimersByTimeAsync(StaleLogMs * 4);
+    expect(get).toHaveBeenCalledTimes(2);
+    await state.refresh();
+    expect(get).toHaveBeenCalledTimes(3);
+    wrapper.unmount();
+  });
+
   it('does not poll a finished job', async () => {
     vi.useFakeTimers();
     const get = vi.spyOn(girderRest, 'get').mockResolvedValue(serverJob(3, ['x\n']) as never);
@@ -160,6 +182,26 @@ describe('useJobLog', () => {
     expect(state.hiddenChars.value).toBeGreaterThan(0);
     state.showFullLog.value = true;
     expect(state.visibleLog.value.startsWith('line0\n')).toBe(true);
+    wrapper.unmount();
+  });
+
+  it('keeps the start of the tail in place while it is held', async () => {
+    const lines = Array.from({ length: LogTailLines + 10 }, (_, i) => `line${i}\n`);
+    vi.spyOn(girderRest, 'get').mockResolvedValue(serverJob(2, lines) as never);
+    const { wrapper, state } = mountLog();
+    await flush();
+    state.holdTail.value = true;
+    await flush();
+    notificationBus.emit('message:job_log', { data: { _id: 'job1', text: 'more\n', overwrite: false } });
+    expect(state.visibleLog.value.startsWith('line10\n')).toBe(true);
+    expect(state.visibleLog.value.endsWith('more\n')).toBe(true);
+    state.holdTail.value = false;
+    await flush();
+    expect(state.visibleLog.value.startsWith('line11\n')).toBe(true);
+    notificationBus.emit('message:job_log', { data: { _id: 'job1', text: 'short\n', overwrite: true } });
+    state.holdTail.value = true;
+    await flush();
+    expect(state.visibleLog.value).toBe('short\n');
     wrapper.unmount();
   });
 

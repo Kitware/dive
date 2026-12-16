@@ -19,7 +19,7 @@ export default defineComponent({
   },
   setup(props) {
     const {
-      job, log, visibleLog, hiddenChars, loading, error, running, showFullLog, refresh,
+      job, log, visibleLog, hiddenChars, loading, error, running, showFullLog, holdTail, refresh,
     } = useJobLog(toRef(props, 'jobId'));
     const logContainer = ref<HTMLElement | null>(null);
     const follow = ref(true);
@@ -48,6 +48,26 @@ export default defineComponent({
       if (follow.value) {
         scrollToEnd();
       }
+    });
+
+    watch(follow, (following) => {
+      holdTail.value = !following;
+    });
+
+    watch(showFullLog, () => {
+      const el = logContainer.value;
+      if (!el || follow.value) {
+        return;
+      }
+      const fromEnd = el.scrollHeight - el.scrollTop;
+      nextTick(() => {
+        el.scrollTop = el.scrollHeight - fromEnd;
+      });
+    });
+
+    const canCancel = computed(() => {
+      const { user } = girderRest;
+      return running.value && !!user && (user.admin || job.value?.userId === user._id);
     });
 
     const cancelError = ref('');
@@ -90,6 +110,7 @@ export default defineComponent({
       canceling,
       cancelError,
       cancelRequested,
+      canCancel,
       logContainer,
       refresh,
       scrollToEnd,
@@ -202,7 +223,7 @@ export default defineComponent({
         Girder
       </v-btn>
       <v-btn
-        v-if="running"
+        v-if="canCancel"
         size="small"
         variant="flat"
         color="error"

@@ -14,6 +14,7 @@ export const StaleLogMs = 30_000;
 /** Log events only reach a job's owner, so anyone else's view is polled. */
 export const OtherUserStaleLogMs = 10_000;
 const PollMs = 5_000;
+const MaxRetryMs = 60_000;
 // Reconcile even a busy stream: Girder does not replay events after a disconnect.
 const MaxSnapshotAgeMs = 60_000;
 
@@ -54,7 +55,11 @@ export function useJobLog(jobId: Ref<string>) {
   const loading = ref(false);
   const error = ref<string | null>(null);
   const showFullLog = ref(false);
-  let retrySnapshot = false;
+  const holdTail = ref(false);
+  const heldOffset = ref<number | null>(null);
+  let failures = 0;
+  let retryAt = 0;
+  let permanentFailure = false;
   let lastUpdate = 0;
   let fetchSeq = 0;
   let lastSnapshot = 0;
@@ -62,7 +67,14 @@ export function useJobLog(jobId: Ref<string>) {
   let duringFetch: JobLogEvent[] | null = null;
 
   const running = computed(() => !!job.value && !isJobFinished(job.value.status));
-  const tailOffset = computed(() => (showFullLog.value ? 0 : tailStart(log.value, LogTailLines)));
+  const tailOffset = computed(() => {
+    if (showFullLog.value) return 0;
+    const offset = tailStart(log.value, LogTailLines);
+    return heldOffset.value === null ? offset : Math.min(heldOffset.value, offset);
+  });
+  watch(holdTail, (held) => {
+    heldOffset.value = held ? tailOffset.value : null;
+  });
   const visibleLog = computed(() => log.value.slice(tailOffset.value));
 
   async function refresh() {
@@ -101,11 +113,14 @@ export function useJobLog(jobId: Ref<string>) {
       lastUpdate = Date.now();
       lastSnapshot = lastUpdate;
       error.value = null;
-      retrySnapshot = false;
+      failures = 0;
+      permanentFailure = false;
     } catch (err) {
       if (seq === fetchSeq) {
         const status = (err as { response?: { status?: number } }).response?.status;
-        retrySnapshot = !status || status === 408 || status === 429 || status >= 500;
+        permanentFailure = !!status && status !== 408 && status !== 429 && status < 500;
+        failures += 1;
+        retryAt = Date.now() + Math.min(PollMs * 2 ** (failures - 1), MaxRetryMs);
         error.value = (err as Error).message || 'Could not load the job';
       }
     } finally {
@@ -151,7 +166,10 @@ export function useJobLog(jobId: Ref<string>) {
     const ownJob = !!job.value && job.value.userId === girderRest.user?._id;
     const staleMs = ownJob ? StaleLogMs : OtherUserStaleLogMs;
     const stale = Date.now() - lastUpdate > staleMs || Date.now() - lastSnapshot >= MaxSnapshotAgeMs;
-    if (!loading.value && document.visibilityState === 'visible' && (retrySnapshot || (running.value && stale))) {
+    if (loading.value || document.visibilityState !== 'visible' || permanentFailure || Date.now() < retryAt) {
+      return;
+    }
+    if (failures > 0 || (running.value && stale)) {
       refresh();
     }
   }, PollMs);
@@ -172,6 +190,10 @@ export function useJobLog(jobId: Ref<string>) {
     job.value = null;
     log.value = '';
     showFullLog.value = false;
+    heldOffset.value = null;
+    failures = 0;
+    retryAt = 0;
+    permanentFailure = false;
     refresh();
   }, { immediate: true });
 
@@ -184,6 +206,7 @@ export function useJobLog(jobId: Ref<string>) {
     error,
     running,
     showFullLog,
+    holdTail,
     refresh,
   };
 }
