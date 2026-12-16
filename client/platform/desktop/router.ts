@@ -8,6 +8,7 @@ import TrainingPage from './frontend/components/TrainingPage.vue';
 import ModelsPage from './frontend/components/ModelsPage.vue';
 import ViewerLoader from './frontend/components/ViewerLoader.vue';
 import PipelinePage from './frontend/components/PipelinePage.vue';
+import PipelineEditorPage from './frontend/components/PipelineEditorPage.vue';
 import ScoringPage from './frontend/components/ScoringPage.vue';
 import ReviewPage from './frontend/components/ReviewPage.vue';
 import QueryPage from './frontend/components/QueryPage.vue';
@@ -46,6 +47,11 @@ export default createRouter({
       path: '/pipeline',
       name: 'pipeline',
       component: PipelinePage,
+    },
+    {
+      path: '/pipeline-editor',
+      name: 'pipeline-editor',
+      component: PipelineEditorPage,
     },
     {
       path: '/scoring',
