@@ -54,6 +54,7 @@ export function useJobLog(jobId: Ref<string>) {
   const loading = ref(false);
   const error = ref<string | null>(null);
   const showFullLog = ref(false);
+  let retrySnapshot = false;
   let lastUpdate = 0;
   let fetchSeq = 0;
   let lastSnapshot = 0;
@@ -100,8 +101,11 @@ export function useJobLog(jobId: Ref<string>) {
       lastUpdate = Date.now();
       lastSnapshot = lastUpdate;
       error.value = null;
+      retrySnapshot = false;
     } catch (err) {
       if (seq === fetchSeq) {
+        const status = (err as { response?: { status?: number } }).response?.status;
+        retrySnapshot = !status || status === 408 || status === 429 || status >= 500;
         error.value = (err as Error).message || 'Could not load the job';
       }
     } finally {
@@ -146,8 +150,8 @@ export function useJobLog(jobId: Ref<string>) {
   const poll = window.setInterval(() => {
     const ownJob = !!job.value && job.value.userId === girderRest.user?._id;
     const staleMs = ownJob ? StaleLogMs : OtherUserStaleLogMs;
-    if (running.value && !loading.value && document.visibilityState === 'visible'
-      && (Date.now() - lastUpdate > staleMs || Date.now() - lastSnapshot >= MaxSnapshotAgeMs)) {
+    const stale = Date.now() - lastUpdate > staleMs || Date.now() - lastSnapshot >= MaxSnapshotAgeMs;
+    if (!loading.value && document.visibilityState === 'visible' && (retrySnapshot || (running.value && stale))) {
       refresh();
     }
   }, PollMs);

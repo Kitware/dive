@@ -91,6 +91,16 @@ describe('useJobLog', () => {
     wrapper.unmount();
   });
 
+  it('recovers after the initial snapshot fails temporarily', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(girderRest, 'get').mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(serverJob(2, ['recovered']) as never);
+    const { wrapper, state } = mountLog();
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(state.log.value).toBe('recovered');
+    wrapper.unmount();
+  });
+
   it('does not poll a finished job', async () => {
     vi.useFakeTimers();
     const get = vi.spyOn(girderRest, 'get').mockResolvedValue(serverJob(3, ['x\n']) as never);
