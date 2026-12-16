@@ -12,7 +12,7 @@ import {
 import RunPipelineMenu from 'dive-common/components/RunPipelineMenu.vue';
 import TrainingSplitMenu from 'dive-common/components/TrainingSplitMenu.vue';
 import type { SubType } from 'dive-common/apispec';
-import { isMultiCamTrainingTarget } from 'dive-common/multicamDisplay';
+import { includesLargeImageTrainingMedia, includesMultiCamTrainingDataset } from 'dive-common/multicamDisplay';
 import { getMultiCamCameraCount } from 'dive-common/pipelineMenuFilters';
 import { webExcludedPipelineTerms } from 'dive-common/constants';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
@@ -141,11 +141,12 @@ export default defineComponent({
       ({ meta }) => meta && meta.type === 'large-image',
     )).length > 0);
 
-    const includesMultiCamDataset = computed(() => isMultiCamTrainingTarget(
+    const includesLargeImageTraining = computed(() => includesLargeImageTrainingMedia(
       pipelineTargetFolders.value,
-      locationIsViameFolder.value && isGirderModel(location.value)
-        ? location.value
-        : null,
+    ));
+
+    const includesMultiCamDataset = computed(() => includesMultiCamTrainingDataset(
+      pipelineTargetFolders.value,
     ));
 
     const locationInputs = selectedViameFolderIds;
@@ -175,6 +176,7 @@ export default defineComponent({
       trainingSplits,
       selectedFileIds,
       includesLargeImage,
+      includesLargeImageTraining,
       includesMultiCamDataset,
       locationInputs,
       locationInputNames,
@@ -298,11 +300,12 @@ export default defineComponent({
                   v-if="trainingEnabled && !resolvingFolders && !folderSelectionError"
                   v-bind="{
                     buttonOptions:
-                      { ...buttonOptions, disabled: includesLargeImage || includesMultiCamDataset },
+                      { ...buttonOptions, disabled: includesLargeImageTraining },
                     menuOptions,
                   }"
                   :selected-dataset-ids="locationInputs"
                   :dataset-splits="trainingSplits"
+                  :includes-multi-cam-dataset="includesMultiCamDataset"
                 />
                 <v-btn
                   v-if="selectedViameFolderIds.length > 0"
