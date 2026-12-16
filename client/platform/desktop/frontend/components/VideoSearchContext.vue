@@ -121,13 +121,15 @@ export default defineComponent({
     });
 
     async function queryFromWholeTrack() {
-      if (!search || selectedTrackFrames.value.length < 2) return;
+      const trackFrames = selectedTrackFrames.value;
+      const shownFrame = frame.value;
+      if (!search || trackFrames.length < 2) return;
       launching.value = true;
       try {
-        const exemplars = await Promise.all(selectedTrackFrames.value.map(
+        const exemplars = await Promise.all(trackFrames.map(
           async ({ frame: f, box }) => ({ imagePath: await search.exemplarImageForFrame(f), box }),
         ));
-        const shown = exemplars.find((_, i) => selectedTrackFrames.value[i].frame === frame.value)
+        const shown = exemplars.find((_, i) => trackFrames[i].frame === shownFrame)
           ?? exemplars[0];
         await launchQuery({
           imagePath: shown.imagePath,

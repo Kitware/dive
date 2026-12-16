@@ -41,12 +41,12 @@ def require_query_install(conf):
         )
 
 
-def run_viame(task, context, manager, conf, directory, arguments):
+def run_viame(task, context, manager, conf, directory, arguments, reserve_all=True):
     command = f'. {shlex.quote(str(conf.viame_setup_script))} && '
     command += ' '.join(shlex.quote(str(arg)) for arg in arguments)
     with gpu_memory_slot(
         {},
-        reserve_all=True,
+        reserve_all=reserve_all,
         check_canceled=utils.gpu_slot_cancel_check(task, context, manager),
         log=manager.write,
     ) as lease_lost:
@@ -145,6 +145,8 @@ def search(task, context, manager, conf, root, params):
             request,
             output,
         ],
+        # One exemplar descriptor needs only the default pipeline share, not an idle GPU
+        reserve_all=False,
     )
     if not output.is_file():
         raise RuntimeError('The query did not produce results; see the job log.')

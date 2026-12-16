@@ -572,6 +572,7 @@ export default defineComponent({
       }
 
       textQueryRunning.value = true;
+      let resultDiscarded = false;
       try {
         const vlmInfo = vlm.state.models.find((m) => m.name === vlmModel);
         const response = vlmModel
@@ -599,7 +600,10 @@ export default defineComponent({
         const detections = response.detections || [];
 
         if (props.id !== datasetId || viewerRef.value?.cameraStore !== cameraStore
-          || cameraStore.camMap.value.get(selectedCamera)?.trackStore !== trackStore) return;
+          || cameraStore.camMap.value.get(selectedCamera)?.trackStore !== trackStore) {
+          resultDiscarded = true;
+          return;
+        }
 
         // When replacing, remove annotations already present on this frame
         // before adding the query results. Tracks that exist only on this
@@ -731,7 +735,7 @@ export default defineComponent({
       } finally {
         textQueryRunning.value = false;
         // Exit edit/draw mode after text query completes (success or failure)
-        if (viewerRef.value?.handler) {
+        if (!resultDiscarded && viewerRef.value?.handler) {
           viewerRef.value.handler.trackAbort();
         }
       }

@@ -79,6 +79,8 @@ export default defineComponent({
       { text: `Selected track (${SAMPLED_FRAME_COUNT} sampled frames)`, value: 'trackFrames', disabled: !selectedTrack.value },
     ]);
 
+    const scopeItemProps = (item: { disabled?: boolean }) => ({ disabled: !!item.disabled });
+
     watch(scopeItems, (items) => {
       if (items.find((item) => item.value === scope.value)?.disabled) {
         scope.value = 'frame';
@@ -192,6 +194,7 @@ export default defineComponent({
       modelInfo,
       scope,
       scopeItems,
+      scopeItemProps,
       think,
       question,
       turns,
@@ -223,6 +226,7 @@ export default defineComponent({
         v-model="scope"
         :items="scopeItems"
         item-title="text"
+        :item-props="scopeItemProps"
         :disabled="busy"
         label="Ask about"
         density="compact"

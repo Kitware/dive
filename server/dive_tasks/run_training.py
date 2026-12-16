@@ -249,7 +249,8 @@ def train_pipeline(self: Task, params: TrainingJob):
         # SVM trainers leave a folder (category_models before the rename)
         pack_path = output_path / "trained_model.zip"
         if pack_path.exists():
-            training_results_path = utils.make_directory(output_path / "trained_model")
+            # Extraction never overwrites; trained_model may already hold trainer files
+            training_results_path = utils.make_directory(output_path / "trained_model_unpacked")
             model_pack.extract_model_pack(pack_path, training_results_path)
         elif len(list(training_results_path.glob("*"))) == 0:
             legacy_path = output_path / "category_models"

@@ -875,7 +875,7 @@ export default defineComponent({
       :persistent="textQueryInitializing || textQueryLoading"
     >
       <v-card data-testid="dialog-text-query">
-        <v-card-title class="text-title-large">
+        <v-card-title class="text-title-large d-flex align-center">
           <v-icon start>
             mdi-text-search
           </v-icon>
@@ -933,6 +933,7 @@ export default defineComponent({
               v-if="textQueryModelItems.length > 1"
               v-model="textQueryModel"
               :items="textQueryModelItems"
+              item-title="text"
               label="Model"
               variant="outlined"
               density="compact"

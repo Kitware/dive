@@ -3,7 +3,7 @@
 from unittest.mock import Mock
 
 from girder.constants import AccessType
-from girder.exceptions import AccessException, RestException
+from girder.exceptions import AccessException, RestException, ValidationException
 import pytest
 
 from dive_server import views_query
@@ -47,6 +47,52 @@ def test_query_only_accepts_supported_dataset_media(monkeypatch):
     monkeypatch.setattr(views_query, 'Folder', lambda: model)
     with pytest.raises(RestException, match='individual camera'):
         views_query.load_dataset('dataset', {'_id': 'me'})
+
+
+def test_index_listing_skips_artifacts_whose_source_was_deleted(monkeypatch):
+    import inspect
+
+    model = Mock()
+    model.find.return_value = [{'_id': 'orphan'}, {'_id': 'kept'}]
+    monkeypatch.setattr(views_query, 'Folder', lambda: model)
+
+    def load(folder_id, user):
+        if folder_id == 'orphan':
+            raise ValidationException('Invalid folder id')
+        return {'_id': folder_id}, {'operation': 'index', 'datasetIds': ['dataset']}
+
+    monkeypatch.setattr(views_query, 'load_artifact', load)
+    monkeypatch.setattr(views_query, 'artifact_file', Mock(return_value=None))
+    resource = Mock()
+    resource.getCurrentUser.return_value = {'_id': 'me'}
+
+    result = inspect.unwrap(views_query.QueryResource.list_indexes)(resource)
+
+    assert [entry['id'] for entry in result] == ['kept']
+
+
+def test_remove_only_deletes_the_callers_query_artifacts(monkeypatch):
+    import inspect
+
+    model = Mock()
+    monkeypatch.setattr(views_query, 'Folder', lambda: model)
+    resource = Mock()
+    resource.getCurrentUser.return_value = {'_id': 'me'}
+    remove = inspect.unwrap(views_query.QueryResource.remove)
+
+    meta = {'diveQuery': {'operation': 'index'}}
+    model.load.return_value = {'_id': 'other', 'creatorId': 'someone', 'meta': meta}
+    with pytest.raises(AccessException):
+        remove(resource, 'other')
+    model.load.return_value = {'_id': 'plain', 'creatorId': 'me', 'meta': {}}
+    with pytest.raises(AccessException):
+        remove(resource, 'plain')
+    model.remove.assert_not_called()
+
+    mine = {'_id': 'mine', 'creatorId': 'me', 'meta': meta}
+    model.load.return_value = mine
+    remove(resource, 'mine')
+    model.remove.assert_called_once_with(mine)
 
 
 def test_index_submission_uses_private_artifact_and_pipeline_queue(monkeypatch):
@@ -138,3 +184,23 @@ def test_query_subprocess_inherits_worker_gpu_assignment_and_is_streamed(monkeyp
     assert popen['cwd'] == tmp_path
     assert shlex.split(popen['args'].split(' && ', 1)[1]) == ['python', argument]
     assert stream.call_args.args[:3] == (task, context, manager)
+
+
+def test_searches_share_the_gpu_while_index_builds_reserve_it(monkeypatch, tmp_path):
+    import inspect
+
+    from dive_tasks import run_query
+
+    assert inspect.signature(run_query.run_viame).parameters['reserve_all'].default is True
+    run = Mock()
+    monkeypatch.setattr(run_query, 'run_viame', run)
+    monkeypatch.setattr(run_query, 'extract_index', Mock())
+    (tmp_path / 'results.json').write_text('{}')
+    params = {
+        'indexes': [{'fileId': 'file', 'datasetId': 'dataset'}],
+        'imageFileId': 'image',
+        'boxes': [],
+        'feedback': [],
+    }
+    run_query.search(Mock(), {}, Mock(), Mock(), tmp_path, params)
+    assert run.call_args.kwargs['reserve_all'] is False
