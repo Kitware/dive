@@ -196,9 +196,16 @@ export default defineComponent({
       stagedItems.value.map((item) => item.trainingSplit),
     ));
 
+    function timeLimitError(val: string | null): string | null {
+      const hours = Number(val);
+      return !val || (hours > 0 && Number.isFinite(hours)) ? null : 'Enter a number of hours';
+    }
+    const timeLimitRules = [(val: string | null) => timeLimitError(val) || true];
+
     const isReadyToTrain = computed(() => (
       stagedItems.value.length > 0
         && splitSummary.value.trainable
+        && timeLimitError(data.timeLimitHours) === null
         && data.selectedTrainingConfig
         && data.trainingOutputName
     ));
@@ -218,7 +225,7 @@ export default defineComponent({
           data.annotatedFramesOnly,
           labelText.value || undefined,
           foundTrainingModel,
-          Number(data.timeLimitHours) > 0 ? Number(data.timeLimitHours) : undefined,
+          data.timeLimitHours ? Number(data.timeLimitHours) : undefined,
         );
         router.push({ name: 'jobs' });
       } catch (err) {
@@ -283,6 +290,7 @@ export default defineComponent({
       unstageIds,
       simplifyTrainingName,
       isReadyToTrain,
+      timeLimitRules,
       runTrainingOnFolder,
       resumeJob,
       discardJob,
@@ -401,6 +409,7 @@ export default defineComponent({
         <v-col sm="5">
           <v-text-field
             v-model="data.timeLimitHours"
+            :rules="timeLimitRules"
             type="number"
             min="0"
             step="any"

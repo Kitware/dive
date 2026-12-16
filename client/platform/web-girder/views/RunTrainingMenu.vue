@@ -53,7 +53,7 @@ export default defineComponent({
       if (!val) {
         return null;
       }
-      if (!(Number(val) > 0)) {
+      if (!(Number(val) > 0) || !Number.isFinite(Number(val))) {
         return 'Enter a number of hours';
       }
       if (maxTrainingHours.value !== null && Number(val) > maxTrainingHours.value) {

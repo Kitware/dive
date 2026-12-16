@@ -1,3 +1,4 @@
+import math
 import os
 from typing import Any, Dict
 from urllib.parse import quote, urljoin
@@ -78,7 +79,7 @@ def get_max_training_hours() -> float | None:
         hours = float(raw)
     except ValueError:
         return None
-    return hours if hours > 0 else None
+    return hours if hours > 0 and math.isfinite(hours) else None
 
 
 def get_jobs_disabled_config() -> Dict[str, Any]:

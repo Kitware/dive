@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 import json
+import math
 from typing import Dict, List, Literal, NamedTuple, Optional, Set, Tuple, TypedDict, cast
 
 from girder.constants import AccessType
@@ -9,6 +10,7 @@ from girder.models.folder import Folder
 from girder.models.item import Item
 from girder.models.setting import Setting
 from girder.models.token import Token
+from girder.models.user import User
 from girder.notification import Notification
 from girder_jobs.models.job import Job, JobStatus
 from girder_plugin_worker.status import CustomJobStatus
@@ -692,6 +694,8 @@ def resolve_training_time_limit(
     which may not exceed the maximum, or the maximum itself.
     """
     requested = requested_hours if requested_hours and requested_hours > 0 else None
+    if requested is not None and not math.isfinite(requested):
+        raise RestException('The training time limit must be a finite number of hours')
     if max_hours is not None and requested is not None and requested > max_hours:
         raise RestException(
             f'The training time limit cannot exceed {max_hours:g} hours on this server'
@@ -802,7 +806,14 @@ def set_training_stop_supported(job: types.GirderModel) -> dict:
     """Record that a training job's trainer honours a stop request."""
     if 'pipeline_name' not in (job.get(constants.JOBCONST_PARAMS) or {}):
         raise RestException('Only training jobs can be stopped early')
-    Job().updateJob(job, otherFields={constants.JOBCONST_STOP_SUPPORTED: True}, notify=False)
+    job = Job().updateJob(job, otherFields={constants.JOBCONST_STOP_SUPPORTED: True}, notify=False)
+    # Job lists reload on job_status only, and updateJob sends none for otherFields
+    owner = User().load(job['userId'], force=True) if job.get('userId') else None
+    if owner is not None:
+        filtered = Job().filter(job, owner)
+        filtered.pop('kwargs', None)
+        filtered.pop('log', None)
+        Notification(type='job_status', data=filtered, user=owner).flush()
     return {'stopSupported': True}
 
 

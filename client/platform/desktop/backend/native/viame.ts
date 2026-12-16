@@ -1035,9 +1035,18 @@ async function train(
 
   // When the limit passes the trainer stops and packages its best model so
   // far, so the job still ends as a normal trained pipeline.
-  if (runTrainingArgs.timeLimitHours && runTrainingArgs.timeLimitHours > 0) {
+  const limitHours = runTrainingArgs.timeLimitHours;
+  if (limitHours && Number.isFinite(limitHours) && limitHours > 0) {
     command.push('--timeout');
-    command.push(`${Math.max(1, Math.round(runTrainingArgs.timeLimitHours * 3600))}`);
+    command.push(`${Math.max(1, Math.round(limitHours * 3600))}`);
+  }
+
+  if (resumeDir) {
+    // The interrupted run's marker would offer the stop button before this
+    // trainer is watching, and the trainer discards a request made that early
+    await Promise.all(['stop_training_supported', 'stop_training'].map(
+      (name) => fs.remove(npath.join(jobWorkDir, 'deep_training', name)),
+    ));
   }
 
   const job = spawnJob(command.join(' '), [], {
