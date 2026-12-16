@@ -2,7 +2,9 @@ import os from 'os';
 import npath from 'path';
 import fs from 'fs-extra';
 import type { Settings, JsonConfig } from 'platform/desktop/constants';
-import { cameraImageFolder, isMultiCamCameraId, trainingDatasets } from './trainingDatasets';
+import {
+  isMultiCamCameraId, linkedImageFolder, trainingDatasets, trainingMediaPath,
+} from './trainingDatasets';
 import * as common from './common';
 
 vi.mock('./common', () => ({
@@ -41,6 +43,15 @@ describe('trainingDatasets', () => {
     useConfigs([single('solo', { trainingSplit: 'validation' })]);
     const result = await trainingDatasets(settings, 'solo', 'left');
     expect(result.map(({ meta, split }) => [meta.id, split])).toEqual([['solo', 'validation']]);
+  });
+
+  it('trains a large image as a list of one image', async () => {
+    useConfigs([single('geo', {
+      type: 'large-image', originalBasePath: '/data', originalLargeImageFile: 'map.tif',
+    })]);
+    const [{ meta }] = await trainingDatasets(settings, 'geo', undefined);
+    expect([meta.type, meta.originalBasePath, meta.originalImageFiles])
+      .toEqual(['image-sequence', '', [npath.join('/data', 'map.tif')]]);
   });
 
   it('trains a stereo dataset on every camera by default', async () => {
@@ -100,7 +111,7 @@ describe('trainingDatasets', () => {
   });
 });
 
-describe('cameraImageFolder', () => {
+describe('linkedImageFolder', () => {
   let root: string;
   let linkFolder: string;
 
@@ -125,7 +136,7 @@ describe('cameraImageFolder', () => {
     const folder = await mediaFolder('shared', [
       '1_eo.png', '1_ir.png', '2_eo.png', '2_ir.png', npath.join('uv', '1_uv.png'),
     ]);
-    const result = await cameraImageFolder(camera(folder, ['1_eo.png', '2_eo.png']), linkFolder);
+    const result = await linkedImageFolder(camera(folder, ['1_eo.png', '2_eo.png']), linkFolder);
     expect(result).toBe(linkFolder);
     expect((await fs.readdir(linkFolder)).sort()).toEqual(['1_eo.png', '2_eo.png']);
     expect((await fs.stat(npath.join(linkFolder, '1_eo.png'))).isFile()).toBe(true);
@@ -135,7 +146,7 @@ describe('cameraImageFolder', () => {
   it('links images imported from an image list', async () => {
     const folder = await mediaFolder('listed', ['a.png', 'b.png']);
     const files = ['a.png', 'b.png'].map((file) => npath.join(folder, file));
-    expect(await cameraImageFolder(camera('', files), linkFolder)).toBe(linkFolder);
+    expect(await linkedImageFolder(camera('', files), linkFolder)).toBe(linkFolder);
     expect((await fs.readdir(linkFolder)).sort()).toEqual(['a.png', 'b.png']);
   });
 
@@ -143,6 +154,47 @@ describe('cameraImageFolder', () => {
     const one = await mediaFolder('one', ['a.png']);
     const two = await mediaFolder('two', ['a.png']);
     const files = [npath.join(one, 'a.png'), npath.join(two, 'a.png')];
-    await expect(cameraImageFolder(camera('', files), linkFolder)).rejects.toThrow('share a file name');
+    await expect(linkedImageFolder(camera('', files), linkFolder)).rejects.toThrow('share a file name');
+  });
+});
+
+describe('trainingMediaPath', () => {
+  let root: string;
+  beforeEach(async () => { root = await fs.mkdtemp(npath.join(os.tmpdir(), 'dive-training-')); });
+  afterEach(() => fs.remove(root));
+
+  it('trains a folder of images from that folder', async () => {
+    const meta = single('solo', { originalBasePath: root, originalImageFiles: ['a.png'] });
+    expect(await trainingMediaPath(meta, '', npath.join(root, 'links'))).toBe(root);
+    expect(await fs.pathExists(npath.join(root, 'links'))).toBe(false);
+  });
+
+  it('trains an image list from a folder of its images', async () => {
+    const files = [npath.join(root, 'one', 'a.png'), npath.join(root, 'two', 'b.png')];
+    await Promise.all(files.map((file) => fs.outputFile(file, file)));
+    const links = npath.join(root, 'job', 'links');
+    const meta = single('listed', { originalBasePath: '', originalImageFiles: files });
+    expect(await trainingMediaPath(meta, '', links)).toBe(links);
+    expect((await fs.readdir(links)).sort()).toEqual(['a.png', 'b.png']);
+  });
+
+  it('trains the transcoded video when asked to or when it is misaligned', async () => {
+    const video = (extra: Partial<JsonConfig> = {}) => single('clip', {
+      type: 'video',
+      originalBasePath: '/data',
+      originalVideoFile: 'clip.avi',
+      transcodedVideoFile: 'clip.mp4',
+      ...extra,
+    });
+    const original = npath.join('/data', 'clip.avi');
+    const transcoded = npath.join('/project', 'clip.mp4');
+    expect(await trainingMediaPath(video(), '/project', '')).toBe(original);
+    expect(await trainingMediaPath(video(), '/project', '', true)).toBe(transcoded);
+    expect(await trainingMediaPath(video({ transcodedMisalign: true }), '/project', '')).toBe(transcoded);
+  });
+
+  it('refuses a dataset without training media', async () => {
+    await expect(trainingMediaPath(single('geo', { type: 'large-image' }), '', ''))
+      .rejects.toThrow('Cannot train on geo');
   });
 });

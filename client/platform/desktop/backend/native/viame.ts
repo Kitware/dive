@@ -36,7 +36,7 @@ import { SCORING_RESULT_VERSION } from 'dive-common/scoring/types';
 import type { RawScoringMatches, ScoringResultFile } from 'dive-common/scoring/types';
 import * as common from './common';
 import { prepareSingleCameraRun, finishSingleCameraRun } from './singleCameraPipeline';
-import { cameraImageFolder, isMultiCamCameraId, trainingDatasets } from './trainingDatasets';
+import { trainingDatasets, trainingMediaPath } from './trainingDatasets';
 import { offsetCsvFrames } from './pipelineFrameRange';
 import {
   jobFileEchoMiddleware, createWorkingDirectory, createCustomWorkingDirectory, splitExt,
@@ -941,19 +941,12 @@ async function train(
         const inputData = await common.loadAnnotationFile(projectInfo.trackFileAbsPath);
         await serialize(groundTruthFileStream, inputData, meta);
         groundTruthFileStream.end();
-        let mediaPath = '';
-        if (meta.type === 'video') {
-          /* If the video has been transcoded, use that video */
-          if ((meta.transcodedVideoFile && forceTranscoding) || meta.transcodedMisalign) {
-            mediaPath = npath.join(projectInfo.basePath, meta.transcodedVideoFile);
-          } else {
-            mediaPath = npath.join(meta.originalBasePath, meta.originalVideoFile);
-          }
-        } else if (meta.type === 'image-sequence' && isMultiCamCameraId(meta.id)) {
-          mediaPath = await cameraImageFolder(meta, npath.join(jobWorkDir, `images_${fileStem}`));
-        } else if (meta.type === 'image-sequence') {
-          mediaPath = npath.join(meta.originalBasePath);
-        }
+        const mediaPath = await trainingMediaPath(
+          meta,
+          projectInfo.basePath,
+          npath.join(jobWorkDir, `images_${fileStem}`),
+          forceTranscoding,
+        );
         const split: TrainingSplit = datasetSplit;
         return { mediaPath, groundTruthFileName, split };
       }),
@@ -969,7 +962,7 @@ async function train(
       if (selected.length === 0) return;
       fs.writeFileSync(
         npath.join(jobWorkDir, `${prefix}_folder_list.txt`),
-        selected.filter((entry) => entry.mediaPath).map((entry) => `${entry.mediaPath}\n`).join(''),
+        selected.map((entry) => `${entry.mediaPath}\n`).join(''),
       );
       fs.writeFileSync(
         npath.join(jobWorkDir, `${prefix}_truth_list.txt`),
