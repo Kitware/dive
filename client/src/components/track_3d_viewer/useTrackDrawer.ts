@@ -1,4 +1,4 @@
-import { Ref, watch } from 'vue';
+import { Ref, computed, watch } from 'vue';
 import {
   useTrackFilters,
   useSelectedTrackId,
@@ -62,8 +62,8 @@ export default function useTrackDrawer({
   const trackStyleManager = useTrackStyleManager();
   const filteredTracksRef = useTrackFilters();
   const cameraStore = useCameraStore();
-  const { frame: frameRef } = mediaController.value;
-  const trackTypes: string[] = [];
+  // The aggregate controller is replaced when cameras or alignment change
+  const frameRef = computed(() => mediaController.value.frame.value);
   const trackKeys = new Map<AnnotationId, string>();
   const trackPositions = new Map<AnnotationId, Feature[]>();
   const headMarkers = new Map<vtkActor, HeadMarker>();
@@ -389,7 +389,6 @@ export default function useTrackDrawer({
       const { trackActor, frameDetections } = drawTrack(mapper, trackColor, features);
 
       const trackType = getTrackType(trackWithContext);
-      trackTypes.push(trackType);
       trackManager.registerTrack(trackId, trackActor, frameDetections, trackColor, trackType);
       trackPositions.set(trackId, features);
     }
@@ -401,12 +400,14 @@ export default function useTrackDrawer({
    */
   const updateLookupTables = function updateLookupTables(currentFrame: number) {
     const trackTypeToLut: Map<string, vtkLookupTable> = new Map();
-    trackTypes.forEach((trackType) => {
-      if (!trackTypeToLut.get(trackType)) {
-        const trackTypeColor = getTrackTypeColor(trackType, trackStyleManager);
-        trackTypeToLut.set(trackType, buildLookupTable(trackTypeColor, currentFrame));
+    const typeLut = (trackType: string) => {
+      let lut = trackTypeToLut.get(trackType);
+      if (!lut) {
+        lut = buildLookupTable(getTrackTypeColor(trackType, trackStyleManager), currentFrame);
+        trackTypeToLut.set(trackType, lut);
       }
-    });
+      return lut;
+    };
 
     // The trail is colored through its lookup table, not the actor's color
     const selectedLut = buildLookupTable(
@@ -415,7 +416,7 @@ export default function useTrackDrawer({
     );
     trackManager.forEachTrack((trackTracker, trackId) => {
       const { trackType } = trackTracker;
-      const lut = trackId === selectedTrackIdRef.value ? selectedLut : trackTypeToLut.get(trackType);
+      const lut = trackId === selectedTrackIdRef.value ? selectedLut : typeLut(trackType);
       const mapper = trackTracker.trackActor.getMapper();
       if (mapper) { mapper.setLookupTable(lut); }
     });
@@ -560,6 +561,21 @@ export default function useTrackDrawer({
     onSelectedTrackChange(selectedTrackIdRef.value, null);
   };
 
+  const onStyleChange = function onStyleChange() {
+    trackManager.forEachTrack((trackTracker, trackId) => {
+      const trackColor = getTrackTypeColor(trackTracker.trackType, trackStyleManager);
+      // eslint-disable-next-line no-param-reassign
+      trackTracker.trackColor = trackColor;
+      if (trackId !== selectedTrackIdRef.value) {
+        trackTracker.trackActor.getProperty().setColor(...trackColor);
+        trackTracker.detectionsMap.forEach((actor) => actor.getProperty().setColor(...trackColor));
+      }
+    });
+    updateLookupTables(frameRef.value);
+    viewUtils.rerender();
+  };
+
+  watch(trackStyleManager.typeStyling, onStyleChange);
   watch(selectedTrackIdRef, onSelectedTrackChange);
   watch(frameRef, onFrameChange);
   watch(onlyShowSelectedTrack, onOnlyShowSelectedTrackChange);

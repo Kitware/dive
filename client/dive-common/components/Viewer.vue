@@ -2370,15 +2370,23 @@ export default defineComponent({
         ? -1 : 1
     ));
     const rigCalibration = ref(null as DatasetStereoCalibration | null);
-    watch(viewer3dActive, async (active) => {
+    let rigCalibrationRequest = 0;
+    watch([viewer3dActive, datasetId], async ([active]) => {
+      rigCalibrationRequest += 1;
+      const request = rigCalibrationRequest;
+      rigCalibration.value = null;
       if (!active) {
         return;
       }
+      let calibration: DatasetStereoCalibration | null = null;
       try {
         const result = await getDatasetCalibration(parentDatasetId(datasetId.value));
-        rigCalibration.value = result?.calibration ?? null;
+        calibration = result?.calibration ?? null;
       } catch {
-        rigCalibration.value = null;
+        calibration = null;
+      }
+      if (request === rigCalibrationRequest) {
+        rigCalibration.value = calibration;
       }
     });
     watch([viewer3dMode, selectedCamera], async () => {

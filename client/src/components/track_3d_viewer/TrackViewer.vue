@@ -1,6 +1,6 @@
 <script lang="ts">
 import {
-  ref, onMounted, onBeforeUnmount, defineComponent, watch, PropType,
+  ref, computed, onMounted, onBeforeUnmount, defineComponent, watch, PropType,
 } from 'vue';
 
 import '@kitware/vtk.js/Rendering/Profiles/Glyph';
@@ -116,7 +116,8 @@ export default defineComponent({
     const selectedTrackIdRef = useSelectedTrackId();
     const trackStyleManager = useTrackStyleManager();
     const handler = useHandler();
-    const { frame: frameRef } = mediaController.value;
+    // The aggregate controller is replaced when cameras or alignment change
+    const frameRef = computed(() => mediaController.value.frame.value);
 
     let vtkContainerResizeObserver: ResizeObserver | null = null;
 
@@ -364,15 +365,19 @@ export default defineComponent({
       // Initial track drawing
       initializeTrackDrawer();
 
-      // Always override the default bounds value on initialize
-      const smoothedBounds = dataBounds();
-      cubeAxes.setDataBounds(smoothedBounds);
+      if (adjustCubeAxesBoundsManually.value) {
+        const { xrange, yrange, zrange } = cubeAxesBounds.value;
+        cubeAxes.setDataBounds([...xrange, ...yrange, ...zrange]);
+      } else {
+        const smoothedBounds = dataBounds();
+        cubeAxes.setDataBounds(smoothedBounds);
 
-      cubeAxesBounds.value = {
-        xrange: smoothedBounds.slice(0, 2) as [number, number],
-        yrange: smoothedBounds.slice(2, 4) as [number, number],
-        zrange: smoothedBounds.slice(4, 6) as [number, number],
-      };
+        cubeAxesBounds.value = {
+          xrange: smoothedBounds.slice(0, 2) as [number, number],
+          yrange: smoothedBounds.slice(2, 4) as [number, number],
+          zrange: smoothedBounds.slice(4, 6) as [number, number],
+        };
+      }
 
       watch(cubeAxesBounds, (newRanges) => {
         cubeAxes.setDataBounds([
@@ -417,6 +422,9 @@ export default defineComponent({
       if (vtkContainerResizeObserver) vtkContainerResizeObserver.disconnect();
       orientationMarkerWidget.disable();
 
+      // vtk.js never frees the context, and a browser only allows a few at once
+      const gl = openglRenderWindow.value?.get3DContext({});
+
       if (renderer.value) renderer.value.delete();
       if (openglRenderWindow.value) openglRenderWindow.value.delete();
       if (renderWindow) renderWindow.delete();
@@ -425,6 +433,7 @@ export default defineComponent({
         renderWindowInteractor.unbindEvents();
         renderWindowInteractor.delete();
       }
+      gl?.getExtension('WEBGL_lose_context')?.loseContext();
       openglRenderWindow.value = undefined;
       renderWindow = undefined;
       renderWindowInteractor = undefined;
