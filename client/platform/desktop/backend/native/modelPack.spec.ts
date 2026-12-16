@@ -50,9 +50,11 @@ it('moves a trained pack into the pipelines folder and drops the archive', async
   expect(contents.sort()).toEqual(['MODEL_CARD.md', 'detector.pipe', 'trained_detector.pth']);
   expect(await fs.pathExists(path.join(jobDir, 'trained_model.zip'))).toBe(false);
   expect(await fs.pathExists(path.join(temp, PipelinesFolderName, 'fish', 'detector.pipe'))).toBe(true);
-  await makeZip(['notes.txt'], path.join(jobDir, 'trained_model.zip'));
-  await expect(common.processTrainedPipeline(settings, { pipelineName: 'nopipe' } as never, jobDir))
-    .rejects.toThrow('Could not located trained pipe');
+  await makeZip(['detector.weights'], path.join(jobDir, 'trained_model.zip'));
+  await expect(common.processTrainedPipeline(settings, { pipelineName: 'fish' } as never, jobDir))
+    .rejects.toThrow('Could not locate trained pipe');
+  expect(await fs.pathExists(path.join(jobDir, 'trained_model.zip'))).toBe(true);
+  expect(await fs.pathExists(path.join(temp, PipelinesFolderName, 'fish', 'detector.weights'))).toBe(false);
 });
 
 it.each(layouts)('imports $name layout with paths and contents intact', async ({ files, expected }) => {
