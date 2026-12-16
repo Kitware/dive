@@ -531,10 +531,17 @@ export default defineComponent({
         text, boxThreshold, frameNum, replaceExisting = false, vlmModel,
       } = params;
 
+      const datasetId = props.id;
+      const cameraStore = viewerRef.value?.cameraStore;
+      const selectedCamera = viewerRef.value?.selectedCamera || 'singleCam';
+      const trackStore = cameraStore?.camMap.value.get(selectedCamera)?.trackStore;
+      if (!trackStore || !cameraStore) return;
+
       // Ensure metadata is loaded
       if (!cachedMeta) {
         try {
-          const meta = await loadConfig(props.id);
+          const meta = await loadConfig(datasetId);
+          if (props.id !== datasetId || viewerRef.value?.cameraStore !== cameraStore) return;
           cachedMeta = {
             originalBasePath: meta.originalBasePath,
             originalImageFiles: meta.originalImageFiles,
@@ -550,6 +557,7 @@ export default defineComponent({
         }
       }
 
+      if ((viewerRef.value?.selectedCamera || 'singleCam') !== selectedCamera) return;
       // Prefer the segmentation resolvers (selected-camera + video aware); fall
       // back to the single-cam image-sequence getter if segmentation never
       // initialized.
@@ -590,11 +598,8 @@ export default defineComponent({
 
         const detections = response.detections || [];
 
-        // Resolve the target camera/track store up front so that "replace"
-        // can clear the current frame even when the query returns nothing.
-        const cameraStore = viewerRef.value?.cameraStore;
-        const selectedCamera = viewerRef.value?.selectedCamera || 'singleCam';
-        const trackStore = cameraStore?.camMap.value.get(selectedCamera)?.trackStore;
+        if (props.id !== datasetId || viewerRef.value?.cameraStore !== cameraStore
+          || cameraStore.camMap.value.get(selectedCamera)?.trackStore !== trackStore) return;
 
         // When replacing, remove annotations already present on this frame
         // before adding the query results. Tracks that exist only on this
