@@ -72,7 +72,7 @@ export function buildDefaultLabelTrack(
   }
   return {
     id: trackId,
-    meta: {},
+    meta: { frameLabel: true },
     attributes: {},
     confidencePairs: [[label, 1]] as [string, number][],
     features,

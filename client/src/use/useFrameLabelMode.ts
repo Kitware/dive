@@ -42,7 +42,7 @@ export default function useFrameLabelMode({
     const labelSet = new Set(labels.value);
     const result: Track[] = [];
     getTrackStore().annotationMap.forEach((track) => {
-      if (labelSet.has(track.getType()[0])) {
+      if (track.meta?.frameLabel === true && labelSet.has(track.getType()[0])) {
         result.push(track);
       }
     });
@@ -86,6 +86,7 @@ export default function useFrameLabelMode({
     const end = next ? next.begin - 1 : Math.max(getMaxFrame(), frame);
     const store = getTrackStore();
     const track = store.add(frame, label, undefined, cameraStore.getNewTrackId());
+    track.meta = { ...track.meta, frameLabel: true };
     track.setFeature(fullFrameFeature(frame));
     if (end > frame) {
       track.setFeature(fullFrameFeature(end));

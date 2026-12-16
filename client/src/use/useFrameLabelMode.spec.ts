@@ -130,3 +130,11 @@ describe('useFrameLabelMode', () => {
     expect(mode.labelAtFrame(MAX_FRAME)).toBe('event-2');
   });
 });
+
+it('keeps an ordinary object track when ending a frame label of the same type', () => {
+  const { trackStore, cameraStore, mode } = setup();
+  const object = trackStore.add(10, 'event-1', undefined, cameraStore.getNewTrackId());
+  object.setFeature({ frame: 10, bounds: [10, 10, 30, 30], keyframe: true });
+  mode.endLabel(10);
+  expect(trackStore.annotationMap.has(object.id)).toBe(true);
+});
