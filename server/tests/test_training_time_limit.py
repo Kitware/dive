@@ -31,6 +31,7 @@ def test_maximum_is_applied_when_no_limit_is_requested():
 
 
 def test_requested_limit_up_to_the_maximum_is_kept():
+    assert crud_rpc.resolve_training_time_limit(0.0001, 24) == 1
     assert crud_rpc.resolve_training_time_limit(6, 24) == 6 * 3600
     assert crud_rpc.resolve_training_time_limit(24, 24) == 24 * 3600
 

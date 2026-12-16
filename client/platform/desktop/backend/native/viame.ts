@@ -1037,7 +1037,7 @@ async function train(
   // far, so the job still ends as a normal trained pipeline.
   if (runTrainingArgs.timeLimitHours && runTrainingArgs.timeLimitHours > 0) {
     command.push('--timeout');
-    command.push(`${Math.round(runTrainingArgs.timeLimitHours * 3600)}`);
+    command.push(`${Math.max(1, Math.round(runTrainingArgs.timeLimitHours * 3600))}`);
   }
 
   const job = spawnJob(command.join(' '), [], {

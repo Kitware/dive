@@ -692,15 +692,12 @@ def resolve_training_time_limit(
     which may not exceed the maximum, or the maximum itself.
     """
     requested = requested_hours if requested_hours and requested_hours > 0 else None
-    if max_hours is None:
-        return int(requested * 3600) if requested else None
-    if requested is None:
-        return int(max_hours * 3600)
-    if requested > max_hours:
+    if max_hours is not None and requested is not None and requested > max_hours:
         raise RestException(
             f'The training time limit cannot exceed {max_hours:g} hours on this server'
         )
-    return int(requested * 3600)
+    hours = requested if requested is not None else max_hours
+    return max(1, int(hours * 3600)) if hours is not None else None
 
 
 def run_training(
