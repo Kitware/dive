@@ -165,6 +165,43 @@ describe('re-segmenting a detection both cameras already have', () => {
     expect(other.getFeature(0)[0]?.attributes?.length).toBeUndefined();
   });
 
+  it('keeps a mask the user changes while the transfer runs, and clears its length', async () => {
+    const { other, resegment, stereo } = pair();
+    mocks.predict.mockImplementation(async () => {
+      other.setFeature({ frame: 0 }, segmentationPolygonFeatures([shape(2)], 'loaded'));
+      return result();
+    });
+    await resegment();
+    expect(other.getPolygonFeatures(0)[0].geometry.coordinates[0][0]).toEqual([2, 0]);
+    expect(stereo.refreshMeasurement).not.toHaveBeenCalled();
+    expect(other.getFeature(0)[0]?.attributes?.length).toBeUndefined();
+  });
+
+  it('puts the length back on reset without measuring again', async () => {
+    clientSettings.stereoSettings.autoComputeOtherCamera = false;
+    const {
+      other, resegment, service, stereo,
+    } = pair();
+    stereo.refreshMeasurement.mockImplementation(async () => {}); // "Update lengths" is off
+    await resegment();
+    expect(other.getFeature(0)[0]?.attributes?.length).toBeUndefined();
+    service.handleStereoAnnotationReset({ trackId: 1, frameNum: 0, sourceCamera: 'left' });
+    expect(other.getFeature(0)[0]?.attributes?.length).toBe(7);
+  });
+
+  it('does not measure after a reset that keeps an earlier committed mask', async () => {
+    clientSettings.stereoSettings.autoComputeOtherCamera = false;
+    const {
+      other, resegment, service, stereo,
+    } = pair();
+    await resegment();
+    service.handleStereoSegmentationFinalize({ trackId: 1, frameNums: [0] });
+    await resegment();
+    service.handleStereoAnnotationReset({ trackId: 1, frameNum: 0, sourceCamera: 'left' });
+    expect(stereo.refreshMeasurement).not.toHaveBeenCalled();
+    expect(other.getFeature(0)[0]?.attributes?.length).toBeUndefined();
+  });
+
   it('measures against a line the user authored, without touching it', async () => {
     const { other, resegment, stereo } = pair();
     other.setFeatureAttribute(0, 'stereo_user_line', true);

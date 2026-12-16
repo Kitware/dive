@@ -55,7 +55,7 @@ import { StitchedSide, tagStitchedPath } from 'vue-media-annotator/stitchedStere
 import { invoke as ipcInvoke, send as ipcSend } from 'platform/desktop/frontend/ipc';
 import type { SegmentFrameFunc } from 'dive-common/use/segmentation/useSegmentInterpolated';
 import populateAnnotation, { hasAutomaticLine } from '../autoPopulate';
-import shouldTransferStereoSegmentation from '../stereoSegmentation';
+import shouldTransferStereoSegmentation, { stereoTargetState } from '../stereoSegmentation';
 import Export from './Export.vue';
 import JobTab from './JobTab.vue';
 import AnnotationOtherMenu from './AnnotationOtherMenu.vue';
@@ -798,6 +798,8 @@ export default defineComponent({
     const stereoEnabled = ref(false);
     // Transient notification reporting the latest computed stereo length
     const stereoLengthSnackbar = ref(false);
+    /** Set while telling the user that a re-segmentation cleared a length. */
+    const stereoLengthCleared = ref('');
     const stereoLengthWarning = ref('');
     const stereoLengthMessage = ref('');
 
@@ -1499,6 +1501,7 @@ export default defineComponent({
       stereoLengthMessage.value = parts.join('  •  ');
       stereoLengthWarning.value = typeof measurement.warning === 'string' ? measurement.warning : '';
       stereoLengthSnackbar.value = true;
+      stereoLengthCleared.value = '';
     }
 
     /**
@@ -1755,6 +1758,7 @@ export default defineComponent({
       const otherTrack = cameraStore.getPossibleTrack(params.trackId, otherCamera);
       const [otherFeature] = otherTrack ? otherTrack.getFeature(params.frameNum) : [null];
       const otherHasFeature = otherFeature !== null;
+      const otherBefore = stereoTargetState(otherTrack, params.frameNum);
 
       // Two independent stereo behaviors gate this handler:
       //  - updateLengths: recompute the stereo measurement when both cameras
@@ -1849,9 +1853,8 @@ export default defineComponent({
           )) {
             // Only this camera's line follows the new mask: measuring it
             // against the other's old one would store a wrong length.
-            otherTrack?.invalidateMeasurement(params.frameNum);
-            if (updateLengths) {
-              autoPopulateMessage.value = `Stereo length cleared for track ${params.trackId}: segment it on ${otherCamera} too, or edit a head/tail line, to measure it again.`;
+            if (resegmented.clearLength(params.trackId, params.frameNum, otherCamera, otherTrack) && updateLengths) {
+              stereoLengthCleared.value = `Stereo length cleared for track ${params.trackId}: segment it on ${otherCamera} too, or edit a head/tail line, to measure it again.`;
             }
             return 'skipped';
           }
@@ -2088,13 +2091,33 @@ export default defineComponent({
           // the other camera, segments there, and optionally derives head/tail
           // lines on both cameras plus the measurement.
           const sourceTrack = cameraStore.getPossibleTrack(params.trackId, params.camera);
+          const sourceMask = trackMaskPolygons(sourceTrack, params.frameNum);
           const response = await stereoSegmentMask(
             params.camera,
             otherCamera,
             params.frameNum,
-            trackMaskPolygons(sourceTrack, params.frameNum),
+            sourceMask,
             { points: params.points, labels: params.labels },
           );
+          // Reset, or clicked again: that click brings its own transfer.
+          if (JSON.stringify(trackMaskPolygons(
+            cameraStore.getPossibleTrack(params.trackId, params.camera),
+            params.frameNum,
+          )) !== JSON.stringify(sourceMask)) return 'skipped';
+          const currentOther = cameraStore.getPossibleTrack(params.trackId, otherCamera);
+          if (stereoTargetState(currentOther, params.frameNum) !== otherBefore) {
+            // The user annotated the other camera meanwhile. That is theirs to
+            // keep, also from a later reset.
+            preStereoSegmentationState.delete(`${params.trackId}:${params.frameNum}`);
+            if (!resegmented.measurable(
+              params.trackId,
+              params.frameNum,
+              params.camera,
+              otherCamera,
+              currentOther?.getFeature(params.frameNum)[0]?.attributes?.[STEREO_USER_LINE_ATTR] === true,
+            )) resegmented.clearLength(params.trackId, params.frameNum, otherCamera, currentOther);
+            return 'skipped';
+          }
 
           // Draw the segmented mask on the other camera.
           const track = getOrCreateStereoTrack(cameraStore, params.trackId, params.camera, otherCamera, params.frameNum);
@@ -2143,7 +2166,7 @@ export default defineComponent({
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         // The counterpart could not follow; its length no longer holds.
-        if (followedMask) otherTrack?.invalidateMeasurement(params.frameNum);
+        if (followedMask) resegmented.clearLength(params.trackId, params.frameNum, otherCamera, otherTrack);
         if (quiet) {
           console.warn('[Stereo] Transfer failed:', err);
           return 'failed';
@@ -2524,18 +2547,12 @@ export default defineComponent({
       const saved = preStereoSegmentationState.get(key);
       const viewer = viewerRef.value;
       if (!viewer) return;
-      // The line is back where the other camera's still matches it.
-      if (resegmented.unmark(params.trackId, params.frameNum, params.sourceCamera)
-        && clientSettings.stereoSettings.updateLengthsOnModify) {
-        await refreshStereoLength(viewer.cameraStore, params.trackId, params.frameNum, true);
-      }
-      if (!saved) return;
-
       const { cameraStore, multiCamList } = viewer;
       if (multiCamList.length < 2) return;
 
+      stereoLengthCleared.value = '';
       const otherCamera = multiCamList.find((c: string) => c !== params.sourceCamera);
-      if (otherCamera && saved[otherCamera]) {
+      if (otherCamera && saved?.[otherCamera]) {
         restoreStereoCameraState(
           cameraStore,
           params.trackId,
@@ -2547,7 +2564,19 @@ export default defineComponent({
 
       preStereoSegmentationState.delete(key);
 
-      if (clientSettings.stereoSettings.updateLengthsOnModify) {
+      // Once both lines are back, so that they are measured as they were.
+      const otherTrack = cameraStore.getPossibleTrack(params.trackId, otherCamera);
+      const remeasure = resegmented.reset(
+        params.trackId,
+        params.frameNum,
+        params.sourceCamera,
+        otherCamera,
+        otherTrack,
+        otherTrack?.getFeature(params.frameNum)[0]?.attributes?.[STEREO_USER_LINE_ATTR] === true,
+      );
+      if (!clientSettings.stereoSettings.updateLengthsOnModify) return;
+      if (remeasure) await refreshStereoLength(cameraStore, params.trackId, params.frameNum, true);
+      if (saved) {
         try {
           await updateStereoTrackAverages(cameraStore, params.trackId);
         } catch (err) {
@@ -2697,6 +2726,7 @@ export default defineComponent({
       stereoErrorTitle,
       stereoErrorSeverity,
       stereoLengthSnackbar,
+      stereoLengthCleared,
       stereoLengthWarning,
       stereoLengthMessage,
       closeStereoLoadingDialog,
@@ -2906,6 +2936,14 @@ export default defineComponent({
           Close
         </v-btn>
       </template>
+    </v-snackbar>
+    <v-snackbar
+      :model-value="!!stereoLengthCleared"
+      :timeout="10000"
+      location="bottom right"
+      @update:model-value="!$event && (stereoLengthCleared = '')"
+    >
+      {{ stereoLengthCleared }}
     </v-snackbar>
     <v-snackbar
       v-model="stereoLengthSnackbar"

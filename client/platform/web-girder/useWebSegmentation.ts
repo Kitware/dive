@@ -185,7 +185,7 @@ export default function useWebSegmentation(
       );
       if (camera && !measurable) sourceMoved = { ...params, camera };
       if (!camera || !clientSettings.stereoSettings.autoComputeOtherCamera) {
-        if (!measurable) counterpart?.invalidateMeasurement(params.frameNum);
+        if (camera && !measurable) resegmented.clearLength(params.trackId, params.frameNum, camera, counterpart);
         if (params.type !== 'segmentation') await stereo.handleStereoAnnotationComplete(params);
         return;
       }
@@ -213,7 +213,7 @@ export default function useWebSegmentation(
         // A user-authored counterpart is never replaced by an automatic mask.
         // Nor is its line measured against one that moved to a new mask.
         if (measurable) await stereo.refreshMeasurement(params.trackId, params.frameNum);
-        else prior?.invalidateMeasurement(params.frameNum);
+        else resegmented.clearLength(params.trackId, params.frameNum, camera, prior);
         return;
       }
       if (!preview) {
@@ -256,8 +256,20 @@ export default function useWebSegmentation(
       }, capturedOther);
       const targetMask = segmentationComponents(response);
       if (!response.success || !targetMask.length) throw new Error(response.error || 'No mask found on the other camera.');
-      if (!valid() || !sourceUnchanged() || trackAt(mapped) !== prior
-        || signature(prior, params.frameNum) !== targetBefore) return;
+      if (!valid() || !sourceUnchanged()) return;
+      if (trackAt(mapped) !== prior || signature(prior, params.frameNum) !== targetBefore) {
+        // The user changed the counterpart meanwhile: it is theirs, but unless
+        // they drew its line it does not match the one that moved here.
+        const current = trackAt(mapped);
+        if (follows && !resegmented.measurable(
+          params.trackId,
+          params.frameNum,
+          params.camera,
+          camera,
+          current?.getFeature(params.frameNum)[0]?.attributes?.[STEREO_USER_LINE_ATTR] === true,
+        )) resegmented.clearLength(params.trackId, params.frameNum, camera, current);
+        return;
+      }
       const bounds = componentsBounds(targetMask);
       const sourceArea = maskArea(components); const targetArea = maskArea(targetMask);
       if (sourceArea > 0 && targetArea > 0 && (targetArea / sourceArea < 1 / 2.5 || targetArea / sourceArea > 2.5)) {
@@ -308,7 +320,7 @@ export default function useWebSegmentation(
       if (params.type !== 'segmentation' || finalized.get(key) === version) previews.delete(key);
     } catch (err) {
       // The counterpart could not follow; its length no longer holds.
-      if (valid() && sourceMoved) trackAt(sourceMoved)?.invalidateMeasurement(params.frameNum);
+      if (valid() && sourceMoved) resegmented.clearLength(params.trackId, params.frameNum, sourceMoved.camera, trackAt(sourceMoved));
       if (valid()) onError(`Stereo segmentation: ${(err as Error).message}`);
     } finally {
       active.set(key, Math.max(0, (active.get(key) ?? 1) - 1));
@@ -334,7 +346,16 @@ export default function useWebSegmentation(
     ownLines.delete(key);
     if (preview) ownLines.delete(keyOf({ ...source, camera: preview.camera }));
     jobs.delete(key);
-    if (resegmented.unmark(params.trackId, params.frameNum, params.sourceCamera)) {
+    const camera = getViewer()?.multiCamList.find((c: string) => c !== params.sourceCamera);
+    const other = trackAt({ ...source, camera });
+    if (resegmented.reset(
+      params.trackId,
+      params.frameNum,
+      params.sourceCamera,
+      camera,
+      other,
+      other?.getFeature(params.frameNum)[0]?.attributes?.[STEREO_USER_LINE_ATTR] === true,
+    )) {
       stereo.refreshMeasurement(params.trackId, params.frameNum)
         .catch((err: unknown) => onError(`Stereo measurement: ${(err as Error).message}`));
     }
