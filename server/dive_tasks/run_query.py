@@ -11,6 +11,7 @@ from girder_worker.app import app
 from girder_worker.utils import JobStatus
 
 from dive_tasks import utils
+from dive_tasks.gpu_slots import LEASE_LOST_MESSAGE, gpu_memory_slot
 from dive_tasks.manager import patch_manager
 from dive_tasks.viame_config import Config
 from dive_utils import constants
@@ -43,19 +44,27 @@ def require_query_install(conf):
 def run_viame(task, context, manager, conf, directory, arguments):
     command = f'. {shlex.quote(str(conf.viame_setup_script))} && '
     command += ' '.join(shlex.quote(str(arg)) for arg in arguments)
-    manager.updateStatus(JobStatus.RUNNING)
-    utils.stream_subprocess(
-        task,
-        context,
-        manager,
-        {
-            'args': command,
-            'shell': True,
-            'executable': '/bin/bash',
-            'cwd': directory,
-            'env': conf.gpu_process_env,
-        },
-    )
+    with gpu_memory_slot(
+        {},
+        reserve_all=True,
+        check_canceled=utils.gpu_slot_cancel_check(task, context, manager),
+        log=manager.write,
+    ) as lease_lost:
+        manager.updateStatus(JobStatus.RUNNING)
+        utils.stream_subprocess(
+            task,
+            context,
+            manager,
+            {
+                'args': command,
+                'shell': True,
+                'executable': '/bin/bash',
+                'cwd': directory,
+                'env': conf.gpu_process_env,
+            },
+            abort_event=lease_lost,
+            abort_message=LEASE_LOST_MESSAGE,
+        )
 
 
 def build_index(task, context, manager, conf, root, params):
