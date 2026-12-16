@@ -1,7 +1,7 @@
+from pathlib import Path
 import sys
 import threading
 import time
-from pathlib import Path
 
 import pytest
 
@@ -17,7 +17,9 @@ def spawn(_info):
 
 @pytest.fixture
 def manager():
-    manager = SessionManager(spawn, max_sessions=2, idle_seconds=60, queue_timeout=0.5, max_inflight=1)
+    manager = SessionManager(
+        spawn, max_sessions=2, idle_seconds=60, queue_timeout=0.5, max_inflight=1
+    )
     yield manager
     manager.stop_all()
 
@@ -76,3 +78,33 @@ def test_a_crashed_session_is_reported_and_replaced(manager):
     with pytest.raises(ServiceError):
         manager.request('a', 'crash', {})
     assert manager.request('a', 'predict', {})['success'] is True
+
+
+def test_startup_reserves_the_last_slot():
+    starting = threading.Event()
+    resume = threading.Event()
+
+    def slow_spawn(info):
+        starting.set()
+        assert resume.wait(5)
+        return spawn(info)
+
+    manager = SessionManager(slow_spawn, max_sessions=1, max_inflight=2)
+    thread = threading.Thread(target=manager.request, args=('a', 'predict', {}))
+    thread.start()
+    try:
+        assert starting.wait(2)
+        with pytest.raises(BusyError):
+            manager.request('b', 'predict', {})
+    finally:
+        resume.set()
+        thread.join()
+        manager.stop_all()
+
+
+def test_method_change_restarts_the_service(manager):
+    first = manager.request('a', 'predict', {})
+    second = manager.request('a', 'enable', {}, info={'stereoMethod': 'foundation'})
+    assert second['_session']['generation'] > first['_session']['generation']
+    third = manager.request('a', 'predict', {})
+    assert third['_session'] == second['_session']

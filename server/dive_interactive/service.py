@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
+from collections import deque
 import json
 import logging
 import subprocess
 import threading
 import time
-from collections import deque
 from typing import Any, Deque, Dict, List, Optional
 
 logger = logging.getLogger(__name__)
@@ -82,7 +82,9 @@ class InteractiveProcess:
     def alive(self) -> bool:
         return self.process is not None and self.process.poll() is None and not self.exited.is_set()
 
-    def request(self, command: str, params: Dict[str, Any], timeout: float = 300.0) -> Dict[str, Any]:
+    def request(
+        self, command: str, params: Dict[str, Any], timeout: float = 300.0
+    ) -> Dict[str, Any]:
         if not self.alive:
             raise ServiceError('The interactive service is not running.')
         with self._lock:
@@ -118,7 +120,9 @@ class InteractiveProcess:
         try:
             if process.poll() is None and process.stdin:
                 with self._write_lock:
-                    process.stdin.write(json.dumps({'id': 'shutdown', 'command': 'shutdown'}) + '\n')
+                    process.stdin.write(
+                        json.dumps({'id': 'shutdown', 'command': 'shutdown'}) + '\n'
+                    )
                     process.stdin.flush()
                 process.wait(timeout=5)
         except Exception:

@@ -19,14 +19,14 @@ Configuration comes from the environment:
 
 from __future__ import annotations
 
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import logging
 import os
+from pathlib import Path
 import shlex
 import threading
 import time
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
 from typing import Any, Dict, List, Optional
 from urllib.parse import parse_qs, urlparse
 
@@ -71,7 +71,10 @@ class Launcher:
         addon_root = Path(os.environ.get('ADDON_ROOT_DIR', '/tmp/addons/extracted'))
         # Add-ons unpack into their own tree, which the service's own
         # auto-discovery never looks at, so configs are found here explicitly.
-        self.pipeline_dirs = [addon_root / 'configs' / 'pipelines', self.viame / 'configs' / 'pipelines']
+        self.pipeline_dirs = [
+            addon_root / 'configs' / 'pipelines',
+            self.viame / 'configs' / 'pipelines',
+        ]
         self.device = os.environ.get('DIVE_INTERACTIVE_DEVICE', 'cuda')
 
     def find_config(self, name: str) -> Optional[Path]:
@@ -110,9 +113,14 @@ class Launcher:
 
     def spawn(self, info: Dict[str, Any]) -> InteractiveProcess:
         parts = [
-            'python', '-s', '-m', 'viame.core.interactive_service',
-            '--viame-path', str(self.viame),
-            '--device', self.device,
+            'python',
+            '-s',
+            '-m',
+            'viame.core.interactive_service',
+            '--viame-path',
+            str(self.viame),
+            '--device',
+            self.device,
         ]
         for config in self.segmentation_configs():
             parts += ['--segmentation-config', str(config)]

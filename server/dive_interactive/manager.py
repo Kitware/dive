@@ -8,9 +8,9 @@ request that cannot get a turn quickly is refused rather than queued forever.
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 import threading
 import time
-from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, Optional
 
 from .service import InteractiveProcess, ServiceError
@@ -52,41 +52,51 @@ class SessionManager:
         self.request_timeout = request_timeout
         self._sessions: Dict[str, Session] = {}
         self._lock = threading.Lock()
+        self._starting: set[str] = set()
+        self._retiring = 0
         self._inflight = threading.BoundedSemaphore(max_inflight)
         self._generation = 0
 
     # ---- lifecycle ---------------------------------------------------------
 
-    def ensure(self, key: str, info: Optional[Dict[str, Any]] = None) -> Session:
-        """The session for `key`, started if needed; evicts an idle one for room."""
+    def _acquire_session(self, key: str, info: Dict[str, Any]) -> Session:
+        """Reserve a resident slot and pin the session until this request finishes."""
+        victim = None
         with self._lock:
+            if key in self._starting:
+                raise BusyError('The interactive session is starting; retry shortly.')
             session = self._sessions.get(key)
-            if session is not None and session.process.alive:
-                session.touch()
-                return session
             if session is not None:
-                self._sessions.pop(key, None)
-            if len(self._sessions) >= self.max_sessions:
+                method = info.get('stereoMethod')
+                if session.process.alive and (
+                    not method or method == session.info.get('stereoMethod', 'ncc')
+                ):
+                    session.inflight += 1
+                    session.touch()
+                    return session
+                if session.inflight:
+                    raise BusyError('The interactive session is in use; retry shortly.')
+                victim = self._sessions.pop(key)
+            elif len(self._sessions) + len(self._starting) + self._retiring >= self.max_sessions:
                 victim = self._idle_victim()
                 if victim is None:
-                    raise BusyError(
-                        'All interactive sessions are in use; try again in a moment.'
-                    )
-                self._sessions.pop(victim.key, None)
-                self._stop_later(victim)
+                    raise BusyError('All interactive sessions are in use; retry shortly.')
+                self._sessions.pop(victim.key)
+            self._starting.add(key)
             self._generation += 1
             generation = self._generation
-        process = self._spawn(info or {})
-        process.start()
-        session = Session(key=key, process=process, generation=generation, info=dict(info or {}))
-        with self._lock:
-            existing = self._sessions.get(key)
-            if existing is not None and existing.process.alive:
-                process.stop()
-                existing.touch()
-                return existing
-            self._sessions[key] = session
-        return session
+        try:
+            if victim is not None:
+                victim.process.stop()
+            process = self._spawn(info)
+            process.start()
+            session = Session(key, process, generation, inflight=1, info=dict(info))
+            with self._lock:
+                self._sessions[key] = session
+            return session
+        finally:
+            with self._lock:
+                self._starting.discard(key)
 
     def _idle_victim(self) -> Optional[Session]:
         idle = [s for s in self._sessions.values() if s.inflight == 0]
@@ -94,27 +104,35 @@ class SessionManager:
             return None
         return min(idle, key=lambda s: s.last_used)
 
-    @staticmethod
-    def _stop_later(session: Session) -> None:
-        threading.Thread(target=session.process.stop, daemon=True).start()
+    def _retire_locked(self, session: Session) -> None:
+        self._retiring += 1
+
+        def stop():
+            try:
+                session.process.stop()
+            finally:
+                with self._lock:
+                    self._retiring -= 1
+
+        threading.Thread(target=stop, daemon=True).start()
 
     def drop(self, key: str) -> None:
         with self._lock:
             session = self._sessions.pop(key, None)
-        if session is not None:
-            self._stop_later(session)
+            if session is not None:
+                self._retire_locked(session)
 
     def reap_idle(self, now: Optional[float] = None) -> int:
         now = time.monotonic() if now is None else now
         with self._lock:
             stale = [
-                s for s in self._sessions.values()
+                s
+                for s in self._sessions.values()
                 if s.inflight == 0 and now - s.last_used > self.idle_seconds
             ]
             for session in stale:
                 self._sessions.pop(session.key, None)
-        for session in stale:
-            self._stop_later(session)
+                self._retire_locked(session)
         return len(stale)
 
     def stop_all(self) -> None:
@@ -134,14 +152,12 @@ class SessionManager:
         info: Optional[Dict[str, Any]] = None,
         timeout: Optional[float] = None,
     ) -> Dict[str, Any]:
-        session = self.ensure(key, info)
         if not self._inflight.acquire(timeout=self.queue_timeout):
             raise BusyError(
                 'The interactive service is busy with other requests; try again in a moment.'
             )
         try:
-            with self._lock:
-                session.inflight += 1
+            session = self._acquire_session(key, info or {})
             try:
                 with session.lock:
                     session.touch()
@@ -154,8 +170,6 @@ class SessionManager:
                     session.touch()
         finally:
             self._inflight.release()
-        if not session.process.alive:
-            self.drop(key)
         response['_session'] = {'generation': session.generation}
         return response
 

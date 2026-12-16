@@ -42,7 +42,9 @@ def test_paused_while_gpu_jobs_run(get, job_cls, monkeypatch):
 @patch('dive_server.interactive_gate.requests.get')
 def test_enabled_when_the_broker_answers_and_the_gpu_is_free(get, job_cls, monkeypatch):
     monkeypatch.setenv('DIVE_INTERACTIVE_URL', 'http://interactive:8800')
-    get.return_value = MagicMock(json=lambda: {'ok': True, 'stereoMethods': ['ncc', 'foundation'], 'textQuery': True})
+    get.return_value = MagicMock(
+        json=lambda: {'ok': True, 'stereoMethods': ['ncc', 'foundation'], 'textQuery': True}
+    )
     job_cls.return_value.findOne.return_value = None
     capability = interactive_gate.get_interactive_capability()
     assert capability == {

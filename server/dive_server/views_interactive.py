@@ -19,7 +19,7 @@ from girder.models.folder import Folder
 import requests
 
 from dive_server import crud, interactive_gate, interactive_media
-from dive_utils import constants, fromMeta, types
+from dive_utils import types
 
 STEREO_METHODS = ('ncc', 'dino', 'foundation')
 REQUEST_TIMEOUT = 320
@@ -74,15 +74,20 @@ class InteractiveClient:
         """Enable the session's stereo backend for `method`, once per process."""
         with self._lock:
             ready = self._stereo_ready.get(key)
-        if ready and generation_hint is not None and ready == (generation_hint, method, calibration):
+        if (
+            ready
+            and generation_hint is not None
+            and ready == (generation_hint, method, calibration)
+        ):
             return {'_session': {'generation': generation_hint}}
         params: Dict[str, Any] = {}
         if calibration:
             params['calibration_file'] = calibration
         response = self.request(key, 'enable', params, session={'stereoMethod': method})
         generation = int((response.get('_session') or {}).get('generation') or 0)
-        with self._lock:
-            self._stereo_ready[key] = (generation, method, calibration)
+        if response.get('success'):
+            with self._lock:
+                self._stereo_ready[key] = (generation, method, calibration)
         return response
 
     def generation(self, key: str) -> Optional[int]:
@@ -170,12 +175,15 @@ class InteractiveResource(Resource):
 
     @access.user
     @autoDescribeRoute(
-        Description('Segment one frame from point and box prompts')
-        .jsonParam('data', 'Request body', paramType='body', requireObject=True)
+        Description('Segment one frame from point and box prompts').jsonParam(
+            'data', 'Request body', paramType='body', requireObject=True
+        )
     )
     def segmentation_predict(self, data):
         folder, user = self._dataset(data['datasetId'])
-        media = interactive_media.resolve_frame(folder, data.get('camera'), int(data['frame']), user)
+        media = interactive_media.resolve_frame(
+            folder, data.get('camera'), int(data['frame']), user
+        )
         params: Dict[str, Any] = {
             'image_path': media['path'],
             'points': data.get('points') or [],
@@ -183,15 +191,20 @@ class InteractiveResource(Resource):
         }
         if media['frameTime'] is not None:
             params['frame_time'] = media['frameTime']
-        for name, key in (('box', 'box'), ('line', 'line'), ('multimaskOutput', 'multimask_output')):
+        for name, key in (
+            ('box', 'box'),
+            ('line', 'line'),
+            ('multimaskOutput', 'multimask_output'),
+        ):
             if data.get(name) is not None:
                 params[key] = data[name]
         return client.request(client.session_key(user, folder), 'predict', params)
 
     @access.user
     @autoDescribeRoute(
-        Description('Head and tail points of a mask polygon')
-        .jsonParam('data', 'Request body', paramType='body', requireObject=True)
+        Description('Head and tail points of a mask polygon').jsonParam(
+            'data', 'Request body', paramType='body', requireObject=True
+        )
     )
     def segmentation_keypoints(self, data):
         folder, user = self._dataset(data['datasetId'])
@@ -200,8 +213,9 @@ class InteractiveResource(Resource):
 
     @access.user
     @autoDescribeRoute(
-        Description('Carry a source-camera mask to the other stereo camera')
-        .jsonParam('data', 'Request body', paramType='body', requireObject=True)
+        Description('Carry a source-camera mask to the other stereo camera').jsonParam(
+            'data', 'Request body', paramType='body', requireObject=True
+        )
     )
     def segmentation_stereo_segment(self, data):
         folder, user = self._dataset(data['datasetId'])
@@ -232,12 +246,15 @@ class InteractiveResource(Resource):
 
     @access.user
     @autoDescribeRoute(
-        Description('Find every instance of a text prompt in one frame')
-        .jsonParam('data', 'Request body', paramType='body', requireObject=True)
+        Description('Find every instance of a text prompt in one frame').jsonParam(
+            'data', 'Request body', paramType='body', requireObject=True
+        )
     )
     def text_query(self, data):
         folder, user = self._dataset(data['datasetId'])
-        media = interactive_media.resolve_frame(folder, data.get('camera'), int(data['frame']), user)
+        media = interactive_media.resolve_frame(
+            folder, data.get('camera'), int(data['frame']), user
+        )
         params: Dict[str, Any] = {'image_path': media['path'], 'text': str(data.get('text') or '')}
         if media['frameTime'] is not None:
             params['frame_time'] = media['frameTime']
@@ -245,15 +262,19 @@ class InteractiveResource(Resource):
 
     @access.user
     @autoDescribeRoute(
-        Description('Prepare a stereo frame pair (dense disparity ahead of warps)')
-        .jsonParam('data', 'Request body', paramType='body', requireObject=True)
+        Description('Prepare a stereo frame pair (dense disparity ahead of warps)').jsonParam(
+            'data', 'Request body', paramType='body', requireObject=True
+        )
     )
     def stereo_set_frame(self, data):
         folder, user = self._dataset(data['datasetId'])
         method = _method(data.get('method'))
         _cameras, left, right = self._stereo_pair(folder, user, int(data['frame']))
         key = self._stereo_session(folder, user, method)
-        params: Dict[str, Any] = {'left_image_path': left['path'], 'right_image_path': right['path']}
+        params: Dict[str, Any] = {
+            'left_image_path': left['path'],
+            'right_image_path': right['path'],
+        }
         if left['frameTime'] is not None:
             params['frame_time'] = left['frameTime']
         return self._stereo_request(key, method, 'set_frame', params)
@@ -263,32 +284,39 @@ class InteractiveResource(Resource):
         method = _method(data.get('method'))
         cameras, left, right = self._stereo_pair(folder, user, int(data['frame']))
         key = self._stereo_session(folder, user, method)
-        params: Dict[str, Any] = {'left_image_path': left['path'], 'right_image_path': right['path']}
+        params: Dict[str, Any] = {
+            'left_image_path': left['path'],
+            'right_image_path': right['path'],
+        }
         if left['frameTime'] is not None:
             params['frame_time'] = left['frameTime']
         return key, method, params, cameras
 
     @access.user
     @autoDescribeRoute(
-        Description('Warp points from one stereo camera to the other')
-        .jsonParam('data', 'Request body', paramType='body', requireObject=True)
+        Description('Warp points from one stereo camera to the other').jsonParam(
+            'data', 'Request body', paramType='body', requireObject=True
+        )
     )
     def stereo_transfer_points(self, data):
         key, method, params, cameras = self._stereo_frame_params(data)
         source = data.get('sourceCamera') or cameras[0]
         if source not in cameras:
             raise RestException(f'Unknown camera "{source}"', code=400)
-        params.update({
-            'points': data.get('points') or [],
-            'source_camera': 'left' if source == cameras[0] else 'right',
-            'strict': bool(data.get('strict', True)),
-        })
+        params.update(
+            {
+                'points': data.get('points') or [],
+                'source_camera': 'left' if source == cameras[0] else 'right',
+                'strict': bool(data.get('strict', True)),
+            }
+        )
         return self._stereo_request(key, method, 'transfer_points', params)
 
     @access.user
     @autoDescribeRoute(
-        Description('Warp a head/tail line to the other camera and measure it')
-        .jsonParam('data', 'Request body', paramType='body', requireObject=True)
+        Description('Warp a head/tail line to the other camera and measure it').jsonParam(
+            'data', 'Request body', paramType='body', requireObject=True
+        )
     )
     def stereo_transfer_line(self, data):
         key, method, params, _cameras = self._stereo_frame_params(data)
@@ -297,18 +325,22 @@ class InteractiveResource(Resource):
 
     @access.user
     @autoDescribeRoute(
-        Description('Measure a line drawn on both cameras')
-        .jsonParam('data', 'Request body', paramType='body', requireObject=True)
+        Description('Measure a line drawn on both cameras').jsonParam(
+            'data', 'Request body', paramType='body', requireObject=True
+        )
     )
     def stereo_measure_line(self, data):
         key, method, params, _cameras = self._stereo_frame_params(data)
-        params.update({'left_line': data.get('leftLine') or [], 'right_line': data.get('rightLine') or []})
+        params.update(
+            {'left_line': data.get('leftLine') or [], 'right_line': data.get('rightLine') or []}
+        )
         return self._stereo_request(key, method, 'measure_line', params)
 
     @access.user
     @autoDescribeRoute(
-        Description('Combine per-frame lengths into one track length')
-        .jsonParam('data', 'Request body', paramType='body', requireObject=True)
+        Description('Combine per-frame lengths into one track length').jsonParam(
+            'data', 'Request body', paramType='body', requireObject=True
+        )
     )
     def stereo_aggregate_lengths(self, data):
         folder, user = self._dataset(data['datasetId'])
@@ -319,8 +351,9 @@ class InteractiveResource(Resource):
 
     @access.user
     @autoDescribeRoute(
-        Description('End this user\'s interactive session for a dataset')
-        .param('datasetId', 'Dataset id', required=True)
+        Description("End this user's interactive session for a dataset").param(
+            'datasetId', 'Dataset id', required=True
+        )
     )
     def end_session(self, datasetId):
         folder, user = self._dataset(datasetId)

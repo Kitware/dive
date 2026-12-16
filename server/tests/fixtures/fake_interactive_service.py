@@ -1,4 +1,5 @@
 """Stands in for viame.core.interactive_service in tests: JSON lines in, JSON lines out."""
+
 import json
 import sys
 import threading
@@ -19,6 +20,7 @@ def later(delay, message):
     def run():
         time.sleep(delay)
         send(message)
+
     threading.Thread(target=run, daemon=True).start()
 
 
@@ -40,4 +42,10 @@ for raw in sys.stdin:
     elif command == 'crash':
         sys.exit(3)
     else:
-        send({'id': rid, 'success': True, 'echo': {k: v for k, v in request.items() if k not in ('id', 'command')}})
+        send(
+            {
+                'id': rid,
+                'success': True,
+                'echo': {k: v for k, v in request.items() if k not in ('id', 'command')},
+            }
+        )

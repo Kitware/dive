@@ -1,6 +1,7 @@
 """Resolve a dataset frame or calibration to a path the interactive service
 can open. The service runs on a host that mounts the same assetstore girder
-writes to, so the assetstore's own file paths are used as they are."""
+writes to, so the assetstore's own file paths are used as they are.
+"""
 
 from __future__ import annotations
 
@@ -59,7 +60,11 @@ def frame_media(
     if source_type == constants.VideoType:
         root = crud.getCloneRoot(user, folder)
         video = Item().findOne(
-            {'folderId': root['_id'], 'meta.codec': 'h264', 'meta.source_video': {'$in': [None, False]}}
+            {
+                'folderId': root['_id'],
+                'meta.codec': 'h264',
+                'meta.source_video': {'$in': [None, False]},
+            }
         )
         if video is None:
             raise RestException('The dataset has no transcoded video', code=404)
@@ -72,9 +77,7 @@ def frame_media(
         if frame < 0 or frame >= len(images):
             raise RestException(f'Frame {frame} is outside the dataset', code=400)
         return {'path': item_path(images[frame]), 'frameTime': None}
-    raise RestException(
-        f'Interactive tools do not support {source_type} datasets', code=501
-    )
+    raise RestException(f'Interactive tools do not support {source_type} datasets', code=501)
 
 
 def resolve_frame(
