@@ -5,6 +5,7 @@ import {
 import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
 
 import { useApi, TrainingConfigs } from 'dive-common/apispec';
+import DescribedSelectItem from 'dive-common/components/DescribedSelectItem.vue';
 import JobLaunchDialog from 'dive-common/components/JobLaunchDialog.vue';
 import ImportButton from 'dive-common/components/ImportButton.vue';
 import { summarizeTrainingSplits } from 'dive-common/trainingSplit';
@@ -19,7 +20,7 @@ import { useConfig } from 'platform/web-girder/store/useConfig';
 export default defineComponent({
   name: 'RunTrainingMenu',
 
-  components: { JobLaunchDialog, ImportButton },
+  components: { DescribedSelectItem, JobLaunchDialog, ImportButton },
 
   props: {
     selectedDatasetIds: {
@@ -280,22 +281,12 @@ export default defineComponent({
               persistent-hint
             >
               <template #item="{ item, props: itemProps }">
-                <v-tooltip
-                  location="left"
-                  :open-delay="250"
-                  :disabled="!item.description"
-                  max-width="300"
-                  content-class="pipeline-description-tooltip"
+                <DescribedSelectItem
+                  v-bind="itemProps"
+                  :description="item.description"
                 >
-                  <template #activator="{ props: tooltipProps }">
-                    <v-list-item
-                      v-bind="mergeProps(itemProps, tooltipProps)"
-                    >
-                      <v-list-item-title>{{ simplifyTrainingName(item.name || String(item)) }}</v-list-item-title>
-                    </v-list-item>
-                  </template>
-                  <span>{{ item.description }}</span>
-                </v-tooltip>
+                  {{ simplifyTrainingName(item.name || String(item)) }}
+                </DescribedSelectItem>
               </template>
               <template #selection="{ item }">
                 {{ simplifyTrainingName(item.name || String(item)) }}

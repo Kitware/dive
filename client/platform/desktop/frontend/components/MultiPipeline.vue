@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import {
   computed,
-  mergeProps,
   onBeforeMount,
   ref,
   Ref,
@@ -24,6 +23,7 @@ import {
 } from 'dive-common/pipelineCalibration';
 import PipelineCalibrationWarningIcon from 'dive-common/components/PipelineCalibrationWarningIcon.vue';
 import DatasetPicker from 'dive-common/components/DatasetPicker.vue';
+import DescribedSelectItem from 'dive-common/components/DescribedSelectItem.vue';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 import { clientSettings } from 'dive-common/store/settings';
 import { datasets, JsonConfigCache } from '../store/dataset';
@@ -274,30 +274,18 @@ onBeforeMount(async () => {
               hint="Select the pipeline to run"
             >
               <template #item="{ item, props: itemProps }">
-                <v-tooltip
-                  location="left"
-                  :open-delay="250"
-                  :disabled="!item.metadata?.description"
-                  max-width="300"
-                  content-class="pipeline-description-tooltip"
+                <DescribedSelectItem
+                  v-bind="itemProps"
+                  :description="item.metadata?.description"
                 >
-                  <template #activator="{ props: tooltipProps }">
-                    <v-list-item
-                      v-bind="mergeProps(itemProps, tooltipProps)"
-                    >
-                      <template #title>
-                        {{ item.name }}
-                        <span
-                          v-if="isPipelineItemDisabledForCalibration(item)"
-                          class="ml-2"
-                        >
-                          <PipelineCalibrationWarningIcon small />
-                        </span>
-                      </template>
-                    </v-list-item>
-                  </template>
-                  <span>{{ item.metadata?.description }}</span>
-                </v-tooltip>
+                  {{ item.name }}
+                  <span
+                    v-if="isPipelineItemDisabledForCalibration(item)"
+                    class="ml-2"
+                  >
+                    <PipelineCalibrationWarningIcon small />
+                  </span>
+                </DescribedSelectItem>
               </template>
             </v-select>
           </v-col>
