@@ -579,6 +579,16 @@ beforeEach(() => {
         badTrainingJob: {
           missingModelFolder: {},
         },
+        monitoredTrainingJob: {
+          trained_model: {
+            'detector.pipe': '',
+            'trained_detector.zip': '',
+            'train.log': 'TRAIN DONE (exit 0)',
+            'monitor.json': '{}',
+            'monitor.pid': '1',
+            'monitor_status.log': '',
+          },
+        },
         missingPipeTrainingJob: {
           trained_model: {
             'trained_detector.zip': '',
@@ -3309,6 +3319,22 @@ describe('native.common', () => {
     expect(exists).toBe(true);
     const folderContents = fs.readdirSync(pipelineFolder);
     expect(folderContents.length).toBe(2);
+  });
+
+  it('leaves the training monitor files in the job folder', async () => {
+    const trainingArgs: RunTraining = {
+      type: JobType.RunTraining,
+      datasetIds: ['randomID'],
+      pipelineName: 'monitoredPipelineName',
+      trainingConfig: 'trainingConfig',
+      annotatedFramesOnly: false,
+    };
+    const contents = await common.processTrainedPipeline(settings, trainingArgs, '/home/user/viamedata/DIVE_Jobs/monitoredTrainingJob/');
+    expect(contents).toEqual(['detector.pipe', 'trained_detector.zip']);
+    expect(fs.readdirSync('/home/user/viamedata/DIVE_Jobs/monitoredTrainingJob/trained_model').sort())
+      .toEqual(['monitor.json', 'monitor.pid', 'monitor_status.log', 'train.log']);
+    expect(fs.readdirSync('/home/user/viamedata/DIVE_Pipelines/monitoredPipelineName').sort())
+      .toEqual(['detector.pipe', 'trained_detector.zip']);
   });
 
   it('processing bad Trained Pipeline folders', async () => {
