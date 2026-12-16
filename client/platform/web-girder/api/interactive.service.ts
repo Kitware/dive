@@ -78,8 +78,23 @@ export interface InteractiveTransferLineResponse {
 
 const BASE = 'dive_interactive';
 
+/** A refused request, with girder's reason as the message. */
+export class InteractiveError extends Error {
+  status?: number;
+
+  constructor(message: string, status?: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
 async function post<T>(path: string, body: Record<string, unknown>): Promise<T> {
-  return (await girderRest.post<T>(`${BASE}/${path}`, body)).data;
+  try {
+    return (await girderRest.post<T>(`${BASE}/${path}`, body)).data;
+  } catch (err) {
+    const { response } = err as { response?: { status?: number; data?: { message?: string } } };
+    throw new InteractiveError(response?.data?.message || (err as Error).message, response?.status);
+  }
 }
 
 export async function getInteractiveStatus(): Promise<InteractiveStatus> {

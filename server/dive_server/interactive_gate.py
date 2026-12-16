@@ -14,8 +14,9 @@ import requests
 BUSY_MESSAGE = 'Interactive segmentation and stereo pause while pipeline or training jobs run.'
 OFFLINE_MESSAGE = 'The interactive service is not available on this server.'
 
-# Job types that hold the GPU the interactive service shares.
-GPU_JOB_TYPES = ['pipelines', 'training', 'private']
+# Job types that hold the GPU the interactive service shares. Private-queue
+# jobs run on their owner's own worker, never on this GPU.
+GPU_JOB_TYPES = ['pipelines', 'training']
 ACTIVE_STATUSES = [
     JobStatus.INACTIVE,
     JobStatus.QUEUED,
@@ -53,6 +54,10 @@ def broker_health(force: bool = False) -> Optional[Dict[str, Any]]:
         value = None
     _health_cache.update(at=now, value=value)
     return value
+
+
+def forget_health() -> None:
+    _health_cache.update(at=0.0, value=None)
 
 
 def gpu_jobs_active() -> bool:

@@ -102,7 +102,13 @@ class Launcher:
 
     def stereo_config(self, method: str) -> Optional[Path]:
         name = STEREO_CONFIGS.get(method, STEREO_CONFIGS['ncc'])
-        return self.find_config(name) or self.find_config('interactive_stereo_default.conf')
+        found = self.find_config(name)
+        if found is None:
+            found = self.find_config('interactive_stereo_default.conf')
+            logger.warning(
+                'stereo method "%s" is not installed (%s); using %s', method, name, found
+            )
+        return found
 
     def capabilities(self) -> Dict[str, Any]:
         return {
@@ -112,6 +118,8 @@ class Launcher:
         }
 
     def spawn(self, info: Dict[str, Any]) -> InteractiveProcess:
+        from dive_tasks.viame_config import get_gpu_environment
+
         parts = [
             'python',
             '-s',
@@ -129,14 +137,10 @@ class Launcher:
             parts += ['--stereo-config', str(stereo)]
         setup = self.viame / 'setup_viame.sh'
         command = f'. {shlex.quote(str(setup))} && exec {" ".join(shlex.quote(p) for p in parts)}'
-        env = dict(os.environ)
-        gpu = os.environ.get('WORKER_GPU_UUID')
-        if gpu:
-            env['CUDA_VISIBLE_DEVICES'] = gpu
         return InteractiveProcess(
             ['bash', '-c', command],
             cwd=str(self.viame),
-            env=env,
+            env=get_gpu_environment(),
             ready_timeout=_env_float('DIVE_INTERACTIVE_READY_TIMEOUT', 300.0),
         )
 

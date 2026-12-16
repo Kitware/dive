@@ -8,11 +8,12 @@ import logging
 import subprocess
 import threading
 import time
-from typing import Any, Deque, Dict, List, Optional
+from typing import Any, Deque, Dict, List, Optional, Tuple
 
 logger = logging.getLogger(__name__)
 
 READY_MARKER = 'Service started, waiting for requests'
+MAX_EVENTS = 1000
 
 
 class ServiceError(RuntimeError):
@@ -44,8 +45,10 @@ class InteractiveProcess:
         self.process: Optional[subprocess.Popen[str]] = None
         self.ready = threading.Event()
         self.exited = threading.Event()
+        self._settled = threading.Event()
         self.stderr_tail: Deque[str] = deque(maxlen=40)
-        self.events: List[Dict[str, Any]] = []
+        self.events: Deque[Dict[str, Any]] = deque(maxlen=MAX_EVENTS)
+        self._event_count = 0
         self._pending: Dict[str, Dict[str, Any]] = {}
         self._waiters: Dict[str, threading.Event] = {}
         self._lock = threading.Lock()
@@ -65,14 +68,17 @@ class InteractiveProcess:
             bufsize=1,
         )
         threading.Thread(target=self._read_stdout, daemon=True).start()
-        threading.Thread(target=self._read_stderr, daemon=True).start()
-        if not self.ready.wait(self.ready_timeout):
+        stderr_reader = threading.Thread(target=self._read_stderr, daemon=True)
+        stderr_reader.start()
+        if not self._settled.wait(self.ready_timeout):
             self.stop()
             raise ServiceError(
                 'The interactive service did not start in time. '
                 + ' '.join(list(self.stderr_tail)[-5:])
             )
         if self.exited.is_set():
+            stderr_reader.join(timeout=2)
+            self.stop()
             raise ServiceError(
                 'The interactive service exited on startup. '
                 + ' '.join(list(self.stderr_tail)[-5:])
@@ -109,9 +115,12 @@ class InteractiveProcess:
             raise ServiceError('The interactive service exited before answering.')
         return response
 
-    def events_since(self, index: int) -> List[Dict[str, Any]]:
+    def events_since(self, index: int) -> Tuple[List[Dict[str, Any]], int]:
+        """Events numbered from `index` on that are still kept, and the next index."""
         with self._lock:
-            return list(self.events[index:])
+            first = self._event_count - len(self.events)
+            kept = list(self.events)[max(0, index - first) :]
+            return kept, self._event_count
 
     def stop(self) -> None:
         process = self.process
@@ -137,6 +146,7 @@ class InteractiveProcess:
 
     def _release_waiters(self) -> None:
         self.exited.set()
+        self._settled.set()
         with self._lock:
             waiters = list(self._waiters.values())
         for waiter in waiters:
@@ -161,6 +171,7 @@ class InteractiveProcess:
                     waiter.set()
                 else:
                     self.events.append(message)
+                    self._event_count += 1
         self._release_waiters()
 
     def _read_stderr(self) -> None:
@@ -170,4 +181,5 @@ class InteractiveProcess:
             self.stderr_tail.append(line)
             if READY_MARKER in line:
                 self.ready.set()
+                self._settled.set()
         self._release_waiters()

@@ -118,6 +118,22 @@ export function useConfig() {
     return interactiveEnabled.value;
   }
 
+  /**
+   * Run a server-side interactive call. When the server refuses it because the
+   * service went away (a job took the GPU), the tools switch to the browser
+   * and the error says so.
+   */
+  async function withInteractive<T>(call: () => Promise<T>): Promise<T> {
+    try {
+      return await call();
+    } catch (err) {
+      if ((err as { status?: number }).status === 503 && !(await refreshInteractive())) {
+        throw new Error(`${interactiveMessage.value} This browser's models are used until it is available again.`);
+      }
+      throw err;
+    }
+  }
+
   return {
     distributedWorkerEnabled,
     pipelinesEnabled,
@@ -140,5 +156,6 @@ export function useConfig() {
     interactiveMessage,
     interactiveTextQuery,
     refreshInteractive,
+    withInteractive,
   };
 }

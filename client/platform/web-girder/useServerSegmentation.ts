@@ -3,10 +3,16 @@ import type { StereoAnnotationCompleteParams } from 'dive-common/use/useModeMana
 import { clientSettings } from 'dive-common/store/settings';
 import { interactiveSegmentationPredict, interactiveStereoSegment } from './api/interactive.service';
 
-export default function useServerSegmentation(getDatasetId: () => string, enabled: () => boolean) {
+type Guard = <T>(call: () => Promise<T>) => Promise<T>;
+
+export default function useServerSegmentation(
+  getDatasetId: () => string,
+  enabled: () => boolean,
+  guard: Guard = (call) => call(),
+) {
   return {
     enabled,
-    predict: (camera: string, frame: number, request: SegmentationPredictRequest) => interactiveSegmentationPredict({
+    predict: (camera: string, frame: number, request: SegmentationPredictRequest) => guard(() => interactiveSegmentationPredict({
       datasetId: getDatasetId(),
       camera,
       frame,
@@ -15,8 +21,8 @@ export default function useServerSegmentation(getDatasetId: () => string, enable
       box: request.box,
       line: request.line,
       multimaskOutput: request.multimaskOutput,
-    }),
-    stereoSegment: (params: Extract<StereoAnnotationCompleteParams, { type: 'segmentation' }>, polygons: SegmentationPolygon[]) => interactiveStereoSegment({
+    })),
+    stereoSegment: (params: Extract<StereoAnnotationCompleteParams, { type: 'segmentation' }>, polygons: SegmentationPolygon[]) => guard(() => interactiveStereoSegment({
       datasetId: getDatasetId(),
       frame: params.frameNum,
       sourceCamera: params.camera,
@@ -25,6 +31,6 @@ export default function useServerSegmentation(getDatasetId: () => string, enable
       polygon: polygons[0]?.exterior,
       polygons,
       method: clientSettings.stereoSettings.matchMethod,
-    }),
+    })),
   };
 }

@@ -436,9 +436,13 @@ export default function useStereoOnnxWeb(opts: StereoOnnxWebOptions) {
   function precomputeCurrentFrame() {
     const frame = currentFrame();
     if (frame === undefined || !precomputeWanted()) return;
+    const onServer = !!opts.server?.enabled();
     getTransfer()?.precomputeFrame(frame, () => currentFrame() === frame && precomputeWanted())
       .catch((err) => {
         console.warn('[StereoOnnx] disparity precompute failed', err);
+        // A server that is busy or paused says nothing about this browser's
+        // models, and the warp that follows reports it.
+        if (onServer) return;
         if (!precomputeErrorReported) {
           precomputeErrorReported = true;
           const message = `The higher quality stereo model could not run in this browser. ${(err as Error).message ?? err}`;

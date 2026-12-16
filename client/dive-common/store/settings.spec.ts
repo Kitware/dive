@@ -25,4 +25,20 @@ describe('clientSettings hydration', () => {
     expect(clientSettings.typeSettings.showFrameCount).toBe(true);
     expect(clientSettings.typeSettings.trackSortDir).toBe('count');
   });
+
+  it('keeps a stereo method only a server can run for the web client', async () => {
+    localStorage.setItem('Settings', JSON.stringify({ stereoSettings: { matchMethod: 'dino' } }));
+    vi.resetModules();
+    const { clientSettings } = await import('./settings');
+    const { stereoMatchMethodsFor } = await import('dive-common/use/stereo/stereoMatcher');
+
+    expect(clientSettings.stereoSettings.matchMethod).toBe('dino');
+    expect(stereoMatchMethodsFor(false).map((m) => m.value)).toEqual(['foundation', 'ncc']);
+    expect(stereoMatchMethodsFor(false, 'dino').map((m) => m.value)).toContain('dino');
+
+    localStorage.setItem('Settings', JSON.stringify({ stereoSettings: { matchMethod: 'bogus' } }));
+    vi.resetModules();
+    expect((await import('./settings')).clientSettings.stereoSettings.matchMethod).toBe('foundation');
+    localStorage.removeItem('Settings');
+  });
 });

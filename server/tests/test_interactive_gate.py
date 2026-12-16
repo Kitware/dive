@@ -35,7 +35,7 @@ def test_paused_while_gpu_jobs_run(get, job_cls, monkeypatch):
         interactive_gate.require_interactive_available()
     assert err.value.code == 503
     query = job_cls.return_value.findOne.call_args[0][0]
-    assert set(query['type']['$in']) == {'pipelines', 'training', 'private'}
+    assert set(query['type']['$in']) == {'pipelines', 'training'}
 
 
 @patch('dive_server.interactive_gate.Job')

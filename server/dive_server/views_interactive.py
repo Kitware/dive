@@ -24,13 +24,21 @@ from dive_utils import types
 STEREO_METHODS = ('ncc', 'dino', 'foundation')
 REQUEST_TIMEOUT = 320
 
+# One service process: the broker run it belongs to and its generation there.
+ProcessIdentity = Tuple[Optional[str], int]
+
+
+def _identity(response: Dict[str, Any]) -> ProcessIdentity:
+    session = response.get('_session') or {}
+    return (session.get('boot'), int(session.get('generation') or 0))
+
 
 class InteractiveClient:
     """Talks to the broker; one session per user and dataset."""
 
     def __init__(self) -> None:
-        # Stereo backends are enabled once per session generation and method.
-        self._stereo_ready: Dict[str, Tuple[int, str, Optional[str]]] = {}
+        # Stereo backends are enabled once per service process and method.
+        self._stereo_ready: Dict[str, Tuple[ProcessIdentity, str, Optional[str]]] = {}
         self._lock = threading.Lock()
 
     @staticmethod
@@ -52,6 +60,7 @@ class InteractiveClient:
                 timeout=REQUEST_TIMEOUT,
             )
         except requests.RequestException as err:
+            interactive_gate.forget_health()
             raise RestException(f'The interactive service is unreachable: {err}', code=503)
         body: Dict[str, Any] = {}
         try:
@@ -65,32 +74,24 @@ class InteractiveClient:
         return body
 
     def ensure_stereo(
-        self,
-        key: str,
-        method: str,
-        calibration: Optional[str],
-        generation_hint: Optional[int] = None,
-    ) -> Dict[str, Any]:
+        self, key: str, method: str, calibration: Optional[str], force: bool = False
+    ) -> None:
         """Enable the session's stereo backend for `method`, once per process."""
         with self._lock:
             ready = self._stereo_ready.get(key)
-        if (
-            ready
-            and generation_hint is not None
-            and ready == (generation_hint, method, calibration)
-        ):
-            return {'_session': {'generation': generation_hint}}
+        if not force and ready and ready[1:] == (method, calibration):
+            return
         params: Dict[str, Any] = {}
         if calibration:
             params['calibration_file'] = calibration
         response = self.request(key, 'enable', params, session={'stereoMethod': method})
-        generation = int((response.get('_session') or {}).get('generation') or 0)
-        if response.get('success'):
-            with self._lock:
-                self._stereo_ready[key] = (generation, method, calibration)
-        return response
+        if not response.get('success'):
+            self.forget(key)
+            raise _bad(response, 'The stereo service could not be enabled.')
+        with self._lock:
+            self._stereo_ready[key] = (_identity(response), method, calibration)
 
-    def generation(self, key: str) -> Optional[int]:
+    def stereo_process(self, key: str) -> Optional[ProcessIdentity]:
         with self._lock:
             ready = self._stereo_ready.get(key)
         return ready[0] if ready else None
@@ -109,6 +110,20 @@ def _method(value: Optional[str]) -> str:
 
 def _bad(response: Dict[str, Any], fallback: str) -> RestException:
     return RestException(response.get('error') or fallback, code=400)
+
+
+def _required(data: Dict[str, Any], name: str) -> Any:
+    value = data.get(name)
+    if value is None or value == '':
+        raise RestException(f'"{name}" is required', code=400)
+    return value
+
+
+def _frame(data: Dict[str, Any]) -> int:
+    try:
+        return int(_required(data, 'frame'))
+    except (TypeError, ValueError):
+        raise RestException('"frame" must be an integer', code=400)
 
 
 class InteractiveResource(Resource):
@@ -147,23 +162,34 @@ class InteractiveResource(Resource):
         right = interactive_media.resolve_frame(folder, cameras[1], frame, user)
         return cameras, left, right
 
-    def _stereo_session(
-        self, folder: types.GirderModel, user: types.GirderUserModel, method: str
-    ) -> str:
+    def _stereo_request(
+        self,
+        folder: types.GirderModel,
+        user: types.GirderUserModel,
+        method: str,
+        command: str,
+        params: Dict[str, Any],
+        frame: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """Run a stereo command, first making `frame` the service's current pair."""
         key = client.session_key(user, folder)
         calibration = interactive_media.calibration_path(folder, user)
-        client.ensure_stereo(key, method, calibration, client.generation(key))
-        return key
+        session = {'stereoMethod': method}
 
-    def _stereo_request(
-        self, key: str, method: str, command: str, params: Dict[str, Any]
-    ) -> Dict[str, Any]:
-        response = client.request(key, command, params, session={'stereoMethod': method})
-        # A restarted process lost its stereo backend: enable it again and retry once.
-        generation = int((response.get('_session') or {}).get('generation') or 0)
-        if not response.get('success', True) and client.generation(key) not in (None, generation):
-            client.forget(key)
-            raise RestException('The interactive session restarted; retry the request.', code=503)
+        def send() -> Dict[str, Any]:
+            if frame is not None:
+                prepared = client.request(key, 'set_frame', frame, session=session)
+                if not prepared.get('success'):
+                    return prepared
+            return client.request(key, command, params, session=session)
+
+        client.ensure_stereo(key, method, calibration)
+        response = send()
+        # The broker replaced the process (idle reap, crash, restart), so the
+        # one that answered never had stereo enabled.
+        if _identity(response) != client.stereo_process(key):
+            client.ensure_stereo(key, method, calibration, force=True)
+            response = send()
         return response
 
     # ---- routes ------------------------------------------------------------
@@ -180,10 +206,8 @@ class InteractiveResource(Resource):
         )
     )
     def segmentation_predict(self, data):
-        folder, user = self._dataset(data['datasetId'])
-        media = interactive_media.resolve_frame(
-            folder, data.get('camera'), int(data['frame']), user
-        )
+        folder, user = self._dataset(_required(data, 'datasetId'))
+        media = interactive_media.resolve_frame(folder, data.get('camera'), _frame(data), user)
         params: Dict[str, Any] = {
             'image_path': media['path'],
             'points': data.get('points') or [],
@@ -207,7 +231,7 @@ class InteractiveResource(Resource):
         )
     )
     def segmentation_keypoints(self, data):
-        folder, user = self._dataset(data['datasetId'])
+        folder, user = self._dataset(_required(data, 'datasetId'))
         params = {k: data[k] for k in ('polygon', 'polygons') if data.get(k) is not None}
         return client.request(client.session_key(user, folder), 'polygon_keypoints', params)
 
@@ -218,15 +242,14 @@ class InteractiveResource(Resource):
         )
     )
     def segmentation_stereo_segment(self, data):
-        folder, user = self._dataset(data['datasetId'])
-        frame = int(data['frame'])
+        folder, user = self._dataset(_required(data, 'datasetId'))
+        frame = _frame(data)
         method = _method(data.get('method'))
         cameras, left, right = self._stereo_pair(folder, user, frame)
         source = data.get('sourceCamera') or cameras[0]
         if source not in cameras:
             raise RestException(f'Unknown camera "{source}"', code=400)
         source_is_left = source == cameras[0]
-        key = self._stereo_session(folder, user, method)
         params: Dict[str, Any] = {
             'points': data.get('points') or [],
             'point_labels': data.get('pointLabels') or [],
@@ -242,7 +265,7 @@ class InteractiveResource(Resource):
         for name in ('polygon', 'polygons'):
             if data.get(name) is not None:
                 params[name] = data[name]
-        return self._stereo_request(key, method, 'stereo_segment', params)
+        return self._stereo_request(folder, user, method, 'stereo_segment', params)
 
     @access.user
     @autoDescribeRoute(
@@ -251,10 +274,8 @@ class InteractiveResource(Resource):
         )
     )
     def text_query(self, data):
-        folder, user = self._dataset(data['datasetId'])
-        media = interactive_media.resolve_frame(
-            folder, data.get('camera'), int(data['frame']), user
-        )
+        folder, user = self._dataset(_required(data, 'datasetId'))
+        media = interactive_media.resolve_frame(folder, data.get('camera'), _frame(data), user)
         params: Dict[str, Any] = {'image_path': media['path'], 'text': str(data.get('text') or '')}
         if media['frameTime'] is not None:
             params['frame_time'] = media['frameTime']
@@ -267,30 +288,36 @@ class InteractiveResource(Resource):
         )
     )
     def stereo_set_frame(self, data):
-        folder, user = self._dataset(data['datasetId'])
+        folder, user = self._dataset(_required(data, 'datasetId'))
         method = _method(data.get('method'))
-        _cameras, left, right = self._stereo_pair(folder, user, int(data['frame']))
-        key = self._stereo_session(folder, user, method)
+        _cameras, left, right = self._stereo_pair(folder, user, _frame(data))
         params: Dict[str, Any] = {
             'left_image_path': left['path'],
             'right_image_path': right['path'],
         }
         if left['frameTime'] is not None:
             params['frame_time'] = left['frameTime']
-        return self._stereo_request(key, method, 'set_frame', params)
+        return self._stereo_request(folder, user, method, 'set_frame', params)
 
-    def _stereo_frame_params(self, data) -> Tuple[str, str, Dict[str, Any], List[str]]:
-        folder, user = self._dataset(data['datasetId'])
+    def _stereo_frame_request(
+        self, data: Dict[str, Any], command: str, params: Dict[str, Any], directed: bool = False
+    ) -> Dict[str, Any]:
+        folder, user = self._dataset(_required(data, 'datasetId'))
         method = _method(data.get('method'))
-        cameras, left, right = self._stereo_pair(folder, user, int(data['frame']))
-        key = self._stereo_session(folder, user, method)
-        params: Dict[str, Any] = {
+        cameras, left, right = self._stereo_pair(folder, user, _frame(data))
+        frame: Dict[str, Any] = {
             'left_image_path': left['path'],
             'right_image_path': right['path'],
         }
         if left['frameTime'] is not None:
-            params['frame_time'] = left['frameTime']
-        return key, method, params, cameras
+            frame['frame_time'] = left['frameTime']
+        params = {**frame, **params}
+        if directed:
+            source = data.get('sourceCamera') or cameras[0]
+            if source not in cameras:
+                raise RestException(f'Unknown camera "{source}"', code=400)
+            params['source_camera'] = 'left' if source == cameras[0] else 'right'
+        return self._stereo_request(folder, user, method, command, params, frame=frame)
 
     @access.user
     @autoDescribeRoute(
@@ -299,18 +326,12 @@ class InteractiveResource(Resource):
         )
     )
     def stereo_transfer_points(self, data):
-        key, method, params, cameras = self._stereo_frame_params(data)
-        source = data.get('sourceCamera') or cameras[0]
-        if source not in cameras:
-            raise RestException(f'Unknown camera "{source}"', code=400)
-        params.update(
-            {
-                'points': data.get('points') or [],
-                'source_camera': 'left' if source == cameras[0] else 'right',
-                'strict': bool(data.get('strict', True)),
-            }
+        return self._stereo_frame_request(
+            data,
+            'transfer_points',
+            {'points': data.get('points') or [], 'strict': bool(data.get('strict', True))},
+            directed=True,
         )
-        return self._stereo_request(key, method, 'transfer_points', params)
 
     @access.user
     @autoDescribeRoute(
@@ -319,9 +340,7 @@ class InteractiveResource(Resource):
         )
     )
     def stereo_transfer_line(self, data):
-        key, method, params, _cameras = self._stereo_frame_params(data)
-        params['line'] = data.get('line') or []
-        return self._stereo_request(key, method, 'transfer_line', params)
+        return self._stereo_frame_request(data, 'transfer_line', {'line': data.get('line') or []})
 
     @access.user
     @autoDescribeRoute(
@@ -330,11 +349,11 @@ class InteractiveResource(Resource):
         )
     )
     def stereo_measure_line(self, data):
-        key, method, params, _cameras = self._stereo_frame_params(data)
-        params.update(
-            {'left_line': data.get('leftLine') or [], 'right_line': data.get('rightLine') or []}
+        return self._stereo_frame_request(
+            data,
+            'measure_line',
+            {'left_line': data.get('leftLine') or [], 'right_line': data.get('rightLine') or []},
         )
-        return self._stereo_request(key, method, 'measure_line', params)
 
     @access.user
     @autoDescribeRoute(
@@ -343,7 +362,7 @@ class InteractiveResource(Resource):
         )
     )
     def stereo_aggregate_lengths(self, data):
-        folder, user = self._dataset(data['datasetId'])
+        folder, user = self._dataset(_required(data, 'datasetId'))
         params = {'lengths': data.get('lengths') or []}
         if data.get('method'):
             params['method'] = data['method']

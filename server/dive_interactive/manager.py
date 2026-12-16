@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 import threading
 import time
 from typing import Any, Callable, Dict, Optional
+import uuid
 
 from .service import InteractiveProcess, ServiceError
 
@@ -29,6 +30,7 @@ class Session:
     last_used: float = field(default_factory=time.monotonic)
     lock: threading.Lock = field(default_factory=threading.Lock)
     inflight: int = 0
+    retire: bool = False
     info: Dict[str, Any] = field(default_factory=dict)
 
     def touch(self) -> None:
@@ -52,24 +54,32 @@ class SessionManager:
         self.request_timeout = request_timeout
         self._sessions: Dict[str, Session] = {}
         self._lock = threading.Lock()
+        self._started = threading.Condition(self._lock)
         self._starting: set[str] = set()
         self._retiring = 0
         self._inflight = threading.BoundedSemaphore(max_inflight)
         self._generation = 0
+        # Generations restart from zero with the broker, so callers that cache
+        # per-process state need to tell one broker run from the next.
+        self._boot = uuid.uuid4().hex
 
     # ---- lifecycle ---------------------------------------------------------
 
     def _acquire_session(self, key: str, info: Dict[str, Any]) -> Session:
         """Reserve a resident slot and pin the session until this request finishes."""
         victim = None
+        deadline = time.monotonic() + self.queue_timeout
         with self._lock:
-            if key in self._starting:
-                raise BusyError('The interactive session is starting; retry shortly.')
+            while key in self._starting:
+                if not self._started.wait(deadline - time.monotonic()):
+                    raise BusyError('The interactive session is starting; retry shortly.')
             session = self._sessions.get(key)
             if session is not None:
                 method = info.get('stereoMethod')
-                if session.process.alive and (
-                    not method or method == session.info.get('stereoMethod', 'ncc')
+                if (
+                    session.process.alive
+                    and not session.retire
+                    and (not method or method == session.info.get('stereoMethod', 'ncc'))
                 ):
                     session.inflight += 1
                     session.touch()
@@ -97,6 +107,7 @@ class SessionManager:
         finally:
             with self._lock:
                 self._starting.discard(key)
+                self._started.notify_all()
 
     def _idle_victim(self) -> Optional[Session]:
         idle = [s for s in self._sessions.values() if s.inflight == 0]
@@ -118,9 +129,14 @@ class SessionManager:
 
     def drop(self, key: str) -> None:
         with self._lock:
-            session = self._sessions.pop(key, None)
-            if session is not None:
-                self._retire_locked(session)
+            session = self._sessions.get(key)
+            if session is None:
+                return
+            if session.inflight:
+                session.retire = True
+                return
+            del self._sessions[key]
+            self._retire_locked(session)
 
     def reap_idle(self, now: Optional[float] = None) -> int:
         now = time.monotonic() if now is None else now
@@ -168,9 +184,16 @@ class SessionManager:
                 with self._lock:
                     session.inflight -= 1
                     session.touch()
+                    if (
+                        session.retire
+                        and not session.inflight
+                        and self._sessions.get(key) is session
+                    ):
+                        del self._sessions[key]
+                        self._retire_locked(session)
         finally:
             self._inflight.release()
-        response['_session'] = {'generation': session.generation}
+        response['_session'] = {'generation': session.generation, 'boot': self._boot}
         return response
 
     def events(self, key: str, since: int) -> Dict[str, Any]:
@@ -178,8 +201,8 @@ class SessionManager:
             session = self._sessions.get(key)
         if session is None:
             return {'events': [], 'next': since, 'generation': None}
-        events = session.process.events_since(since)
-        return {'events': events, 'next': since + len(events), 'generation': session.generation}
+        events, following = session.process.events_since(since)
+        return {'events': events, 'next': following, 'generation': session.generation}
 
     def status(self) -> Dict[str, Any]:
         with self._lock:

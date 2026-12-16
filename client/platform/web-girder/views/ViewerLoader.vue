@@ -182,7 +182,7 @@ export default defineComponent({
     }
 
     const {
-      interactiveEnabled, refreshInteractive,
+      interactiveEnabled, refreshInteractive, withInteractive,
     } = useConfig();
 
     // Stereo matching runs in the server's interactive service when it is up;
@@ -190,10 +190,12 @@ export default defineComponent({
     const serverStereo = {
       enabled: () => interactiveEnabled.value,
       matcher: (method: StereoMatchMethod) => new StereoServerMatcher({
-        transferPoints: (request) => interactiveStereoTransferPoints({
+        transferPoints: (request) => withInteractive(() => interactiveStereoTransferPoints({
           datasetId: parentDatasetId(props.id), ...request, strict: true,
-        }),
-        setFrame: (frame, method2) => interactiveStereoSetFrame(parentDatasetId(props.id), frame, method2),
+        })),
+        setFrame: (frame, method2) => withInteractive(
+          () => interactiveStereoSetFrame(parentDatasetId(props.id), frame, method2),
+        ),
       }, method),
     };
 
@@ -227,6 +229,7 @@ export default defineComponent({
     const serverSegmentation = useServerSegmentation(
       () => parentDatasetId(props.id),
       () => interactiveEnabled.value,
+      withInteractive,
     );
     const {
       status: segmentationStatus, progress: segmentationProgress,
@@ -547,12 +550,17 @@ export default defineComponent({
       }
     });
 
+    // The service pauses while jobs hold the GPU and returns afterwards.
+    let interactivePoll: ReturnType<typeof setInterval> | undefined;
+
     onMounted(() => {
       refreshInteractive().catch(() => {});
+      interactivePoll = setInterval(() => { refreshInteractive().catch(() => {}); }, 30000);
       window.addEventListener('beforeunload', viewerRef.value.warnBrowserExit);
     });
 
     onBeforeUnmount(() => {
+      clearInterval(interactivePoll);
       window.removeEventListener('beforeunload', viewerRef.value.warnBrowserExit);
     });
 

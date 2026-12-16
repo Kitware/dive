@@ -13,6 +13,7 @@ import { MultiType, VideoType } from '../../../dive-common/constants';
 
 import * as api from '../api';
 import * as configurationService from '../api/configuration.service';
+import * as interactiveService from '../api/interactive.service';
 import girderRest from '../plugins/girder';
 import notificationBus from '../plugins/notifications';
 
@@ -128,6 +129,26 @@ describe('web-girder store composables', () => {
       expect(useConfig().getTrainingEnabled()).toBe(false);
       expect(useConfig().getJobsDisabled()).toBe(true);
       expect(useConfig().getJobsDisabledMessage()).toBe('Maintenance in progress');
+    });
+
+    it('leaves the server tools once a refused call finds the service paused', async () => {
+      const config = useConfig();
+      config.setCapabilities({ interactiveEnabled: true });
+      const status = vi.spyOn(interactiveService, 'getInteractiveStatus');
+      const refused = () => Promise.reject(new interactiveService.InteractiveError('busy', 503));
+
+      status.mockResolvedValue({ interactiveEnabled: true, interactiveMessage: '' });
+      await expect(config.withInteractive(refused)).rejects.toThrow('busy');
+      expect(config.interactiveEnabled.value).toBe(true);
+
+      status.mockResolvedValue({ interactiveEnabled: false, interactiveMessage: 'Paused for jobs.' });
+      await expect(config.withInteractive(refused)).rejects.toThrow(/^Paused for jobs\. This browser/);
+      expect(config.interactiveEnabled.value).toBe(false);
+
+      status.mockClear();
+      await expect(config.withInteractive(() => Promise.reject(new Error('bad')))).rejects.toThrow('bad');
+      expect(status).not.toHaveBeenCalled();
+      await expect(config.withInteractive(async () => 4)).resolves.toBe(4);
     });
   });
 

@@ -72,9 +72,10 @@ export const STEREO_MATCH_METHODS: { value: StereoMatchMethod; text: string; des
 /** Methods a server-side interactive service can run for the web client. */
 export const serverStereoMethods = ref<StereoMatchMethod[]>([]);
 
-export function stereoMatchMethodsFor(desktop: boolean) {
+export function stereoMatchMethodsFor(desktop: boolean, selected?: StereoMatchMethod) {
   return STEREO_MATCH_METHODS.filter(
-    (m) => desktop || !m.desktopOnly || serverStereoMethods.value.includes(m.value),
+    (m) => desktop || !m.desktopOnly || m.value === selected
+      || serverStereoMethods.value.includes(m.value),
   );
 }
 

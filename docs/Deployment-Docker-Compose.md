@@ -94,9 +94,9 @@ When developing with `docker-compose.override.yml`, the same service mounts your
 
 ### `interactive`
 
-The `interactive` service (GPU profile) runs VIAME's interactive segmentation and stereo service on the GPU host so the web client's Segment tool, mask keypoints, text query and stereo point mapping run server-side. It mounts the assetstore read-only and answers girder over `DIVE_INTERACTIVE_URL`.
+The `interactive` service (GPU profile) runs VIAME's interactive segmentation and stereo service on the GPU host so the web client's Segment tool, stereo mask transfer and stereo point mapping run server-side. It mounts the assetstore and the public data directory read-only and answers girder over `DIVE_INTERACTIVE_URL`. The service's other endpoints (mask keypoints, text query, line transfer and measurement) are exposed through girder but the web client does not use them yet.
 
-It keeps at most `DIVE_INTERACTIVE_MAX_SESSIONS` service processes resident (one per user and dataset), retires a process idle for `DIVE_INTERACTIVE_IDLE_SECONDS`, runs `DIVE_INTERACTIVE_MAX_INFLIGHT` inferences at a time, and refuses a request that cannot get a turn within `DIVE_INTERACTIVE_QUEUE_TIMEOUT` seconds instead of queueing it. Girder pauses server inference while a pipeline or training job is queued or running on the shared GPU. The web viewer uses browser segmentation and stereo matching when the interactive service is unavailable. Set `INTERACTIVE_GPU_UUID` to pin it to a different GPU than the job workers.
+It keeps at most `DIVE_INTERACTIVE_MAX_SESSIONS` service processes resident (one per user and dataset), retires a process idle for `DIVE_INTERACTIVE_IDLE_SECONDS`, runs `DIVE_INTERACTIVE_MAX_INFLIGHT` inferences at a time, and refuses a request that cannot get a turn within `DIVE_INTERACTIVE_QUEUE_TIMEOUT` seconds instead of queueing it. Girder pauses server inference while a pipeline or training job is queued or running on the shared GPU. The web viewer uses browser segmentation and stereo matching when the interactive service is unavailable. It runs on the pipeline worker's GPU (`PIPELINE_GPU_UUID`, or GPU `0` when unset); set `INTERACTIVE_GPU_UUID` to give it a different one.
 
 ## Production deployment
 

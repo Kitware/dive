@@ -82,7 +82,10 @@ export default defineComponent({
       help,
       modes,
       typeList,
-      stereoMatchMethods: computed(() => stereoMatchMethodsFor(isDesktopRuntime())),
+      stereoMatchMethods: computed(() => stereoMatchMethodsFor(
+        isDesktopRuntime(),
+        clientSettings.stereoSettings.matchMethod,
+      )),
       segmentationDevices,
       samGpuChecked,
       samGpuAvailable,

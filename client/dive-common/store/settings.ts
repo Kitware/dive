@@ -259,7 +259,9 @@ function hydrate(obj: Partial<AnnotationSettings>): AnnotationSettings {
     MIN_AUTO_SAVE_DELAY_SECONDS,
     Number(hydrated.autoSaveSettings.delaySeconds) || defaultSettings.autoSaveSettings.delaySeconds,
   );
-  if (!isStereoMatchMethod(hydrated.stereoSettings.matchMethod, isDesktopRuntime())) {
+  // Every known method is kept: which ones a web server can run is not known
+  // until its configuration loads, after the settings.
+  if (!isStereoMatchMethod(hydrated.stereoSettings.matchMethod, true)) {
     hydrated.stereoSettings.matchMethod = DEFAULT_STEREO_MATCH_METHOD;
   }
   // Drop retired browser options (e.g. SAM3) that no longer fit typical GPUs.

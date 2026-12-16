@@ -108,3 +108,88 @@ def test_method_change_restarts_the_service(manager):
     assert second['_session']['generation'] > first['_session']['generation']
     third = manager.request('a', 'predict', {})
     assert third['_session'] == second['_session']
+
+
+def test_a_service_that_exits_on_startup_is_reported_at_once():
+    process = InteractiveProcess(
+        [sys.executable, '-c', 'import sys; sys.stderr.write("no gpu\\n"); sys.exit(2)'],
+        ready_timeout=30,
+    )
+    began = time.monotonic()
+    with pytest.raises(ServiceError, match='exited on startup.*no gpu'):
+        process.start()
+    assert time.monotonic() - began < 10
+
+
+def test_a_request_for_a_starting_session_waits_for_it():
+    starting = threading.Event()
+    resume = threading.Event()
+
+    def slow_spawn(info):
+        starting.set()
+        assert resume.wait(5)
+        return spawn(info)
+
+    manager = SessionManager(slow_spawn, max_sessions=1, max_inflight=2, queue_timeout=5)
+    thread = threading.Thread(target=manager.request, args=('a', 'predict', {}))
+    thread.start()
+    try:
+        assert starting.wait(2)
+        threading.Timer(0.2, resume.set).start()
+        assert manager.request('a', 'predict', {})['success'] is True
+    finally:
+        resume.set()
+        thread.join()
+        manager.stop_all()
+
+
+def test_dropping_a_busy_session_waits_for_its_request():
+    manager = SessionManager(spawn, max_sessions=2, max_inflight=2)
+    results = []
+    thread = threading.Thread(
+        target=lambda: results.append(manager.request('a', 'sleep', {'seconds': 0.5}))
+    )
+    try:
+        manager.request('a', 'predict', {})
+        thread.start()
+        time.sleep(0.2)
+        manager.drop('a')
+        thread.join()
+        assert results[0]['slept'] is True
+        assert manager.status()['sessions'] == []
+    finally:
+        manager.stop_all()
+
+
+def test_old_events_are_dropped_without_renumbering_the_rest(manager):
+    manager.request('a', 'predict', {})
+    process = manager._sessions['a'].process
+    process.events = type(process.events)(maxlen=2)
+    for _ in range(3):
+        manager.request('a', 'set_frame', {})
+    time.sleep(0.3)
+    assert manager.events('a', 0)['next'] == 3
+    assert len(manager.events('a', 0)['events']) == 2
+    assert len(manager.events('a', 2)['events']) == 1
+    assert manager.events('a', 3)['events'] == []
+
+
+def test_sessions_name_the_broker_run_they_belong_to(manager):
+    other = SessionManager(spawn)
+    try:
+        mine = manager.request('a', 'predict', {})['_session']
+        theirs = other.request('a', 'predict', {})['_session']
+        assert mine['generation'] == theirs['generation']
+        assert mine['boot'] != theirs['boot']
+    finally:
+        other.stop_all()
+
+
+def test_the_service_runs_outside_the_broker_venv(monkeypatch):
+    from dive_interactive.broker import Launcher
+
+    monkeypatch.setenv('VIRTUAL_ENV', '/opt/dive/local/venv')
+    monkeypatch.setenv('PATH', '/opt/dive/local/venv/bin:/usr/bin')
+    env = Launcher().spawn({}).env
+    assert 'VIRTUAL_ENV' not in env
+    assert '/opt/dive/local/venv/bin' not in env['PATH']
