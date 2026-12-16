@@ -254,6 +254,8 @@ export interface RunTraining extends JobArgs {
   };
   // working directory of a prior interrupted run to continue from
   resumeWorkingDir?: string;
+  // hours after which the run stops and keeps its best model so far
+  timeLimitHours?: number;
 }
 
 export interface RunScoring extends JobArgs, ScoringJobArgs {

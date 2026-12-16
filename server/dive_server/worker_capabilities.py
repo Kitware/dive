@@ -1,3 +1,4 @@
+import math
 import os
 from typing import Any, Dict
 from urllib.parse import quote, urljoin
@@ -59,6 +60,26 @@ def get_worker_capabilities() -> Dict[str, bool]:
         pass
 
     return capabilities
+
+
+def get_max_training_hours() -> float | None:
+    """
+    The deployment's cap on a training job's time limit, or None when unset.
+
+    Set through the DIVE_MAX_TRAINING_HOURS environment variable of the web
+    server. The clock starts when the job reaches the front of the queue and
+    training begins, not when it is submitted. With a cap, every training job
+    carries a time limit: the one entered in the training dialog, which must
+    not exceed it, or the cap itself when none is entered.
+    """
+    raw = os.environ.get(constants.MaxTrainingHoursEnv, '').strip()
+    if not raw:
+        return None
+    try:
+        hours = float(raw)
+    except ValueError:
+        return None
+    return hours if hours > 0 and math.isfinite(hours) else None
 
 
 def get_jobs_disabled_config() -> Dict[str, Any]:

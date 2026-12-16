@@ -477,6 +477,8 @@ interface Api {
       path?: string;
       folderId?: string;
     },
+    /** Hours after which the run stops and keeps its best model so far. */
+    timeLimitHours?: number,
   ): Promise<unknown>;
 
   /**
