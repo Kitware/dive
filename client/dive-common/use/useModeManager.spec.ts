@@ -55,10 +55,27 @@ it('undoes a segmentation refinement without the tool reset deleting the restore
   expect(cameraStore.getTrack(id, 'left').serialize()).toEqual(before);
 });
 
+it('commits a pending mask for stereo too when a new detection is started', () => {
+  const recipe = new SegmentationPointClick();
+  const finalize = vi.fn();
+  const { cameraStore, modeManager } = makeHarness(undefined, [recipe], undefined, finalize);
+  const id = modeManager.handler.trackAdd();
+  recipe.bus.$emit('prediction-ready', {
+    frameNum: 0, polygon: [[0, 0], [10, 0], [10, 10]], bounds: null, controlPoints: { points: [[5, 5]], labels: [1] },
+  });
+  recipe.active.value = true;
+  vi.spyOn(recipe, 'hasPendingPrediction').mockReturnValue(true);
+  finalize.mockClear();
+  modeManager.handler.trackAdd();
+  expect(finalize).toHaveBeenCalled();
+  expect(cameraStore.getTrack(id, 'left').getPolygonFeatures(0)).toHaveLength(1);
+});
+
 function makeHarness(
   markChangesPending: MarkChangesPending = () => undefined,
   recipes: Recipe[] = [],
   onStereoAnnotationComplete: ((params: StereoAnnotationCompleteParams) => void) | undefined = undefined,
+  onStereoSegmentationFinalize: (() => void) | undefined = undefined,
 ) {
   const cameraStore = new CameraStore({ markChangesPending });
   cameraStore.removeCamera('singleCam');
@@ -120,6 +137,7 @@ function makeHarness(
     recipes,
     alignedView,
     onStereoAnnotationComplete,
+    onStereoSegmentationFinalize,
   });
   modeManager.selectedCamera.value = 'left';
   return {

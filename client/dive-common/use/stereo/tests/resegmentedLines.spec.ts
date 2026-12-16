@@ -2,34 +2,6 @@ import Track from 'vue-media-annotator/track';
 import { headTailFeatures } from 'vue-media-annotator/headTail';
 import resegmentedLines from '../resegmentedLines';
 
-const resetLine = (lines: ReturnType<typeof resegmentedLines>, camera: string, other: string, track?: Track, userLine = false) => (
-  lines.reset(1, 0, camera, other, track, userLine));
-
-it('holds back the measurement until both cameras followed, or the other line is the user\'s', () => {
-  const lines = resegmentedLines();
-  const left = (userLine = false) => lines.measurable(1, 0, 'left', 'right', userLine);
-  const right = () => lines.measurable(1, 0, 'right', 'left', false);
-  expect(left()).toBe(true);
-  lines.mark(1, 0, 'left');
-  expect(left()).toBe(false);
-  expect(left(true)).toBe(true);
-  expect(lines.measurable(1, 5, 'left', 'right', false)).toBe(true);
-  // A commit does not make a one-sided move agree; the other side's does.
-  lines.settle(1, 0);
-  expect(left()).toBe(false);
-  lines.mark(1, 0, 'right');
-  expect(right()).toBe(true);
-  lines.settle(1, 0);
-  lines.mark(1, 0, 'right');
-  expect(right()).toBe(false);
-  expect(resetLine(lines, 'right', 'left')).toBe(true);
-  expect(resetLine(lines, 'right', 'left')).toBe(false);
-  expect(right()).toBe(true);
-  lines.mark(1, 0, 'left');
-  lines.forget(1, 0);
-  expect(left()).toBe(true);
-});
-
 function measuredTrack() {
   const track = new Track(1, { begin: 0, end: 0 });
   track.setFeature({
@@ -39,57 +11,60 @@ function measuredTrack() {
 }
 const feature = (track: Track) => track.getFeature(0)[0]!;
 
-it('puts a cleared measurement back on reset, however many clicks cleared it', () => {
-  const lines = resegmentedLines();
-  const track = measuredTrack();
-  lines.mark(1, 0, 'left');
-  expect(lines.clearLength(1, 0, 'right', track)).toBe(true);
-  expect(feature(track)).toMatchObject({ fishLength: undefined, attributes: { measurement_stale: true } });
-  // Nothing left to clear, so nothing to tell the user about.
-  expect(lines.clearLength(1, 0, 'right', track)).toBe(false);
-  track.setFeatureAttribute(0, 'note', 'b');
-  expect(resetLine(lines, 'left', 'right', track)).toBe(true);
-  expect(feature(track).fishLength).toBe(7);
-  expect(feature(track).attributes).toEqual({ length: 7, midpoint_x: 3, note: 'b' });
-});
-
-it('keeps what was entered, or redrawn, after the measurement was cleared', () => {
-  const lines = resegmentedLines();
-  const entered = measuredTrack();
-  lines.clearLength(1, 0, 'right', entered);
-  entered.setFeatureAttribute(0, 'length', 9);
-  resetLine(lines, 'left', 'right', entered);
-  expect(feature(entered).attributes?.length).toBe(9);
-  const redrawn = measuredTrack();
-  lines.clearLength(1, 0, 'right', redrawn);
-  redrawn.setFeature({ frame: 0 }, headTailFeatures([[1, 1], [9, 3]]));
-  resetLine(lines, 'left', 'right', redrawn);
-  expect(feature(redrawn).attributes?.length).toBeUndefined();
-});
-
-it('does not report a length the user locked as cleared', () => {
-  const track = measuredTrack();
-  track.setFeatureAttribute(0, 'length_method', 'user_set');
-  expect(resegmentedLines().clearLength(1, 0, 'right', track)).toBe(false);
-  expect(feature(track).attributes?.length).toBe(7);
-});
-
-it('does not measure a pair a reset leaves apart', () => {
-  // The move committed earlier is still there after a reset.
+it('puts the measurement back on reset, however many clicks cleared it', () => {
   const lines = resegmentedLines();
   const right = measuredTrack();
-  lines.mark(1, 0, 'left');
-  lines.clearLength(1, 0, 'right', right);
-  lines.settle(1, 0);
-  lines.mark(1, 0, 'left');
-  expect(resetLine(lines, 'left', 'right', right)).toBe(false);
+  [1, 2].forEach(() => {
+    lines.begin(1, 0, right);
+    lines.mark(1, 0, 'left');
+    expect(lines.measurable(1, 0, 'left', 'right', right)).toBe(false);
+    right.invalidateMeasurement(0);
+  });
+  right.setFeatureAttribute(0, 'note', 'b');
+  expect(lines.reset(1, 0, right)).toBe(false);
+  expect(feature(right).fishLength).toBe(7);
+  expect(feature(right).attributes).toEqual({ length: 7, midpoint_x: 3, note: 'b' });
+  expect(lines.measurable(1, 0, 'left', 'right', right)).toBe(true);
+});
+
+it('is pending from the first click until a commit or a reset', () => {
+  const lines = resegmentedLines();
+  expect(lines.pending(1, 0)).toBe(false);
+  lines.begin(1, 0, undefined);
+  expect(lines.pending(1, 0)).toBe(true);
+  lines.settle();
+  expect(lines.pending(1, 0)).toBe(false);
+  lines.begin(1, 0, undefined);
+  lines.reset(1, 0, undefined);
+  expect(lines.pending(1, 0)).toBe(false);
+});
+
+it('keeps a one-sided move committed earlier', () => {
+  const lines = resegmentedLines();
+  const left = measuredTrack(); const right = measuredTrack();
+  const click = (camera: string, other: Track) => { lines.begin(1, 0, other); lines.mark(1, 0, camera); };
+  click('left', right);
+  right.invalidateMeasurement(0);
+  left.invalidateMeasurement(0);
+  lines.settle();
+  click('left', right);
+  expect(lines.reset(1, 0, right)).toBe(false);
   expect(feature(right).attributes?.length).toBeUndefined();
-  expect(lines.measurable(1, 0, 'left', 'right', false)).toBe(false);
-  // The other side followed, was measured, and is then put back itself.
-  const left = measuredTrack();
-  lines.mark(1, 0, 'right');
-  expect(resetLine(lines, 'right', 'left', left)).toBe(false);
+  expect(lines.measurable(1, 0, 'left', 'right', right)).toBe(false);
+  // The other side follows and is measured, then is put back itself.
+  click('right', left);
+  expect(lines.measurable(1, 0, 'right', 'left', left)).toBe(true);
+  left.setFeature({ frame: 0, fishLength: 9, attributes: { length: 9 } });
+  expect(lines.reset(1, 0, left)).toBe(false);
   expect(feature(left).attributes?.length).toBeUndefined();
-  // Unless the other line is the user's, which any mask is measured against.
-  expect(resetLine(lines, 'left', 'right', right, true)).toBe(true);
+});
+
+it('measures anew when the user redrew the other line', () => {
+  const lines = resegmentedLines();
+  const right = measuredTrack();
+  lines.begin(1, 0, right);
+  right.setFeature({ frame: 0 }, headTailFeatures([[1, 1], [9, 3]]));
+  right.setFeatureAttribute(0, 'stereo_user_line', true);
+  expect(lines.reset(1, 0, right)).toBe(true);
+  expect(feature(right).attributes?.length).toBeUndefined();
 });

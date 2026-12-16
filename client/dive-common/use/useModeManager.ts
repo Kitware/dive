@@ -572,6 +572,7 @@ export default function useModeManager({
     );
     if (hasSegPrediction) {
       preSegmentationFeatures.clear();
+      onStereoSegmentationFinalize?.();
     }
     // Finalize any in-progress shape (e.g., incomplete polygon) before
     // escaping and creating a new track. This commits the shape if valid
@@ -1815,6 +1816,7 @@ export default function useModeManager({
         && trackSettings.value.newTrackSettings.modeSettings.Detection.continuous
         && recipes.some((r) => r instanceof SegmentationPointClick && r.active.value)) {
         preSegmentationFeatures.clear();
+        onStereoSegmentationFinalize?.();
         handleAddTrackOrDetection();
       }
     }
