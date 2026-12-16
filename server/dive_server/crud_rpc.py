@@ -34,6 +34,7 @@ from dive_utils import (
     constants,
     frame_metadata,
     fromMeta,
+    is_valid_email,
     models,
     types,
 )
@@ -54,6 +55,7 @@ class RunTrainingArgs(DiveModel):
     folderIds: List[str]
     labelText: Optional[str] = None
     fineTuneModel: Optional[types.TrainingModelTuneArgs] = None
+    monitorEmail: Optional[str] = None
 
 
 class ScoringSourceModel(DiveModel):
@@ -693,6 +695,9 @@ def run_training(
     dataset_splits: Dict[str, str] = {}
     if len(bodyParams.folderIds) == 0:
         raise RestException("No folderIds in param")
+    monitor_email = (bodyParams.monitorEmail or '').strip() or None
+    if monitor_email and not is_valid_email(monitor_email):
+        raise RestException('Enter a valid email address')
 
     for folderId in bodyParams.folderIds:
         folder = Folder().load(folderId, level=AccessType.READ, user=user)
@@ -733,6 +738,7 @@ def run_training(
         'annotated_frames_only': annotatedFramesOnly,
         'label_txt': bodyParams.labelText,
         'model': fineTuneModel,
+        'monitor_email': monitor_email,
         'user_id': user.get('_id', 'unknown'),
         'user_login': user.get('login', 'unknown'),
         'force_transcoded': force_transcoded,
