@@ -64,6 +64,7 @@ export function isMultiCamSubType(subType: SubType | string | null | undefined):
 export type DatasetConfigLike = {
   type?: string;
   subType?: string;
+  multiCam?: { cameras?: Record<string, { type?: string }> } | null;
 };
 
 export type FolderMetaLike = {
@@ -89,4 +90,13 @@ export function isStereoscopicDatasetConfig(meta: DatasetConfigLike | null | und
  */
 export function includesMultiCamTrainingDataset(folders: FolderMetaLike[]): boolean {
   return folders.some((folder) => isMultiCamDatasetConfig(folder.meta));
+}
+
+/**
+ * Whether a training selection includes large-image media, either as a
+ * dataset or as a camera of a stereo or multicamera dataset.
+ */
+export function includesLargeImageTrainingMedia(folders: FolderMetaLike[]): boolean {
+  return folders.some(({ meta }) => meta?.type === 'large-image'
+    || Object.values(meta?.multiCam?.cameras ?? {}).some((camera) => camera?.type === 'large-image'));
 }

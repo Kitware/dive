@@ -7,8 +7,9 @@
  * camera datasets ignore the choice.
  *
  * "Left" and "right" are the cameras named so (any name with a `left` or
- * `right` segment, e.g. `left`, `Left_Cam`, `cam-right`); when no name says
- * so, the first and last cameras in display order. Mirrored in
+ * `right` segment, e.g. `left`, `Left_Cam`, `cam-right`), the first such for
+ * left and the last for right when several are; when no name says so, the
+ * first and last cameras in display order. Mirrored in
  * server/dive_server/crud_rpc.py (select_training_cameras).
  */
 
@@ -41,9 +42,6 @@ export function selectTrainingCameras(
     return [...orderedCameraNames];
   }
   const named = orderedCameraNames.filter((name) => hasSegment(name, selection));
-  if (named.length === 1) {
-    return named;
-  }
-  const index = selection === 'left' ? 0 : orderedCameraNames.length - 1;
-  return [orderedCameraNames[index]];
+  const candidates = named.length > 0 ? named : orderedCameraNames;
+  return [candidates[selection === 'left' ? 0 : candidates.length - 1]];
 }

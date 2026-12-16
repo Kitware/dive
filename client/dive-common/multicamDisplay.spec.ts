@@ -3,6 +3,7 @@ import {
   getMultiCamSubType,
   getMultiCamTooltip,
   isMultiCamDatasetConfig,
+  includesLargeImageTrainingMedia,
   includesMultiCamTrainingDataset,
   isStereoscopicDatasetConfig,
   orderedMultiCamCameraNames,
@@ -66,6 +67,21 @@ describe('multicamDisplay', () => {
     expect(includesMultiCamTrainingDataset([left])).toBe(false);
     expect(includesMultiCamTrainingDataset([single])).toBe(false);
     expect(includesMultiCamTrainingDataset([])).toBe(false);
+  });
+
+  it('finds large-image media in datasets and in multicam cameras', () => {
+    const tiled = { meta: { type: 'large-image' } };
+    const rig = (type: string) => ({
+      meta: {
+        type: 'multi',
+        subType: 'stereo',
+        multiCam: { cameras: { left: { type: 'image-sequence' }, right: { type } } },
+      },
+    });
+    expect(includesLargeImageTrainingMedia([tiled])).toBe(true);
+    expect(includesLargeImageTrainingMedia([rig('large-image')])).toBe(true);
+    expect(includesLargeImageTrainingMedia([rig('image-sequence'), { meta: { type: 'video' } }])).toBe(false);
+    expect(includesLargeImageTrainingMedia([{ meta: { type: 'multi', multiCam: null } }, {}])).toBe(false);
   });
 });
 

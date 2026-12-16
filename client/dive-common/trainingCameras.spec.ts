@@ -12,6 +12,12 @@ describe('selectTrainingCameras', () => {
     expect(selectTrainingCameras(['a', 'cam-right', 'b'], 'right')).toEqual(['cam-right']);
   });
 
+  it('picks among the cameras named so when several are', () => {
+    const cameras = ['right_eo', 'left_eo', 'left_ir', 'right_ir', 'center'];
+    expect(selectTrainingCameras(cameras, 'left')).toEqual(['left_eo']);
+    expect(selectTrainingCameras(cameras, 'right')).toEqual(['right_ir']);
+  });
+
   it('does not match left or right inside a longer word', () => {
     expect(selectTrainingCameras(['bright', 'leftover'], 'right')).toEqual(['leftover']);
     expect(selectTrainingCameras(['bright', 'leftover'], 'left')).toEqual(['bright']);

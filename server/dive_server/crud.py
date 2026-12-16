@@ -237,16 +237,16 @@ def select_training_cameras(ordered_camera_names: List[str], selection: str = 'a
     """The cameras of a stereo or multicamera dataset to train on.
 
     ``selection`` is ``all``, ``left`` or ``right``. Left and right are the
-    cameras named so (a ``left`` or ``right`` segment in the name), else the
-    first and last cameras in display order. Mirrors
+    cameras named so (a ``left`` or ``right`` segment in the name), the first
+    such for left and the last for right, else the first and last cameras in
+    display order. Mirrors
     client/dive-common/trainingCameras.ts.
     """
     if not ordered_camera_names or selection == 'all':
         return list(ordered_camera_names)
     named = [name for name in ordered_camera_names if _has_name_segment(name, selection)]
-    if len(named) == 1:
-        return named
-    return [ordered_camera_names[0 if selection == 'left' else -1]]
+    candidates = named or ordered_camera_names
+    return [candidates[0 if selection == 'left' else -1]]
 
 
 def training_camera_folders(

@@ -36,7 +36,7 @@ import { SCORING_RESULT_VERSION } from 'dive-common/scoring/types';
 import type { RawScoringMatches, ScoringResultFile } from 'dive-common/scoring/types';
 import * as common from './common';
 import { prepareSingleCameraRun, finishSingleCameraRun } from './singleCameraPipeline';
-import { isMultiCamCameraId, trainingDatasets } from './trainingDatasets';
+import { cameraImageFolder, isMultiCamCameraId, trainingDatasets } from './trainingDatasets';
 import { offsetCsvFrames } from './pipelineFrameRange';
 import {
   jobFileEchoMiddleware, createWorkingDirectory, createCustomWorkingDirectory, splitExt,
@@ -950,12 +950,7 @@ async function train(
             mediaPath = npath.join(meta.originalBasePath, meta.originalVideoFile);
           }
         } else if (meta.type === 'image-sequence' && isMultiCamCameraId(meta.id)) {
-          /* Cameras of one rig can share a folder (EO/IR/UV images side by
-           * side), so a camera trains on its own image list, not the folder. */
-          mediaPath = npath.join(jobWorkDir, `images_${fileStem}.txt`);
-          await fs.writeFile(mediaPath, meta.originalImageFiles
-            .map((file) => npath.join(meta.originalBasePath, file))
-            .join('\n'));
+          mediaPath = await cameraImageFolder(meta, npath.join(jobWorkDir, `images_${fileStem}`));
         } else if (meta.type === 'image-sequence') {
           mediaPath = npath.join(meta.originalBasePath);
         }

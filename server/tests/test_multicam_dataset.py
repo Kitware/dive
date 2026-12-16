@@ -52,6 +52,11 @@ class TestSelectTrainingCameras:
         assert crud.select_training_cameras(['right', 'left'], 'left') == ['left']
         assert crud.select_training_cameras(['Cam_Left', 'Cam_Right'], 'right') == ['Cam_Right']
 
+    def test_several_cameras_named_so(self):
+        cameras = ['right_eo', 'left_eo', 'left_ir', 'right_ir', 'center']
+        assert crud.select_training_cameras(cameras, 'left') == ['left_eo']
+        assert crud.select_training_cameras(cameras, 'right') == ['right_ir']
+
     def test_not_inside_a_longer_word(self):
         assert crud.select_training_cameras(['bright', 'leftover'], 'right') == ['leftover']
 
