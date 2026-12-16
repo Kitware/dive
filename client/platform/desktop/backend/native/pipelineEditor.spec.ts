@@ -84,6 +84,13 @@ describe('saving in place', () => {
     await expect(restorePipelineSource(settings, builtin)).rejects.toThrow(/No original/);
   });
 
+  it('preserves the pipeline if replacing the file fails', async () => {
+    vi.spyOn(fs, 'rename').mockRejectedValueOnce(new Error('rename failed'));
+    await expect(savePipelineSource(settings, builtin, `${DETECTOR}# edited`)).rejects.toThrow('rename failed');
+    expect(await fs.readFile(file(), 'utf-8')).toBe(DETECTOR);
+    vi.restoreAllMocks();
+  });
+
   it('drops the original once the file is edited back to it', async () => {
     await savePipelineSource(settings, builtin, `${DETECTOR}# one\n`);
     const bundle = await savePipelineSource(settings, builtin, DETECTOR);

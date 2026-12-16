@@ -121,10 +121,10 @@ async function isWritable(path: string): Promise<boolean> {
 }
 
 async function writeAtomic(path: string, text: string) {
-  const temp = `${path}.${process.pid}.tmp`;
+  const temp = `${path}.${crypto.randomUUID()}.tmp`;
   try {
     await fs.writeFile(temp, text, 'utf-8');
-    await fs.move(temp, path, { overwrite: true });
+    await fs.rename(temp, path);
   } catch (err) {
     await fs.remove(temp);
     throw err;
