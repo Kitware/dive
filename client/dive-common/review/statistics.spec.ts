@@ -225,3 +225,11 @@ it('reports the simultaneous peak for disjoint tracks in one timeline bin', () =
   }]);
   expect(timelinePeak(timelines[0])).toBe(1);
 });
+
+it('keeps a track that ends on a bin boundary out of the neighbouring bins', () => {
+  const imageData = Array.from({ length: 200 }, (_, i) => ({ url: '', filename: `frame${i}.png` }));
+  const [row] = buildReviewStatistics([{
+    config: config('a', { imageData }), tracks: [track({ begin: 7, end: 7 })],
+  }]).timelines;
+  expect(row.bins.slice(5, 10)).toEqual([0, 0, 1, 0, 0]);
+});

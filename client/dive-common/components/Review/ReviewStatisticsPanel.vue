@@ -188,7 +188,7 @@ export default defineComponent({
 
 <style scoped>
 .review-statistics { height: 100%; min-height: 0; overflow: auto; padding: 8px; }
-.statistics-counts ::v-deep table { color: inherit; }
+.statistics-counts :deep(table) { color: inherit; }
 .timeline-list { border: 1px solid #777; }
 .timeline-row { height: 180px; padding: 8px 16px; border-bottom: 1px solid #777; }
 .timeline-plot { display: flex; height: 84px; }

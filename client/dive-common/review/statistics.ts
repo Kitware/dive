@@ -133,6 +133,12 @@ export function buildReviewStatistics(datasets: Iterable<StatisticsDataset>): Re
         typeChanges.set(type, changes);
       });
     });
+    // Float error must not push an edge that lands on a bin boundary into the next bin.
+    function binEdge(time: number) {
+      const edge = (time / duration) * TIMELINE_BINS;
+      const whole = Math.round(edge);
+      return Math.abs(edge - whole) < 1e-6 ? whole : edge;
+    }
     function peakBins(changes: Changes) {
       const bins = new Array<number>(TIMELINE_BINS).fill(0);
       const events = [...changes].sort(([a], [b]) => a - b);
@@ -141,8 +147,8 @@ export function buildReviewStatistics(datasets: Iterable<StatisticsDataset>): Re
         active += delta;
         if (!active) return;
         const end = events[index + 1]?.[0] ?? duration;
-        const first = Math.floor((begin / duration) * TIMELINE_BINS);
-        const last = Math.min(TIMELINE_BINS, Math.ceil((end / duration) * TIMELINE_BINS));
+        const first = Math.floor(binEdge(begin));
+        const last = Math.min(TIMELINE_BINS, Math.ceil(binEdge(end)));
         for (let bin = first; bin < last; bin += 1) bins[bin] = Math.max(bins[bin], active);
       });
       return bins;

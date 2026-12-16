@@ -536,6 +536,7 @@ function createScopedReviewService(deps: ReviewServiceDeps): ReviewService {
     dependOnData();
     return buildReviewStatistics([...loaded.entries()]
       .filter(([id]) => entry(id)?.status === 'ready')
+      .sort(([a], [b]) => (memberships.get(a)?.rank ?? 0) - (memberships.get(b)?.rank ?? 0))
       .map(([id, dataset]) => ({
         config: dataset.config,
         tracks: dataset.tracks.values(),

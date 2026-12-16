@@ -296,6 +296,31 @@ describe('createReviewService', () => {
     expect(service.pendingCount.value).toBe(0);
   });
 
+  it('reports a sequence timeline from its first camera in rig order, whichever loads first', async () => {
+    const api = makeApi({ 'm/left': [track(1, [['fish', 1]], [0, 9])], 'm/right': [track(1, [['fish', 1]], [0, 29])] }, {
+      loadConfig: vi.fn(async (id: string) => {
+        if (id === 'm') {
+          return config(id, {
+            type: 'multi',
+            multiCamMedia: {
+              defaultDisplay: 'left',
+              cameras: {
+                left: { type: 'image-sequence', imageData: [], videoUrl: '' },
+                right: { type: 'image-sequence', imageData: [], videoUrl: '' },
+              },
+            },
+          });
+        }
+        if (id === 'm/left') await new Promise((resolve) => { setTimeout(resolve, 5); });
+        return config(id, { fps: id === 'm/left' ? 10 : 30 });
+      }),
+    });
+    const service = createReviewService({ api });
+    await service.addDataset('m', { id: 'm', name: 'Rig' });
+    expect(service.statistics.value.timelines[0]).toMatchObject({ framesPerUnit: 10, lastFrame: 9 });
+    service.dispose();
+  });
+
   it('reports a failed save and keeps the edits pending', async () => {
     const api = makeApi({ a: [track(1, [['fish', 0.6]], [0])] }, {
       saveDetections: vi.fn(async () => { throw new Error('disk full'); }),
