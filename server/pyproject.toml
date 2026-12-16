@@ -111,6 +111,7 @@ include = ["**/*.mako"]
 [tool.hatch.build.targets.sdist]
 include = [
   "bucket_notifications/",
+  "dive_interactive/",
   "dive_server/",
   "dive_tasks/",
   "dive_utils/",
