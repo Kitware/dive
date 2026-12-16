@@ -431,9 +431,9 @@ export default function useTrackDrawer({
   ) {
     updateLookupTables(newFrameNumber);
 
-    if (onlyShowSelectedTrack.value && selectedTrackIdRef.value !== null) {
-      // Draw only detection from this frame and the selected track
-      const actor = trackManager.getTrackFrameDetection(selectedTrackIdRef.value, newFrameNumber);
+    if (onlyShowSelectedTrack.value) {
+      const selected = selectedTrackIdRef.value;
+      const actor = selected === null ? undefined : trackManager.getTrackFrameDetection(selected, newFrameNumber);
 
       if (actor) {
         actor.setVisibility(true);
@@ -480,6 +480,7 @@ export default function useTrackDrawer({
 
     if (newTrackId !== null) {
       emphasizeTrack(newTrackId);
+      trackManager.getTrackFrameDetection(newTrackId, frameRef.value)?.setVisibility(true);
     }
     updateLookupTables(frameRef.value);
 
