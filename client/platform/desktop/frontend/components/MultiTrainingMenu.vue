@@ -13,6 +13,9 @@ import { clientSettings } from 'dive-common/store/settings';
 import DatasetPicker from 'dive-common/components/DatasetPicker.vue';
 import TrainingSplitChip from 'dive-common/components/TrainingSplitChip.vue';
 import { summarizeTrainingSplits } from 'dive-common/trainingSplit';
+import {
+  DEFAULT_TRAINING_CAMERAS, TRAINING_CAMERA_OPTIONS, TrainingCameras,
+} from 'dive-common/trainingCameras';
 
 import { useRoute, useRouter } from 'vue-router';
 import { DesktopJob, RunTraining } from 'platform/desktop/constants';
@@ -61,7 +64,7 @@ export default defineComponent({
         .flatMap((value) => (value || '').split(','))
         .forEach((id) => {
           const meta = datasets.value[id];
-          if (meta && meta.subType === null) {
+          if (meta) {
             data.stagedItems[id] = meta;
           }
         });
@@ -130,6 +133,7 @@ export default defineComponent({
       } as TrainingConfigs,
       annotatedFramesOnly: false,
       monitorEmail: '' as string | null,
+      trainingCameras: DEFAULT_TRAINING_CAMERAS as TrainingCameras,
     });
 
     const headersTmpl: DataTableHeader[] = [
@@ -174,12 +178,15 @@ export default defineComponent({
         data.stagedItems[meta.id] = meta;
       }
     }
-    const availableItems = computed(() => Object.values(datasets.value)
-      .filter((item) => item.subType === null));
+    const availableItems = computed(() => Object.values(datasets.value));
 
     const stagedItems = computed(() => Object.values(data.stagedItems));
 
     const stagedIds = computed(() => Object.keys(data.stagedItems));
+
+    /** A staged dataset is stereo or multicamera, so ask which cameras to use. */
+    const includesMultiCamDataset = computed(() => stagedItems.value
+      .some((item) => !!item.subType));
 
     /** Stage the picked datasets that are not staged yet. */
     function stageIds(ids: string[]) {
@@ -223,6 +230,7 @@ export default defineComponent({
           labelText.value || undefined,
           foundTrainingModel,
           (data.monitorEmail || '').trim() || undefined,
+          includesMultiCamDataset.value ? data.trainingCameras : undefined,
         );
         router.push({ name: 'jobs' });
       } catch (err) {
@@ -287,6 +295,8 @@ export default defineComponent({
       unstageIds,
       simplifyTrainingName,
       isReadyToTrain,
+      includesMultiCamDataset,
+      trainingCameraOptions: TRAINING_CAMERA_OPTIONS,
       runTrainingOnFolder,
       resumeJob,
       discardJob,
@@ -413,6 +423,23 @@ export default defineComponent({
             label="Email progress reports to (optional)"
             hint="Sends training progress, error and completion reports; requires mail to be configured for VIAME"
             persistent-hint
+          />
+        </v-col>
+      </v-row>
+      <v-row
+        v-if="includesMultiCamDataset"
+        class="mt-4"
+      >
+        <v-col cols="6">
+          <v-select
+            v-model="data.trainingCameras"
+            :items="trainingCameraOptions"
+            item-title="text"
+            label="Stereo / Multicamera Datasets"
+            hint="Train across every camera, or only the left or right camera, of each stereo or multicamera dataset"
+            persistent-hint
+            density="compact"
+            variant="outlined"
           />
         </v-col>
       </v-row>
