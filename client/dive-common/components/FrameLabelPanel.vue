@@ -7,7 +7,7 @@ export default defineComponent({
   name: 'FrameLabelPanel',
 
   props: {
-    value: {
+    modelValue: {
       type: Boolean,
       default: false,
     },
@@ -24,7 +24,7 @@ export default defineComponent({
       default: false,
     },
     activeLabel: {
-      type: String,
+      type: [String, null],
       default: null,
     },
     disabled: {
@@ -32,6 +32,8 @@ export default defineComponent({
       default: false,
     },
   },
+
+  emits: ['update:modelValue'],
 
   setup() {
     const { typeStyling } = useTrackStyleManager();
@@ -68,25 +70,25 @@ export default defineComponent({
     <v-divider />
     <div class="d-flex align-center">
       <v-switch
-        :input-value="value"
+        :model-value="modelValue"
         :disabled="disabled || labels.length === 0"
         label="Frame label mode"
-        dense
+        density="compact"
         hide-details
         class="my-1 py-0"
-        @change="$emit('input', !!$event)"
+        @update:model-value="$emit('update:modelValue', !!$event)"
       />
       <v-spacer />
       <v-tooltip
         open-delay="200"
-        bottom
+        location="bottom"
         max-width="300"
       >
-        <template #activator="{ on }">
+        <template #activator="{ props }">
           <v-icon
-            small
+            size="small"
             class="mr-1"
-            v-on="on"
+            v-bind="props"
           >
             mdi-help-circle
           </v-icon>
@@ -100,12 +102,12 @@ export default defineComponent({
       </v-tooltip>
     </div>
     <div
-      v-if="value && activeLabel !== null"
-      class="text-caption mb-1"
+      v-if="modelValue && activeLabel !== null"
+      class="text-body-small mb-1"
     >
       Current frame:
       <v-chip
-        x-small
+        size="x-small"
         :color="typeStyling.color(activeLabel)"
         class="ml-1"
       >
@@ -118,14 +120,14 @@ export default defineComponent({
       class="d-flex align-center my-1"
     >
       <v-chip
-        x-small
-        outlined
+        size="x-small"
+        variant="outlined"
         class="mr-2 px-1 hotkey-chip"
       >
         {{ index + 1 }}
       </v-chip>
       <span
-        class="text-body-2 text-truncate"
+        class="text-body-medium text-truncate"
         :style="{ color: typeStyling.color(label) }"
       >
         {{ label }}
@@ -134,18 +136,18 @@ export default defineComponent({
       <v-btn
         v-if="!datasetDefined"
         icon
-        x-small
+        size="x-small"
         :disabled="disabled"
         @click="removeLabel(label)"
       >
-        <v-icon x-small>
+        <v-icon size="x-small">
           mdi-close
         </v-icon>
       </v-btn>
     </div>
     <div
       v-if="datasetDefined"
-      class="text-caption text--secondary mb-1"
+      class="text-body-small text-medium-emphasis mb-1"
     >
       Labels defined by this dataset
     </div>
@@ -154,19 +156,19 @@ export default defineComponent({
       v-model="newLabel"
       :disabled="disabled || labels.length >= 9"
       label="Add label"
-      dense
+      density="compact"
       hide-details
       class="my-1"
       @keydown.enter="addLabel"
     >
-      <template #append>
+      <template #append-inner>
         <v-btn
           icon
-          x-small
+          size="x-small"
           :disabled="!newLabel.trim()"
           @click="addLabel"
         >
-          <v-icon small>
+          <v-icon size="small">
             mdi-plus
           </v-icon>
         </v-btn>

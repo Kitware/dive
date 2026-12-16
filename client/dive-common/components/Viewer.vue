@@ -1015,7 +1015,7 @@ export default defineComponent({
       const binds = frameLabels.value.slice(0, 9)
         .map((label, index) => ({
           bind: `${index + 1}`,
-          handler: () => frameLabelMode.labelFrame(label, time.frame.value),
+          handler: () => { frameLabelMode.labelFrame(label, time.frame.value); },
         }));
       binds.push({ bind: '0', handler: () => frameLabelMode.endLabel(time.frame.value) });
       return binds;
@@ -3092,12 +3092,11 @@ export default defineComponent({
         <template #default>
           <v-divider />
           <frame-label-panel
-            :value="frameLabelEnabled"
+            v-model="frameLabelEnabled"
             :labels="frameLabels"
             :dataset-defined="datasetFrameLabels.length > 0"
             :active-label="frameLabelActive"
             :disabled="readonlyState"
-            @input="frameLabelEnabled = $event"
           />
           <v-divider />
           <primary-attribute-track-filter

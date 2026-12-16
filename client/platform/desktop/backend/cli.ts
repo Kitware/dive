@@ -154,32 +154,32 @@ const cli = yargs(hideBin(process.argv))
       type: 'string',
     }).demandOption('file');
   })
-  .command('import [path]', 'Import media as new dataset(s)', () => {
-    settingsArgs();
-    yargs.positional('path', {
+  .command('import [path]', 'Import media as new dataset(s)', (y) => {
+    settingsArgs(y);
+    y.positional('path', {
       description: 'Media to import: a video, an image-sequence directory, or (with --bulk) a directory whose videos and subdirectories each become a dataset',
       type: 'string',
     }).demandOption('path');
-    yargs.option('bulk', {
+    y.option('bulk', {
       describe: 'Import every video file and subdirectory inside path as its own dataset',
       type: 'boolean',
       default: false,
     });
-    yargs.option('fps', {
+    y.option('fps', {
       describe: 'Annotation frame rate for the new dataset(s), capped at the native video rate; videos default to their native rate',
       type: 'number',
     });
-    yargs.option('native-playback', {
+    y.option('native-playback', {
       describe: 'Skip transcoding; videos play via native frame extraction',
       type: 'boolean',
       default: false,
     });
-    yargs.option('frame-label', {
+    y.option('frame-label', {
       describe: 'Frame label preset, repeatable: becomes part of the dataset\'s frame label set shown by the annotator\'s frame label mode',
       type: 'string',
     });
-    yargs.array('frame-label');
-    yargs.option('default-frame-label', {
+    y.array('frame-label');
+    y.option('default-frame-label', {
       describe: 'One of the --frame-label names, applied to the entire dataset as a full-frame track on import',
       type: 'string',
     });
