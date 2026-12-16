@@ -214,3 +214,14 @@ it('finds the frame at a point along a timeline, in the first camera\'s frames',
   expect(timelineFrame(frames, 0.5)).toBe(25);
   expect(timelineFrame(frames, 1)).toBe(49);
 });
+
+it('reports the simultaneous peak for disjoint tracks in one timeline bin', () => {
+  const { timelines } = buildReviewStatistics([{
+    config: config('a'),
+    tracks: [
+      track({ id: 1, begin: 0, end: 0 }), track({ id: 2, begin: 1, end: 1 }),
+      track({ id: 3, begin: 999, end: 999 }),
+    ],
+  }]);
+  expect(timelinePeak(timelines[0])).toBe(1);
+});

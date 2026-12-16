@@ -110,38 +110,42 @@ export function buildReviewStatistics(datasets: Iterable<StatisticsDataset>): Re
       timestamp ??= parseFrameTimestamp(config.name);
       trackCount += count;
     });
-    const totalDelta = new Array<number>(TIMELINE_BINS + 1).fill(0);
-    const typeDeltas = new Map<string, number[]>();
-    // Union ranges of the same track across cameras before accumulating them,
-    // so a stereo track is represented once even where camera views overlap.
-    function addRanges(target: number[], ranges: [number, number][]) {
-      const delta = target;
-      const bins = ranges.map(([begin, end]) => [
-        Math.min(TIMELINE_BINS - 1, Math.floor((begin / duration) * TIMELINE_BINS)),
-        Math.min(TIMELINE_BINS, Math.max(1, Math.ceil((end / duration) * TIMELINE_BINS))),
-      ]).sort((a, b) => a[0] - b[0]);
-      let first = -1;
-      let last = -1;
-      bins.forEach(([begin, end]) => {
-        if (begin > last) {
-          if (first >= 0) { delta[first] += 1; delta[last] -= 1; }
-          first = begin;
-          last = end;
-        } else last = Math.max(last, end);
+    type Changes = Map<number, number>;
+    const totalChanges: Changes = new Map();
+    const typeChanges = new Map<string, Changes>();
+    function addRanges(changes: Changes, ranges: [number, number][]) {
+      const sortedRanges = ranges.slice().sort((a, b) => a[0] - b[0]);
+      let end = -1;
+      sortedRanges.forEach(([begin, nextEnd]) => {
+        if (begin > end) {
+          if (end >= 0) changes.set(end, (changes.get(end) ?? 0) - 1);
+          changes.set(begin, (changes.get(begin) ?? 0) + 1);
+        }
+        end = Math.max(end, nextEnd);
       });
-      if (first >= 0) { delta[first] += 1; delta[last] -= 1; }
+      if (end >= 0) changes.set(end, (changes.get(end) ?? 0) - 1);
     }
     intervals.forEach((byType) => {
-      addRanges(totalDelta, [...byType.values()].flat());
+      addRanges(totalChanges, [...byType.values()].flat());
       byType.forEach((ranges, type) => {
-        const delta = typeDeltas.get(type) ?? new Array<number>(TIMELINE_BINS + 1).fill(0);
-        addRanges(delta, ranges);
-        typeDeltas.set(type, delta);
+        const changes = typeChanges.get(type) ?? new Map<number, number>();
+        addRanges(changes, ranges);
+        typeChanges.set(type, changes);
       });
     });
-    function accumulate(delta: number[]) {
+    function peakBins(changes: Changes) {
+      const bins = new Array<number>(TIMELINE_BINS).fill(0);
+      const events = [...changes].sort(([a], [b]) => a - b);
       let active = 0;
-      return delta.slice(0, TIMELINE_BINS).map((change) => { active += change; return active; });
+      events.forEach(([begin, delta], index) => {
+        active += delta;
+        if (!active) return;
+        const end = events[index + 1]?.[0] ?? duration;
+        const first = Math.floor((begin / duration) * TIMELINE_BINS);
+        const last = Math.min(TIMELINE_BINS, Math.ceil((end / duration) * TIMELINE_BINS));
+        for (let bin = first; bin < last; bin += 1) bins[bin] = Math.max(bins[bin], active);
+      });
+      return bins;
     }
     timestamp ??= parseFrameTimestamp(cameras[0].sequenceName ?? '');
     timelines.push({
@@ -155,9 +159,9 @@ export function buildReviewStatistics(datasets: Iterable<StatisticsDataset>): Re
       cameraCount: cameras.length,
       annotatedExtent: cameras.some(({ config }) => !config.imageData.length),
       count: intervals.size,
-      bins: accumulate(totalDelta),
-      series: [...typeDeltas].sort(([a], [b]) => a.localeCompare(b))
-        .map(([name, delta]) => ({ name, bins: accumulate(delta) })),
+      bins: peakBins(totalChanges),
+      series: [...typeChanges].sort(([a], [b]) => a.localeCompare(b))
+        .map(([name, delta]) => ({ name, bins: peakBins(delta) })),
     });
   });
   const sorted = (rows: Map<string, CountRow>) => [...rows.values()]
