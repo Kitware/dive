@@ -168,6 +168,9 @@ export default function useWebSegmentation(
     const sourceJob = jobs.get(key);
     active.set(key, (active.get(key) ?? 0) + 1);
     const otherCamera: string | undefined = viewer.multiCamList.find((c: string) => c !== params.camera);
+    if (otherCamera && params.type === 'segmentation') {
+      resegmented.begin(params.trackId, params.frameNum, trackAt({ ...params, camera: otherCamera }));
+    }
     const capturedOther = otherCamera && (params.type === 'segmentation' || sourceJob)
       ? stereo.getFrame(otherCamera, params.frameNum) : undefined;
     let sourceMoved: Identity | null = null;
@@ -181,7 +184,7 @@ export default function useWebSegmentation(
         params.frameNum,
         params.camera,
         camera,
-        counterpart?.getFeature(params.frameNum)[0]?.attributes?.[STEREO_USER_LINE_ATTR] === true,
+        counterpart,
       );
       if (camera && !measurable) sourceMoved = { ...params, camera };
       if (!camera || !clientSettings.stereoSettings.autoComputeOtherCamera) {
@@ -203,9 +206,11 @@ export default function useWebSegmentation(
       const prior = trackAt(mapped);
       const priorFeature = prior?.getFeature(params.frameNum)[0];
       let preview = previews.get(key);
-      // The source's automatic line moved to a new mask: a counterpart that is
-      // still automatic too is carried along rather than left behind.
-      const follows = !measurable && await hasAutomaticLine(prior, params.frameNum, ownLines.get(keyOf(mapped)), keypoints);
+      // A counterpart that is still automatic is carried along with the source's
+      // new mask, whether or not that mask moved the source's line.
+      const follows = priorFeature?.attributes?.[STEREO_USER_LINE_ATTR] !== true
+        && !resegmented.hasMoved(params.trackId, params.frameNum, camera)
+        && await hasAutomaticLine(prior, params.frameNum, ownLines.get(keyOf(mapped)), keypoints);
       if (!valid()) return;
       if (!follows && priorFeature && (priorFeature.attributes?.[STEREO_USER_LINE_ATTR] === true
         || (preview?.written !== signature(prior, params.frameNum)
@@ -256,8 +261,20 @@ export default function useWebSegmentation(
       }, capturedOther);
       const targetMask = segmentationComponents(response);
       if (!response.success || !targetMask.length) throw new Error(response.error || 'No mask found on the other camera.');
-      if (!valid() || !sourceUnchanged() || trackAt(mapped) !== prior
-        || signature(prior, params.frameNum) !== targetBefore) return;
+      if (!valid() || !sourceUnchanged()) return;
+      if (trackAt(mapped) !== prior || signature(prior, params.frameNum) !== targetBefore) {
+        // The user changed the counterpart meanwhile: it is theirs, but unless
+        // they drew its line it does not match the one that moved here.
+        const current = trackAt(mapped);
+        if (follows && !resegmented.measurable(
+          params.trackId,
+          params.frameNum,
+          params.camera,
+          camera,
+          current,
+        )) current?.invalidateMeasurement(params.frameNum);
+        return;
+      }
       const bounds = componentsBounds(targetMask);
       const sourceArea = maskArea(components); const targetArea = maskArea(targetMask);
       if (sourceArea > 0 && targetArea > 0 && (targetArea / sourceArea < 1 / 2.5 || targetArea / sourceArea > 2.5)) {
@@ -303,6 +320,7 @@ export default function useWebSegmentation(
         }
       }
       preview.written = signature(track, params.frameNum);
+      generated.set(keyOf(mapped), preview.written);
       resegmented.forget(params.trackId, params.frameNum);
       if (valid()) await stereo.refreshMeasurement(params.trackId, params.frameNum);
       if (params.type !== 'segmentation' || finalized.get(key) === version) previews.delete(key);
@@ -327,21 +345,26 @@ export default function useWebSegmentation(
         if (target && !preview.track && target.featureIndex.length === 1) {
           getViewer().cameraStore.camMap.value.get(preview.camera)?.trackStore.remove(params.trackId);
         } else target?.deleteFeature(params.frameNum);
-        if (preview.original) target?.setFeature(cloneDeep(preview.original), cloneDeep(preview.original.geometry?.features ?? []));
+        if (preview.original) {
+          target?.setFeature(cloneDeep(preview.original), cloneDeep(preview.original.geometry?.features ?? []));
+          // It was only replaced because it was automatic, and it still is.
+          generated.set(keyOf({ ...source, camera: preview.camera }), signature(target, params.frameNum));
+        }
       }
       previews.delete(key);
     }
     ownLines.delete(key);
     if (preview) ownLines.delete(keyOf({ ...source, camera: preview.camera }));
     jobs.delete(key);
-    if (resegmented.unmark(params.trackId, params.frameNum, params.sourceCamera)) {
+    const camera = getViewer()?.multiCamList.find((c: string) => c !== params.sourceCamera);
+    if (resegmented.reset(params.trackId, params.frameNum, trackAt({ ...source, camera }))) {
       stereo.refreshMeasurement(params.trackId, params.frameNum)
         .catch((err: unknown) => onError(`Stereo measurement: ${(err as Error).message}`));
     }
   }
 
   function handleStereoSegmentationFinalize(params?: StereoSegmentationFinalizeParams) {
-    params?.frameNums.forEach((f) => resegmented.settle(params.trackId, f));
+    resegmented.settle();
     new Set([...previews.keys(), ...active.keys()]).forEach((key) => {
       if (!params || params.frameNums.some((f) => key.endsWith(`:${params.trackId}:${f}`))) {
         if (active.has(key)) finalized.set(key, versions.get(key) ?? 0);
