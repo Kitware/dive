@@ -2391,21 +2391,14 @@ async function processTrainedPipeline(settings: Settings, args: RunTraining, wor
         throw new Error(`Could not locate trained pipe file inside of ${pack}`);
       }
       const contents = await fs.readdir(staging);
-      if (await fs.pathExists(folderName)) {
-        await fs.copy(staging, folderName);
-      } else {
-        await fs.rename(staging, folderName);
-      }
+      await fs.remove(folderName);
+      await fs.rename(staging, folderName);
       await fs.remove(pack);
       return contents;
     } finally {
       await fs.remove(staging);
     }
   }
-  if (!fs.existsSync(folderName)) {
-    await fs.mkdir(folderName);
-  }
-
   // An unpacked folder: SVM trainers keep one, as did older VIAME releases
   const trainedDir = await findTrainedModelDir(workingDir)
     ?? npath.join(workingDir, TrainedModelFolderNames[0]);
@@ -2419,6 +2412,7 @@ async function processTrainedPipeline(settings: Settings, args: RunTraining, wor
   if (!pipes.length) {
     throw new Error(`Could not located trained pipe file inside of ${trainedDir}`);
   }
+  await fs.ensureDir(folderName);
   //Move detector and model to the new folder
   await Promise.all(folderContents.map(async (item) => {
     const abspath = npath.join(trainedDir, item);

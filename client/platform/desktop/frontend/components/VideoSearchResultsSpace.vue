@@ -81,6 +81,11 @@ export default defineComponent({
       type: Array as PropType<SpaceCell[]>,
       required: true,
     },
+    /** Changes with every new query; result keys are only comparable within one. */
+    generation: {
+      type: Number,
+      default: 0,
+    },
     /** Image of the query exemplar for the center marker. */
     exemplarUrl: {
       type: String,
@@ -477,6 +482,10 @@ export default defineComponent({
     watch(spin, (on) => {
       lastTick = 0;
       if (on) requestDraw();
+    });
+    watch(() => props.generation, () => {
+      selected.value = [];
+      hovered.value = null;
     });
     watch(() => props.points, () => {
       const placed = new Set(props.points.map((p) => p.key));

@@ -60,7 +60,8 @@ export const DEFAULT_ORBIT: Orbit = {
 const CAMERA_DISTANCE = 3.2;
 const MAX_PITCH = Math.PI / 2 - 0.05;
 const MIN_ZOOM = 0.4;
-const MAX_ZOOM = 4;
+/** Keeps the camera outside the unit sphere, so no point reaches the eye plane. */
+const MAX_ZOOM = CAMERA_DISTANCE / 1.25;
 const DRAG_RADIANS_PER_PX = 0.008;
 /** Fraction of the shorter viewport side the unit sphere spans at zoom 1. */
 const FIT_FRACTION = 0.38;
@@ -89,7 +90,7 @@ export function rotate([x, y, z]: Vec3, orbit: Orbit): Vec3 {
 }
 
 export function cameraDistance(orbit: Orbit): number {
-  return CAMERA_DISTANCE / orbit.zoom;
+  return CAMERA_DISTANCE / Math.min(orbit.zoom, MAX_ZOOM);
 }
 
 /**

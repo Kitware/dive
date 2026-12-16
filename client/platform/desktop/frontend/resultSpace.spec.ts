@@ -45,7 +45,17 @@ it('rotates with yaw and pitch and zooms toward the origin', () => {
   const [closer] = project([{ key: 's', position: [0.5, 0, 0] }], orbitZoom(DEFAULT_ORBIT, -100), viewport);
   expect(Math.abs(closer.x - 200)).toBeGreaterThan(Math.abs(side.x - 200));
   expect(orbitZoom(DEFAULT_ORBIT, 100000).zoom).toBe(0.4);
-  expect(orbitZoom(DEFAULT_ORBIT, -100000).zoom).toBe(4);
+  expect(orbitZoom(DEFAULT_ORBIT, -100000).zoom).toBeCloseTo(2.56);
+});
+
+it('keeps every point of the unit sphere in front of the camera at full zoom', () => {
+  const closest = orbitZoom({ yaw: 0, pitch: 0, zoom: 1 }, -100000);
+  [closest, { ...closest, zoom: 100 }].forEach((orbit) => {
+    const [front] = project([{ key: 'front', position: [0, 0, 1] }], orbit, viewport);
+    expect(front.depth).toBeGreaterThan(0.2);
+    expect(front.scale).toBeGreaterThan(0);
+    expect(front.scale).toBeLessThan(6);
+  });
 });
 
 it('clamps the pitch while dragging', () => {

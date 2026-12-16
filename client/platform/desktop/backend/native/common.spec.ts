@@ -3234,6 +3234,7 @@ describe('native.common', () => {
     await expect(common.processTrainedPipeline(settings, trainingArgs, '/home/user/viamedata/DIVE_Jobs/missingPipeTrainingJob/')).rejects.toThrow(
       'Could not located trained pipe file inside of /home/user/viamedata/DIVE_Jobs/missingPipeTrainingJob/trained_model',
     );
+    expect(fs.existsSync('/home/user/viamedata/DIVE_Pipelines/trainedBadPipelineName')).toBe(false);
   });
 
   it('getPipelineList lists pipelines with Trained pipelines', async () => {

@@ -652,6 +652,7 @@ export default defineComponent({
         <VideoSearchResultsSpace
           :points="spacePoints"
           :cells="spaceCells"
+          :generation="state.queryGeneration"
           :exemplar-url="exemplarUrl"
           :exemplar-box="exemplarBox"
           :loading="spaceLoading"
