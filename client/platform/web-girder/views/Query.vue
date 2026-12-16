@@ -11,9 +11,11 @@ import { searchResultFrame, searchResultItem } from 'dive-common/review/searchRe
 import { reviewViewerLocation } from 'dive-common/review/viewerNavigation';
 import type { ReviewItem } from 'dive-common/review/types';
 import QueryExemplar from 'dive-common/components/QueryExemplar.vue';
+import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 import { pickQueryDataset } from 'platform/web-girder/api/scoringDatasetPicker';
 import {
-  captureQueryImage, listQueryIndexes, loadQuery, loadQueryRequest, queryJobStatus, submitQuery,
+  captureQueryImage, fitQueryImage, listQueryIndexes, loadQuery, loadQueryRequest, queryJobStatus,
+  removeQuery, submitQuery,
 } from 'platform/web-girder/api/query.service';
 import type {
   QueryArtifact, QueryHit, SearchRequest,
@@ -29,6 +31,7 @@ export default defineComponent({
   components: { QueryExemplar },
   setup() {
     const api = useApi();
+    const { prompt } = usePrompt();
     const owner = useGirderRest().user?._id || '';
     const storageKey = `dive-web-query:${owner}`;
     const registry = createFrameSourceRegistry(api.loadConfig);
@@ -70,6 +73,10 @@ export default defineComponent({
     const lastRequest = ref<SearchRequest | null>(null);
     let timer: ReturnType<typeof setTimeout> | undefined;
     let disposed = false;
+    /** A job seen finished before its result was readable; the next poll confirms. */
+    let unconfirmedResult = '';
+    let refreshing = false;
+    let pollSoon = false;
     let imageGeneration = 0;
     const statusText = (entry: QueryArtifact) => {
       const status = entry.jobId ? jobStatuses.value[entry.jobId] : undefined;
@@ -79,6 +86,9 @@ export default defineComponent({
       return 'Queued / running — see Jobs';
     };
     async function refresh() {
+      let pending = false;
+      refreshing = true;
+      pollSoon = false;
       try {
         const loadedIndexes = await listQueryIndexes();
         if (disposed) return;
@@ -86,7 +96,11 @@ export default defineComponent({
         const activeId = active.value?.id;
         if (activeId) {
           const loaded = await loadQuery(activeId);
-          if (disposed || active.value?.id !== activeId) return;
+          if (disposed) return;
+          if (active.value?.id !== activeId) {
+            pending = true;
+            return;
+          }
           active.value = loaded;
           if (active.value.response) {
             hits.value = active.value.response.results;
@@ -98,16 +112,32 @@ export default defineComponent({
           if (!entry.jobId || entry.ready || entry.response) return;
           const status = await queryJobStatus(entry.jobId);
           jobStatuses.value = { ...jobStatuses.value, [entry.jobId]: status };
-          if (entry.id === active.value?.id) {
-            busy.value = ![3, 4, 5].includes(status);
-            if (status === 3 && !entry.response) error.value = 'The job completed without a result. See Jobs for details.';
+          const stopped = status === 4 || status === 5;
+          const unconfirmed = status === 3 && unconfirmedResult !== entry.id;
+          if (entry.id !== active.value?.id) {
+            if (!stopped && status !== 3) pending = true;
+          } else if (unconfirmed) {
+            // The result may have been uploaded after this poll read the query
+            unconfirmedResult = entry.id;
+            pending = true;
+          } else {
+            busy.value = !stopped && status !== 3;
+            pending = pending || busy.value;
+            if (status === 3) error.value = 'The job completed without a result. See Jobs for details.';
           }
         }));
       } catch (err) {
         error.value = queryError(err);
       } finally {
-        if (!disposed) timer = setTimeout(refresh, 3000);
+        refreshing = false;
+        if (!disposed) timer = setTimeout(refresh, pending || pollSoon ? 3000 : 15000);
       }
+    }
+    function pollNewJob() {
+      pollSoon = true;
+      if (refreshing) return;
+      clearTimeout(timer);
+      timer = setTimeout(refresh, 3000);
     }
     async function buildIndex() {
       try {
@@ -116,6 +146,22 @@ export default defineComponent({
         error.value = '';
         const entry = await submitQuery({ operation: 'index', datasetId: dataset.id, method: method.value });
         indexes.value = [entry, ...indexes.value];
+        pollNewJob();
+      } catch (err) { error.value = queryError(err); }
+    }
+    const canRemove = (entry: QueryArtifact) => entry.ready
+      || [3, 4, 5].includes(jobStatuses.value[entry.jobId ?? ''] ?? 0);
+    async function removeIndex(entry: QueryArtifact) {
+      const confirmed = await prompt({
+        title: 'Remove index',
+        text: `Remove the search index for ${entry.name}?`,
+        confirm: true,
+      });
+      if (!confirmed) return;
+      try {
+        await removeQuery(entry.id);
+        indexes.value = indexes.value.filter((other) => other.id !== entry.id);
+        selected.value = selected.value.filter((id) => id !== entry.id);
       } catch (err) { error.value = queryError(err); }
     }
     function chooseFile(value: File | File[] | null | undefined) {
@@ -181,11 +227,14 @@ export default defineComponent({
           Object.entries(marks.value).forEach(([key, mark]) => feedback[mark].push(key));
           request = { ...lastRequest.value, feedback: [...lastRequest.value.feedback, feedback] };
         } else {
+          const fitted = await fitQueryImage(exemplar.value, box.value);
+          exemplar.value = fitted.image;
+          box.value = fitted.box;
           request = {
             operation: 'search',
             indexIds: [...selected.value],
-            image: exemplar.value.split(',')[1],
-            boxes: box.value ? [[...box.value]] : [],
+            image: fitted.image.split(',')[1],
+            boxes: fitted.box ? [[...fitted.box]] : [],
             feedback: [],
           };
         }
@@ -196,6 +245,7 @@ export default defineComponent({
         page.value = 1;
         marks.value = {};
         sessionStorage.setItem(storageKey, active.value.id);
+        pollNewJob();
       } catch (err) { active.value = previousActive; error.value = queryError(err); busy.value = false; }
     }
     function mark(hit: QueryHit, value: 'positive' | 'negative') {
@@ -264,6 +314,8 @@ export default defineComponent({
       lastRequest,
       statusText,
       buildIndex,
+      canRemove,
+      removeIndex,
       chooseFile,
       captureFrame,
       search,
@@ -290,17 +342,29 @@ export default defineComponent({
         <v-btn class="mb-3" @click="buildIndex">
           Choose dataset and build index
         </v-btn>
-        <v-checkbox
+        <div
           v-for="entry in indexes"
           :key="entry.id"
-          :model-value="selected"
-          :value="entry.id"
-          :disabled="!entry.ready"
-          :label="`${entry.name} (${entry.method || 'index'}) — ${statusText(entry)}`"
-          :messages="entry.created ? new Date(entry.created).toLocaleString() : []"
-          hide-details
-          @update:model-value="selected = $event ?? []"
-        />
+          class="d-flex align-center"
+        >
+          <v-checkbox
+            :model-value="selected"
+            :value="entry.id"
+            :disabled="!entry.ready"
+            :label="`${entry.name} (${entry.method || 'index'}) — ${statusText(entry)}`"
+            :messages="entry.created ? new Date(entry.created).toLocaleString() : []"
+            hide-details
+            @update:model-value="selected = $event ?? []"
+          />
+          <v-btn
+            v-if="canRemove(entry)"
+            icon="mdi-delete"
+            size="small"
+            variant="text"
+            :aria-label="`Remove index ${entry.name}`"
+            @click="removeIndex(entry)"
+          />
+        </div>
         <h2 class="mt-6">
           Exemplar
         </h2>

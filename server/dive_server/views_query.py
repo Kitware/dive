@@ -11,7 +11,7 @@ from girder.api import access
 from girder.api.describe import Description, autoDescribeRoute
 from girder.api.rest import Resource
 from girder.constants import AccessType
-from girder.exceptions import AccessException, RestException
+from girder.exceptions import AccessException, RestException, ValidationException
 from girder.models.file import File
 from girder.models.folder import Folder
 from girder.models.item import Item
@@ -59,6 +59,7 @@ class QueryResource(Resource):
         self.route('GET', (':id',), self.status)
         self.route('GET', (':id', 'request'), self.request)
         self.route('POST', (), self.submit)
+        self.route('DELETE', (':id',), self.remove)
 
     @access.user
     @autoDescribeRoute(Description('List your reusable query index snapshots'))
@@ -74,7 +75,8 @@ class QueryResource(Resource):
         ):
             try:
                 _, meta = load_artifact(folder['_id'], user)
-            except (AccessException, RestException):
+            except (AccessException, RestException, ValidationException):
+                # ValidationException: the source dataset was deleted
                 continue
             result.append(
                 {
@@ -113,6 +115,18 @@ class QueryResource(Resource):
             b''.join(File().download(image, headers=False)())
         ).decode()
         return result
+
+    @access.user
+    @autoDescribeRoute(Description('Remove a query artifact').param('id', 'Query folder'))
+    def remove(self, id):
+        user = self.getCurrentUser()
+        # No source dataset check, so artifacts of deleted datasets can still be removed
+        folder = Folder().load(id, user=user, level=AccessType.WRITE, exc=True)
+        if not folder.get('meta', {}).get(MARKER) or str(folder.get('creatorId')) != str(
+            user['_id']
+        ):
+            raise AccessException('Query artifacts belong to their creator.')
+        Folder().remove(folder)
 
     @access.user
     @autoDescribeRoute(
