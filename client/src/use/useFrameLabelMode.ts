@@ -6,10 +6,9 @@ import type { RectBounds } from '../utils';
 export interface UseFrameLabelModeParams {
   cameraStore: CameraStore;
   selectedCamera: Ref<string>;
-  /** Track types managed by frame label mode, in hotkey order. */
-  labels: Readonly<Ref<string[]>>;
   getMaxFrame: () => number;
-  getFullFrameBounds: () => RectBounds;
+  /** Null until the media dimensions are known. */
+  getFullFrameBounds: () => RectBounds | null;
 }
 
 /**
@@ -23,7 +22,6 @@ export interface UseFrameLabelModeParams {
 export default function useFrameLabelMode({
   cameraStore,
   selectedCamera,
-  labels,
   getMaxFrame,
   getFullFrameBounds,
 }: UseFrameLabelModeParams) {
@@ -39,28 +37,27 @@ export default function useFrameLabelMode({
 
   /** All frame-label segments, ordered by begin frame. */
   function segments(): Track[] {
-    const labelSet = new Set(labels.value);
     const result: Track[] = [];
     getTrackStore().annotationMap.forEach((track) => {
-      if (track.meta?.frameLabel === true && labelSet.has(track.getType()[0])) {
+      if (track.meta?.frameLabel === true) {
         result.push(track);
       }
     });
     return result.sort((a, b) => a.begin - b.begin);
   }
 
-  function fullFrameFeature(frame: number) {
+  function fullFrameFeature(frame: number, bounds: RectBounds) {
     return {
       frame,
-      bounds: getFullFrameBounds(),
+      bounds,
       keyframe: true,
       interpolate: true,
     };
   }
 
   /** Move a segment's end to newEnd, dropping any keyframes beyond it. */
-  function truncateSegment(track: Track, newEnd: number) {
-    track.setFeature(fullFrameFeature(newEnd));
+  function truncateSegment(track: Track, newEnd: number, bounds: RectBounds) {
+    track.setFeature(fullFrameFeature(newEnd, bounds));
     const beyond = track.featureIndex.filter((frame) => frame > newEnd);
     beyond.forEach((frame) => track.deleteFeature(frame));
   }
@@ -70,6 +67,10 @@ export default function useFrameLabelMode({
    * end of the video).  Any segment covering `frame` ends at `frame - 1`.
    */
   function labelFrame(label: string, frame: number): number | null {
+    const bounds = getFullFrameBounds();
+    if (!bounds) {
+      return null;
+    }
     const segs = segments();
     const covering = segs.find((t) => t.begin <= frame && t.end >= frame);
     if (covering && covering.getType()[0] === label) {
@@ -80,30 +81,31 @@ export default function useFrameLabelMode({
       return covering.id;
     }
     if (covering) {
-      truncateSegment(covering, frame - 1);
+      truncateSegment(covering, frame - 1, bounds);
     }
     const next = segs.find((t) => t.begin > frame);
     const end = next ? next.begin - 1 : Math.max(getMaxFrame(), frame);
     const store = getTrackStore();
     const track = store.add(frame, label, undefined, cameraStore.getNewTrackId());
     track.meta = { ...track.meta, frameLabel: true };
-    track.setFeature(fullFrameFeature(frame));
+    track.setFeature(fullFrameFeature(frame, bounds));
     if (end > frame) {
-      track.setFeature(fullFrameFeature(end));
+      track.setFeature(fullFrameFeature(end, bounds));
     }
     return track.id;
   }
 
   /** End the segment covering `frame` at `frame - 1` (unlabeled from here). */
   function endLabel(frame: number) {
+    const bounds = getFullFrameBounds();
     const covering = segments().find((t) => t.begin <= frame && t.end >= frame);
-    if (!covering) {
+    if (!covering || !bounds) {
       return;
     }
     if (covering.begin === frame) {
       getTrackStore().remove(covering.id);
     } else {
-      truncateSegment(covering, frame - 1);
+      truncateSegment(covering, frame - 1, bounds);
     }
   }
 

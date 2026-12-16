@@ -1000,11 +1000,19 @@ export default defineComponent({
     const frameLabelMode = useFrameLabelMode({
       cameraStore,
       selectedCamera,
-      labels: frameLabels,
-      getMaxFrame: () => aggregateController.value.maxFrame.value,
+      getMaxFrame: () => aggregateController.value
+        .getController(selectedCamera.value).maxFrame.value,
       getFullFrameBounds: () => {
-        const bounds = aggregateController.value
-          .getController(selectedCamera.value).originalBounds.value;
+        const aggregate = aggregateController.value;
+        if (!aggregate.cameras.value.includes(selectedCamera.value)) {
+          return null;
+        }
+        const controller = aggregate.getController(selectedCamera.value);
+        // originalBounds is a 1x1 placeholder until the viewer is initialized
+        if (!controller.geoViewerRef.value) {
+          return null;
+        }
+        const bounds = controller.originalBounds.value;
         return [bounds.left, bounds.top, bounds.right, bounds.bottom];
       },
     });

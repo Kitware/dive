@@ -2,18 +2,16 @@ import { ref } from 'vue';
 import CameraStore from '../CameraStore';
 import useFrameLabelMode from './useFrameLabelMode';
 
-const LABELS = ['event-1', 'event-2', 'possible-event'];
 const MAX_FRAME = 100;
 const BOUNDS: [number, number, number, number] = [0, 0, 1920, 1080];
 
-function setup() {
+function setup(getFullFrameBounds: () => typeof BOUNDS | null = () => BOUNDS) {
   const cameraStore = new CameraStore({ markChangesPending: () => undefined });
   const mode = useFrameLabelMode({
     cameraStore,
     selectedCamera: ref('singleCam'),
-    labels: ref(LABELS),
     getMaxFrame: () => MAX_FRAME,
-    getFullFrameBounds: () => BOUNDS,
+    getFullFrameBounds,
   });
   const { trackStore } = cameraStore.camMap.value.get('singleCam')!;
   return { cameraStore, trackStore, mode };
@@ -105,7 +103,7 @@ describe('useFrameLabelMode', () => {
     expect(single.featureIndex).toEqual([10]);
   });
 
-  it('ignores tracks whose type is not in the label set', () => {
+  it('ignores tracks that are not frame labels', () => {
     const { cameraStore, trackStore, mode } = setup();
     const fish = trackStore.add(0, 'fish', undefined, cameraStore.getNewTrackId());
     fish.setFeature({
@@ -117,6 +115,29 @@ describe('useFrameLabelMode', () => {
       ['event-1', 0, MAX_FRAME],
     ]);
     expect(mode.labelAtFrame(0)).toBe('event-1');
+  });
+
+  it('treats a segment with a label outside the current set as a segment', () => {
+    const { trackStore, mode } = setup();
+    mode.labelFrame('retired-label', 10);
+    expect(mode.labelAtFrame(20)).toBe('retired-label');
+    mode.labelFrame('event-1', 30);
+    mode.labelFrame('event-2', 5);
+    expect(ranges(trackStore)).toEqual([
+      ['event-2', 5, 9],
+      ['retired-label', 10, 29],
+      ['event-1', 30, MAX_FRAME],
+    ]);
+  });
+
+  it('does nothing until the frame bounds are known', () => {
+    let bounds: typeof BOUNDS | null = null;
+    const { trackStore, mode } = setup(() => bounds);
+    expect(mode.labelFrame('event-1', 0)).toBeNull();
+    expect(ranges(trackStore)).toEqual([]);
+    bounds = BOUNDS;
+    expect(mode.labelFrame('event-1', 0)).not.toBeNull();
+    expect(ranges(trackStore)).toEqual([['event-1', 0, MAX_FRAME]]);
   });
 
   it('labelAtFrame reports the active label', () => {

@@ -10,9 +10,12 @@ import npath from 'path';
 
 import type { TrackData } from 'vue-media-annotator/track';
 import type { RectBounds } from 'vue-media-annotator/utils';
+import { kwiverSeek } from 'vue-media-annotator/components/annotators/videoSeek';
+import { nativeVideoMaxFrame } from 'vue-media-annotator/components/annotators/nativeVideoFrames';
 
 import { Settings } from 'platform/desktop/constants';
 import { checkMedia } from './mediaJobs';
+import { getVideoInfo } from './frameExtraction';
 import * as common from './common';
 
 export interface FrameLabelPresets {
@@ -46,6 +49,15 @@ export function parseFrameLabelPresets(
     }
   }
   return { labels, defaultLabel };
+}
+
+/** The last frame the HTML5 video annotator lets the user seek to. */
+export function videoMaxFrame(duration: number, fps: number, originalFps?: number): number {
+  const maxFrame = Math.floor(fps * duration);
+  if (originalFps && kwiverSeek(maxFrame, fps, originalFps) > duration) {
+    return Math.max(0, maxFrame - 1);
+  }
+  return maxFrame;
 }
 
 /** A single full-frame interval track covering every frame. */
@@ -111,7 +123,18 @@ export async function applyFrameLabelPresets(
     if (!media.videoDuration) {
       throw new Error(`Could not determine duration of ${meta.originalVideoFile}`);
     }
-    frameCount = Math.max(1, Math.floor(media.videoDuration * meta.fps));
+    if (meta.useNativePlayback) {
+      const info = await getVideoInfo(
+        npath.join(meta.originalBasePath, meta.originalVideoFile),
+      );
+      frameCount = nativeVideoMaxFrame(
+        info.frameCount,
+        meta.fps,
+        info.fps || meta.originalFps || meta.fps,
+      ) + 1;
+    } else {
+      frameCount = videoMaxFrame(media.videoDuration, meta.fps, meta.originalFps) + 1;
+    }
     bounds = [0, 0, media.videoDimensions.width, media.videoDimensions.height];
   } else if (meta.type === 'image-sequence') {
     frameCount = meta.originalImageFiles.length;

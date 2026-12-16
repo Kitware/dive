@@ -311,7 +311,12 @@ if (argv._.includes('viame2json')) {
         }
         const conversionArgs = await common.finalizeMediaImport(settings, payload);
         const datasetId = conversionArgs.meta.id;
-        await applyFrameLabelPresets(settings, datasetId, presets);
+        try {
+          await applyFrameLabelPresets(settings, datasetId, presets);
+        } catch (err) {
+          await common.deleteDataset(settings, datasetId);
+          throw err;
+        }
         if (conversionArgs.mediaList.length > 0) {
           stdout.write(`Transcoding media for ${conversionArgs.meta.name}...\n`);
           await new Promise((resolve, reject) => {
@@ -334,14 +339,15 @@ if (argv._.includes('viame2json')) {
         stdout.write(`Imported ${conversionArgs.meta.name} as ${datasetId}\n`);
       } catch (err) {
         stderr.write(`Failed to import ${target}: ${err}\n`);
-        if (!argv.bulk) {
-          process.exitCode = 1;
-        }
+        process.exitCode = 1;
       }
     }
     /* eslint-enable no-restricted-syntax, no-await-in-loop */
   };
-  run();
+  run().catch((err) => {
+    stderr.write(`${err}\n`);
+    process.exitCode = 1;
+  });
 } else if (argv._.includes('list-config')) {
   const settings = getSettings();
   const run = async () => {
