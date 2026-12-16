@@ -50,7 +50,7 @@ export default defineComponent({
     const { mdAndDown } = useDiveDisplay();
     const { brandData } = useBrand();
     const { getTrainingConfigurations, runTraining } = useApi();
-    const { jobsDisabled, jobsDisabledMessage } = useConfig();
+    const { jobsDisabled, jobsDisabledMessage, maxTrainingHours } = useConfig();
 
     const trainingConfigurations = ref<TrainingConfigs | null>(null);
     const selectedTrainingConfig = ref<string | null>(null);
@@ -62,6 +62,28 @@ export default defineComponent({
     const monitorEmailValid = computed(() => (
       !monitorEmail.value || isValidEmail(monitorEmail.value)
     ));
+    const timeLimitHours = ref<string | null>('');
+    // Empty is allowed: a server with a maximum then applies the maximum.
+    function timeLimitError(val: string | null): string | null {
+      if (!val) {
+        return null;
+      }
+      if (!(Number(val) > 0) || !Number.isFinite(Number(val))) {
+        return 'Enter a number of hours';
+      }
+      if (maxTrainingHours.value !== null && Number(val) > maxTrainingHours.value) {
+        return `This server allows at most ${maxTrainingHours.value} hours`;
+      }
+      return null;
+    }
+    const timeLimitRules = [(val: string | null) => timeLimitError(val) || true];
+    const timeLimitValid = computed(() => timeLimitError(timeLimitHours.value) === null);
+    const timeLimitLabel = computed(() => (maxTrainingHours.value === null
+      ? 'Time limit in hours (optional)'
+      : `Time limit in hours (max ${maxTrainingHours.value})`));
+    const timeLimitHint = computed(() => (maxTrainingHours.value === null
+      ? 'Training stops after this long and keeps the best model so far'
+      : `Counted from when training starts, not time in the queue. Training stops after this long and keeps the best model so far; ${maxTrainingHours.value} hours if left empty`));
     const fineTuning = ref<boolean>(false);
     const selectedFineTune = ref<string>('');
     const trainingCameras = ref<TrainingCameras>(DEFAULT_TRAINING_CAMERAS);
@@ -125,7 +147,7 @@ export default defineComponent({
     async function runTrainingOnFolder() {
       const outputPipelineName = trainingOutputName.value;
       if (trainingDisabled.value || !outputPipelineName || jobsDisabled.value
-        || !monitorEmailValid.value) {
+        || !monitorEmailValid.value || !timeLimitValid.value) {
         return;
       }
       await _runTrainingRequest(() => {
@@ -140,6 +162,7 @@ export default defineComponent({
           labelText.value || undefined,
           selectedFineTuneObject.value,
           (monitorEmail.value || '').trim() || undefined,
+          Number(timeLimitHours.value) || undefined,
           props.includesMultiCamDataset ? trainingCameras.value : undefined,
         );
       });
@@ -171,6 +194,12 @@ export default defineComponent({
       emailRules,
       monitorEmailValid,
       annotatedFramesOnly,
+      timeLimitHours,
+      timeLimitRules,
+      timeLimitLabel,
+      timeLimitHint,
+      timeLimitValid,
+      maxTrainingHours,
       trainingOutputName,
       menuOpen,
       trainingDisabled,
@@ -340,6 +369,23 @@ export default defineComponent({
                   persistent-hint
                 />
               </v-col>
+              <v-col cols="12" sm="6">
+                <v-text-field
+                  v-model="timeLimitHours"
+                  :rules="timeLimitRules"
+                  type="number"
+                  min="0"
+                  :max="maxTrainingHours === null ? undefined : maxTrainingHours"
+                  step="any"
+                  prepend-icon="mdi-timer-outline"
+                  variant="outlined"
+                  density="compact"
+                  clearable
+                  :label="timeLimitLabel"
+                  :hint="timeLimitHint"
+                  persistent-hint
+                />
+              </v-col>
               <v-col
                 v-if="includesMultiCamDataset"
                 cols="12"
@@ -406,7 +452,7 @@ export default defineComponent({
               block
               color="primary"
               class="mt-4"
-              :disabled="!trainingOutputName || !selectedTrainingConfig || !monitorEmailValid
+              :disabled="!trainingOutputName || !selectedTrainingConfig || !monitorEmailValid || !timeLimitValid
                 || !splitSummary.trainable"
               @click="runTrainingOnFolder"
             >

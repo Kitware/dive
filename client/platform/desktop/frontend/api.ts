@@ -293,6 +293,7 @@ async function runTraining(
     folderId?: string;
   },
   monitorEmail?: string,
+  timeLimitHours?: number,
   trainingCameras?: TrainingCameras,
 ): Promise<void> {
   const args: RunTraining = {
@@ -304,6 +305,7 @@ async function runTraining(
     labelText,
     fineTuneModel,
     monitorEmail,
+    timeLimitHours,
     ...(trainingCameras ? { trainingCameras } : {}),
   };
   gpuJobQueue.enqueue(args);
@@ -539,6 +541,16 @@ async function exportMulticamEverything(
     return invoke<string>('export-multicam-everything', args);
   }
   return '';
+}
+
+/** Ask a running training job to stop and keep the best model it has. */
+async function stopTrainingJob(job: DesktopJob): Promise<void> {
+  return invoke<void>('stop-training-job', job);
+}
+
+/** Whether a running training job's trainer can stop early and keep its model. */
+async function trainingStopSupported(job: DesktopJob): Promise<boolean> {
+  return invoke<boolean>('training-stop-supported', job);
 }
 
 async function cancelJob(job: DesktopJob): Promise<void> {
@@ -1208,6 +1220,8 @@ export {
   openLink,
   nvidiaSmi,
   cancelJob,
+  stopTrainingJob,
+  trainingStopSupported,
   getLastCalibration,
   saveCalibration,
   loadGlobalStyleSettings,

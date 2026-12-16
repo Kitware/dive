@@ -133,6 +133,7 @@ export default defineComponent({
       } as TrainingConfigs,
       annotatedFramesOnly: false,
       monitorEmail: '' as string | null,
+      timeLimitHours: '' as string | null,
       trainingCameras: DEFAULT_TRAINING_CAMERAS as TrainingCameras,
     });
 
@@ -206,9 +207,16 @@ export default defineComponent({
       stagedItems.value.map((item) => item.trainingSplit),
     ));
 
+    function timeLimitError(val: string | null): string | null {
+      const hours = Number(val);
+      return !val || (hours > 0 && Number.isFinite(hours)) ? null : 'Enter a number of hours';
+    }
+    const timeLimitRules = [(val: string | null) => timeLimitError(val) || true];
+
     const isReadyToTrain = computed(() => (
       stagedItems.value.length > 0
         && splitSummary.value.trainable
+        && timeLimitError(data.timeLimitHours) === null
         && data.selectedTrainingConfig
         && data.trainingOutputName
         && (!data.monitorEmail || isValidEmail(data.monitorEmail))
@@ -230,6 +238,7 @@ export default defineComponent({
           labelText.value || undefined,
           foundTrainingModel,
           (data.monitorEmail || '').trim() || undefined,
+          data.timeLimitHours ? Number(data.timeLimitHours) : undefined,
           includesMultiCamDataset.value ? data.trainingCameras : undefined,
         );
         router.push({ name: 'jobs' });
@@ -297,6 +306,7 @@ export default defineComponent({
       isReadyToTrain,
       includesMultiCamDataset,
       trainingCameraOptions: TRAINING_CAMERA_OPTIONS,
+      timeLimitRules,
       runTrainingOnFolder,
       resumeJob,
       discardJob,
@@ -422,6 +432,22 @@ export default defineComponent({
             clearable
             label="Email progress reports to (optional)"
             hint="Sends training progress, error and completion reports; requires mail to be configured for VIAME"
+            persistent-hint
+          />
+        </v-col>
+        <v-col cols="12" sm="6">
+          <v-text-field
+            v-model="data.timeLimitHours"
+            :rules="timeLimitRules"
+            type="number"
+            min="0"
+            step="any"
+            prepend-icon="mdi-timer-outline"
+            variant="outlined"
+            density="compact"
+            clearable
+            label="Time limit in hours (optional)"
+            hint="Training stops after this long and keeps the best model so far"
             persistent-hint
           />
         </v-col>
