@@ -3,7 +3,7 @@
  * edits in place (keeping the unedited original so it can be restored), save
  * an edited pipe as a new user pipeline, and list stages that can be added.
  */
-/* eslint-disable no-await-in-loop, no-restricted-syntax */
+/* eslint-disable no-await-in-loop, no-continue, no-restricted-syntax */
 import crypto from 'crypto';
 import npath from 'path';
 import fs from 'fs-extra';
@@ -99,9 +99,10 @@ function originalPaths(settings: Settings, path: string) {
 async function currentOriginal(settings: Settings, path: string, text: string): Promise<string | null> {
   const { original, state } = originalPaths(settings, path);
   try {
-    const { savedHash } = await fs.readJson(state);
-    if (savedHash === sha(text)) {
-      return await fs.readFile(original, 'utf-8');
+    const { savedHash, previousHash } = await fs.readJson(state);
+    if ([savedHash, previousHash].includes(sha(text))) {
+      const kept = await fs.readFile(original, 'utf-8');
+      if (kept !== text) return kept;
     }
   } catch {
     return null;
@@ -121,10 +122,20 @@ async function isWritable(path: string): Promise<boolean> {
 }
 
 async function writeAtomic(path: string, text: string) {
-  const temp = `${path}.${crypto.randomUUID()}.tmp`;
+  let target = path;
+  let mode: number | undefined;
+  try {
+    // Write through a symlink rather than replacing it with a regular file.
+    target = await fs.realpath(path);
+    ({ mode } = await fs.stat(target));
+  } catch {
+    // A new file.
+  }
+  const temp = `${target}.${crypto.randomUUID()}.tmp`;
   try {
     await fs.writeFile(temp, text, 'utf-8');
-    await fs.rename(temp, path);
+    if (mode !== undefined) await fs.chmod(temp, mode);
+    await fs.rename(temp, target);
   } catch (err) {
     await fs.remove(temp);
     throw err;
@@ -155,9 +166,13 @@ export async function savePipelineSource(settings: Settings, pipe: Pipe, text: s
     await Promise.all([fs.remove(original), fs.remove(state)]);
   } else {
     await fs.ensureDir(npath.dirname(original));
-    await fs.writeFile(original, kept, 'utf-8');
+    if (kept === previous) {
+      await fs.writeFile(original, kept, 'utf-8');
+    }
+    // Recorded before the pipe is replaced, with the hash of either outcome,
+    // so a failed or interrupted replace still leaves the original restorable.
+    await writeAtomic(state, JSON.stringify({ path, savedHash: sha(text), previousHash: sha(previous) }));
     await writeAtomic(path, text);
-    await fs.writeJson(state, { path, savedHash: sha(text) });
   }
   return loadPipelineSource(settings, pipe);
 }
@@ -323,7 +338,12 @@ export async function listPipelineComponents(settings: Settings): Promise<Pipeli
     ...(await pipeFilesIn(builtinDir(settings))).map((file) => ({ file, user: false })),
   ];
   for (const { file, user } of sources) {
-    const text = await fs.readFile(file, 'utf-8');
+    let text: string;
+    try {
+      text = await fs.readFile(file, 'utf-8');
+    } catch {
+      continue;
+    }
     const relocation = relocationFrom(settings, file);
     const label = user
       ? `${npath.basename(npath.dirname(file))} (${npath.basename(file)})`

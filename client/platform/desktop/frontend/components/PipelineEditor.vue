@@ -102,13 +102,19 @@ function adopt(loaded: PipelineSourceBundle) {
   source.value = loaded.source;
 }
 
+let loadCount = 0;
 async function load() {
+  loadCount += 1;
+  const current = loadCount;
   bundle.value = null;
   source.value = null;
   openSections.value = [];
   search.value = '';
   await run(async () => {
-    adopt(await invoke<PipelineSourceBundle>('pipeline-editor:load', props.pipe));
+    const loaded = await invoke<PipelineSourceBundle>('pipeline-editor:load', props.pipe);
+    // A later selection owns the editor; adopting this would pair its text with that pipe.
+    if (current !== loadCount) return;
+    adopt(loaded);
     components.value = await invoke<PipelineComponents>('pipeline-editor:components');
   });
 }
@@ -544,10 +550,10 @@ async function convert(options: { layout: MultiCameraLayout; pairing?: StereoPai
 .param-row + .param-row {
   border-top: 1px solid rgba(128, 128, 128, 0.2);
 }
-.param-value ::v-deep input, .pipe-text ::v-deep textarea {
+.param-value :deep(input), .pipe-text :deep(textarea) {
   font-family: monospace;
 }
-.pipe-text ::v-deep textarea {
+.pipe-text :deep(textarea) {
   font-size: 0.8rem;
   line-height: 1.3;
   white-space: pre;

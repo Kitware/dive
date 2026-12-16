@@ -3,7 +3,7 @@ import os from 'os';
 import path from 'path';
 import fs from 'fs-extra';
 import type { Pipe } from 'dive-common/apispec';
-import { buildEditorModel, findDanglingConnections } from 'dive-common/pipelineEditor/pipeText';
+import { buildEditorModel, findDanglingConnections, formatEntry } from 'dive-common/pipelineEditor/pipeText';
 import { PipelinesFolderName, Settings } from 'platform/desktop/constants';
 import {
   convertPipeline,
@@ -84,11 +84,43 @@ describe('saving in place', () => {
     await expect(restorePipelineSource(settings, builtin)).rejects.toThrow(/No original/);
   });
 
+  const failPipeReplace = () => {
+    const rename = fs.rename.bind(fs) as (from: string, to: string) => Promise<void>;
+    vi.spyOn(fs, 'rename').mockImplementation((async (from: string, to: string) => {
+      if (to === file()) throw new Error('rename failed');
+      return rename(from, to);
+    }) as never);
+  };
+
   it('preserves the pipeline if replacing the file fails', async () => {
-    vi.spyOn(fs, 'rename').mockRejectedValueOnce(new Error('rename failed'));
+    failPipeReplace();
     await expect(savePipelineSource(settings, builtin, `${DETECTOR}# edited`)).rejects.toThrow('rename failed');
-    expect(await fs.readFile(file(), 'utf-8')).toBe(DETECTOR);
     vi.restoreAllMocks();
+    expect(await fs.readFile(file(), 'utf-8')).toBe(DETECTOR);
+    expect((await loadPipelineSource(settings, builtin)).hasOriginal).toBe(false);
+  });
+
+  it('keeps the original restorable if a later save fails', async () => {
+    await savePipelineSource(settings, builtin, `${DETECTOR}# one\n`);
+    failPipeReplace();
+    await expect(savePipelineSource(settings, builtin, `${DETECTOR}# two\n`)).rejects.toThrow('rename failed');
+    vi.restoreAllMocks();
+    expect(await fs.readFile(file(), 'utf-8')).toBe(`${DETECTOR}# one\n`);
+    expect((await loadPipelineSource(settings, builtin)).hasOriginal).toBe(true);
+    await restorePipelineSource(settings, builtin);
+    expect(await fs.readFile(file(), 'utf-8')).toBe(DETECTOR);
+  });
+
+  it.skipIf(process.platform === 'win32')('keeps the file mode and a symlinked pipeline', async () => {
+    const real = path.join(temp, 'real.pipe');
+    await fs.move(file(), real);
+    await fs.chmod(real, 0o640);
+    await fs.symlink(real, file());
+    await savePipelineSource(settings, builtin, `${DETECTOR}# one\n`);
+    expect((await fs.lstat(file())).isSymbolicLink()).toBe(true);
+    expect(await fs.readFile(real, 'utf-8')).toBe(`${DETECTOR}# one\n`);
+    // eslint-disable-next-line no-bitwise
+    expect((await fs.stat(real)).mode & 0o777).toBe(0o640);
   });
 
   it('drops the original once the file is edited back to it', async () => {
@@ -121,7 +153,9 @@ describe('savePipelineCopy', () => {
     const text = await fs.readFile(created.pipe, 'utf-8');
     expect(text).toContain('include $ENV{VIAME_INSTALL}/configs/pipelines/common_input.pipe\n');
     expect(text).toContain('include $ENV{ELSEWHERE}/missing.pipe');
-    expect(text).toContain(path.join(pipelines, 'models/detector.zip').replace(/\\/g, '/'));
+    const abs = (relative: string) => path.join(pipelines, relative).replace(/\\/g, '/');
+    expect(text).toContain(`${formatEntry('  ', 'deployed', abs('models/detector.zip'))}\n`);
+    expect(text).toContain(`${formatEntry('  ', 'refiner:netharn:deployed', abs('models/species.zip'))}\n`);
     expect(text).not.toContain('relativepath');
     expect(await fs.readFile(path.join(pipelines, 'detector_fish.pipe'), 'utf-8')).toBe(DETECTOR);
 
@@ -160,11 +194,14 @@ describe('listPipelineComponents', () => {
       { role: 'timestamp', to: 'stabilizer.timestamp' },
       { role: 'image', to: 'stabilizer.image' },
     ]);
+    expect(trackers[2].body?.[1]).toMatch(/^\s*:model\s/);
     expect(trackers[2].body?.[1]).toContain(path.join(path.dirname(userPipe), 'weights.pth').replace(/\\/g, '/'));
 
     // The NMS refiner is not a classifier; the netharn one is, with an absolute model path.
     expect(classifiers.map((c) => c.label)).toEqual(['detector_fish.pipe: classifier']);
-    expect(classifiers[0].body?.join('\n')).toContain(path.join(pipelines, 'models/species.zip').replace(/\\/g, '/'));
+    expect(classifiers[0].body).toContain(
+      formatEntry('  ', 'refiner:netharn:deployed', path.join(pipelines, 'models/species.zip').replace(/\\/g, '/')),
+    );
   });
 });
 

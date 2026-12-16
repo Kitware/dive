@@ -787,11 +787,10 @@ function relocateLines(parsed: ParsedPipe, relocation: Relocation): string[] {
   parsed.sections.forEach((section) => section.entries.forEach((entry) => {
     if (!entry.relativepath || !entry.value) return;
     const source = lines[entry.line];
-    const indent = source.match(/^\s*/)?.[0] ?? '';
-    const leaf = entry.key.split(':').pop() ?? entry.key;
-    const flags = source.slice(0, entry.valueSpan[0]).match(/\[[\w,\s]*\]/)?.[0] ?? '';
+    // entry.key carries the enclosing block prefix; the line needs the key as written.
+    const [, indent, , , written, flags] = source.match(ENTRY_PATTERN) as RegExpMatchArray;
     const tail = source.slice(entry.valueSpan[1]);
-    lines[entry.line] = `${formatEntry(indent, `${leaf}${flags}`, relocation.resolvePath(entry.value))}${tail}`;
+    lines[entry.line] = `${formatEntry(indent, `${written}${flags}`, relocation.resolvePath(entry.value))}${tail}`;
   }));
   return lines;
 }

@@ -339,6 +339,22 @@ describe('relocating pipe text', () => {
     expect(lines.join('\n')).not.toContain('relativepath');
   });
 
+  it('keeps the whole key of a colon-separated relativepath entry', () => {
+    const text = [
+      'process refiner',
+      '  :: refine_detections',
+      '  relativepath refiner:svm_refiner:model_dir = .',
+      '  block refiner:netharn',
+      '    relativepath sub:deployed[ro] = models/a.zip # kept',
+      '  endblock',
+      '',
+    ].join('\n');
+    const lines = relocatePipe(text, relocation).split('\n');
+    expect(lines[2]).toBe('  :refiner:svm_refiner:model_dir               /abs/.');
+    expect(lines[4]).toBe('    :sub:deployed[ro]                          /abs/models/a.zip # kept');
+    expect(extractProcessBody(text, 'refiner', relocation)[1]).toBe(lines[2]);
+  });
+
   it('extracts a process body that no longer depends on its file', () => {
     const body = extractProcessBody(DETECTOR, 'detector1', relocation);
     expect(body[0]).toBe('  :: image_object_detector');
