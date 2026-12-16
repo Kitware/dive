@@ -17,7 +17,7 @@ Either way, the results can be saved as annotations, corrected, and used to [tra
 ## Before you start
 
 * **Desktop.** Search by example uses the video search tools included in a full VIAME install. If the Query page says that video search tools were not found, check the VIAME installation path in [Settings](Dive-Desktop.md#desktop-settings). Text queries need either the **SAM3** add-on, installed from the Add-Ons page, or a vision-language model served by [Ollama](https://ollama.com/download); the [text queries](#text-queries) section describes both.
-* **Web.** Search must be enabled on the server by an administrator. See [notes for administrators](#notes-for-administrators). Text query pipelines appear only if the server has the SAM3 add-on or access to an Ollama server.
+* **Web.** Search must be enabled on the server by an administrator. See [notes for administrators](#notes-for-administrators). The SAM3 text query pipelines need the SAM3 add-on installed on the server, and the vision-language model ones need the server to reach an Ollama server.
 
 ## Search by example
 
@@ -38,7 +38,7 @@ Before a dataset can be searched, DIVE has to look through it once and record wh
     | *Around existing annotations* | Records the annotations the dataset already has | The dataset is already annotated and you want to search those annotations |
     | *Whole frames* | Records each frame as a whole, with no detector | Finding scenes or frames rather than objects, such as "frames with sand", or when the detector misses your objects |
 
-4. Click **Build index**, or the build button on a single row. **Build all not indexed** builds every dataset on the list that is not indexed yet.
+4. Click **Build index**, or the build button on a single row. **Build index for N not indexed** builds every dataset on the list that is not indexed yet.
 
 Builds run in the background and appear on the **Jobs** page, and the rows update as they finish. You can keep working while they run.
 
