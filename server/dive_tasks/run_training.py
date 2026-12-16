@@ -346,9 +346,7 @@ def train_pipeline(self: Task, params: TrainingJob):
             pack_path = output_path / "trained_model.zip"
             if pack_path.exists():
                 # Extraction never overwrites; trained_model may already hold trainer files
-                training_results_path = utils.make_directory(
-                    output_path / "trained_model_unpacked"
-                )
+                training_results_path = utils.make_directory(output_path / "trained_model_unpacked")
                 model_pack.extract_model_pack(pack_path, training_results_path)
             elif not training_result_paths(training_results_path):
                 legacy_path = output_path / "category_models"
