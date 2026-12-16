@@ -1,4 +1,4 @@
-import { shallowMount } from 'vue-media-annotator/testing/testUtils';
+import { mount, shallowMount } from 'vue-media-annotator/testing/testUtils';
 import { recordSegmentationTime, resetSegmentationTimes } from 'dive-common/use/segmentation/segmentationTiming';
 import SegmentInterpolated from './SegmentInterpolated.vue';
 
@@ -51,5 +51,34 @@ it('does not open when the frames cannot be segmented, and closes when the gap c
   vm.show();
   await wrapper.setProps({ range: [10, 15] });
   expect(vm.open).toBe(false);
+  wrapper.unmount();
+});
+
+it('shows only where there is a gap, disabled with the reason when it cannot be segmented', async () => {
+  const wrapper = mount(SegmentInterpolated, {
+    props: {
+      range: null, mask: true, points: false, unavailable: 'Not in the browser.',
+    },
+  });
+  expect(wrapper.find('[data-testid="segment-interpolated-btn"]').exists()).toBe(false);
+  await wrapper.setProps({ range: [0, 5] });
+  const button = wrapper.find('[data-testid="segment-interpolated-btn"]');
+  expect(button.attributes('disabled')).toBeDefined();
+  expect(wrapper.find('[title="Not in the browser."]').exists()).toBe(true);
+  wrapper.unmount();
+});
+
+it('offers to unlock the view while following, and to follow again after', async () => {
+  const wrapper = mount(SegmentInterpolated, {
+    props: {
+      range: [0, 5], mask: true, points: false, progress: { done: 1, total: 4, remainingMs: null }, following: true,
+    },
+  });
+  const button = wrapper.find('[data-testid="segment-interpolated-follow"]');
+  expect(button.text()).toContain('Unlock view');
+  await button.trigger('click');
+  expect(wrapper.emitted('toggle-follow')).toHaveLength(1);
+  await wrapper.setProps({ following: false });
+  expect(button.text()).toContain('Follow');
   wrapper.unmount();
 });

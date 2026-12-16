@@ -1700,7 +1700,12 @@ export default function useModeManager({
         track.removeFeatureGeometry(frameNum, { key: existing.key, type: 'Polygon' });
       }
     });
-    const { interpolate } = track.canInterpolate(frameNum);
+    const { interpolate: canInterpolate } = track.canInterpolate(frameNum);
+    // A keyframe added to a new track follows the new-track setting, as when its
+    // box is drawn. A pending mask is applied again on every visit to its frame,
+    // so one that exists keeps whatever the user toggled it to since.
+    const interpolate = creating && !track.features[frameNum]
+      ? _shouldInterpolate(canInterpolate) : canInterpolate;
     const maskBounds = bounds || componentsBounds(components);
     // The box holds everything on the detection: a head/tail point the mask
     // does not reach (one the user placed, say) still belongs inside it.

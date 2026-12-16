@@ -22,10 +22,12 @@ export default defineComponent({
     points: { type: Boolean, required: true },
     /** Why these frames cannot be segmented; empty when they can. */
     unavailable: { type: String, default: '' },
+    /** Whether the view moves to each frame as it is segmented. */
+    following: { type: Boolean, default: false },
     /** The only camera segmented, on a multicamera dataset. */
     camera: { type: String, default: '' },
   },
-  emits: ['start', 'cancel'],
+  emits: ['start', 'cancel', 'toggle-follow'],
   setup(props, { emit }) {
     const open = ref(false);
     const step = ref(1);
@@ -85,6 +87,22 @@ export default defineComponent({
         Segmenting {{ progress.done }} / {{ progress.total }}, {{ remaining }}
       </span>
       <v-btn
+        :variant="following ? 'elevated' : 'outlined'"
+        :color="following ? 'primary' : ''"
+        size="small"
+        class="ml-2"
+        :title="following
+          ? 'The view follows each frame as it is segmented. Click to unlock it, or just click the image or go to another frame.'
+          : 'The view is yours. Click to follow the frames being segmented again.'"
+        data-testid="segment-interpolated-follow"
+        @click="$emit('toggle-follow')"
+      >
+        <v-icon start>
+          {{ following ? 'mdi-lock' : 'mdi-lock-open-variant' }}
+        </v-icon>
+        {{ following ? 'Unlock view' : 'Follow' }}
+      </v-btn>
+      <v-btn
         variant="elevated"
         color="error"
         size="small"
@@ -107,7 +125,7 @@ export default defineComponent({
         @click="show"
       >
         <v-icon start>
-          mdi-auto-fix
+          mdi-vector-selection
         </v-icon>
         Segment gap
       </v-btn>

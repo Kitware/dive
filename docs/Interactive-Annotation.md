@@ -71,12 +71,13 @@ With [interactive stereo](#interactive-stereo) **Auto-compute location on other 
 
 ### Segment interpolated frames
 
-Auto-populate only segments the frame you draw on. To segment the [interpolated](Annotation-QuickStart.md#interpolation-mode) frames between two keyframes, select the track, move to a frame in the gap (or to the keyframe at either end) and click ==:material-auto-fix: Segment gap== in the [editing bar](UI-Navigation-Editing-Bar.md). On a keyframe with a gap on both sides, the gap before it is used.
+Auto-populate only segments the frame you draw on. To segment the [interpolated](Annotation-QuickStart.md#interpolation-mode) frames between two keyframes, select the track, move to a frame in the gap (or to the keyframe at either end) and click ==:material-vector-selection: Segment gap== beside the annotation tools in the [editing bar](UI-Navigation-Editing-Bar.md). On a keyframe with a gap on both sides, the gap before it is used. The button only appears where interpolation is on; ++i++ turns it on while you are between the two keyframes.
 
 Before anything runs, DIVE shows how many frames will be segmented and, once it has timed a few segmentations in this session, about how long that takes. Raise **Segment every N frames** to cover a long gap faster; the frames left out keep their interpolated box.
 
 * **The segmented frames become keyframes.** Moving the keyframes at either end afterwards no longer moves them, so correct the track before segmenting it.
 * Frames get a mask and/or head/tail points according to the **Auto-populate** settings; with both off, a mask.
+* The view follows the run, showing each frame as it is segmented. Click ==Unlock view==, click the image, go to another frame or select another track to look elsewhere while it continues, and ==Follow== to catch up again.
 * You can keep working during a run. Frames you draw on are left alone, and frames whose box changes are segmented with their new box. Failed frames are reported at the end.
 * ==Cancel== stops the run and keeps the frames already segmented. Undo removes what the run added separately from your own edits; undoing during a run also stops it.
 * On stereo and multicamera datasets only the selected camera is segmented.

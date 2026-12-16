@@ -1089,3 +1089,47 @@ it('cancels async segmentation activation if lasso starts before init finishes',
   expect(modeManager.editingMode.value).toBe(false);
   expect(recipe.active.value).toBe(false);
 });
+
+it.each([true, false])('a new track made by point segmentation follows the new-track Interpolate setting (%s)', (interpolate) => {
+  const previous = JSON.parse(JSON.stringify(clientSettings.trackSettings.newTrackSettings));
+  try {
+    const settings = clientSettings.trackSettings.newTrackSettings;
+    settings.mode = 'Track';
+    settings.modeSettings.Track.interpolate = interpolate;
+    const recipe = new SegmentationPointClick();
+    const { modeManager, cameraStore } = makeHarness(undefined, [recipe]);
+    const trackId = modeManager.handler.trackAdd();
+    [0, 4].forEach((frameNum) => recipe.bus.$emit('prediction-ready', {
+      polygon: [[0, 0], [10, 0], [10, 10]], bounds: [0, 0, 10, 10], frameNum,
+    }));
+    const track = cameraStore.getPossibleTrack(trackId, 'left')!;
+    expect(track.features[0].interpolate).toBe(interpolate);
+    expect(track.getFeature(2)[0] !== null).toBe(interpolate);
+  } finally {
+    clientSettings.trackSettings.newTrackSettings = previous;
+  }
+});
+
+it.each([true, false])('keeps an interpolation toggle when a pending mask is applied again (setting %s)', (setting) => {
+  const previous = JSON.parse(JSON.stringify(clientSettings.trackSettings.newTrackSettings));
+  try {
+    const settings = clientSettings.trackSettings.newTrackSettings;
+    settings.mode = 'Track';
+    settings.modeSettings.Track.interpolate = setting;
+    const recipe = new SegmentationPointClick();
+    const { modeManager, cameraStore } = makeHarness(undefined, [recipe]);
+    const trackId = modeManager.handler.trackAdd();
+    const show = (frameNum: number) => recipe.bus.$emit('prediction-ready', {
+      polygon: [[0, 0], [10, 0], [10, 10]], bounds: [0, 0, 10, 10], frameNum,
+    });
+    show(0);
+    show(10);
+    const track = cameraStore.getPossibleTrack(trackId, 'left')!;
+    track.toggleInterpolation(5);
+    // Going back to the frame re-emits its unconfirmed mask.
+    show(0);
+    expect(track.features[0].interpolate).toBe(!setting);
+  } finally {
+    clientSettings.trackSettings.newTrackSettings = previous;
+  }
+});

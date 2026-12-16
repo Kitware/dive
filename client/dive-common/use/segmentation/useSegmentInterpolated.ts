@@ -80,6 +80,7 @@ export default function useSegmentInterpolated() {
     getTrack: () => Track | undefined,
     segmentFrame: SegmentFrameFunc,
     options: Omit<SegmentFrameOptions, 'cancelled'>,
+    onSegmented?: (frame: number) => void,
   ): Promise<SegmentInterpolatedResult | null> {
     if (active.value || !target.frames.length) return null;
     const token = Symbol('segment interpolated frames');
@@ -110,6 +111,7 @@ export default function useSegmentInterpolated() {
         }, { ...options, cancelled });
         if (status === 'applied') {
           result.segmented += 1;
+          if (!cancelled()) onSegmented?.(frameNum);
           return;
         }
       }

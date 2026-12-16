@@ -39,6 +39,15 @@ describe('interpolatedRange', () => {
     expect(interpolatedRange(track, 13)).toBeNull();
   });
 
+  it('finds the gap from either end only once interpolation is on', () => {
+    const track = new Track(1, { begin: 0, end: 5 });
+    track.setFeature(keyframe(0, 0, false));
+    track.setFeature(keyframe(5, 50, false));
+    [0, 2, 5].forEach((frame) => expect(interpolatedRange(track, frame)).toBeNull());
+    track.toggleInterpolation(2);
+    [0, 2, 5].forEach((frame) => expect(interpolatedRange(track, frame)).toEqual([0, 5]));
+  });
+
   it('finds nothing where interpolation is off or keyframes are adjacent', () => {
     const track = new Track(1, { begin: 0, end: 6 });
     track.setFeature(keyframe(0, 0, false));
@@ -129,13 +138,15 @@ it('carries on past a frame that fails, but gives up when they keep failing', as
   const { run } = useSegmentInterpolated();
   const frames = framesBetween([0, 12]);
   const store = segmentInto(track);
+  const shown: number[] = [];
   const one = await run(target(frames.slice(0, 3)), () => track, async (params, opts) => {
     if (params.frameNum === 2) throw new Error('no mask');
     return store(params, opts);
-  }, options);
+  }, options, (frame) => shown.push(frame));
   expect(one).toMatchObject({
     segmented: 2, failed: 1, lastError: 'no mask', gaveUp: false,
   });
+  expect(shown).toEqual([1, 3]);
   const broken = vi.fn(async () => { throw new Error('service down'); });
   const all = await run(target(frames.slice(3)), () => track, broken, options);
   expect(all).toMatchObject({ failed: 5, gaveUp: true, lastError: 'service down' });
