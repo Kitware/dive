@@ -56,7 +56,7 @@ function harness() {
       },
     }]))),
   };
-  const viewer = {
+  const viewer: Record<string, unknown> & { multiCamList: string[] } = {
     id: 'dataset', cameraStore, multiCamList: ['left', 'right'], progress: { loaded: true },
   };
   const stereo = {
@@ -74,7 +74,7 @@ function harness() {
     render: () => h('div'),
   })));
   return {
-    service, source, tracks, stereo, error,
+    service, source, tracks, stereo, error, viewer,
   };
 }
 
@@ -305,4 +305,39 @@ it('exposes busy while auto-populate runs and cancel drops the in-flight job', a
   finish(result());
   await nextTick();
   expect(error).not.toHaveBeenCalled();
+});
+
+it('holds one undo operation open across a whole interpolated run', async () => {
+  const { service, tracks, viewer } = harness();
+  const track = new Track(1, { begin: 0, end: 3 });
+  track.setFeature({
+    frame: 0, keyframe: true, interpolate: true, bounds: [0, 0, 10, 4],
+  });
+  track.setFeature({
+    frame: 3, keyframe: true, interpolate: true, bounds: [10, 0, 20, 4],
+  });
+  tracks.set('left', track);
+  let open = 0;
+  const openAtWrite: number[] = [];
+  track.setNotifier(() => openAtWrite.push(open));
+  viewer.runAnnotationOperation = vi.fn(async (operation: () => Promise<unknown>) => {
+    open += 1;
+    try { return await operation(); } finally { open -= 1; }
+  });
+  service.handleNewAnnotationGeometry({
+    camera: 'left', trackId: 1, frameNum: 3, source: 'box', bounds: [10, 0, 20, 4],
+  });
+  [1, 2].forEach((frameNum) => service.handleNewAnnotationGeometry({
+    camera: 'left',
+    trackId: 1,
+    frameNum,
+    interpolated: true,
+    source: 'box',
+    bounds: [...track.getFeature(frameNum)[0]!.bounds!] as [number, number, number, number],
+  }));
+  expect(viewer.runAnnotationOperation).toHaveBeenCalledTimes(2);
+  expect(open).toBe(2);
+  await vi.waitFor(() => expect(open).toBe(0));
+  expect([1, 2].map((frameNum) => track.getPolygonFeatures(frameNum).length)).toEqual([1, 1]);
+  expect(Math.min(...openAtWrite)).toBeGreaterThan(0);
 });

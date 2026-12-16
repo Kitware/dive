@@ -301,6 +301,39 @@ it('turns an interpolated frame into a keyframe that keeps its interpolated box'
   expect(track.getFeature(3)[0]).toMatchObject({ keyframe: false, bounds: [30, 0, 40, 10] });
 });
 
+it('populates every frame of an interpolated run whose boxes fall between pixels', async () => {
+  const track = new Track(1, { begin: 0, end: 7 });
+  track.setFeature({
+    frame: 0, keyframe: true, interpolate: true, bounds: [0, 0, 10, 10],
+  });
+  track.setFeature({
+    frame: 7, keyframe: true, interpolate: true, bounds: [3, 0, 13, 10],
+  });
+  const h = harness();
+  const services = { ...h.services, getTrack: () => track };
+  const queued = [1, 2, 3, 4, 5, 6].map((frameNum) => ({
+    camera: 'singleCam',
+    trackId: 1,
+    frameNum,
+    interpolated: true as const,
+    source: 'box' as const,
+    bounds: [...track.getFeature(frameNum)[0]!.bounds!] as [number, number, number, number],
+  }));
+  const run = queued.slice(0, 5);
+  const outcomes = [];
+  for (let i = 0; i < run.length; i += 1) {
+    // eslint-disable-next-line no-await-in-loop
+    outcomes.push(await populateAnnotation(run[i], { mask: true, points: false }, services));
+  }
+  expect(outcomes).toEqual(run.map(() => 'applied'));
+  // Each frame keeps the box it was prompted with, not one re-interpolated from rounded neighbours.
+  expect(run.map(({ frameNum }) => track.features[frameNum].bounds![0])).toEqual([0, 1, 1, 2, 2]);
+  expect(run.map(({ frameNum }) => track.getPolygonFeatures(frameNum).length)).toEqual([1, 1, 1, 1, 1]);
+  track.setFeature({ frame: 7, bounds: [9, 0, 19, 10] });
+  expect(await populateAnnotation(queued[5], { mask: true, points: false }, services)).toBe('changed');
+  expect(track.getFeature(6)[0]?.keyframe).toBe(false);
+});
+
 it('segments from given prompt points, boxes the mask, and reports it even when nothing is stored', async () => {
   const h = harness();
   const onMask = vi.fn();

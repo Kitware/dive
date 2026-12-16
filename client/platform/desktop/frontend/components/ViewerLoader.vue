@@ -2497,8 +2497,10 @@ export default defineComponent({
       const run = () => autoPopulateGeometry(params);
       let started: Promise<AutoPopulateOutcome>;
       if (params.interpolated) {
-        started = interpolatedAutoPopulate.then(run, run);
-        interpolatedAutoPopulate = started;
+        const queued = interpolatedAutoPopulate.then(run, run);
+        interpolatedAutoPopulate = queued;
+        // Entered while queueing, so the whole run lands as one undo step.
+        started = viewerRef.value?.runAnnotationOperation(() => queued) ?? queued;
       } else {
         started = run();
       }

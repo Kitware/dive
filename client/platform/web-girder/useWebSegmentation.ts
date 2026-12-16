@@ -142,8 +142,10 @@ export default function useWebSegmentation(
     const run = () => (epoch === generation ? populate(params) : Promise.resolve(null));
     let started: Promise<SegmentationPolygon[] | null>;
     if (params.interpolated) {
-      started = interpolatedQueue.then(run, run);
-      interpolatedQueue = started;
+      const queued = interpolatedQueue.then(run, run);
+      interpolatedQueue = queued;
+      // Entered while queueing, so the whole run lands as one undo step.
+      started = getViewer()?.runAnnotationOperation?.(() => queued) ?? queued;
     } else {
       started = run();
     }

@@ -116,6 +116,12 @@ async function predictMask(
     : [{ exterior: response.polygon ?? [], holes: [] }];
 }
 
+/**
+ * Earlier frames of a run become keyframes with whole-pixel boxes, which moves
+ * the box interpolation gives a frame still queued by up to half a pixel.
+ */
+const INTERPOLATED_BOX_TOLERANCE = 1;
+
 /** Apply independent mask/point results without losing a valid mask if points fail. */
 export default async function populateAnnotation(
   params: NewAnnotationGeometryParams,
@@ -128,7 +134,9 @@ export default async function populateAnnotation(
   const { bounds } = initial.feature;
   if (params.interpolated && params.source === 'box'
     && (initial.feature.keyframe || !bounds
-      || params.bounds.some((value, axis) => value !== bounds[axis]))) return 'changed';
+      || params.bounds.some((value, axis) => Math.abs(value - bounds[axis]) > INTERPOLATED_BOX_TOLERANCE))) {
+    return 'changed';
+  }
   await services.ensureReady();
   if (!currentTarget()) return 'changed';
   const polygons = (params.source === 'mask' ? params.polygons : options.knownMask ?? await predictMask(params, services))
@@ -156,13 +164,16 @@ export default async function populateAnnotation(
     hasLine = !derived;
   }
   // Geometry can only be stored on a keyframe. An interpolated frame becomes
-  // one, keeping the box interpolation gave it, on the first write to it.
+  // one on the first write to it, keeping the box it was prompted with so
+  // rounding does not compound along a run.
   const keyframe = () => {
     const [current] = track.getFeature(params.frameNum);
+    if (!current || current.keyframe) return { frame: params.frameNum, keyframe: true };
     return {
       frame: params.frameNum,
       keyframe: true,
-      ...(current && !current.keyframe ? { bounds: current.bounds, interpolate: current.interpolate } : {}),
+      bounds: params.interpolated && params.source === 'box' ? params.bounds : current.bounds,
+      interpolate: current.interpolate,
     };
   };
   const addedMask = options.mask && !hasPolygon;
