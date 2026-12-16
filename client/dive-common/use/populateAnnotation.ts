@@ -123,7 +123,12 @@ export default async function populateAnnotation(
   services: AutoPopulateServices,
 ): Promise<'applied' | 'changed'> {
   const currentTarget = autoPopulateTarget(services.getTrack, params.frameNum);
-  if (!currentTarget()) return 'changed';
+  const initial = currentTarget();
+  if (!initial) return 'changed';
+  const { bounds } = initial.feature;
+  if (params.interpolated && params.source === 'box'
+    && (initial.feature.keyframe || !bounds
+      || params.bounds.some((value, axis) => value !== bounds[axis]))) return 'changed';
   await services.ensureReady();
   if (!currentTarget()) return 'changed';
   const polygons = (params.source === 'mask' ? params.polygons : options.knownMask ?? await predictMask(params, services))

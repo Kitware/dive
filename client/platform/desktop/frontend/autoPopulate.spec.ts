@@ -285,6 +285,11 @@ it('turns an interpolated frame into a keyframe that keeps its interpolated box'
   const populate = (points: boolean, mask: boolean, frameNum: number) => populateAnnotation({
     camera: 'singleCam', trackId: 1, frameNum, interpolated: true, source: 'box', bounds: [10 * frameNum, 0, 10 + 10 * frameNum, 10],
   }, { mask, points }, { ...h.services, getTrack: () => track });
+  const stale = await populateAnnotation({
+    camera: 'singleCam', trackId: 1, frameNum: 2, interpolated: true, source: 'box', bounds: [2, 0, 12, 10],
+  }, { mask: true, points: true }, { ...h.services, getTrack: () => track });
+  expect(stale).toBe('changed');
+  expect(h.services.predict).not.toHaveBeenCalled();
   expect(await populate(true, true, 2)).toBe('applied');
   expect(track.features[2]).toMatchObject({
     keyframe: true, interpolate: true, bounds: [20, 0, 30, 10], head: [1, 1], tail: [9, 9],
