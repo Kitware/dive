@@ -64,8 +64,14 @@ function strNumericCompare(input1: string, input2: string) {
   throw new Error('Unreachable');
 }
 
+/** Escape a value for interpolation inside a double-quoted shell argument. */
+function escapeDoubleQuoted(value: string, posixShell = true) {
+  return value.replace(posixShell ? /["$`\\]/g : /["$]/g, '\\$&');
+}
+
 export {
   cleanString,
+  escapeDoubleQuoted,
   filterByGlob,
   makeid,
   strChunks,
