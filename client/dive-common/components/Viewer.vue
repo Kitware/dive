@@ -65,6 +65,10 @@ import ControlsContainer from 'dive-common/components/ControlsContainer.vue';
 import Sidebar from 'dive-common/components/Sidebar.vue';
 import BottomPanel from 'dive-common/components/BottomPanel.vue';
 import { useModeManager, useSave, useLassoMode } from 'dive-common/use';
+import useSegmentInterpolated, {
+  framesBetween, interpolatedRange, SegmentFrameFunc,
+} from 'dive-common/use/segmentation/useSegmentInterpolated';
+import useFollowFrames from 'dive-common/use/segmentation/useFollowFrames';
 import { createAutoRegisterJobService, provideAutoRegisterJob } from 'dive-common/use/useAutoRegisterJob';
 import type {
   StereoAnnotationCompleteParams,
@@ -101,6 +105,7 @@ import RegistrationToolsVue from './CameraRegistration/RegistrationTools.vue';
 import MultiCamToolbar from './MultiCamToolbar.vue';
 import AlignedViewToggle from './AlignedViewToggle.vue';
 import PrimaryAttributeTrackFilter from './PrimaryAttributeTrackFilter.vue';
+import SegmentInterpolated from './SegmentInterpolated.vue';
 import UserSettingsDialog from './UserSettingsDialog.vue';
 import UnsavedChangesDialog from './UnsavedChangesDialog.vue';
 
@@ -126,6 +131,7 @@ const SIDEBAR_MODE_STORAGE_KEY = 'dive.viewer.sidebarMode';
 
 export default defineComponent({
   components: {
+    SegmentInterpolated,
     ControlsContainer,
     BottomPanel,
     DeleteControls,
@@ -219,6 +225,16 @@ export default defineComponent({
     stereoViewLink: {
       type: Function as PropType<StereoViewLinkFunc | undefined>,
       default: undefined,
+    },
+    /** Segments one interpolated frame; without it, gaps cannot be segmented. */
+    segmentFrame: {
+      type: Function as PropType<SegmentFrameFunc | undefined>,
+      default: undefined,
+    },
+    /** Whether segmentFrame can read video frames that are not displayed. */
+    segmentOffScreenVideo: {
+      type: Boolean,
+      default: true,
     },
     /** True while browser auto-populate (mask/points) is embedding or predicting. */
     autoPopulateBusy: {
@@ -483,8 +499,11 @@ export default defineComponent({
     } = useSave(datasetId, readonlyState);
 
     let annotationHistory: AnnotationHistory | undefined;
+    /** Bumped on every annotation edit; tracks themselves are not reactive. */
+    const annotationRevision = ref(0);
     const markChangesPending: typeof markSaveChangesPending = (change) => {
       markSaveChangesPending(change);
+      annotationRevision.value += 1;
       if (change && change.action !== 'meta' && (change.track || change.group)) {
         annotationHistory?.record({
           ...change, action: change.action, cameraName: change.cameraName ?? 'singleCam',
@@ -961,12 +980,90 @@ export default defineComponent({
       },
     });
 
+    // Segmenting the frames interpolated between two keyframes: only ever on
+    // request, since it can take long and turns those frames into keyframes.
+    const segmentInterpolated = useSegmentInterpolated();
+    function dependOnAnnotations() {
+      return annotationRevision.value;
+    }
+    /** A camera's own frame; it can differ from the global one on an aligned timeline. */
+    function cameraFrame(camera: string) {
+      try {
+        return aggregateController.value.getController(camera).frame.value;
+      } catch {
+        return time.frame.value; // that camera has not mounted yet
+      }
+    }
+    const segmentGapCamera = ref('');
+    const followSegmentGap = useFollowFrames(
+      () => cameraFrame(segmentGapCamera.value || selectedCamera.value),
+      (frame) => aggregateController.value.seekCameraFrame(segmentGapCamera.value, frame),
+    );
+    // Working on another track means the view is needed elsewhere.
+    watch(selectedTrackId, followSegmentGap.stop);
+    const segmentGapCameraType = computed(() => (
+      cameraTypesByCamera.value[selectedCamera.value] ?? datasetType.value));
+    const segmentGap = computed((previous?: [number, number] | null): [number, number] | null => {
+      dependOnAnnotations();
+      if (!props.segmentFrame || !progress.loaded || readonlyState.value || linkingState.value
+        || multiSelectActive.value || editingGroupId.value !== null || selectedTrackId.value === null
+        || segmentGapCameraType.value === 'large-image') return null;
+      const range = interpolatedRange(
+        cameraStore.getPossibleTrack(selectedTrackId.value, selectedCamera.value),
+        cameraFrame(selectedCamera.value),
+      );
+      // The same array while the gap is the same, so scrubbing through it renders nothing.
+      return range && previous && range.join() === previous.join() ? previous : range;
+    });
+    const segmentGapUnavailable = computed(() => (!props.segmentOffScreenVideo && segmentGapCameraType.value === 'video'
+      ? 'Video frames that are not displayed cannot be segmented in the browser. Use DIVE Desktop, or an image sequence.' : ''));
+    /** What a run stores follows the auto-populate settings; with both off, a mask. */
+    const segmentGapStores = computed(() => {
+      const { autoPopulateMask, autoPopulatePoints } = clientSettings.trackSettings.newTrackSettings;
+      return { mask: autoPopulateMask || !autoPopulatePoints, points: autoPopulatePoints };
+    });
+    async function startSegmentGap({ range, step }: { range: [number, number]; step: number }) {
+      if (!props.segmentFrame || selectedTrackId.value === null) return;
+      const camera = selectedCamera.value;
+      const trackId = selectedTrackId.value;
+      const undoGroup = {};
+      segmentGapCamera.value = camera;
+      followSegmentGap.start();
+      const result = await segmentInterpolated.run(
+        { camera, trackId, frames: framesBetween(range, step) },
+        () => cameraStore.getPossibleTrack(trackId, camera),
+        props.segmentFrame,
+        { ...segmentGapStores.value, write: (apply) => annotationUndo.grouped(undoGroup, apply) },
+        followSegmentGap.show,
+      );
+      if (!segmentInterpolated.progress.value) {
+        followSegmentGap.stop();
+        segmentGapCamera.value = '';
+      }
+      if (!result?.failed) return;
+      await prompt({
+        title: 'Segment interpolated frames',
+        text: [
+          `Segmented ${result.segmented} of ${result.total} frames on track ${trackId}; ${result.failed} failed.`,
+          ...(result.gaveUp ? ['Stopped because several frames in a row failed.'] : []),
+          `Last error: ${result.lastError}`,
+        ],
+        positiveButton: 'OK',
+      });
+    }
+    // Nothing may be written to annotations being replaced, or made read-only.
+    watch([() => progress.loaded, readonlyState], () => segmentInterpolated.cancel());
+    onBeforeUnmount(segmentInterpolated.cancel);
+
     const canUndoAnnotation = computed(() => annotationUndo.canUndo.value
       && progress.loaded && !readonlyState.value && !saveInProgress.value
       && !segmentationRecipe.predicting.value && !segmentationRecipe.loading.value
       && !registrationActive.value);
     function undoAnnotation() {
-      if (canUndoAnnotation.value) annotationUndo.undo(handler.prepareAnnotationUndo);
+      if (!canUndoAnnotation.value) return;
+      // A run still going would put back what is being undone.
+      segmentInterpolated.cancel();
+      annotationUndo.undo(handler.prepareAnnotationUndo);
     }
     const onUndoKeydown = (event: KeyboardEvent) => annotationUndoShortcut(event, undoAnnotation, canUndoAnnotation.value);
     window.addEventListener('keydown', onUndoKeydown);
@@ -2598,6 +2695,16 @@ export default defineComponent({
       progress,
       progressValue,
       saveInProgress,
+      segmentGap,
+      segmentGapUnavailable,
+      segmentGapStores,
+      segmentGapProgress: segmentInterpolated.progress,
+      startSegmentGap,
+      segmentGapFollowing: followSegmentGap.following,
+      toggleSegmentGapFollow: followSegmentGap.toggle,
+      // Moving on would discard a click or drag the user just started on the image.
+      stopSegmentGapFollow: followSegmentGap.stop,
+      cancelSegmentGap: segmentInterpolated.cancel,
       canUndoAnnotation,
       undoAnnotation,
       runAnnotationOperation,
@@ -2893,6 +3000,21 @@ export default defineComponent({
           @text-query-all-frames="$emit('text-query-all-frames', $event)"
           @open-external-link="$emit('open-external-link', $event)"
         >
+          <template #annotation-tools>
+            <SegmentInterpolated
+              v-if="segmentGap || segmentGapProgress"
+              :range="segmentGap"
+              :progress="segmentGapProgress"
+              :mask="segmentGapStores.mask"
+              :points="segmentGapStores.points"
+              :unavailable="segmentGapUnavailable"
+              :camera="multiCamList.length > 1 ? selectedCamera : ''"
+              :following="segmentGapFollowing"
+              @toggle-follow="toggleSegmentGapFollow"
+              @start="startSegmentGap"
+              @cancel="cancelSegmentGap"
+            />
+          </template>
           <template #delete-controls>
             <delete-controls
               v-bind="{ editingMode, selectedFeatureHandle }"
@@ -3075,7 +3197,12 @@ export default defineComponent({
           ]"
           class="d-flex flex-column flex-grow-1 flex-shrink-0"
         >
-          <div ref="cameraPanesRef" data-testid="annotator-camera-panes" class="d-flex flex-grow-1 flex-shrink-0">
+          <div
+            ref="cameraPanesRef"
+            data-testid="annotator-camera-panes"
+            class="d-flex flex-grow-1 flex-shrink-0"
+            @pointerdown.capture="stopSegmentGapFollow"
+          >
             <!--
               Hidden panes swap to Vuetify's d-none instead of using v-show:
               d-flex is `display: flex !important`, which defeats v-show's
@@ -3187,7 +3314,13 @@ export default defineComponent({
           style="min-height: 0; min-width: 0;"
         >
           <!-- Video/annotator area -->
-          <div ref="cameraPanesRef" data-testid="annotator-camera-panes" class="d-flex flex-grow-1 flex-shrink-0" style="min-height: 0;">
+          <div
+            ref="cameraPanesRef"
+            data-testid="annotator-camera-panes"
+            class="d-flex flex-grow-1 flex-shrink-0"
+            style="min-height: 0;"
+            @pointerdown.capture="stopSegmentGapFollow"
+          >
             <div
               v-for="camera in multiCamList"
               :key="camera"

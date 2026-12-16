@@ -56,7 +56,7 @@ function harness() {
       },
     }]))),
   };
-  const viewer = {
+  const viewer: Record<string, unknown> & { multiCamList: string[] } = {
     id: 'dataset', cameraStore, multiCamList: ['left', 'right'], progress: { loaded: true },
   };
   const stereo = {
@@ -74,7 +74,7 @@ function harness() {
     render: () => h('div'),
   })));
   return {
-    service, source, tracks, stereo, error,
+    service, source, tracks, stereo, error, viewer,
   };
 }
 
@@ -305,4 +305,38 @@ it('exposes busy while auto-populate runs and cancel drops the in-flight job', a
   finish(result());
   await nextTick();
   expect(error).not.toHaveBeenCalled();
+});
+
+it('segments an off-screen interpolated frame on request, unless the run was cancelled', async () => {
+  const { service, tracks, stereo } = harness();
+  clientSettings.trackSettings.newTrackSettings.autoPopulateMask = false;
+  clientSettings.trackSettings.newTrackSettings.autoPopulatePoints = false;
+  const track = new Track(1, { begin: 0, end: 3 });
+  track.setFeature({
+    frame: 0, keyframe: true, interpolate: true, bounds: [0, 0, 10, 4],
+  });
+  track.setFeature({
+    frame: 3, keyframe: true, interpolate: true, bounds: [30, 0, 40, 4],
+  });
+  tracks.set('left', track);
+  const params = (frameNum: number) => ({
+    camera: 'left',
+    trackId: 1,
+    frameNum,
+    interpolated: true,
+    source: 'box' as const,
+    bounds: [10 * frameNum, 0, 10 + 10 * frameNum, 4] as [number, number, number, number],
+  });
+  const write = vi.fn((apply: () => void) => apply());
+  let cancelled = false;
+  const options = {
+    mask: true, points: false, write, cancelled: () => cancelled,
+  };
+  expect(await service.segmentInterpolatedFrame(params(1), options)).toBe('applied');
+  expect(stereo.getFrame).toHaveBeenCalledWith('left', 1);
+  expect(track.getPolygonFeatures(1)).toHaveLength(1);
+  expect(write).toHaveBeenCalledTimes(1);
+  mocks.predict.mockImplementation(async () => { cancelled = true; return result(); });
+  expect(await service.segmentInterpolatedFrame(params(2), options)).toBe('changed');
+  expect(track.getFeature(2)[0]?.keyframe).toBe(false);
 });

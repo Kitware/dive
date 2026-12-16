@@ -739,6 +739,7 @@ export default defineComponent({
           </v-tooltip>
         </outlined-labeled-group>
       </span>
+      <slot name="annotation-tools" />
       <!-- Segmentation Reset / Cancel and Confirm buttons -->
       <template v-if="activeSegmentationRecipe && editingMode === 'Point'">
         <v-btn
@@ -771,7 +772,7 @@ export default defineComponent({
           class="mx-1"
           size="small"
           data-testid="editbar-segmentation-confirm"
-          :disabled="segmentationPredicting"
+          :disabled="segmentationPredicting || !activeSegmentationRecipe.hasPendingPrediction()"
           title="Keep the segmentation and exit segmentation mode"
           @click="$emit('confirm-segmentation')"
         >

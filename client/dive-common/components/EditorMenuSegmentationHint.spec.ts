@@ -53,9 +53,22 @@ describe('point segmentation hint', () => {
   });
 });
 
-it('emits confirm-segmentation from the Confirm button, which waits for a running predict', async () => {
+it('enables Confirm only once there is a segment to keep and no predict is running', async () => {
   const { wrapper, recipe } = mountWithSegmentation('Point');
   const button = wrapper.find('[data-testid="editbar-segmentation-confirm"]');
+  expect(button.attributes('disabled')).toBeDefined();
+  const polygon: [number, number][] = [[0, 0], [10, 0], [10, 10]];
+  recipe.initialize({
+    predictFn: async () => ({ success: true, polygon, bounds: [0, 0, 10, 10] }),
+    getImagePath: () => 'image.png',
+  });
+  const click: GeoJSON.Feature<GeoJSON.Point> = {
+    type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [5, 5] },
+  };
+  recipe.update('editing', 0, {} as never, [click]);
+  await vi.waitFor(() => expect(recipe.hasPendingPrediction()).toBe(true));
+  await wrapper.vm.$nextTick();
+  expect(button.attributes('disabled')).toBeUndefined();
   recipe.predicting.value = true;
   await wrapper.vm.$nextTick();
   expect(button.attributes('disabled')).toBeDefined();
@@ -63,5 +76,23 @@ it('emits confirm-segmentation from the Confirm button, which waits for a runnin
   await wrapper.vm.$nextTick();
   await button.trigger('click');
   expect(wrapper.emitted('confirm-segmentation')).toHaveLength(1);
+  recipe.resetPoints();
+  await wrapper.vm.$nextTick();
+  expect(button.attributes('disabled')).toBeDefined();
   wrapper.unmount();
+});
+
+it.each(['true', 'false'])('puts extra annotation tools right after the tool buttons (expanded: %s)', (expanded) => {
+  localStorage.setItem('editorMenu.editButtonsExpanded', expanded);
+  const wrapper = mount(EditorMenu, {
+    props: {
+      editingTrack: false, editingMode: false, editingDetails: 'disabled', visibleModes: ['rectangle'], recipes: [],
+    },
+    slots: { 'annotation-tools': '<button data-testid="extra-tool" />' },
+    global: { directives: { mousetrap: () => {} } },
+  });
+  expect(wrapper.findAll('[data-testid="extra-tool"]')).toHaveLength(1);
+  expect(wrapper.find('[data-testid="editbar-edit-buttons"] + [data-testid="extra-tool"]').exists()).toBe(true);
+  wrapper.unmount();
+  localStorage.removeItem('editorMenu.editButtonsExpanded');
 });

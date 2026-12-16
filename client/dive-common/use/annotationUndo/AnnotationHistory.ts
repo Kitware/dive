@@ -16,6 +16,8 @@ type Snapshot = { index: number } & (
   | { kind: 'group'; data: GroupData }
 );
 type Change = { location: Location; before?: Snapshot };
+/** `group` marks a step built up from several background writes. */
+type Step = { changes: Change[]; group?: object };
 
 function locationKey(location: Location) {
   return JSON.stringify([location.camera, location.kind, location.id]);
@@ -27,7 +29,7 @@ export default class AnnotationHistory {
 
   private pending = new Map<string, Location>();
 
-  private steps: Change[][] = [];
+  private steps: Step[] = [];
 
   private active = false;
 
@@ -130,7 +132,7 @@ export default class AnnotationHistory {
     });
   }
 
-  flush() {
+  flush(group?: object) {
     if (this.busy.value || !this.active || this.restoring) return;
     const step: Change[] = [];
     this.pending.forEach((location, key) => {
@@ -143,10 +145,27 @@ export default class AnnotationHistory {
     this.refreshPositions([...this.pending.values()]);
     this.pending.clear();
     if (step.length) {
-      this.steps.push(step);
+      const last = this.steps[this.steps.length - 1];
+      if (group && last?.group === group) {
+        // Keep the oldest snapshot: that is what undoing the whole step restores.
+        const known = new Set(last.changes.map(({ location }) => locationKey(location)));
+        last.changes.push(...step.filter(({ location }) => !known.has(locationKey(location))));
+      } else this.steps.push({ changes: step, group });
       if (this.steps.length > this.limit) this.steps.shift();
     }
     this.count.value = this.steps.length;
+  }
+
+  /**
+   * Apply one write of a long background task. Its writes share an undo step,
+   * apart from edits the user makes meanwhile: an edit in between starts a new
+   * step, so steps always undo in the order they happened. Unlike run(), undo
+   * stays available between writes.
+   */
+  grouped(group: object, write: () => void) {
+    this.flush();
+    write();
+    this.flush(group);
   }
 
   /** Keep asynchronous stereo results with the gesture that requested them. */
@@ -166,7 +185,7 @@ export default class AnnotationHistory {
   undo(prepare?: () => void): boolean {
     this.flush();
     if (!this.canUndo.value) return false;
-    const step = this.steps.pop()!;
+    const step = this.steps.pop()!.changes;
     this.restoring = true;
     try {
       prepare?.();
