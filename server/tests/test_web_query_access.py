@@ -122,10 +122,17 @@ def test_query_subprocess_inherits_worker_gpu_assignment_and_is_streamed(monkeyp
         viame_setup_script=tmp_path / 'setup with spaces.sh',
         gpu_process_env={'CUDA_VISIBLE_DEVICES': '2'},
     )
+    from contextlib import nullcontext
+
+    lease_lost = Mock()
+    slot = Mock(return_value=nullcontext(lease_lost))
+    monkeypatch.setattr(run_query, 'gpu_memory_slot', slot)
     stream = Mock()
     monkeypatch.setattr(run_query.utils, 'stream_subprocess', stream)
     argument = str(tmp_path / 'image $(touch wrong).png')
     run_query.run_viame(task, context, manager, conf, tmp_path, ['python', argument])
+    assert slot.call_args.kwargs['reserve_all'] is True
+    assert stream.call_args.kwargs['abort_event'] is lease_lost
     popen = stream.call_args.args[3]
     assert popen['env'] == {'CUDA_VISIBLE_DEVICES': '2'}
     assert popen['cwd'] == tmp_path

@@ -2382,20 +2382,28 @@ async function processTrainedPipeline(settings: Settings, args: RunTraining, wor
     await fs.mkdir(baseFolder);
   }
   const folderName = npath.join(baseFolder, args.pipelineName);
-  if (!fs.existsSync(folderName)) {
-    await fs.mkdir(folderName);
-  }
-
-  // Current VIAME packs the whole output into one zip
   const pack = npath.join(workingDir, TrainedModelPackName);
   if (await fs.pathExists(pack)) {
-    await extractModelPackTo(pack, folderName);
-    const packContents = await fs.readdir(folderName);
-    if (!packContents.some((p) => p.match(allowedPatterns))) {
-      throw new Error(`Could not located trained pipe file inside of ${pack}`);
+    const staging = await fs.mkdtemp(npath.join(baseFolder, '.training-'));
+    try {
+      const entries = await extractModelPackTo(pack, staging);
+      if (!entries.some((entry) => /^(?:detector|tracker|generate)[^/]*\.pipe$/i.test(entry))) {
+        throw new Error(`Could not locate trained pipe file inside of ${pack}`);
+      }
+      const contents = await fs.readdir(staging);
+      if (await fs.pathExists(folderName)) {
+        await fs.copy(staging, folderName);
+      } else {
+        await fs.rename(staging, folderName);
+      }
+      await fs.remove(pack);
+      return contents;
+    } finally {
+      await fs.remove(staging);
     }
-    await fs.remove(pack);
-    return packContents;
+  }
+  if (!fs.existsSync(folderName)) {
+    await fs.mkdir(folderName);
   }
 
   // An unpacked folder: SVM trainers keep one, as did older VIAME releases
