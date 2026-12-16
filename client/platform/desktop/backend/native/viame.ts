@@ -18,6 +18,7 @@ import { convertMedia } from 'platform/desktop/backend/native/mediaJobs';
 import { sendToRenderer } from 'platform/desktop/backend/rendererMessages';
 
 import {
+  isValidEmail,
   MultiType,
   stereoPipelineMarker,
   multiCamPipelineMarkers,
@@ -1036,14 +1037,19 @@ async function train(
   // VIAME starts its training monitor next to the run, which emails progress
   // and completion reports. Mail delivery is configured on the machine
   // through VIAME_SMTP_SERVER (and VIAME_SMTP_USER / VIAME_SMTP_PASSWORD).
-  if (runTrainingArgs.monitorEmail) {
-    command.push('--monitor-email');
-    command.push(`"${runTrainingArgs.monitorEmail}"`);
+  const email = runTrainingArgs.monitorEmail;
+  if (email) {
+    if (!isValidEmail(email) || /["\r\n\0]/.test(email)) {
+      throw new Error('Enter a valid email address');
+    }
+    command.push('--monitor-email', process.platform === 'win32'
+      ? '"%DIVE_TRAIN_MONITOR_EMAIL%"' : '"$DIVE_TRAIN_MONITOR_EMAIL"');
   }
 
   const job = spawnJob(command.join(' '), [], {
     shell: viameConstants.shell,
     cwd: jobWorkDir,
+    env: email ? { ...process.env, DIVE_TRAIN_MONITOR_EMAIL: email } : process.env,
   }, TrainingCloseGraceMs);
   if (job.pid === undefined) {
     throw new Error('Failed to spawn training process');
