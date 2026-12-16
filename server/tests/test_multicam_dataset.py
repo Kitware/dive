@@ -65,6 +65,15 @@ class TestSelectTrainingCameras:
 
 class TestTrainingCameraFolders:
     @patch('dive_server.crud.Folder')
+    def test_legacy_rig_uses_viewer_display_order(self, folder_cls):
+        parent = _multi_parent_folder()
+        parent['meta']['multiCam'] = {
+            'cameras': {'IR': {'folderId': 'ir'}, 'EO': {'folderId': 'eo'}}
+        }
+        crud.training_camera_folders({'login': 'tester'}, parent, 'left')
+        assert folder_cls.return_value.load.call_args.args == ('eo',)
+
+    @patch('dive_server.crud.Folder')
     def test_single_camera_dataset_trains_as_itself(self, folder_cls):
         folder = _child_folder('solo-id', 'solo')
         assert crud.training_camera_folders({'login': 'tester'}, folder, 'left') == [folder]

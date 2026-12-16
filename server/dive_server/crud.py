@@ -15,7 +15,7 @@ from girder.models.model_base import AccessControlledModel, Model
 import pydantic
 from pydantic import BaseModel
 
-from dive_utils import asbool, constants, fromMeta, models, strNumericCompare
+from dive_utils import asbool, constants, fromMeta, models, multicam_camera_order, strNumericCompare
 from dive_utils.type_hierarchy import TypeHierarchyError
 from dive_utils.types import GirderModel, GirderUserModel
 
@@ -262,8 +262,7 @@ def training_camera_folders(
         return [folder]
     multi_cam = fromMeta(folder, constants.MultiCamMarker, default={}) or {}
     cameras = multi_cam.get('cameras') or {}
-    order = [name for name in (multi_cam.get('cameraOrder') or []) if name in cameras]
-    order += [name for name in cameras if name not in order]
+    order = multicam_camera_order(multi_cam)
     folders = []
     for name in select_training_cameras(order, selection):
         camera_folder = Folder().load(
