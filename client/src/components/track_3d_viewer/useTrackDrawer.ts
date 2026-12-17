@@ -521,6 +521,7 @@ export default function useTrackDrawer({
     annotations: AnnotationWithContext<Track>[],
   ) {
     const trackIds = new Set<AnnotationId>();
+    let typeChanged = false;
 
     annotations.forEach((trackWithContext) => {
       const trackId = trackWithContext.annotation.id;
@@ -534,6 +535,15 @@ export default function useTrackDrawer({
         trackTracker = trackManager.getTrack(trackId);
       }
       if (trackTracker) {
+        // Filters can change which of its types a track shows as (its best
+        // one that passes), and so its color
+        const trackType = getTrackType(trackWithContext);
+        if (trackType !== trackTracker.trackType) {
+          trackTracker.trackType = trackType;
+          trackTracker.trackColor = getTrackTypeColor(trackType, trackStyleManager);
+          trackTypes.add(trackType);
+          typeChanged = true;
+        }
         // The track passes the filters; in only-selected mode its line is
         // still drawn only when it is the selected track.
         trackTracker.hidden = false;
@@ -543,7 +553,7 @@ export default function useTrackDrawer({
       }
     });
 
-    // Tracks that no longer pass the filters are hidden
+    // Tracks that are filtered out or unchecked are hidden
     trackManager.forEachTrack((track, trackId) => {
       if (!trackIds.has(trackId)) {
         // eslint-disable-next-line no-param-reassign
@@ -552,6 +562,7 @@ export default function useTrackDrawer({
       }
     });
 
+    if (typeChanged) updateLookupTables(frameRef.value);
     updateSceneBounds();
     showFrameDetections(frameRef.value);
     viewUtils.rerender();
@@ -568,7 +579,7 @@ export default function useTrackDrawer({
         // New tracks are drawn by onFilteredAnnotationsChange
         return;
       }
-      const trackWithContext = filteredTracksRef.filteredAnnotations.value
+      const trackWithContext = filteredTracksRef.enabledAnnotations.value
         .find((track) => track.annotation.id === trackId);
       if (!trackWithContext) return;
       const removed = trackManager.removeTrack(trackId);
@@ -597,7 +608,7 @@ export default function useTrackDrawer({
   };
 
   const initializeTracks = function drawTracks() {
-    filteredTracksRef.filteredAnnotations.value.forEach(initializeTrack);
+    filteredTracksRef.enabledAnnotations.value.forEach(initializeTrack);
     updateSceneBounds();
 
     onFrameChange(frameRef.value);
@@ -627,9 +638,11 @@ export default function useTrackDrawer({
   watch(trackStyleManager.typeStyling, onStyleChange);
   watch(frameRef, onFrameChange);
   watch(onlyShowSelectedTrack, onOnlyShowSelectedTrackChange);
-  watch(filteredTracksRef.filteredAnnotations, onFilteredAnnotationsChange);
+  // Enabled: passing the type and confidence filters and checked in the track
+  // list, the same tracks the camera panes draw
+  watch(filteredTracksRef.enabledAnnotations, onFilteredAnnotationsChange);
   watch(
-    () => filteredTracksRef.filteredAnnotations.value.map(
+    () => filteredTracksRef.enabledAnnotations.value.map(
       ({ annotation }) => [annotation.id, getTrackRevision(annotation.id)] as [AnnotationId, number],
     ),
     onTrackRevisionsChange,
