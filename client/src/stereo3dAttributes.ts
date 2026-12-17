@@ -16,6 +16,9 @@ export interface Feature3d {
   y: number;
   z: number;
   frameNumber: number;
+  /** Head and tail, when the detection records both (VIAME record_head_tail_locations). */
+  head?: [number, number, number];
+  tail?: [number, number, number];
 }
 
 /**
@@ -57,6 +60,15 @@ export function featurePosition3d(attributes?: Record<string, unknown>): Point3 
   return head && tail ? head.map((value, axis) => (value + tail[axis]) / 2) as Point3 : null;
 }
 
+/** Head and tail of a detection, when both are complete and apart. */
+export function featureEnds3d(attributes?: Record<string, unknown>): { head: Point3; tail: Point3 } | null {
+  if (!attributes) return null;
+  const head = readPoint(attributes, 'head');
+  const tail = readPoint(attributes, 'tail');
+  if (!head || !tail || head.every((value, axis) => value === tail[axis])) return null;
+  return { head, tail };
+}
+
 type CameraTracks = readonly { features: readonly (Feature | undefined)[] }[];
 
 /**
@@ -73,7 +85,7 @@ export function extractStereo3dFeatures(cameraTracks: CameraTracks): Feature3d[]
       if (!position) return;
       const [x, y, z] = position;
       byFrame.set(feature.frame, {
-        x, y, z, frameNumber: feature.frame,
+        x, y, z, frameNumber: feature.frame, ...featureEnds3d(feature.attributes),
       });
     });
   });

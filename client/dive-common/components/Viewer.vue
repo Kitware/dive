@@ -507,9 +507,19 @@ export default defineComponent({
     let annotationHistory: AnnotationHistory | undefined;
     /** Bumped on every annotation edit; tracks themselves are not reactive. */
     const annotationRevision = ref(0);
+    /**
+     * Whether any detection carries a 3D position the Track 3D Viewer can plot.
+     * Scanned in full once per load, then only the edited track is checked, so
+     * a stereo measurement made in the annotator offers the viewer at once.
+     */
+    const tracksHaveStereo3dValues = ref(false);
     const markChangesPending: typeof markSaveChangesPending = (change) => {
       markSaveChangesPending(change);
       annotationRevision.value += 1;
+      if (!tracksHaveStereo3dValues.value && change?.track
+        && hasStereo3dValues([change.track])) {
+        tracksHaveStereo3dValues.value = true;
+      }
       if (change && change.action !== 'meta' && (change.track || change.group)) {
         annotationHistory?.record({
           ...change, action: change.action, cameraName: change.cameraName ?? 'singleCam',
@@ -2366,9 +2376,8 @@ export default defineComponent({
      */
     const showTrack3dViewer = ref(false);
     // Positions may arrive without definitions (stereo measurement, a pipeline
-    // or an annotation upload), so the loaded tracks are checked too. They are
-    // checked once per load: a full scan on every edit would be too costly.
-    const tracksHaveStereo3dValues = ref(false);
+    // or an annotation upload), so the loaded tracks are checked too, and each
+    // edited track afterwards (see markChangesPending).
     watch(() => progress.loaded, (loaded) => {
       tracksHaveStereo3dValues.value = loaded && hasStereo3dValues(
         Array.from(cameraStore.camMap.value.values())

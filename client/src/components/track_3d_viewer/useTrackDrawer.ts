@@ -15,10 +15,13 @@ import vtkPolyData from '@kitware/vtk.js/Common/DataModel/PolyData';
 import vtkPoints from '@kitware/vtk.js/Common/Core/Points';
 import vtkMapper from '@kitware/vtk.js/Rendering/Core/Mapper';
 import vtkSphereSource from '@kitware/vtk.js/Filters/Sources/SphereSource';
+import vtkConeSource from '@kitware/vtk.js/Filters/Sources/ConeSource';
 import vtkRenderer from '@kitware/vtk.js/Rendering/Core/Renderer';
 import vtkCellArray from '@kitware/vtk.js/Common/Core/CellArray';
 import vtkLookupTable from '@kitware/vtk.js/Common/Core/LookupTable';
-import TrackManager, { Position, ShownDetection, TrackTracker } from './TrackManager';
+import TrackManager, {
+  DetectionEnds, Position, ShownDetection, TrackTracker,
+} from './TrackManager';
 import { injectAggregateController } from '../annotators/useMediaController';
 import {
   getTrackColor, getTrackType, getTrackTypeColor, ViewUtils, Feature,
@@ -55,6 +58,18 @@ export default function useTrackDrawer({
   // We uses a sphere to represents a detection in space
   const detectionGlyphSource = vtkSphereSource.newInstance();
 
+  // Pointing along +x and centered on the origin; each actor moves and turns it
+  const headCone = vtkConeSource.newInstance({ resolution: 16, direction: [1, 0, 0] });
+  const coneMapper = vtkMapper.newInstance();
+  coneMapper.setInputConnection(headCone.getOutputPort());
+  const conePool: vtkActor[] = [];
+
+  /** The cone is as wide as a sphere and three times as long. */
+  const sizeHeadCone = function sizeHeadCone(radius: number) {
+    headCone.setRadius(radius);
+    headCone.setHeight(3 * radius);
+  };
+
   let sceneBounds: Bounds3 | null = null;
   // eslint-disable-next-line no-param-reassign
   viewUtils.sceneBounds = () => sceneBounds;
@@ -66,8 +81,10 @@ export default function useTrackDrawer({
    */
   const updateSceneBounds = function updateSceneBounds() {
     const points: Vec3[] = [];
-    trackManager.forEachTrack(({ hidden, detectionsMap }) => {
-      if (!hidden) detectionsMap.forEach((position) => points.push(position));
+    trackManager.forEachTrack(({ hidden, detectionsMap, endsMap }) => {
+      if (hidden) return;
+      detectionsMap.forEach((position) => points.push(position));
+      endsMap.forEach(({ head, tail }) => points.push(head, tail));
     });
     sceneBounds = robustBounds(points);
     const bounds = sceneBounds;
@@ -80,7 +97,9 @@ export default function useTrackDrawer({
     } else if (distance > 0) {
       scale = distance;
     }
-    detectionGlyphSource.setRadius((Number(detectionGlyphSize.value) / 100) * scale);
+    const radius = (Number(detectionGlyphSize.value) / 100) * scale;
+    detectionGlyphSource.setRadius(radius);
+    sizeHeadCone(radius);
   };
 
   watch(detectionGlyphSize, () => {
@@ -103,13 +122,95 @@ export default function useTrackDrawer({
     if (!spherePool[index]) {
       const actor = vtkActor.newInstance();
       actor.setMapper(sphereMapper);
+      // Shading that peaks at the type color itself, so the sphere matches it
       actor.getProperty().setDiffuse(0.6);
-      actor.getProperty().setAmbient(0.6);
+      actor.getProperty().setAmbient(0.4);
       actor.setVisibility(false);
       renderer.value?.addActor(actor);
       spherePool[index] = actor;
     }
     return spherePool[index];
+  };
+
+  /*
+   * Detections that record a head and a tail are drawn as a body segment from
+   * tail to head with a cone at the head. Like the spheres, these exist only
+   * for the current frame: one line actor rebuilt per frame holds every body,
+   * and a pool of cone actors shares one cone.
+   */
+  const bodyPolyData = vtkPolyData.newInstance();
+  const bodyMapper = vtkMapper.newInstance();
+  bodyMapper.setInputData(bodyPolyData);
+  bodyMapper.setScalarModeToUseCellData();
+  bodyMapper.setColorModeToDirectScalars();
+  const bodyActor = vtkActor.newInstance();
+  bodyActor.setMapper(bodyMapper);
+  bodyActor.getProperty().setLineWidth(3);
+  bodyActor.getProperty().setLighting(false);
+  bodyActor.setVisibility(false);
+  let bodyAdded = false;
+
+  const getCone = function getCone(index: number) {
+    if (!conePool[index]) {
+      const actor = vtkActor.newInstance();
+      actor.setMapper(coneMapper);
+      actor.getProperty().setDiffuse(0.6);
+      actor.getProperty().setAmbient(0.4);
+      actor.setVisibility(false);
+      renderer.value?.addActor(actor);
+      conePool[index] = actor;
+    }
+    return conePool[index];
+  };
+
+  /** Put a cone's tip on the head, pointing away from the tail. */
+  const placeCone = function placeCone(cone: vtkActor, { head, tail }: DetectionEnds) {
+    const length = Math.hypot(...head.map((value, axis) => value - tail[axis]));
+    const [dx, dy, dz] = head.map((value, axis) => (value - tail[axis]) / length);
+    // The rotation taking +x onto the direction, as a quaternion [x, y, z, w]
+    let rotation = [0, -dz, dy, 1 + dx];
+    if (rotation[3] < 1e-9) rotation = [0, 1, 0, 0]; // pointing along -x
+    const norm = Math.hypot(...rotation);
+    cone.setOrientationFromQuaternion(new Float32Array(rotation.map((value) => value / norm)));
+    const half = headCone.getHeight() / 2;
+    cone.setPosition(head[0] - dx * half, head[1] - dy * half, head[2] - dz * half);
+  };
+
+  /** Draw the bodies and head cones of the shown detections that have both ends. */
+  const showFrameEnds = function showFrameEnds(
+    shown: ShownDetection[],
+    colorOf: (trackId: AnnotationId) => [number, number, number] | undefined,
+  ) {
+    const withEnds = shown.filter(({ ends }) => ends);
+    if (!bodyAdded && renderer.value) {
+      renderer.value.addActor(bodyActor);
+      bodyAdded = true;
+    }
+    const points = vtkPoints.newInstance();
+    points.setNumberOfPoints(withEnds.length * 2);
+    const cells = new Uint32Array(withEnds.length * 3);
+    const colors = new Uint8Array(withEnds.length * 3);
+    withEnds.forEach(({ trackId, ends }, idx) => {
+      const { head, tail } = ends as DetectionEnds;
+      points.setPoint(2 * idx, ...tail);
+      points.setPoint(2 * idx + 1, ...head);
+      cells.set([2, 2 * idx, 2 * idx + 1], 3 * idx);
+      const color = colorOf(trackId) ?? [1, 1, 1];
+      colors.set(color.map((value) => Math.round(255 * value)), 3 * idx);
+
+      const cone = getCone(idx);
+      placeCone(cone, ends as DetectionEnds);
+      cone.getProperty().setColor(...color);
+      cone.setVisibility(true);
+    });
+    conePool.slice(withEnds.length).forEach((cone) => cone.setVisibility(false));
+    bodyPolyData.setPoints(points);
+    bodyPolyData.setLines(vtkCellArray.newInstance({ values: cells }));
+    bodyPolyData.getCellData().setScalars(vtkDataArray.newInstance({
+      name: 'colors', numberOfComponents: 3, values: colors,
+    }));
+    bodyPolyData.modified();
+    bodyActor.setVisibility(withEnds.length > 0);
   };
 
   /**
@@ -130,21 +231,27 @@ export default function useTrackDrawer({
     const shown: ShownDetection[] = [];
     frameTracker?.trackIds.forEach((trackId, idx) => {
       if (isDetectionShown(trackId)) {
-        shown.push({ trackId, position: frameTracker.positions[idx] });
+        shown.push({
+          trackId,
+          position: frameTracker.positions[idx],
+          ends: trackManager.getTrack(trackId)?.endsMap.get(frameNumber),
+        });
       }
     });
     const selectedColor = vtkMath.hex2float(
       trackStyleManager.stateStyles.selected.color,
     ) as [number, number, number];
+    const colorOf = (trackId: AnnotationId) => (trackId === selectedTrackIdRef.value
+      ? selectedColor : trackManager.getTrack(trackId)?.trackColor);
     shown.forEach(({ trackId, position }, idx) => {
       const sphere = getSphere(idx);
       sphere.setPosition(...position);
-      const color = trackId === selectedTrackIdRef.value
-        ? selectedColor : trackManager.getTrack(trackId)?.trackColor;
+      const color = colorOf(trackId);
       if (color) sphere.getProperty().setColor(...color);
       sphere.setVisibility(true);
     });
     spherePool.slice(shown.length).forEach((sphere) => sphere.setVisibility(false));
+    showFrameEnds(shown, colorOf);
     // eslint-disable-next-line no-param-reassign
     trackManager.shownDetections = shown;
   };
@@ -184,7 +291,7 @@ export default function useTrackDrawer({
    */
   const drawTrack = function drawTrack(
     mapper: vtkMapper,
-    features: Array<{x: number; y: number; z: number; frameNumber: number}>,
+    features: Feature[],
   ) {
     const numberOfFeatures = features.length;
     // One point stands for one detection
@@ -205,7 +312,7 @@ export default function useTrackDrawer({
     const lines = vtkCellArray.newInstance({ size: numberOfFeatures + 1 });
     lines.getData()[0] = numberOfFeatures;
 
-    const frameDetections: [number, Position][] = features
+    const frameDetections: [number, Position, DetectionEnds?][] = features
       .map((feature, idx) => {
         const position = drawFeature(
           points,
@@ -215,7 +322,8 @@ export default function useTrackDrawer({
           frameDataArray,
           feature.frameNumber,
         );
-        return [feature.frameNumber, position];
+        const { head, tail } = feature;
+        return [feature.frameNumber, position, head && tail ? { head, tail } : undefined];
       });
 
     trackPolyData.setPoints(points);
@@ -228,6 +336,8 @@ export default function useTrackDrawer({
 
     // trackActorProperty.setColor(...trackColor);
     trackActorProperty.setLineWidth(3);
+    // Unlit, so the line shows its type color as is, like the 2D annotations
+    trackActorProperty.setLighting(false);
     trackActor.setMapper(mapper);
 
     if (renderer.value) {
@@ -531,5 +641,7 @@ export default function useTrackDrawer({
     initializeTracks,
     initialize: initializeTracks,
     visibleBalls,
+    /** The spheres' radius, in world units. */
+    glyphRadius: () => detectionGlyphSource.getRadius(),
   };
 }

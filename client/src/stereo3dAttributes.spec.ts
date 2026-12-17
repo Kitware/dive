@@ -1,6 +1,7 @@
 import type { Attribute } from './use/AttributeTypes';
 import {
   extractStereo3dFeatures,
+  featureEnds3d,
   featurePosition3d,
   hasStereo3dValues,
   isStereo3dReady,
@@ -154,5 +155,34 @@ describe('extractStereo3dFeatures with stereo measurement attributes', () => {
         x: 1, y: 2, z: 3, frameNumber: 2,
       },
     ]);
+  });
+});
+
+describe('featureEnds3d', () => {
+  it('returns head and tail when both are complete', () => {
+    expect(featureEnds3d({
+      head_x: 0, head_y: 0, head_z: 10, tail_x: 4, tail_y: 2, tail_z: 20,
+    })).toEqual({ head: [0, 0, 10], tail: [4, 2, 20] });
+  });
+
+  it('is null when either end is incomplete or they coincide', () => {
+    expect(featureEnds3d({ head_x: 0, head_y: 0, head_z: 10 })).toBeNull();
+    expect(featureEnds3d({
+      head_x: 1, head_y: 1, head_z: 1, tail_x: 1, tail_y: 1, tail_z: 1,
+    })).toBeNull();
+    expect(featureEnds3d(undefined)).toBeNull();
+  });
+
+  it('is carried on extracted features alongside the plotted position', () => {
+    expect(extractStereo3dFeatures([{
+      features: [{
+        frame: 0,
+        attributes: {
+          midpoint_x: 2, midpoint_y: 1, midpoint_z: 15, head_x: 0, head_y: 0, head_z: 10, tail_x: 4, tail_y: 2, tail_z: 20,
+        },
+      }],
+    }])).toEqual([{
+      x: 2, y: 1, z: 15, frameNumber: 0, head: [0, 0, 10], tail: [4, 2, 20],
+    }]);
   });
 });

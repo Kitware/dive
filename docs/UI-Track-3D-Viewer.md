@@ -12,7 +12,7 @@ The viewer plots each detection at the first complete set of these **numeric det
 | ---------- | ---------- |
 | `stereo3d_x`, `stereo3d_y`, `stereo3d_z` | Pipelines or annotation files that store the position under these names |
 | `midpoint_x`, `midpoint_y`, `midpoint_z` | DIVE's stereo measurement and VIAME's stereo measurement processes |
-| `head_x/y/z` and `tail_x/y/z` | VIAME measurement with `record_head_tail_locations` on; the middle of head and tail is plotted |
+| `head_x/y/z` and `tail_x/y/z` | VIAME measurement with `record_head_tail_locations` on; the middle of head and tail is plotted, and the body is drawn between them |
 
 The ==:material-axis-arrow: 3D== button appears when either:
 
@@ -22,7 +22,7 @@ The ==:material-axis-arrow: 3D== button appears when either:
 This works for any dataset type, single camera or multi-camera.
 
 * **Imported annotations with 3D values**: when an annotation file you import carries `stereo3d_x/y/z` values, DIVE defines the three attributes for you, like any attribute found in a [VIAME CSV](DataFormats.md#viame-csv). On a stereo dataset the definitions are added to the stereo dataset itself.
-* **Values added later** (for example by a pipeline run or a stereo measurement): the button appears the next time the dataset loads. To have it before any values exist, add the three `stereo3d_*` attributes yourself in [Attributes](UI-AttributeConfiguration.md), with **Datatype** `Number`, as detection attributes.
+* **Values added later**: a stereo measurement or attribute edit in the annotator shows the button straight away. Values written by a pipeline run show it when the dataset reloads with the results. To have it before any values exist, add the three `stereo3d_*` attributes yourself in [Attributes](UI-AttributeConfiguration.md), with **Datatype** `Number`, as detection attributes.
 
 Only detections with a complete position are plotted. If none have one yet, the viewer shows only the grid and the cameras.
 
@@ -50,8 +50,9 @@ Click ==:material-axis-arrow: 3D== in the editing bar, next to the camera select
 * **Floor grid and axes**: a grid under the data, reaching from the cameras to the farthest position, with labelled X (red), Y (yellow, marked upward) and Z depth (green) axes. The grid sizes itself to the data and ignores outliers, so a few mistriangulated detections far away don't shrink everything else to a dot.
 * **Stereo rig**: on a stereo dataset with a calibration, the left and right cameras are drawn at depth 0, the right one where the calibration places it. Without a calibration only the left camera is drawn, at the origin.
 * **Track paths**: each track is a line through its 3D points, ordered by frame and drawn in the track's type color. Only the last 10 frames up to the current frame are drawn, fading out with age, so paths read as trails that follow playback.
-* **Current detections**: the current frame's detections are drawn as spheres, labeled with their track ID.
-* **Selected track**: drawn with a thicker line, a sphere and a larger label in the selection color.
+* **Current detections**: the current frame's detections are drawn as spheres in their type color, labeled with their track ID just above the sphere.
+* **Head and tail**: a detection that records both is also drawn as a body line from tail to head, with a cone at the head pointing the way it faces.
+* **Selected track**: drawn with a thicker line, and its sphere, body, cone and a larger label in the selection color.
 * **Filters**: only tracks that pass the current type and confidence filters are plotted.
 * **Orientation marker** (top left): shows which way the axes point. Click one of its faces to snap the view to look along that axis.
 

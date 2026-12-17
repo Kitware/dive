@@ -112,7 +112,7 @@ export default defineComponent({
 
     let vtkContainerResizeObserver: ResizeObserver | null = null;
 
-    const { initialize: initializeTrackDrawer, visibleBalls } = useTrackDrawer({
+    const { initialize: initializeTrackDrawer, visibleBalls, glyphRadius } = useTrackDrawer({
       trackManager,
       onlyShowSelectedTrack,
       detectionGlyphSize,
@@ -125,31 +125,6 @@ export default defineComponent({
       viewportDimensions,
       openglRenderWindow,
     });
-
-    const drawCurrentFrameDetectionLabels = function drawCurrentFrameDetectionLabels() {
-      clearLabelContext();
-      sceneGuides.labels().forEach(({ position, text, color }) => {
-        drawLabels(new Map([[position, text]]), { color, font: GUIDE_FONT });
-      });
-      const selectedId = selectedTrackIdRef.value;
-      const positionToLabel = new Map<Vec3, string>();
-      let selectedPosition: Vec3 | undefined;
-      trackManager.shownDetections.forEach(({ trackId, position }) => {
-        if (trackId === selectedId) {
-          selectedPosition = position;
-        } else {
-          positionToLabel.set(position, String(trackId));
-        }
-      });
-      drawLabels(positionToLabel, { color: 'white', font: TRACK_FONT });
-      // Drawn last so the selected track's label is never covered
-      if (selectedPosition) {
-        drawLabels(new Map([[selectedPosition, String(selectedId)]]), {
-          color: trackStyleManager.stateStyles.selected.color,
-          font: SELECTED_FONT,
-        });
-      }
-    };
 
     /** Where a point is drawn in the pane, or null when it is behind the viewer. */
     const toScreen = function toScreen(position: Vec3): Point2 | null {
@@ -166,20 +141,53 @@ export default defineComponent({
       return [display[0], viewportDimensions.value.height - display[1]];
     };
 
+    /** How big a sphere of this world radius at this point is drawn, in pixels. */
+    const screenRadius = function screenRadius(center: Vec3, radius: number) {
+      const up = renderer.value?.getActiveCamera().getViewUp() ?? [0, 1, 0];
+      const middle = toScreen(center);
+      const edge = toScreen(center.map((value, axis) => value + radius * up[axis]) as Vec3);
+      return middle && edge ? Math.hypot(edge[0] - middle[0], edge[1] - middle[1]) : null;
+    };
+
+    // Half a label's height, plus a gap, above the top of the sphere
+    const LABEL_GAP = 9;
+    const labelLift = (position: Vec3) => (
+      screenRadius(position, glyphRadius()) ?? 0) + LABEL_GAP;
+
+    const drawCurrentFrameDetectionLabels = function drawCurrentFrameDetectionLabels() {
+      clearLabelContext();
+      sceneGuides.labels().forEach(({ position, text, color }) => {
+        drawLabels(new Map([[position, text]]), { color, font: GUIDE_FONT });
+      });
+      const selectedId = selectedTrackIdRef.value;
+      const positionToLabel = new Map<Vec3, string>();
+      let selectedPosition: Vec3 | undefined;
+      trackManager.shownDetections.forEach(({ trackId, position }) => {
+        if (trackId === selectedId) {
+          selectedPosition = position;
+        } else {
+          positionToLabel.set(position, String(trackId));
+        }
+      });
+      drawLabels(positionToLabel, { color: 'white', font: TRACK_FONT, lift: labelLift });
+      // Drawn last so the selected track's label is never covered
+      if (selectedPosition) {
+        drawLabels(new Map([[selectedPosition, String(selectedId)]]), {
+          color: trackStyleManager.stateStyles.selected.color,
+          font: SELECTED_FONT,
+          lift: (position) => labelLift(position) + 2,
+        });
+      }
+    };
+
     /** The track whose sphere is under the pointer, or null. */
     const trackAt = function trackAt(event: MouseEvent) {
       const bounds = vtkContainer.value?.getBoundingClientRect();
       if (!bounds) return null;
-      // A ball's size on screen is how far its edge lands from its center
-      const up = renderer.value?.getActiveCamera().getViewUp() ?? [0, 1, 0];
       const balls = visibleBalls().flatMap(({ trackId, center, radius }) => {
         const middle = toScreen(center);
-        const edge = toScreen(center.map((value, axis) => value + radius * up[axis]) as Vec3);
-        return middle && edge ? [{
-          id: trackId,
-          center: middle,
-          radius: Math.hypot(edge[0] - middle[0], edge[1] - middle[1]),
-        }] : [];
+        const size = screenRadius(center, radius);
+        return middle && size !== null ? [{ id: trackId, center: middle, radius: size }] : [];
       });
       return ballAt(
         balls,

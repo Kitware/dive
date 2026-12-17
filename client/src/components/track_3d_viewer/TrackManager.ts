@@ -6,10 +6,14 @@ export type FrameNumber = number;
 
 export type Position = [number, number, number];
 
+/** Head and tail of a detection, drawn as a body segment with a cone at the head. */
+export type DetectionEnds = { head: Position; tail: Position };
+
 export type TrackTracker = {
   trackActor: vtkActor;
   hidden: boolean; // true if the track should remain hidden whatever happens
   detectionsMap: Map<FrameNumber, Position>;
+  endsMap: Map<FrameNumber, DetectionEnds>;
   trackColor: RGBColor;
   trackType: string;
 };
@@ -25,6 +29,7 @@ export type FramesMap = Map<FrameNumber, {
 export type ShownDetection = {
   trackId: AnnotationId;
   position: Position;
+  ends?: DetectionEnds;
 };
 
 export default class TrackManager {
@@ -44,14 +49,16 @@ export default class TrackManager {
   registerTrack(
     trackId: AnnotationId,
     trackActor: vtkActor,
-    frameDetections: Array<[FrameNumber, Position]>,
+    frameDetections: Array<[FrameNumber, Position, DetectionEnds?]>,
     trackColor: RGBColor,
     trackType: string,
   ) {
     const detectionsMap = new Map<FrameNumber, Position>();
+    const endsMap = new Map<FrameNumber, DetectionEnds>();
 
-    frameDetections.forEach(([frameNumber, position]) => {
+    frameDetections.forEach(([frameNumber, position, ends]) => {
       detectionsMap.set(frameNumber, position);
+      if (ends) endsMap.set(frameNumber, ends);
 
       const frameTracker = this.framesMap.get(frameNumber);
 
@@ -69,6 +76,7 @@ export default class TrackManager {
     this.tracksMap.set(trackId, {
       trackActor,
       detectionsMap,
+      endsMap,
       hidden: false, // track should not be hidden by default
       trackColor,
       trackType,

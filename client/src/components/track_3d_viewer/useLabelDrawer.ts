@@ -46,10 +46,18 @@ export function useLabelDrawer({
       viewportDimensions.value.height,
     );
   };
-  /** Draws on top of what is already there; callers clear the canvas first. */
+  /**
+   * Draws on top of what is already there; callers clear the canvas first.
+   * `lift` raises a label by that many pixels above its point, so the label
+   * of a detection sits over its sphere instead of covering it.
+   */
   const drawLabels = function drawLabels(
     positionToLabel: Map<[number, number, number], string>,
-    { color, font }: { color: string; font: string },
+    { color, font, lift }: {
+      color: string;
+      font: string;
+      lift?: (position: [number, number, number]) => number;
+    },
   ) {
     if (!labelTextContext) {
       throw new Error('Please initialize the drawer first.');
@@ -73,7 +81,7 @@ export function useLabelDrawer({
         renderer.value!,
       );
       const x = displayCoordinates[0];
-      const y = viewportDimensions.value.height - displayCoordinates[1];
+      const y = viewportDimensions.value.height - displayCoordinates[1] - (lift?.(position) ?? 0);
       labelTextContext!.font = font;
       labelTextContext!.textAlign = 'center';
       labelTextContext!.textBaseline = 'middle';
