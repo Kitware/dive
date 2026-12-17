@@ -80,8 +80,16 @@ function register(item: ComponentMapItem) {
 }
 
 function unregister(item: ComponentMapItem) {
-  if (componentMap[item.component.name || 'default']) {
-    delete componentMap[item.component.name || 'default'];
+  const key = item.component.name || 'default';
+  if (componentMap[key]) {
+    delete componentMap[key];
+  }
+  // Don't leave an unregistered pane open, or as the one toggle() reopens
+  if (state.active === key) {
+    state.active = null;
+  }
+  if (state.last === key) {
+    state.last = DEFAULT_CONTEXT;
   }
 }
 
