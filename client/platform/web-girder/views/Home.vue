@@ -30,6 +30,7 @@ import DataDetails from './DataDetails.vue';
 import Clone from './Clone.vue';
 import ShareTab from './ShareTab.vue';
 import eventBus from '../eventBus';
+import girderRest from '../plugins/girder';
 
 // v2 `depressed` -> `flat`; `left` (icon side) has no v4 counterpart.
 const buttonOptions = {
@@ -154,7 +155,10 @@ export default defineComponent({
 
     const selectedDescription = computed(() => (location.value as { description?: string } | null)?.description);
 
+    const currentUserId = computed(() => girderRest.user?._id ?? '');
+
     return {
+      currentUserId,
       mdAndDown,
       // data
       buttonOptions,
@@ -293,6 +297,7 @@ export default defineComponent({
                   :selected-dataset-name="locationInputNames"
                   :running-pipelines="runningPipelines"
                   :exclude-pipeline-terms="webExcludedPipelineTerms"
+                  :current-user-id="currentUserId"
                   :jobs-disabled="jobsDisabled"
                   :jobs-disabled-message="jobsDisabledMessage"
                 />
