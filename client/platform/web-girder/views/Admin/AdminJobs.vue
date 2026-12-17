@@ -192,7 +192,9 @@ export default defineComponent({
         updateString: moment(updated).format('dddd, MMMM D, YYYY @ h:mm a'),
         progressNumber: 100,
         indeterminate: statusDef.indeterminate || statusDef.value === 2,
-        class: statusDef.indeterminate || statusDef.value === 2 ? ['mdi-spin'] : undefined,
+        // A canceling job's cancel icon stays still; it is not work in progress.
+        class: (statusDef.indeterminate || statusDef.value === 2)
+          && statusDef.value !== JobStatus.WORKER_CANCELING.value ? ['mdi-spin'] : undefined,
       };
     };
     const getJobStatusColor = (status: string) => JobStatusMap[status]?.color || 'default';

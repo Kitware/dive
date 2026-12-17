@@ -104,8 +104,8 @@ const statusMap: StatusMap = {
   WORKER_CANCELING: {
     value: 824,
     text: 'Canceling',
-    icon: 'mdi-alert',
-    color: 'grey-darken-1',
+    icon: 'mdi-cancel',
+    color: 'orange',
     indeterminate: true,
   },
 };
