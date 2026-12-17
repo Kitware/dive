@@ -12,6 +12,8 @@ import girderRest from 'platform/web-girder/plugins/girder';
 import { LogTailLines, useJobLog } from '../store/useJobLog';
 
 const JobStatus = all();
+/** Girder's AccessType.WRITE. */
+const GirderAccessWrite = 1;
 
 export default defineComponent({
   name: 'JobDetail',
@@ -71,7 +73,12 @@ export default defineComponent({
 
     const canCancel = computed(() => {
       const { user } = girderRest;
-      return running.value && !!user && (user.admin || job.value?.userId === user._id);
+      if (!running.value || !user || !job.value) return false;
+      // Girder's cancel endpoint needs WRITE on the job. Jobs copy their dataset's
+      // access, so collaborators with write access to the dataset may cancel too.
+      const level = job.value._accessLevel;
+      if (typeof level === 'number') return level >= GirderAccessWrite;
+      return !!user.admin || job.value.userId === user._id;
     });
 
     const cancelError = ref('');
