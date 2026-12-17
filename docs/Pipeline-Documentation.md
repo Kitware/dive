@@ -31,6 +31,10 @@ Best for a series of images that have no temporal relationship, such as arial ph
 | <pre>scallop netharn left</pre>  | deep learning detector for benthic images, process left half of each frame only |
 | <pre>sea lion multi class</pre>  | detects bulls, cows, pups, etc |
 | <pre>sea lion single class</pre>  | detector |
+
+!!! note
+
+    Some sea-lion **registration** add-on pipes expect an optional per-dataset **Metadata File** (typically a flight log) and may declare `# Metadata File:` / `# Image List Keys:` in the pipe header. Attach the sidecar at import on desktop or web; see [Pipe file headers](Pipeline-Import-Export.md#pipe-file-headers).
 | <pre>sefsc bw group</pre>  | black-and-white fish detector (18 class, lower granularity) (oldest, v1) |
 | <pre>sefsc bw species v2</pre>  | black-and-white fish species detector (updated, v2) |
 
@@ -66,6 +70,14 @@ Run model training on ground truth annotations.  Currently, training configurati
 
 * Full-frame classifiers can be trained on arbitrary multi-class labels.  It's helpful to start with `empty frame lbls` utility pipe and add type annotations to each generated frame.
 * Object classifiers and detectors are trained on bounding boxes with arbitrary multi-class labels.
+
+### Train, validation, and test splits
+
+Datasets can optionally be labeled **Train**, **Validation**, or **Test** with the ==Split== menu in the data browser (web) after selecting them, or from the ==Split== column dropdown in the library (desktop), which applies to every selected dataset.  Labeled datasets show a colored chip in the list.  When training runs on a mix of labeled datasets, validation datasets are held out to monitor training, test datasets are excluded entirely and, once training finishes, the new model is run on them and scored; the metrics, plots and per-sequence detections land in `test_results/` inside the trained model folder.  Unlabeled datasets are used for training.  Without any labels, VIAME picks its own validation frames as before.
+
+### Stereo and multicamera datasets
+
+Stereo and multicamera datasets can be selected for training alongside single camera datasets.  When the selection includes one, the training menu asks which of its cameras to train on: **All cameras**, **Left camera only** or **Right camera only**.  Each camera trains as a dataset of its own, with that camera's images and annotations, and takes the split labeled on its dataset.  The left and right cameras are the ones named so (such as `left`, `leftCam` or `cam-right`); otherwise the first and last cameras in display order, never one named for the other side.  A single camera picked inside a multicamera dataset on web trains as that camera alone.  On desktop, stitched stereo (side-by-side frames) cannot be trained on until its cameras are imported as separate media.
 
 ### Overview
 
@@ -125,4 +137,8 @@ By default, training runs include all frames from the chosen input datasets, and
 
 ## Pipeline Import and Export
 
-Pipelines created outside of VIAME Web can be upload and shared with other users.  See [Pipeline Import and Export](Pipeline-Import-Export.md) for details.
+Pipelines created outside of VIAME Web can be upload and shared with other users.  See [Pipeline Import and Export](Pipeline-Import-Export.md) for upload steps and [pipe file headers](Pipeline-Import-Export.md#pipe-file-headers) (including `# Metadata File:` and `# Image List Keys:`).
+
+## Evaluating pipeline output
+
+After running a detector or tracker pipeline, use [Scoring](Scoring.md) to compare the pipeline annotations against ground truth. On web, keep labels and model output in separate [annotation sets](Annotation-Sets.md) (for example `groundTruth` vs `default`) and score them from the **Scoring** tab.

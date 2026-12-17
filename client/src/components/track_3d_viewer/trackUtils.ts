@@ -2,24 +2,17 @@ import { TrackWithContext } from 'vue-media-annotator/BaseFilterControls';
 import StyleManager from 'vue-media-annotator/StyleManager';
 import * as vtkMath from '@kitware/vtk.js/Common/Core/Math';
 
+export type { Feature3d as Feature } from './misc';
+
 export interface ViewUtils {
   rerender: (resetCamera?: boolean) => void;
 }
 
-export interface Feature {
-  x: number;
-  y: number;
-  z: number;
-  frameNumber: number;
-}
-
 export type TrackType = string;
 
-export function getTrackType(trackWithContext: TrackWithContext) {
+export function getTrackType(trackWithContext: TrackWithContext): TrackType {
   const track = trackWithContext.annotation;
-  return track.getType(
-    trackWithContext.context.confidencePairIndex,
-  );
+  return track.getType(trackWithContext.context.confidencePairIndex)[0];
 }
 
 export function getTrackTypeColor(trackType: TrackType, styleManager: StyleManager) {
@@ -29,6 +22,5 @@ export function getTrackTypeColor(trackType: TrackType, styleManager: StyleManag
 }
 
 export function getTrackColor(trackWithContext: TrackWithContext, styleManager: StyleManager) {
-  const trackType = getTrackType(trackWithContext);
-  return getTrackTypeColor(trackType, styleManager);
+  return getTrackTypeColor(getTrackType(trackWithContext), styleManager);
 }

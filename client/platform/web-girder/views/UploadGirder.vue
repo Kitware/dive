@@ -1,19 +1,20 @@
 <script>
-import Vue from 'vue';
-import { mixins } from '@girder/components/src';
+import { defineComponent } from 'vue';
+import { formatSize, usefileUploader } from '@girder/components';
 import { clone } from 'lodash';
 import { getResponseError } from 'vue-media-annotator/utils';
 import {
   fileSuffixRegex,
 } from 'platform/web-girder/constants';
 
-import { makeViameFolder, postProcess } from 'platform/web-girder/api';
+import {
+  makeViameFolder, postProcess, uploadAndSetMetadataFile,
+} from 'platform/web-girder/api';
 import { GirderUploadManager } from 'platform/web-girder/utils';
+import { useGirderRest } from 'platform/web-girder/plugins/girder';
 
-export default Vue.extend({
+export default defineComponent({
   name: 'GirderUpload',
-  mixins: [mixins.fileUploader, mixins.sizeFormatter, mixins.progressReporter],
-  inject: ['girderRest'],
   props: {
     location: {
       type: Object,
@@ -24,9 +25,25 @@ export default Vue.extend({
       required: true,
     },
     preUploadErrorMessage: {
-      type: String,
+      type: /** @type {import('vue').PropType<string | null>} */ (String),
       default: null,
     },
+  },
+  emits: ['filesChanged', 'done', 'error', 'abort', 'remove-upload', 'update:uploading'],
+  setup(_props, { emit }) {
+    // girder_web_components' Vue 3 replacement for its Vue 2 fileUploader mixin:
+    // same state (files, uploading, indeterminate, errorMessage), totals and
+    // start()/setFiles(). Upload.vue reads totalProgress/totalSize/
+    // totalProgressPercent/formatSize through its template ref, so they stay
+    // on the instance.
+    const uploader = usefileUploader({
+      girderRest: useGirderRest(),
+      onFilesChanged: (files) => emit('filesChanged', files),
+      // GWC reports { error, file }; Upload.vue's errorHandler takes { err, name }.
+      onError: ({ error, file }) => emit('error', { err: error, name: file?.file?.name ?? 'Upload' }),
+      onDone: (results) => emit('done', results),
+    });
+    return { ...uploader, formatSize };
   },
   computed: {
     uploadEnabled() {
@@ -44,8 +61,7 @@ export default Vue.extend({
       this.$emit('abort');
     },
     remove(pendingUpload) {
-      const index = this.pendingUploads.indexOf(pendingUpload);
-      this.$emit('remove-upload', index);
+      this.$emit('remove-upload', pendingUpload);
     },
     async upload() {
       if (this.location._modelType !== 'folder') {
@@ -62,15 +78,20 @@ export default Vue.extend({
           // eslint-disable-next-line no-await-in-loop
           await this.uploadPending(pendingUplodsCopy[i], uploaded);
         } catch (err) {
-          // eslint-disable-next-line no-console
           console.error(err);
           error = err;
           break;
         }
       }
-      if (!error) {
-        this.$emit('update:uploading', false);
+      if (error) {
+        // Reset failed/interrupted rows so the dialog recovers: the progress
+        // spinner stops and each row's controls (remove, FPS) re-enable.
+        pendingUplodsCopy.forEach((pendingUpload) => {
+          // eslint-disable-next-line no-param-reassign
+          pendingUpload.uploading = false;
+        });
       }
+      this.$emit('update:uploading', false);
     },
     convertFileToInternal(file) {
       if (file === null) {
@@ -90,13 +111,12 @@ export default Vue.extend({
     },
     async uploadPending(pendingUpload, uploaded) {
       const {
-        name, createSubFolders, meta, annotationFile, mediaList,
+        name, createSubFolders, uploadFiles, metadataFile,
       } = pendingUpload;
-      //Combine the files for uploading
-      let files = mediaList.map((item) => this.convertFileToInternal(item));
-      files.push(this.convertFileToInternal(meta));
-      files.push(this.convertFileToInternal(annotationFile));
-      files = files.filter((item) => item !== null);
+      // The validated package is the only source of files to upload.
+      const files = uploadFiles
+        .map(this.convertFileToInternal)
+        .filter((item) => item !== null);
       // eslint-disable-next-line no-param-reassign
       pendingUpload.files = files;
       const fps = parseInt(pendingUpload.fps, 10);
@@ -110,9 +130,23 @@ export default Vue.extend({
         folder = await this.createUploadFolder(name, fps, pendingUpload.type);
         if (folder) {
           await this.uploadFiles(pendingUpload.name, folder, files, uploaded, skipTranscoding);
-          this.remove(pendingUpload);
+          // The media dataset is created and uploaded at this point. A metadata attachment
+          // failure must not unwind the upload: doing so
+          // would orphan the finished dataset on the server and leave the pending row stuck for a
+          // duplicate retry. Surface the failure, but always retire the row and keep the dataset.
+          try {
+            if (metadataFile) {
+              await uploadAndSetMetadataFile(folder._id, metadataFile);
+            }
+          } catch (err) {
+            this.$emit('error', { err, name: pendingUpload.name });
+          } finally {
+            this.remove(pendingUpload);
+          }
         }
       } else {
+        // Fan-out: N videos have N independent frame numberings, so one frame-keyed metadata
+        // attachment cannot serve them. The row reports it in `ignored` instead.
         while (files.length > 0) {
           // take the file name and convert it to a folder name;
           const subfile = files.splice(0, 1);
@@ -129,10 +163,10 @@ export default Vue.extend({
         this.remove(pendingUpload);
       }
     },
-    async createUploadFolder(name, fps, type) {
+    async createUploadFolder(name, fps, type, parentFolderId = null) {
       try {
         const { data } = await makeViameFolder({
-          folderId: this.location._id,
+          folderId: parentFolderId || this.location._id,
           name,
           type,
           fps,
@@ -143,27 +177,68 @@ export default Vue.extend({
         throw error;
       }
     },
-    async uploadFiles(name, folder, files, uploaded, skipTranscoding = false) {
-      // function called after mixins upload finishes
+    async uploadFiles(name, folder, files, uploaded, skipTranscoding = false, stitchedSide = undefined, jobDatasetId = undefined) {
+      let jobIds = [];
+      // called by usefileUploader's start() once every file is uploaded
       const postUpload = async (data) => {
         uploaded.push({
           folder,
           results: data.results,
         });
         try {
-          await postProcess(folder._id, false, skipTranscoding);
+          const { data: postprocessResult } = await postProcess(
+            folder._id,
+            false,
+            skipTranscoding,
+            false,
+            '',
+            undefined,
+            stitchedSide,
+            jobDatasetId,
+          );
+          jobIds = postprocessResult.job_ids ?? [];
         } catch (err) {
           this.$emit('error', { err, name });
+          throw err;
         }
       };
-      // Sets the files used by the fileUploader mixin
+      // Sets the files usefileUploader uploads
       this.setFiles(files);
-      // Upload Mixin function to start uploading
+      // usefileUploader: upload this.files
       await this.start({
         dest: folder,
         postUpload,
         uploadCls: GirderUploadManager,
       });
+      return { folder, jobIds };
+    },
+    /**
+     * Upload a single camera dataset folder (used by multicam import).
+     */
+    async uploadCameraDataset({
+      name, fps, type, uploadFiles, skipTranscoding = true, parentFolderId = null,
+      stitchedSide = undefined,
+    }) {
+      // The validated package is the only source of files to upload for the camera.
+      const files = uploadFiles
+        .map(this.convertFileToInternal)
+        .filter((item) => item !== null);
+      const folder = await this.createUploadFolder(name, parseInt(fps, 10), type, parentFolderId);
+      if (!folder) {
+        throw new Error(`Failed to create folder for camera ${name}`);
+      }
+      const { folder: uploadedFolder, jobIds } = await this.uploadFiles(
+        name,
+        folder,
+        files,
+        [],
+        skipTranscoding,
+        stitchedSide,
+        // Tag convert/split jobs with the multicam parent so the browser spinner
+        // tracks the parent folder (same as single-dataset transcode).
+        parentFolderId || undefined,
+      );
+      return { folder: uploadedFolder, jobIds };
     },
   },
 });
@@ -171,11 +246,9 @@ export default Vue.extend({
 
 <template>
   <div>
-    <!-- errorMessage is provided by the fileUploader mixin -->
+    <!-- errorMessage comes from GWC's usefileUploader -->
     <div v-if="errorMessage || preUploadErrorMessage">
       <v-alert
-        :value="true"
-        dark="dark"
         type="error"
         class="my-3"
       >
@@ -183,9 +256,8 @@ export default Vue.extend({
         <v-btn
           v-if="preUploadErrorMessage || pendingUploads[0].uploading"
           class="ml-3"
-          dark="dark"
-          small="small"
-          outlined="outlined"
+          size="small"
+          variant="outlined"
           @click="abort(pendingUploads[0])"
         >
           Abort

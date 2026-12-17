@@ -1,0 +1,20 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "skipLibCheck": true,
+    "types": [
+      "vitest/globals",
+      "node"
+    ],
+    "isolatedModules": true
+  },
+  "include": [
+    "dive-common/**/*.ts",
+    "dive-common/**/*.vue",
+    "platform/**/*.ts",
+    "platform/**/*.vue",
+    "src/**/*.ts",
+    "src/**/*.vue"
+  ]
+}

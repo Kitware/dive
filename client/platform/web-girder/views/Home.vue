@@ -1,15 +1,26 @@
-<script>
+<script lang="ts">
 import {
   defineComponent,
   ref,
+  computed,
 } from 'vue';
+import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
+import { isAxiosError } from 'axios';
 import {
   GirderFileManager, GirderMarkdown,
-} from '@girder/components/src';
-import { mapGetters, mapState } from 'vuex';
-
+} from '@girder/components';
 import RunPipelineMenu from 'dive-common/components/RunPipelineMenu.vue';
+import TrainingSplitMenu from 'dive-common/components/TrainingSplitMenu.vue';
+import type { SubType } from 'dive-common/apispec';
+import { includesLargeImageTrainingMedia, includesMultiCamTrainingDataset } from 'dive-common/multicamDisplay';
+import { getMultiCamCameraCount } from 'dive-common/pipelineMenuFilters';
+import { webExcludedPipelineTerms } from 'dive-common/constants';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
+import { useFolderDatasets } from '../useFolderDatasets';
+import { isGirderModel } from '../store/types';
+import { useConfig } from '../store/useConfig';
+import { useJobs } from '../store/useJobs';
+import { useLocation } from '../store/useLocation';
 import RunTrainingMenu from './RunTrainingMenu.vue';
 
 import { deleteResources } from '../api';
@@ -18,21 +29,25 @@ import Upload from './Upload.vue';
 import DataDetails from './DataDetails.vue';
 import Clone from './Clone.vue';
 import ShareTab from './ShareTab.vue';
-import { useStore } from '../store/types';
 import eventBus from '../eventBus';
+import girderRest from '../plugins/girder';
 
+// v2 `depressed` -> `flat`; `left` (icon side) has no v4 counterpart.
 const buttonOptions = {
   block: true,
-  left: true,
-  depressed: true,
+  variant: 'flat' as const,
   color: 'primary',
-  class: ['my-2', 'd-flex', 'justify-start'],
+  class: ['d-flex', 'justify-start'],
 };
 
+// v2 `offsetX` + `right` + `nudgeRight: 8` -> open to the end side, top-aligned, 8px away.
+// `offsetX` and `right` stay as flags: RunPipelineMenu (dive-common) and the
+// web menus read them to hide the tooltip and show the chevron.
 const menuOptions = {
+  location: 'end top',
+  offset: 8,
   offsetX: true,
   right: true,
-  nudgeRight: 8,
 };
 
 export default defineComponent({
@@ -47,66 +62,155 @@ export default defineComponent({
     RunPipelineMenu,
     RunTrainingMenu,
     ShareTab,
+    TrainingSplitMenu,
   },
   // everything below needs to be refactored to composition-api
   inject: ['girderRest'],
   setup() {
+    const { mdAndDown } = useDiveDisplay();
     const loading = ref(false);
     const { prompt } = usePrompt();
-    const store = useStore();
-    const { getters } = store;
+    const {
+      location, selected, locationIsViameFolder, setSelected,
+    } = useLocation();
+    const {
+      pipelinesEnabled,
+      trainingEnabled,
+      jobsDisabled,
+      jobsDisabledMessage,
+    } = useConfig();
+    const jobs = useJobs();
 
     const clearSelected = () => {
-      store.commit('Location/setSelected', []);
+      setSelected([]);
     };
 
+    const folderSelection = computed(() => (
+      locationIsViameFolder.value && location.value && isGirderModel(location.value)
+        ? [location.value]
+        : selected.value.filter((item) => item._modelType === 'folder')
+    ));
+    const selectedRootFolderIds = computed(() => folderSelection.value.map(({ _id }) => _id));
+    const {
+      datasets: selectedViameFolders,
+      loading: resolvingFolders,
+      error: folderSelectionError,
+      refresh: refreshFolderDatasets,
+    } = useFolderDatasets(folderSelection);
+
+    const onTrainingSplitSaved = () => {
+      refreshFolderDatasets();
+      eventBus.$emit('refresh-data-browser');
+    };
+    const includesContainerFolders = computed(() => folderSelection.value.some(
+      (item) => !item.meta?.annotate,
+    ));
+    const cloneDatasetId = computed(() => (
+      folderSelection.value.length === 1 && folderSelection.value[0].meta?.annotate
+        ? folderSelection.value[0]._id : null
+    ));
+    const runningPipelines = computed(() => selectedViameFolders.value
+      .filter((item) => jobs.getDatasetRunningState(item._id)).map((item) => item._id));
+
+    const selectedViameFolderIds = computed(() => selectedViameFolders.value.map(({ _id }) => _id));
+
+    const selectedViameFolderNames = computed(() => selectedViameFolders.value.map(({ name }) => name));
+
+    const pipelineTargetFolders = selectedViameFolders;
+
+    const subTypeList = computed((): SubType[] => pipelineTargetFolders.value.map(
+      (item) => item.meta?.subType ?? null,
+    ));
+
+    const cameraNumbers = computed(() => pipelineTargetFolders.value.map(
+      (item) => getMultiCamCameraCount(item.meta),
+    ));
+
+    const datasetTypeList = computed(() => pipelineTargetFolders.value.map(
+      (item) => item.meta?.type ?? null,
+    ));
+
+    const trainingSplits = computed(() => pipelineTargetFolders.value.map(
+      (item) => item.meta?.trainingSplit ?? null,
+    ));
+
+    const selectedFileIds = computed(() => selected.value.filter(
+      (element) => element._modelType === 'item',
+    ).map(({ _id }) => _id));
+
+    const includesLargeImage = computed(() => (pipelineTargetFolders.value.filter(
+      ({ meta }) => meta && meta.type === 'large-image',
+    )).length > 0);
+
+    const includesLargeImageTraining = computed(() => includesLargeImageTrainingMedia(
+      pipelineTargetFolders.value,
+    ));
+
+    const includesMultiCamDataset = computed(() => includesMultiCamTrainingDataset(
+      pipelineTargetFolders.value,
+    ));
+
+    const locationInputs = selectedViameFolderIds;
+    const locationInputNames = selectedViameFolderNames;
+
+    const selectedDescription = computed(() => (location.value as { description?: string } | null)?.description);
+
+    const currentUserId = computed(() => girderRest.user?._id ?? '');
+
     return {
+      currentUserId,
+      mdAndDown,
       // data
       buttonOptions,
       menuOptions,
       loading,
+      location,
+      selected,
+      locationIsViameFolder,
+      pipelinesEnabled,
+      trainingEnabled,
+      jobsDisabled,
+      jobsDisabledMessage,
+      runningPipelines,
+      selectedViameFolderIds,
+      selectedViameFolderNames,
+      subTypeList,
+      cameraNumbers,
+      datasetTypeList,
+      trainingSplits,
+      selectedFileIds,
+      includesLargeImage,
+      includesLargeImageTraining,
+      includesMultiCamDataset,
+      locationInputs,
+      locationInputNames,
+      selectedDescription,
+      resolvingFolders,
+      folderSelectionError,
+      includesContainerFolders,
+      cloneDatasetId,
+      selectedRootFolderIds,
+      onTrainingSplitSaved,
       // methods
       prompt,
       clearSelected,
       eventBus,
-      getters,
+      webExcludedPipelineTerms,
     };
   },
-  computed: {
-    ...mapState('Location', ['selected', 'location']),
-    ...mapGetters('Location', ['locationIsViameFolder']),
-    selectedViameFolderIds() {
-      return this.selected.filter(
-        ({ _modelType, meta }) => _modelType === 'folder' && meta && meta.annotate,
-      ).map(({ _id }) => _id);
-    },
-    selectedFileIds() {
-      return this.selected.filter(
-        (element) => element._modelType === 'item',
-      ).map(({ _id }) => _id);
-    },
-    includesLargeImage() {
-      return (this.selected.filter(
-        ({ meta }) => meta && meta.type === 'large-image',
-      )).length > 0;
-    },
-    locationInputs() {
-      return this.locationIsViameFolder ? [this.location._id] : this.selectedViameFolderIds;
-    },
-    selectedDescription() {
-      return this.location?.description;
-    },
-    runningPipelines() {
-      const results = [];
-      this.locationInputs.forEach((item) => {
-        if (this.getters['Jobs/datasetRunningState'](item)) {
-          results.push(item);
-        }
-      });
-      return results;
-    },
-  },
   methods: {
+    scoreSelection() {
+      this.$router.push({
+        name: 'scoring',
+        query: { datasetIds: this.selectedViameFolderIds.join(',') },
+      });
+    },
+    reviewSelection() {
+      this.$router.push({
+        name: 'review',
+        query: { datasetIds: this.selectedViameFolderIds.join(',') },
+      });
+    },
     async deleteSelection() {
       const result = await this.prompt({
         title: 'Confirm',
@@ -123,7 +227,7 @@ export default defineComponent({
         this.clearSelected();
       } catch (err) {
         let text = 'Unable to delete resource(s)';
-        if (err.response && err.response.status === 403) {
+        if (isAxiosError(err) && err.response?.status === 403) {
           text = 'You do not have permission to delete selected resource(s).';
         }
         this.prompt({
@@ -137,7 +241,6 @@ export default defineComponent({
     },
   },
 });
-
 </script>
 
 <template>
@@ -149,39 +252,100 @@ export default defineComponent({
     />
     <v-container
       fill-height
-      :fluid="$vuetify.breakpoint.mdAndDown"
+      :fluid="mdAndDown"
     >
       <v-row
         class="fill-height nowraptable"
       >
-        <v-col cols="3">
+        <v-col
+          cols="3"
+          data-testid="girder-home-details-col"
+        >
           <DataDetails
             :value="selected.length ? selected : [location]"
           >
             <template #actions>
-              <div class="pa-2">
+              <div
+                class="pa-2 folder-actions"
+                data-testid="girder-home-actions"
+              >
                 <Clone
                   v-bind="{ buttonOptions, menuOptions }"
-                  :dataset-id="locationInputs.length === 1 ? locationInputs[0] : null"
+                  :dataset-id="cloneDatasetId"
+                />
+                <div v-if="resolvingFolders" role="status">
+                  Loading sequences…
+                </div>
+                <v-alert v-else-if="folderSelectionError" type="error" density="compact">
+                  {{ folderSelectionError }}
+                </v-alert>
+                <div v-else-if="includesContainerFolders" role="status">
+                  {{ locationInputs.length }} sequence(s) in the selected folders
+                  (including subfolders).
+                </div>
+                <run-pipeline-menu
+                  v-if="pipelinesEnabled && !resolvingFolders && !folderSelectionError"
+                  v-bind="{
+                    buttonOptions:
+                      { ...buttonOptions, disabled: includesLargeImage },
+                    menuOptions,
+                    subTypeList,
+                    cameraNumbers,
+                    typeList: datasetTypeList,
+                  }"
+                  :selected-dataset-ids="locationInputs"
+                  :selected-dataset-name="locationInputNames"
+                  :running-pipelines="runningPipelines"
+                  :exclude-pipeline-terms="webExcludedPipelineTerms"
+                  :current-user-id="currentUserId"
+                  :jobs-disabled="jobsDisabled"
+                  :jobs-disabled-message="jobsDisabledMessage"
                 />
                 <run-training-menu
+                  v-if="trainingEnabled && !resolvingFolders && !folderSelectionError"
                   v-bind="{
                     buttonOptions:
-                      { ...buttonOptions, disabled: includesLargeImage },
+                      { ...buttonOptions, disabled: includesLargeImageTraining },
                     menuOptions,
                   }"
                   :selected-dataset-ids="locationInputs"
+                  :dataset-splits="trainingSplits"
+                  :includes-multi-cam-dataset="includesMultiCamDataset"
                 />
-                <run-pipeline-menu
-                  v-bind="{
-                    buttonOptions:
-                      { ...buttonOptions, disabled: includesLargeImage },
-                    menuOptions,
-                  }"
-                  :selected-dataset-ids="locationInputs"
-                  :running-pipelines="runningPipelines"
+                <v-btn
+                  v-if="selectedViameFolderIds.length > 0"
+                  v-bind="buttonOptions"
+                  data-testid="girder-home-review-btn"
+                  @click="reviewSelection"
+                >
+                  <v-icon>
+                    mdi-view-grid-outline
+                  </v-icon>
+                  <span class="pl-1">
+                    Review
+                  </span>
+                </v-btn>
+                <v-btn
+                  v-if="pipelinesEnabled && selectedViameFolderIds.length > 0"
+                  v-bind="buttonOptions"
+                  data-testid="girder-home-score-btn"
+                  @click="scoreSelection"
+                >
+                  <v-icon>
+                    mdi-chart-box-outline
+                  </v-icon>
+                  <span class="pl-1">
+                    Score
+                  </span>
+                </v-btn>
+                <training-split-menu
+                  v-if="trainingEnabled && selectedRootFolderIds.length > 0"
+                  v-bind="{ buttonOptions, menuOptions }"
+                  :root-folder-ids="selectedRootFolderIds"
+                  @saved="onTrainingSplitSaved"
                 />
                 <export
+                  v-if="!resolvingFolders && !folderSelectionError"
                   v-bind="{ buttonOptions, menuOptions }"
                   :dataset-ids="locationInputs"
                   :file-ids="selectedFileIds"
@@ -190,6 +354,7 @@ export default defineComponent({
                   :disabled="!selected.length"
                   v-bind="{ ...buttonOptions }"
                   color="error"
+                  data-testid="girder-home-delete-btn"
                   @click="deleteSelection"
                 >
                   <v-icon>
@@ -203,11 +368,15 @@ export default defineComponent({
             </template>
           </DataDetails>
         </v-col>
-        <v-col :cols="9">
+        <v-col
+          :cols="9"
+          data-testid="girder-home-browser-col"
+        >
           <v-toolbar
-            dense
+            density="compact"
             class="mb-4"
             rounded
+            data-testid="girder-share-toolbar"
           >
             <ShareTab
               :value="0"
@@ -232,5 +401,17 @@ export default defineComponent({
 <style lang='scss'>
 .nowraptable table thead tr th .row {
   flex-wrap: nowrap;
+}
+
+.folder-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+
+  /* v2 button content filled the button, so a v-spacer pushes the trailing icon right. */
+  .v-btn__content {
+    flex: 1 1 auto;
+    justify-content: flex-start;
+  }
 }
 </style>

@@ -88,6 +88,10 @@ Click the ==:material-cog:== button next to an existing attribute to edit its de
 1. Or directly edit the value field when in the attribute editing mode
 1. Setting an attribute to the empty value will remove the value from the track/detection
 
+### Suppression attributes
+
+If [suppression](UI-Suppression.md) is enabled, an attribute whose **name matches the Suppression Region Type** (default `Suppressed`) marks a detection or track as attribute-suppressed when set to a truthy value (`true`, `1`, `yes`, `on`, or a nonzero number). The detection stays visible with its real type, can show dashed/fill styling and an eye-off tag, and is excluded from its own type's counts. Create a Boolean track or detection attribute with that name to edit the flag in this panel.
+
 ## Importing and Exporting Attributes
 
 Attributes are part of the dataset configuration that can be imported and exported.
@@ -101,9 +105,9 @@ Attributes are part of the dataset configuration that can be imported and export
 
 ## Reserved Attribute Names
 
-Using certain import mode, attributes definitions might be created automatically. This is documented in this section.
-- When importing using 'Stereoscopic' mode, the `stereo3d_x`, `stereo3d_y` and `stereo3d_z` detection attributes definitions will be created automatically.
-They holds the 3d location of a detected fish and are used in the Track 3D Viewer.
+Some attribute names have a special meaning in DIVE:
+
+- `stereo3d_x`, `stereo3d_y`, `stereo3d_z` (numeric **detection** attributes) hold the 3D position of a detection, typically written by a stereo measurement pipeline. Stereo datasets imported in DIVE Desktop get these three definitions automatically. When all three are defined, the **3D** button in the annotator toolbar opens the Track 3D Viewer, which plots each track's path through 3D space and highlights the detections in the current frame. Its display options are under **Track Viewer Settings** in the context menu (:material-chevron-left-box:).
 
 ## Applying Attributes Demo
 

@@ -1,6 +1,6 @@
 <script lang="ts">
 import { defineComponent } from 'vue';
-import FilterList from 'vue-media-annotator/components/FilterList.vue';
+import FilterList from 'vue-media-annotator/components/Types/FilterList.vue';
 import GroupList from 'vue-media-annotator/components/GroupList.vue';
 
 import StackedVirtualSidebarContainer from 'dive-common/components/StackedVirtualSidebarContainer.vue';
@@ -43,6 +43,7 @@ export default defineComponent({
 
 <template>
   <StackedVirtualSidebarContainer
+    data-testid="sidebar-group"
     :width="width"
     :enable-slot="false"
   >
@@ -56,7 +57,7 @@ export default defineComponent({
         group
         class="flex-shrink-1 flex-grow-1"
       />
-      <v-divider />
+      <v-divider class="flex-0-0" />
       <GroupList
         class="flex-grow-0 flex-shrink-0"
         :height="bottomHeight"

@@ -1,4 +1,3 @@
-import json
 from typing import List, Optional
 
 import cherrypy
@@ -9,9 +8,9 @@ from girder.constants import AccessType, TokenScope
 from girder.exceptions import RestException
 from girder.models.folder import Folder
 
-from dive_utils import constants, fromMeta, models, setContentDisposition
+from dive_utils import constants, fromMeta, setContentDisposition
 
-from . import crud, crud_annotation
+from . import crud, crud_annotation, crud_dataset
 
 DatasetModelParam = {
     'description': "dataset id",
@@ -21,13 +20,18 @@ DatasetModelParam = {
 }
 
 
-GetAnnotationParams = (
-    Description("Get annotations of a dataset")
-    .pagingParams("id", defaultLimit=0)
-    .modelParam("folderId", **DatasetModelParam, level=AccessType.READ)
-    .param('revision', 'revision', dataType='integer', required=False)
-    .param('set', 'set', dataType='string', required=False)
-)
+def annotation_params(summary: str) -> Description:
+    """Paging, dataset, revision and set params shared by the annotation list routes"""
+    return (
+        Description(summary)
+        .pagingParams("id", defaultLimit=0)
+        .modelParam("folderId", **DatasetModelParam, level=AccessType.READ)
+        .param('revision', 'revision', dataType='integer', required=False)
+        .param('set', 'set', dataType='string', required=False)
+    )
+
+
+GetAnnotationParams = annotation_params("Get annotations of a dataset")
 
 
 class AnnotationResource(Resource):
@@ -38,6 +42,7 @@ class AnnotationResource(Resource):
         self.resourceName = resourceName
 
         self.route("GET", ("track",), self.get_tracks)
+        self.route("GET", ("track", "authors"), self.get_track_authors)
         self.route("GET", ("group",), self.get_groups)
         self.route("GET", ("revision",), self.get_revisions)
         self.route("GET", ("export",), self.export)
@@ -52,6 +57,20 @@ class AnnotationResource(Resource):
         return crud_annotation.TrackItem().list(
             folder, limit=limit, offset=offset, sort=sort, revision=revision, set=set
         )
+
+    @access.user
+    @autoDescribeRoute(
+        annotation_params(
+            "List the user who last saved each track.  A save rewrites the whole track, "
+            "so this is the last user to change the track, not the creator of each detection."
+        )
+    )
+    def get_track_authors(self, limit: int, offset: int, sort, folder, revision, set):
+        tracks, total = crud_annotation.track_authors(
+            folder, limit=limit, offset=offset, sort=sort, revision=revision, set=set
+        )
+        cherrypy.response.headers['Girder-Total-Count'] = total
+        return tracks
 
     @access.user
     @autoDescribeRoute(GetAnnotationParams)
@@ -116,7 +135,7 @@ class AnnotationResource(Resource):
             paramType='query',
             dataType='string',
             default='viame_csv',
-            enum=['viame_csv', 'dive_json'],
+            enum=['viame_csv', 'dive_json', 'coco_json'],
             required=False,
         )
         .jsonParam(
@@ -127,6 +146,14 @@ class AnnotationResource(Resource):
             default=None,
             requireArray=True,
         )
+        .param(
+            "set",
+            "Annotation set to export (viame_csv only).  Default is the default set.",
+            paramType="query",
+            dataType="string",
+            default=None,
+            required=False,
+        )
     )
     def export(
         self,
@@ -135,8 +162,21 @@ class AnnotationResource(Resource):
         revisionId: int,
         format: str,
         typeFilter: Optional[List[str]],
+        set: Optional[str],
     ):
         crud.verify_dataset(folder)
+
+        if fromMeta(folder, constants.TypeMarker) == constants.MultiType:
+            gen = crud_dataset.export_multicam_annotations_zipstream(
+                folder,
+                self.getCurrentUser(),
+                format,
+                excludeBelowThreshold,
+                typeFilter,
+                revisionId,
+            )
+            setContentDisposition(f'{folder["name"]}.zip', mime='application/zip')
+            return gen
 
         if format == 'viame_csv':
             filename, gen = crud_annotation.get_annotation_csv_generator(
@@ -145,40 +185,29 @@ class AnnotationResource(Resource):
                 excludeBelowThreshold=excludeBelowThreshold,
                 typeFilter=typeFilter,
                 revision=revisionId,
+                set=set or None,
             )
             setContentDisposition(filename, mime='text/csv')
             return gen
         elif format == 'dive_json':
             setContentDisposition(f'{folder["name"]}.dive.json', mime='application/json')
             setRawResponse()
-            annotations = crud_annotation.get_annotations(folder, revision=revisionId)
-            tracks = annotations['tracks']
-            thresholds = None
-            if excludeBelowThreshold:
-                thresholds = fromMeta(folder, "confidenceFilters", {})
-            if thresholds is None:
-                thresholds = {}
-
-            updated_tracks = []
-            if typeFilter is None:
-                typeFilter = set()
-            print(tracks)
-            for t in tracks:
-                print(t)
-                print(tracks[t])
-                track = models.Track(**tracks[t])
-                if (not excludeBelowThreshold) or track.exceeds_thresholds(thresholds):
-                    # filter by types if applicable
-                    if typeFilter:
-                        confidence_pairs = [
-                            item for item in track.confidencePairs if item[0] in typeFilter
-                        ]
-                        # skip line if no confidence pairs
-                        if not confidence_pairs:
-                            continue
-                    updated_tracks.append(tracks[t])
-            annotations['tracks'] = updated_tracks
-            return json.dumps(annotations).encode('utf-8')
+            return crud_dataset._dive_json_export_text(
+                folder,
+                revisionId,
+                excludeBelowThreshold,
+                typeFilter,
+            ).encode('utf-8')
+        elif format == 'coco_json':
+            setContentDisposition(f'{folder["name"]}.coco.json', mime='application/json')
+            setRawResponse()
+            return crud_dataset._coco_json_export_text(
+                folder,
+                self.getCurrentUser(),
+                revisionId,
+                excludeBelowThreshold,
+                typeFilter,
+            ).encode('utf-8')
         else:
             raise RestException(f'Format {format} is not a valid option.')
 
@@ -193,8 +222,8 @@ class AnnotationResource(Resource):
         validated: crud_annotation.AnnotationUpdateArgs = crud.get_validated_model(
             crud_annotation.AnnotationUpdateArgs, **body
         )
-        upsert_tracks = [track.dict(exclude_none=True) for track in validated.tracks.upsert]
-        upsert_groups = [group.dict(exclude_none=True) for group in validated.groups.upsert]
+        upsert_tracks = [track.model_dump(exclude_none=True) for track in validated.tracks.upsert]
+        upsert_groups = [group.model_dump(exclude_none=True) for group in validated.groups.upsert]
         user = self.getCurrentUser()
         return crud_annotation.save_annotations(
             folder,

@@ -1,7 +1,10 @@
 .DS_Store
 node_modules
 /dist
+/dist_desktop
 /dist_electron
+/coverage
+/.electron
 /lib
 /bin
 
@@ -22,3 +25,4 @@ yarn-error.log*
 *.njsproj
 *.sln
 *.sw?
+

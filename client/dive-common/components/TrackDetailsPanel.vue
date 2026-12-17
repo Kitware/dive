@@ -17,20 +17,23 @@ import {
   useReadOnlyMode,
   useTrackStyleManager,
   useEditingGroupId,
+  useEditingMultiTrack,
   useGroupFilterControls,
   useCameraStore,
   useSelectedCamera,
 } from 'vue-media-annotator/provides';
 import { Attribute } from 'vue-media-annotator/use/AttributeTypes';
-import TrackItem from 'vue-media-annotator/components/TrackItem.vue';
+import type Track from 'src/track';
+import TrackItem from 'vue-media-annotator/components/Tracks/TrackItem.vue';
 import TooltipBtn from 'vue-media-annotator/components/TooltipButton.vue';
-import TypePicker from 'vue-media-annotator/components/TypePicker.vue';
+import TypePicker from 'vue-media-annotator/components/Types/TypePicker.vue';
 import RangeEditor from 'vue-media-annotator/components/RangeEditor.vue';
 
 import AttributeInput from 'dive-common/components/Attributes/AttributeInput.vue';
 import AttributeEditor from 'dive-common/components/Attributes/AttributeEditor.vue';
 import AttributeSubsection from 'dive-common/components/Attributes/AttributesSubsection.vue';
 import ConfidenceSubsection from 'dive-common/components/ConfidenceSubsection.vue';
+import { clientSettings } from 'dive-common/store/settings';
 
 export default defineComponent({
   components: {
@@ -56,7 +59,12 @@ export default defineComponent({
       type: Boolean,
       required: true,
     },
+    disabled: {
+      type: Boolean,
+      default: false,
+    },
   },
+  emits: ['back', 'track-seek', 'toggle-merge', 'create-group', 'commit-merge', 'delete-selected-tracks'],
   setup(props) {
     const readOnlyMode = useReadOnlyMode();
     const attributes = useAttributes();
@@ -64,12 +72,18 @@ export default defineComponent({
     const editingError: Ref<string | null> = ref(null);
     const editingModeRef = useEditingMode();
     const typeStylingRef = useTrackStyleManager().typeStyling;
-    const allTypesRef = useTrackFilters().allTypes;
+    const trackFilters = useTrackFilters();
+    const allTypesRef = trackFilters.allTypes;
     const cameraStore = useCameraStore();
     const multiCam = ref(cameraStore.camMap.value.size > 1);
     const selectedCamera = useSelectedCamera();
     const { allTypes: allGroupTypesRef } = useGroupFilterControls();
     const multiSelectList = useMultiSelectList();
+    const editingMultiTrack = useEditingMultiTrack();
+    const multiTrackType: Ref<string> = ref('unknown');
+    const updateMultiTrackType = (newValue: string) => {
+      multiTrackType.value = newValue;
+    };
     const multiSelectInProgress = computed(() => multiSelectList.value.length > 0);
     const {
       trackSelectNext, trackSplit, removeTrack, unstageFromMerge,
@@ -98,13 +112,23 @@ export default defineComponent({
     const selectedTrackList = computed(() => {
       if (multiSelectList.value.length > 0) {
         return multiSelectList.value.map(
-          (trackId) => cameraStore.getTrack(trackId, selectedCamera.value),
-        );
+          (trackId) => cameraStore.getAnyPossibleTrack(trackId),
+        ).filter((t): t is Track => t !== undefined);
       }
       if (selectedTrackIdRef.value !== null) {
-        return [cameraStore.getAnyTrack(selectedTrackIdRef.value)];
+        const track = cameraStore.getAnyTrack(selectedTrackIdRef.value);
+        return track ? [track] : [];
       }
       return [];
+    });
+
+    const isUserModified = computed(() => {
+      if (selectedTrackList.value.length === 1) {
+        const track = selectedTrackList.value[0];
+        const [feature] = track.getFeature(frameRef.value);
+        return feature?.attributes?.userModified === true;
+      }
+      return false;
     });
 
     function setEditIndividual(attribute: Attribute | null) {
@@ -161,7 +185,7 @@ export default defineComponent({
       try {
         await setAttribute({ data, oldAttribute });
       } catch (err) {
-        editingError.value = err.message;
+        editingError.value = err instanceof Error ? err.message : String(err);
       }
       if (!editingError.value && close) {
         closeEditor();
@@ -172,7 +196,7 @@ export default defineComponent({
       try {
         await deleteAttribute({ data });
       } catch (err) {
-        editingError.value = err.message;
+        editingError.value = err instanceof Error ? err.message : String(err);
       }
       if (!editingError.value) {
         closeEditor();
@@ -214,12 +238,57 @@ export default defineComponent({
       ];
     });
 
+    function updateSelectedTracksType() {
+      if (!editingMultiTrack.value) return;
+      selectedTrackList.value.forEach((track) => {
+        const pairIndex = Math.max(trackFilters.displayPairIndex(track, 0), 0);
+        cameraStore.assignTrackType(track.id, multiTrackType.value, {
+          hierarchyIndex: trackFilters.hierarchyIndex.value,
+          replaceType: track.confidencePairs[pairIndex]?.[0],
+        });
+      });
+    }
+
+    // Re-run when track confidence pairs change (see AttributesSubsection revision pattern)
+    const displayConfidencePairs = computed((): [string, number][] => {
+      const pairs: [string, number][] = [];
+      selectedTrackList.value.forEach((t) => {
+        if (t.revision.value) {
+          pairs.push(...t.confidencePairs);
+        }
+      });
+      return pairs.sort((a, b) => b[1] - a[1]);
+    });
+
+    function acceptTrackType(type: string) {
+      const track = selectedTrackList.value[0];
+      if (!track) return;
+      cameraStore.acceptTrackType(track.id, type, trackFilters.hierarchyIndex.value);
+    }
+
+    const displayRows = computed(() => selectedTrackList.value.map((track) => {
+      // trackFilters returns -1 when no confidence pair passes the filters, but this panel
+      // always shows the selected track, so clamp to pair 0.
+      const pairIndex = Math.max(trackFilters.displayPairIndex(track, 0), 0);
+      return {
+        track,
+        // Re-run when track confidence pairs change (see AttributesSubsection revision pattern)
+        revision: track.revision.value,
+        // TrackItem reads a TrackProjection, whose identity changes on every recompute; a live
+        // Track keeps one identity, so the child's computeds would never see the mutation.
+        projection: cameraStore.getTrackProjection(track.id),
+        pairIndex,
+        pair: track.confidencePairs.length ? track.confidencePairs[pairIndex] : null,
+      };
+    }));
+
     return {
       selectedTrackIdRef,
       editingGroupIdRef,
       editingGroup,
       readOnlyMode,
       multiCam,
+      clientSettings,
       /* Attributes */
       attributes,
       /* Editing */
@@ -231,8 +300,12 @@ export default defineComponent({
       frameRef,
       /* Selected */
       selectedTrackList,
+      isUserModified,
       multiSelectList,
       multiSelectInProgress,
+      editingMultiTrack,
+      multiTrackType,
+      updateMultiTrackType,
       /* Update functions */
       closeEditor,
       editAttribute,
@@ -248,6 +321,11 @@ export default defineComponent({
       removeGroup,
       toggleMerge,
       unstageFromMerge,
+      updateSelectedTracksType,
+      acceptTrackType,
+      displayConfidencePairs,
+      displayRows,
+      trackFilters,
     };
   },
 });
@@ -256,32 +334,37 @@ export default defineComponent({
 <template>
   <div
     v-mousetrap="mouseTrap"
+    data-testid="trackdetails"
     :style="{ width: `${width}px` }"
     class="d-flex flex-column fill-height overflow-hidden"
     @click="resetEditIndividual"
   >
-    <v-subheader class="pl-2">
-      {{ multiSelectInProgress
-        ? (editingGroupIdRef !== null ? 'Editing Group' : 'Merge Candidates')
-        : 'Track Editor'
-      }}
-    </v-subheader>
+    <!-- Plain div: v-list-subheader wraps children in a block __text node, which
+         stacks the title and trailing swap button onto separate lines. -->
+    <div data-testid="trackdetails-header" class="trackdetails-header pl-2 d-flex align-center">
+      <span>{{
+        multiSelectInProgress
+          ? (editingGroupIdRef !== null ? 'Editing Group' : 'Merge Candidates')
+          : 'Track Editor'
+      }}</span>
+      <v-spacer />
+      <slot name="header-trailing" />
+    </div>
     <div
       v-if="!selectedTrackList.length"
-      class="ml-4 body-2 text-caption "
+      data-testid="trackdetails-empty"
+      class="ml-4 text-body-small "
     >
       <p>No track or group selected.</p>
-      <p>
-        This panel is used for:
-        <ul>
-          <li>Setting attributes on tracks and keyframes</li>
-          <li>Merging several tracks together</li>
-          <li>Viewing and managing class types and conficence values</li>
-          <li v-if="!multiCam">
-            Creating and editing track groups
-          </li>
-        </ul>
-      </p>
+      <p>This panel is used for:</p>
+      <ul>
+        <li>Setting attributes on tracks and keyframes</li>
+        <li>Merging several tracks together</li>
+        <li>Viewing and managing class types and conficence values</li>
+        <li v-if="!multiCam">
+          Creating and editing track groups
+        </li>
+      </ul>
       <p>Select a track or group to populate this editor.</p>
       <span
         style="text-decoration: underline; cursor: pointer;"
@@ -293,36 +376,39 @@ export default defineComponent({
     <template v-else>
       <div
         v-if="editingGroup && !multiCam"
+        data-testid="trackdetails-group"
         class="px-2"
       >
         <div class="d-flex">
           <span class="trackNumber">{{ editingGroup.id }}</span>
           <v-spacer />
           <TypePicker
-            :value="editingGroup.getType()"
+            data-testid="trackdetails-group-type"
+            :model-value="editingGroup.getType()[0]"
             :all-types="allGroupTypesRef"
             :read-only-mode="readOnlyMode"
             data-list-source="allGroupTypesOptions"
-            @input="editingGroup.setType($event)"
+            @update:model-value="editingGroup.setType($event)"
           />
         </div>
         <RangeEditor
+          v-model:begin="editingGroup.begin"
+          v-model:end="editingGroup.end"
           :frame="frameRef"
-          :begin.sync="editingGroup.begin"
-          :end.sync="editingGroup.end"
           disabled
           class="my-2 input-box px-0"
         />
         <v-btn
+          data-testid="trackdetails-group-delete-btn"
           color="error"
           :disabled="readOnlyMode"
-          depressed
+          variant="flat"
           block
-          x-small
+          size="x-small"
           @click="removeGroup([editingGroup.id])"
         >
           <v-icon
-            small
+            size="small"
             class="pr-1"
           >
             mdi-delete
@@ -331,16 +417,17 @@ export default defineComponent({
           Delete Group
         </v-btn>
         <v-btn
+          data-testid="trackdetails-group-cancel-btn"
           color="secondary"
           class="mt-2"
           :disabled="readOnlyMode"
-          depressed
+          variant="flat"
           block
-          x-small
+          size="x-small"
           @click="toggleMerge"
         >
           <v-icon
-            small
+            size="small"
             class="pr-1"
           >
             mdi-close
@@ -348,9 +435,9 @@ export default defineComponent({
           <v-spacer />
           Cancel (esc)
         </v-btn>
-        <v-subheader class="pl-0">
+        <v-list-subheader class="pl-0">
           Group Members:
-        </v-subheader>
+        </v-list-subheader>
       </div>
       <datalist id="allTypesOptions">
         <option
@@ -362,29 +449,36 @@ export default defineComponent({
         </option>
       </datalist>
       <div
+        data-testid="trackdetails-tracks"
         :class="{ 'multi-select-list': true, unlimited: editingGroup !== null }"
         class="track-details"
       >
         <v-card
-          v-for="track in selectedTrackList"
+          v-for="({
+            track, projection, pair, pairIndex,
+          }, index) in displayRows"
           :key="track.trackId"
+          :data-testid="'trackdetails-track-' + index"
           class="mx-2 mb-2"
-          outlined
+          border
           flat
         >
           <div class="d-flex align-center">
             <TrackItem
+              v-if="pair"
               :solo="true"
               :merging="multiSelectInProgress"
-              :track="track"
-              :track-type="track.confidencePairs[0][0]"
+              :track="projection"
+              :track-type="pair[0]"
+              :display-pair-index="pairIndex"
               :selected="selectedTrackIdRef === track.id"
               :secondary-selected="true"
               :editing="!!editingModeRef"
               :input-value="true"
-              :color="typeStylingRef.color(track.confidencePairs[0][0])"
+              :color="typeStylingRef.color(pair[0])"
               :lock-types="lockTypes"
-              class="grow"
+              :disabled="disabled"
+              class="flex-grow-1 flex-shrink-0"
               @seek="$emit('track-seek', $event)"
             />
             <tooltip-btn
@@ -422,18 +516,19 @@ export default defineComponent({
           </template>
         </v-card>
       </div>
-      <div class="d-flex flex-column">
+      <div data-testid="trackdetails-actions" class="d-flex flex-column">
         <v-btn
           v-if="!multiSelectInProgress && !multiCam"
-          color="primary lighten-1"
-          class="mx-2 mb-2 grow"
-          :disabled="readOnlyMode"
-          depressed
-          x-small
+          data-testid="trackdetails-merge-btn"
+          color="primary-lighten-1"
+          class="mx-2 mb-2 flex-grow-1 flex-shrink-0"
+          :disabled="readOnlyMode || disabled"
+          variant="flat"
+          size="x-small"
           @click="$emit('toggle-merge')"
         >
           <v-icon
-            small
+            size="small"
             class="pr-1"
           >
             mdi-call-merge
@@ -443,15 +538,16 @@ export default defineComponent({
         </v-btn>
         <v-btn
           v-if="!multiSelectInProgress && !multiCam"
-          color="primary darken-1"
-          class="mx-2 mb-2 grow"
-          :disabled="readOnlyMode"
-          depressed
-          x-small
+          data-testid="trackdetails-create-group-btn"
+          color="primary-darken-1"
+          class="mx-2 mb-2 flex-grow-1 flex-shrink-0"
+          :disabled="readOnlyMode || disabled"
+          variant="flat"
+          size="x-small"
           @click="$emit('create-group')"
         >
           <v-icon
-            small
+            size="small"
             class="pr-1"
           >
             mdi-group
@@ -461,22 +557,23 @@ export default defineComponent({
         </v-btn>
         <v-btn
           v-if="multiSelectInProgress && (editingGroupIdRef === null)"
-          color="primary lighten-1"
-          x-small
-          depressed
-          :disabled="multiSelectList.length < 2"
-          class="mx-2 mb-2 grow"
+          data-testid="trackdetails-commit-merge-btn"
+          color="primary-lighten-1"
+          size="x-small"
+          variant="flat"
+          :disabled="multiSelectList.length < 2 || readOnlyMode || disabled"
+          class="mx-2 mb-2 flex-grow-1 flex-shrink-0"
           @click="$emit('commit-merge')"
         >
           <v-icon
             class="pr-1"
-            small
+            size="small"
           >
             mdi-call-merge
           </v-icon>
           <v-icon
             class="pr-1"
-            small
+            size="small"
           >
             mdi-check
           </v-icon>
@@ -485,25 +582,77 @@ export default defineComponent({
         </v-btn>
         <v-btn
           v-if="multiSelectInProgress && (editingGroupIdRef === null)"
+          data-testid="trackdetails-abort-merge-btn"
           color="error"
-          class="mx-2 mb-2 grow"
-          :disabled="readOnlyMode"
-          depressed
-          x-small
+          class="mx-2 mb-2 flex-grow-1 flex-shrink-0"
+          :disabled="readOnlyMode || disabled"
+          variant="flat"
+          size="x-small"
           @click="$emit('toggle-merge')"
         >
           <v-spacer />
           Abort (esc)
         </v-btn>
+        <v-btn
+          v-if="editingMultiTrack"
+          data-testid="trackdetails-delete-selected-btn"
+          color="error"
+          class="mx-2 mb-2 flex-grow-1 flex-shrink-0"
+          :disabled="readOnlyMode || disabled"
+          variant="flat"
+          size="x-small"
+          @click="$emit('delete-selected-tracks')"
+        >
+          <v-icon
+            class="pr-1"
+            size="small"
+          >
+            mdi-delete
+          </v-icon>
+          <v-spacer />
+          Delete selected tracks
+        </v-btn>
+        <div
+          v-if="editingMultiTrack"
+          data-testid="trackdetails-multi-type"
+          class="d-flex justify-center align-center mb-2 mx-2"
+          width="100%"
+        >
+          <v-spacer />
+          <v-label class="mx-2">
+            Type:
+          </v-label>
+          <TypePicker
+            :model-value="multiTrackType"
+            :all-types="allTypesRef"
+            :read-only-mode="readOnlyMode"
+            :lock-types="clientSettings.typeSettings.lockTypes"
+            selected
+            update-on-input
+            @update:model-value="updateMultiTrackType"
+          />
+        </div>
+        <v-btn
+          v-if="editingMultiTrack"
+          data-testid="trackdetails-update-type-btn"
+          class="mx-2 mb-2"
+          :disabled="readOnlyMode || disabled"
+          color="primary"
+          variant="flat"
+          size="x-small"
+          @click="updateSelectedTracksType"
+        >
+          <v-spacer />
+          Update type for selected tracks
+        </v-btn>
       </div>
       <confidence-subsection
         v-if="editingGroupIdRef === null"
         style="max-height:33vh;"
-        :confidence-pairs="
-          flatten(selectedTrackList.map((t) => t.confidencePairs)).sort((a, b) => b[1] - a[1])
-        "
+        :confidence-pairs="displayConfidencePairs"
         :disabled="selectedTrackList.length > 1"
-        @set-type="selectedTrackList[0].setType($event)"
+        :user-modified="isUserModified"
+        @set-type="acceptTrackType($event)"
       />
       <attribute-subsection
         v-if="!multiSelectInProgress"
@@ -526,7 +675,7 @@ export default defineComponent({
     </template>
     <v-spacer />
     <v-dialog
-      :value="editingAttribute != null"
+      :model-value="editingAttribute != null"
       max-width="550"
       @click:outside="closeEditor"
       @keydown.esc.stop="closeEditor"
@@ -534,7 +683,7 @@ export default defineComponent({
       <attribute-editor
         v-if="editingAttribute != null"
         :selected-attribute="editingAttribute"
-        :error="editingError"
+        :error="editingError ?? undefined"
         @close="closeEditor"
         @save="saveAttributeHandler"
         @delete="deleteAttributeHandler"
@@ -545,6 +694,14 @@ export default defineComponent({
 
 <style lang="scss" scoped>
 @import 'vue-media-annotator/components/styles/common.scss';
+/* Vuetify 2's v-subheader look; v-list-subheader wraps children and breaks trailing actions. */
+.trackdetails-header {
+  flex: 0 0 auto;
+  min-height: 40px;
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: color-mix(in srgb, rgb(var(--v-theme-on-surface)) calc(var(--v-medium-emphasis-opacity) * 100%), transparent);
+}
 .track-details {
   min-height: 85px;
 }

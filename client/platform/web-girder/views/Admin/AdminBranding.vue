@@ -1,16 +1,15 @@
 <script lang="ts">
 import {
-  defineComponent, ref, Ref, toRef,
+  defineComponent, ref, Ref,
 } from 'vue';
 import { putBrandData, getBrandData, BrandData } from 'platform/web-girder/api/configuration.service';
-import { useStore } from 'platform/web-girder/store/types';
+import { useBrand } from 'platform/web-girder/store/useBrand';
 
 export default defineComponent({
   name: 'AdminBranding',
   setup() {
     const brandData: Ref<BrandData> = ref({});
-    const store = useStore();
-    const rootBrandData = toRef(store.state.Brand, 'brandData');
+    const { brandData: rootBrandData } = useBrand();
     const getData = async () => {
       const resp = await getBrandData();
       brandData.value = { ...rootBrandData.value, ...resp.data };
@@ -31,7 +30,7 @@ export default defineComponent({
 
 <template>
   <v-container>
-    <v-card>
+    <v-card data-testid="girder-admin-branding-card">
       <v-card-title> Branding </v-card-title>
       <v-card-text>
         <p>
@@ -72,6 +71,7 @@ export default defineComponent({
         <v-btn
           color="success"
           class="ml-2"
+          data-testid="girder-admin-branding-save-btn"
           @click="uploadBranding"
         >
           Set Branding

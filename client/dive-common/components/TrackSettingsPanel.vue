@@ -5,9 +5,12 @@ import {
   PropType,
   ref,
   computed,
+  onMounted,
 } from 'vue';
 import { clientSettings } from 'dive-common/store/settings';
-import { useCameraStore } from '../../src/provides';
+import { stereoMatchMethodsFor } from 'dive-common/use/stereo/stereoMatcher';
+import { samHardwareGpuAvailable } from 'dive-common/use/segmentation/SamOnnx';
+import isDesktopRuntime from 'dive-common/isDesktopRuntime';
 
 export default defineComponent({
   name: 'TrackSettingsPanel',
@@ -17,348 +20,285 @@ export default defineComponent({
       type: Array as PropType<Array<string>>,
       required: true,
     },
+    isStereoDataset: {
+      type: Boolean,
+      default: false,
+    },
   },
 
   setup(props) {
-    const itemHeight = 45; // in pixels
     const help = reactive({
       mode: {
-        Track: 'Track Mode - advance a frame while drawing',
-        Detection: 'Detection Mode - Used to create multiple detections on a single frame.',
+        Track: 'Track mode: advance a frame while drawing to build a track across frames.',
+        Detection: 'Detection mode: create multiple detections on a single frame.',
       },
-      type: 'Choose a default type for the new Track/Detection to be or type in a new type to add it',
-      autoAdvanceFrame: 'After creating a track advance to the next frame.  Hit Esc to exit.',
-      interpolate: 'Whether new tracks should have interpolation enabled by default',
-      continuous: 'Immediately stay in detection creation mode after creating a new track.  Hit Esc to exit.',
-      prompt: 'Prompt user before deleting a track?',
-      stereoMatching: 'When manually adding detections, control whether to create a mirror feature in other cameras.',
-      filterTracksByFrame: 'Filter the track list by those with detections in the current frame',
-      autoZoom: 'Automatically zoom to the track when selected',
+      type: 'Default type for new tracks/detections. Type a new name to add it.',
+      autoAdvanceFrame: 'After creating a track, advance to the next frame. Hit Esc to exit.',
+      interpolate: 'New tracks have interpolation enabled by default.',
+      continuous: 'Stay in detection creation mode after creating a detection. Hit Esc to exit.',
+      prompt: 'Ask for confirmation before deleting a track.',
+      segmentationModel: 'Downloads once on first use and runs in your browser. Tiny is the fastest. Small produces more accurate masks, but its image embedding takes roughly twice as long and needs more GPU memory.',
+      segmentationDevice: 'Each new frame is embedded once: under a second on GPU, typically 5–15 seconds on CPU (10–30× slower). Later clicks on the same frame are quick. Auto prefers the GPU and falls back to CPU.',
+      autoPopulateMask: 'After drawing a new box or head/tail line, run the segmentation model on it (the drawn box, or points along the line) and store the resulting polygon on the detection.',
+      autoPopulatePoints: 'After drawing a new box, derive head/tail points from its segmentation the way the VIAME keypoint pipelines do. After drawing a new line, tighten the box to the segmentation.',
+      filterTracksByFrame: 'Only list tracks that have a detection on the current frame.',
+      showMultiCamToolbar: 'Show multi-camera tools in the top toolbar when a track is selected.',
+      stereoUpdateLengths: 'When a line annotation is modified on a detection that is linked across both cameras, recompute its stereo measurement (length, midpoint, range, RMS) automatically.',
+      stereoAutoCompute: 'When an annotation is drawn on one camera and the other camera has no detection for it yet, automatically warp it to the other camera using stereo disparity.',
+      stereoMatchMethod: isDesktopRuntime()
+        ? 'How points are located on the other camera. "Higher Quality, Slower" runs the Fast Foundation Stereo model over the whole image pair and reads every point from its disparity map, which is computed ahead of time whenever you change frames (requires the Fast Foundation Stereo add-on). "Medium Quality, Medium Speed" template-matches each point along its epipolar line after DINO features pick the candidates (requires the DINO add-on). "Lower Quality, Faster" template-matches each point along its epipolar line.'
+        : 'How points are located on the other camera. "Higher Quality, Slower" runs the Fast Foundation Stereo model over the whole image pair (downloaded once, about 90 MB; needs a WebGPU-capable browser) and reads every point from its disparity map, which is computed ahead of time whenever you change frames. "Lower Quality, Faster" template-matches each point along its epipolar line.',
     });
     const modes = ref(['Track', 'Detection']);
     // Add unknown as the default type to the typeList
     const typeList = computed(() => ['unknown'].concat(props.allTypes));
-    const cameraStore = useCameraStore();
-    const multiCam = ref(cameraStore.camMap.value.size > 1);
+    const samGpuChecked = ref(false);
+    const samGpuAvailable = ref(false);
+    const segmentationDevices = computed(() => (samGpuAvailable.value
+      ? [
+        { text: 'Auto (GPU preferred)', value: 'auto' },
+        { text: 'GPU', value: 'gpu' },
+        { text: 'CPU (10–30× slower embedding)', value: 'cpu' },
+      ]
+      : [
+        { text: 'Auto (CPU)', value: 'auto' },
+        { text: 'CPU (10–30× slower embedding)', value: 'cpu' },
+      ]));
+
+    onMounted(async () => {
+      if (isDesktopRuntime()) return;
+      samGpuAvailable.value = await samHardwareGpuAvailable();
+      samGpuChecked.value = true;
+      // A forced GPU preference is meaningless without a hardware adapter.
+      if (!samGpuAvailable.value
+        && clientSettings.trackSettings.newTrackSettings.segmentationDevice === 'gpu') {
+        clientSettings.trackSettings.newTrackSettings.segmentationDevice = 'auto';
+      }
+    });
 
     return {
       clientSettings,
-      itemHeight,
+      isDesktopRuntime: isDesktopRuntime(),
       help,
       modes,
       typeList,
-      multiCam,
+      stereoMatchMethods: stereoMatchMethodsFor(isDesktopRuntime()),
+      segmentationDevices,
+      samGpuChecked,
+      samGpuAvailable,
     };
   },
 });
 </script>
 
 <template>
-  <div class="TrackSettings">
-    <v-card
-      outlined
-      class="pa-2"
-      width="300"
-      color="blue-grey darken-3"
+  <div data-testid="tracklist-settings-panel" class="TrackSettings">
+    <section
+      class="mb-6"
+      data-testid="tracklist-settings-section-new-tracks"
     >
-      <div class="subheading">
-        New Annotation Settings
+      <div class="text-title-medium font-weight-medium mb-3">
+        New Tracks &amp; Deletion
       </div>
-      <v-row
-        align="end"
-        dense
-      >
+      <v-row density="compact">
         <v-col
-          class="mx-2 px-0"
-          cols="2"
+          cols="12"
+          sm="6"
+          data-testid="tracklist-settings-mode"
         >
-          Mode:
-        </v-col>
-        <v-col>
           <v-select
             v-model="clientSettings.trackSettings.newTrackSettings.mode"
-            class="ml-0 pa-0"
-            x-small
             :items="modes"
-            dense
-            hide-details
+            label="Mode"
+            :hint="help.mode[clientSettings.trackSettings.newTrackSettings.mode]"
+            persistent-hint
+            variant="outlined"
+            density="compact"
           />
         </v-col>
         <v-col
-          cols="2"
-          align="right"
+          cols="12"
+          sm="6"
+          data-testid="tracklist-settings-default-type"
         >
-          <v-tooltip
-            open-delay="200"
-            bottom
-            max-width="200"
-          >
-            <template #activator="{ on }">
-              <v-icon
-                small
-                v-on="on"
-              >
-                mdi-help
-              </v-icon>
-            </template>
-            <span>
-              {{ help.mode[clientSettings.trackSettings.newTrackSettings.mode] }}
-            </span>
-          </v-tooltip>
-        </v-col>
-      </v-row>
-      <v-row
-        align="end"
-        dense
-        class="mb-2"
-      >
-        <v-col
-          class="mx-2"
-          cols="2"
-        >
-          Type:
-        </v-col>
-        <v-col>
           <v-combobox
             v-model="clientSettings.trackSettings.newTrackSettings.type"
-            class="ml-0 pa-0"
-            x-small
             :items="typeList"
-            dense
-            hide-details
+            label="Default type"
+            :hint="help.type"
+            persistent-hint
+            variant="outlined"
+            density="compact"
           />
-        </v-col>
-        <v-col
-          cols="2"
-          align="right"
-        >
-          <v-tooltip
-            open-delay="200"
-            max-width="200"
-            bottom
-          >
-            <template #activator="{ on }">
-              <v-icon
-                small
-                v-on="on"
-              >
-                mdi-help
-              </v-icon>
-            </template>
-            <span>{{ help.type }}</span>
-          </v-tooltip>
         </v-col>
       </v-row>
       <template v-if="clientSettings.trackSettings.newTrackSettings.mode === 'Track'">
-        <v-row>
-          <v-col class="py-1">
-            <v-switch
-              v-model="
-                clientSettings.trackSettings.newTrackSettings.modeSettings.Track.autoAdvanceFrame"
-              class="my-0 ml-1 pt-0"
-              dense
-              label="Advance Frame"
-              hide-details
-            />
-          </v-col>
-          <v-col
-            class="py-1 shrink"
-            align="right"
-          >
-            <v-tooltip
-              open-delay="200"
-              max-width="200"
-              bottom
-            >
-              <template #activator="{ on }">
-                <v-icon
-                  small
-                  v-on="on"
-                >
-                  mdi-help
-                </v-icon>
-              </template>
-              <span>{{ help.autoAdvanceFrame }}</span>
-            </v-tooltip>
-          </v-col>
-        </v-row>
-        <v-row>
-          <v-col class="py-1">
-            <v-switch
-              v-model="
-                clientSettings.trackSettings.newTrackSettings.modeSettings.Track.interpolate"
-              class="my-0 ml-1 pt-0"
-              dense
-              label="Interpolate"
-              hide-details
-            />
-          </v-col>
-          <v-col
-            class="py-1 shrink"
-            align="right"
-          >
-            <v-tooltip
-              open-delay="200"
-              max-width="200"
-              bottom
-            >
-              <template #activator="{ on }">
-                <v-icon
-                  small
-                  v-on="on"
-                >
-                  mdi-help
-                </v-icon>
-              </template>
-              <span>{{ help.interpolate }}</span>
-            </v-tooltip>
-          </v-col>
-        </v-row>
-
-        <v-row v-if="multiCam">
-          <v-col class="py-1">
-            <v-switch
-              v-model="
-                clientSettings.trackSettings.newTrackSettings.modeSettings.Track.stereoMatching"
-              class="my-0 ml-1 pt-0"
-              dense
-              label="Stereo Matching"
-              hide-details
-            />
-          </v-col>
-          <v-col
-            class="py-1 shrink"
-            align="right"
-          >
-            <v-tooltip
-              open-delay="200"
-              bottom
-            >
-              <template #activator="{ on }">
-                <v-icon
-                  small
-                  v-on="on"
-                >
-                  mdi-help
-                </v-icon>
-              </template>
-              <span>{{ help.stereoMatching }}</span>
-            </v-tooltip>
-          </v-col>
-        </v-row>
+        <v-switch
+          v-model="clientSettings.trackSettings.newTrackSettings.modeSettings.Track.autoAdvanceFrame"
+          label="Advance frame"
+          :hint="help.autoAdvanceFrame"
+          persistent-hint
+          density="compact"
+          class="mt-3"
+        />
+        <v-switch
+          v-model="clientSettings.trackSettings.newTrackSettings.modeSettings.Track.interpolate"
+          label="Interpolate"
+          :hint="help.interpolate"
+          persistent-hint
+          density="compact"
+          class="mt-3"
+        />
       </template>
-      <v-row
+      <v-switch
         v-if="clientSettings.trackSettings.newTrackSettings.mode === 'Detection'"
-      >
-        <v-col class="py-1">
-          <v-switch
-            v-model="
-              clientSettings.trackSettings.newTrackSettings.modeSettings.Detection.continuous"
-            class="my-0 ml-1 pt-0"
-            dense
-            label="Continuous"
-            hide-details
-          />
-        </v-col>
-        <v-col
-          class="py-1 shrink"
-          align="right"
-        >
-          <v-tooltip
-            open-delay="200"
-            max-width="200"
-            bottom
-          >
-            <template #activator="{ on }">
-              <v-icon
-                small
-                v-on="on"
-              >
-                mdi-help
-              </v-icon>
-            </template>
-            <span>{{ help.continuous }}</span>
-          </v-tooltip>
-        </v-col>
-      </v-row>
-      <v-divider class="my-2" />
-      <div class="subheading">
-        Deletion Settings
+        v-model="clientSettings.trackSettings.newTrackSettings.modeSettings.Detection.continuous"
+        label="Continuous"
+        :hint="help.continuous"
+        persistent-hint
+        density="compact"
+        class="mt-3"
+      />
+      <v-switch
+        v-model="clientSettings.trackSettings.deletionSettings.promptUser"
+        label="Prompt before deleting"
+        :hint="help.prompt"
+        persistent-hint
+        density="compact"
+        class="mt-3"
+      />
+    </section>
+
+    <v-divider class="mb-4" />
+    <section
+      class="mb-6"
+      data-testid="tracklist-settings-section-segmentation"
+    >
+      <div class="text-title-medium font-weight-medium mb-3">
+        Segmentation
       </div>
-      <v-row
-        align="end"
-        dense
-      >
-        <v-col class="py-1">
-          <v-switch
-            v-model="clientSettings.trackSettings.deletionSettings.promptUser"
-            class="my-0 ml-1 pt-0"
-            dense
-            label="Prompt User"
-            hide-details
-          />
-        </v-col>
-        <v-col
-          cols="2"
-          class="py-1"
-          align="right"
+      <template v-if="!isDesktopRuntime">
+        <v-alert
+          v-if="samGpuChecked && !samGpuAvailable"
+          type="warning"
+          density="compact"
+          variant="tonal"
+          class="mb-4"
         >
-          <v-tooltip
-            open-delay="200"
-            max-width="200"
-            bottom
-          >
-            <template #activator="{ on }">
-              <v-icon
-                small
-                v-on="on"
-              >
-                mdi-help
-              </v-icon>
-            </template>
-            <span>{{ help.prompt }}</span>
-          </v-tooltip>
-        </v-col>
-      </v-row>
-      <v-divider class="my-2" />
-      <div class="subheading">
-        Track List Settings
+          No hardware GPU adapter was detected in this browser, so segmentation
+          will run on the CPU. Expect roughly 5–15 seconds or more to embed each
+          new frame.
+        </v-alert>
+        <v-select
+          v-model="clientSettings.trackSettings.newTrackSettings.segmentationModel"
+          :items="[{ text: 'SAM2.1 Tiny', value: 'sam2' }, { text: 'SAM2.1 Small', value: 'sam2-small' }]"
+          item-title="text"
+          label="Segmentation model"
+          :hint="help.segmentationModel"
+          persistent-hint
+          variant="outlined"
+          density="compact"
+        />
+        <v-select
+          v-model="clientSettings.trackSettings.newTrackSettings.segmentationDevice"
+          :items="segmentationDevices"
+          item-title="text"
+          label="Segmentation device"
+          :hint="help.segmentationDevice"
+          persistent-hint
+          variant="outlined"
+          density="compact"
+          class="mt-4"
+        />
+      </template>
+      <v-switch
+        v-model="clientSettings.trackSettings.newTrackSettings.autoPopulateMask"
+        label="Auto-populate mask"
+        :hint="help.autoPopulateMask"
+        persistent-hint
+        density="compact"
+        class="mt-3"
+      />
+      <v-switch
+        v-model="clientSettings.trackSettings.newTrackSettings.autoPopulatePoints"
+        label="Auto-populate points"
+        :hint="help.autoPopulatePoints"
+        persistent-hint
+        density="compact"
+        class="mt-3"
+      />
+    </section>
+
+    <v-divider class="mb-4" />
+    <section
+      class="mb-6"
+      data-testid="tracklist-settings-section-track-list"
+    >
+      <div class="text-title-medium font-weight-medium mb-3">
+        Track List
       </div>
-      <v-row
-        align="end"
-        dense
-      >
-        <v-col class="py-1">
-          <v-switch
-            v-model="clientSettings.trackSettings.trackListSettings.filterDetectionsByFrame"
-            class="my-0 ml-1 pt-0"
-            dense
-            label="Filter Detections By Frame"
-            hide-details
-          />
-        </v-col>
-        <v-col
-          cols="2"
-          class="py-1"
-          align="right"
-        >
-          <v-tooltip
-            open-delay="200"
-            max-width="200"
-            bottom
-          >
-            <template #activator="{ on }">
-              <v-icon
-                small
-                v-on="on"
-              >
-                mdi-help
-              </v-icon>
-            </template>
-            <span>{{ help.filterTracksByFrame }}</span>
-          </v-tooltip>
-        </v-col>
-      </v-row>
-    </v-card>
+      <v-switch
+        v-model="clientSettings.trackSettings.trackListSettings.filterDetectionsByFrame"
+        label="Filter detections by frame"
+        :hint="help.filterTracksByFrame"
+        persistent-hint
+        density="compact"
+        class="mt-0"
+      />
+    </section>
+
+    <v-divider class="mb-4" />
+    <section
+      :class="{ 'mb-6': isStereoDataset }"
+      data-testid="tracklist-settings-section-multicam"
+    >
+      <div class="text-title-medium font-weight-medium mb-3">
+        Multi Camera
+      </div>
+      <v-switch
+        v-model="clientSettings.multiCamSettings.showToolbar"
+        label="Show toolbar"
+        :hint="help.showMultiCamToolbar"
+        persistent-hint
+        density="compact"
+        class="mt-0"
+      />
+    </section>
+
+    <template v-if="isStereoDataset">
+      <v-divider class="mb-4" />
+      <section data-testid="tracklist-settings-section-stereo">
+        <div class="text-title-medium font-weight-medium mb-3">
+          Stereo
+        </div>
+        <v-switch
+          v-model="clientSettings.stereoSettings.updateLengthsOnModify"
+          label="Update lengths when modified"
+          :hint="help.stereoUpdateLengths"
+          persistent-hint
+          density="compact"
+          class="mt-0"
+        />
+        <v-switch
+          v-model="clientSettings.stereoSettings.autoComputeOtherCamera"
+          label="Auto-compute location on other camera"
+          :hint="help.stereoAutoCompute"
+          persistent-hint
+          density="compact"
+          class="mt-3"
+        />
+        <v-select
+          v-model="clientSettings.stereoSettings.matchMethod"
+          :items="stereoMatchMethods"
+          item-title="text"
+          label="Stereo point matching"
+          :hint="help.stereoMatchMethod"
+          persistent-hint
+          variant="outlined"
+          density="compact"
+          class="mt-6"
+        />
+      </section>
+    </template>
   </div>
 </template>

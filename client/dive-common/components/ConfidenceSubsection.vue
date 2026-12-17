@@ -23,7 +23,12 @@ export default defineComponent({
       type: Boolean,
       default: false,
     },
+    userModified: {
+      type: Boolean,
+      default: false,
+    },
   },
+  emits: ['set-type'],
   setup() {
     const typeStylingRef = useTrackStyleManager().typeStyling;
     // TODO:  Adding, Deleting, Editing Confidence Levels in this interface
@@ -36,7 +41,7 @@ export default defineComponent({
 
 <template>
   <panel-subsection>
-    <template slot="header">
+    <template #header>
       <v-row
         class="align-center"
         no-gutters
@@ -45,18 +50,18 @@ export default defineComponent({
         <v-spacer />
         <v-tooltip
           open-delay="200"
-          bottom
+          location="bottom"
           max-width="200"
         >
-          <template #activator="{ on }">
+          <template #activator="{ props }">
             <v-btn
               disabled
-              outlined
-              x-small
+              variant="outlined"
+              size="x-small"
               class="my-1"
-              v-on="on"
+              v-bind="props"
             >
-              <v-icon small>
+              <v-icon size="small">
                 mdi-plus
               </v-icon>
               Pair
@@ -66,7 +71,7 @@ export default defineComponent({
         </v-tooltip>
       </v-row>
     </template>
-    <template slot="scroll-section">
+    <template #scroll-section>
       <v-col class="pa-0">
         <span
           v-for="(pair, index) in confidencePairs"
@@ -74,9 +79,8 @@ export default defineComponent({
           style="font-size: 0.8em"
         >
           <v-row
-            class="ma-0"
-            dense
-            align="center"
+            class="ma-0 align-center"
+            density="compact"
           >
             <v-col cols="1">
               <div
@@ -86,30 +90,48 @@ export default defineComponent({
                 }"
               />
             </v-col>
-            <v-col :cols="pair[1] !== 1 && !disabled ? '7' : '8'">
+            <v-col :cols="pair[1] !== 1 && !disabled ? '6' : '7'">
               {{ pair[0] }}
             </v-col>
             <v-spacer />
             <v-col
               cols="2"
-              class="type-score shrink mr-1"
+              class="type-score flex-grow-0 mr-1"
             >
               {{ pair[1].toFixed(4) }}
             </v-col>
+            <v-col v-if="userModified && index === 0" cols="1">
+              <v-tooltip
+                open-delay="200"
+                location="bottom"
+              >
+                <template #activator="{ props }">
+                  <v-icon
+                    size="small"
+                    color="orange"
+                    class="ml-1"
+                    v-bind="props"
+                  >
+                    mdi-pencil
+                  </v-icon>
+                </template>
+                <span>This annotation has been modified by a user</span>
+              </v-tooltip>
+            </v-col>
             <v-col
               v-if="pair[1] !== 1 && !disabled"
-              class="shrink"
+              class="flex-grow-0"
+              cols="1"
             >
               <v-tooltip
                 open-delay="200"
-                bottom
+                location="bottom"
               >
-                <template #activator="{ bind, on }">
+                <template #activator="{ props }">
                   <v-btn
-                    x-small
+                    size="x-small"
                     icon
-                    v-bind="bind"
-                    v-on="on"
+                    v-bind="props"
                     @click="$emit('set-type', pair[0])"
                   >
                     <v-icon>mdi-check</v-icon>

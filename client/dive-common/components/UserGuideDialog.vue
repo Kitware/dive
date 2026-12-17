@@ -1,15 +1,47 @@
 <script lang="ts">
 import { defineComponent } from 'vue';
+import isDesktopRuntime from 'dive-common/isDesktopRuntime';
 
 export default defineComponent({
   setup() {
+    const desktopShortcuts = isDesktopRuntime() ? [{
+      name: 'Text Query',
+      icon: 'mdi-keyboard',
+      actions: ['Q Key'],
+      description: 'Open the SAM3 text query dialog to find objects by description in the current frame',
+    }] : [];
+
     return {
       categories: [
         {
           name: 'General',
           data: [
             {
+              name: 'Undo Annotation Change',
+              icon: 'mdi-undo',
+              actions: ['Ctrl + Z', 'Cmd + Z (Mac)'],
+              description: 'Undo the last annotation edit, creation or deletion. Text fields keep normal text undo.',
+            },
+            {
               name: 'Select Track', icon: 'mdi-mouse', actions: ['Left Click Mouse'], description: 'Left click a rectangle to select a detection/track',
+            },
+            {
+              name: 'Multi-select Track',
+              icon: 'mdi-mouse',
+              actions: ['Ctrl + Left Click Mouse'],
+              description: 'Add or remove a track from multi-selection for bulk edit',
+            },
+            {
+              name: 'Lasso Select',
+              icon: 'mdi-mouse',
+              actions: ['Alt + Mouse Drag'],
+              description: 'Draw around tracks to multi-select; release the mouse to confirm',
+            },
+            {
+              name: 'Lasso Add to Selection',
+              icon: 'mdi-mouse',
+              actions: ['Ctrl + Alt + Mouse Drag'],
+              description: 'Lasso-select tracks and add them to the current multi-selection',
             },
             {
               name: 'Zoom In/Out', icon: 'mdi-mouse', actions: ['Scrollwheel Up/Down'], description: 'use scrollwheel to zoom in and out',
@@ -86,6 +118,7 @@ export default defineComponent({
             {
               name: 'Add Head/Tail', icon: 'mdi-keyboard', actions: ['H Key - Head', 'T Key - Tail'], description: 'While a track is selected add head/tail annotations',
             },
+            ...desktopShortcuts,
           ],
         },
       ],
@@ -100,7 +133,7 @@ export default defineComponent({
       v-for="category in categories"
       id="helpdialog"
       :key="category.name"
-      outlined
+      border
       flat
       width="360"
       class="my-3"
@@ -110,12 +143,12 @@ export default defineComponent({
         v-for="(item, index) in category.data"
         :key="`${item.name}_${index}`"
         color="red"
-        top
+        location="top"
       >
-        <template #activator="{ on }">
+        <template #activator="{ props }">
           <v-row
             class="helpContextRow ma-0 align-center"
-            v-on="on"
+            v-bind="props"
           >
             <v-col cols="4">
               {{ item.name }}
@@ -145,7 +178,7 @@ export default defineComponent({
   font-size: 12px;
   .helpContextRow{
     &:hover{
-      background-color: var(--v-dropzone-base);
+      background-color: rgb(var(--v-theme-dropzone));
     }
   }
 }

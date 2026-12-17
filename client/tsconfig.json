@@ -12,7 +12,6 @@
     "allowSyntheticDefaultImports": true,
     "sourceMap": false,
     "baseUrl": ".",
-    "skipLibCheck": true,
     "paths": {
       "vue-media-annotator/*": [
         "src/*"
@@ -22,6 +21,9 @@
       ],
       "platform": [
         "platform/*"
+      ],
+      "@girder/components": [
+        "node_modules/@girder/components/src/index.d.ts"
       ]
     },
     "lib": [

@@ -1,14 +1,15 @@
 <script lang="ts">
 import {
-  computed, defineComponent, Ref, ref, PropType,
+  computed, defineComponent, Ref, ref, PropType, mergeProps,
 } from 'vue';
-import { GirderFileManager, GirderModelType } from '@girder/components/src';
+import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
+import { GirderFileManager, GirderModelType } from '@girder/components';
 import useRequest from 'dive-common/use/useRequest';
 import { RootlessLocationType } from 'platform/web-girder/store/types';
-import { GirderMetadataStatic } from 'platform/web-girder/constants';
+import { GirderConfigStatic } from 'platform/web-girder/constants';
 import { useGirderRest } from 'platform/web-girder/plugins/girder';
 import { clone, getDataset } from 'platform/web-girder/api';
-import { useRouter } from 'vue-router/composables';
+import { useRouter } from 'vue-router';
 
 export default defineComponent({
   components: { GirderFileManager },
@@ -34,9 +35,10 @@ export default defineComponent({
   },
 
   setup(props) {
+    const { mdAndDown } = useDiveDisplay();
     const girderRest = useGirderRest();
     const router = useRouter();
-    const source = ref(null as GirderMetadataStatic | null);
+    const source = ref(null as GirderConfigStatic | null);
     const open = ref(false);
     const location: Ref<RootlessLocationType> = ref({
       _modelType: ('user' as GirderModelType),
@@ -78,6 +80,8 @@ export default defineComponent({
     });
 
     return {
+      mergeProps,
+      mdAndDown,
       cloneError,
       cloneLoading,
       location,
@@ -98,26 +102,28 @@ export default defineComponent({
   <v-dialog
     v-model="open"
     :max-width="800"
-    :overlay-opacity="0.95"
+    :opacity="0.95"
   >
-    <template #activator="{ attrs, on }">
+    <!-- click() loads the clone data and then opens the dialog, so the
+         dialog's activator props are not bound to the button. -->
+    <template #activator>
       <v-tooltip
-        v-bind="attrs"
-        bottom
+        location="bottom"
         open-delay="400"
-        v-on="on"
       >
-        <template #activator="{ on: ton, attrs: tattrs }">
+        <template #activator="{ props: tonProps }">
           <v-btn
-            v-bind="{ ...tattrs, ...buttonOptions }"
+            v-bind="mergeProps(tonProps, buttonOptions, { onClick: click })"
+            aria-haspopup="dialog"
+            :aria-expanded="open"
             :disabled="datasetId === null"
-            v-on="{ ...ton, click }"
+            data-testid="girder-clone-btn"
           >
             <v-icon>
               mdi-content-copy
             </v-icon>
             <span
-              v-show="!$vuetify.breakpoint.mdAndDown || buttonOptions.block"
+              v-show="!mdAndDown || buttonOptions.block"
               class="pl-1"
             >
               Clone
@@ -132,7 +138,10 @@ export default defineComponent({
       </v-tooltip>
     </template>
 
-    <v-card v-if="source">
+    <v-card
+      v-if="source"
+      data-testid="dialog-clone"
+    >
       <template v-if="source.foreign_media_id">
         <v-card-title>
           This dataset is a clone
@@ -160,7 +169,7 @@ export default defineComponent({
         <v-alert
           v-if="cloneError"
           type="error"
-          dismissible
+          closable
         >
           {{ cloneError }}
         </v-alert>
@@ -171,13 +180,14 @@ export default defineComponent({
           v-model="newName"
           label="New clone name"
           class="mt-4"
-          outlined
-          dense
+          variant="outlined"
+          density="compact"
           block
         />
         <v-card
-          outlined
+          border
           flat
+          class="girder-data-browser-snippet"
         >
           <GirderFileManager
             new-folder-enabled
@@ -191,8 +201,8 @@ export default defineComponent({
               <v-chip
                 v-if="(item.meta && item.meta.annotate)"
                 color="white"
-                x-small
-                outlined
+                size="x-small"
+                variant="outlined"
                 class="mx-3"
               >
                 dataset
@@ -201,7 +211,7 @@ export default defineComponent({
           </GirderFileManager>
         </v-card>
         <v-btn
-          depressed
+          variant="flat"
           block
           color="primary"
           class="mt-4"
@@ -223,3 +233,5 @@ export default defineComponent({
     </v-card>
   </v-dialog>
 </template>
+
+<style lang="scss" src="dive-common/girderDataBrowser.scss"></style>

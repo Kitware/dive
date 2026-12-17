@@ -1,5 +1,3 @@
-/* eslint-disable consistent-return */
-/* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { Ref, watch } from 'vue';
 import {
   useTrackFilters,
@@ -26,6 +24,7 @@ import {
   getTrackColor, getTrackType, getTrackTypeColor, ViewUtils, Feature,
 } from './trackUtils';
 import { buildLookupTable } from './lookupTable';
+import { extractStereo3dFeatures } from './misc';
 
 export interface TrackDrawerParams {
   trackManager: TrackManager;
@@ -175,13 +174,15 @@ export default function useTrackDrawer({
    * set its color to selected
    */
   const emphasizeTrack = function emphasizeTrack(trackId: AnnotationId) {
-    const trackActor = trackManager.getTrack(trackId)?.trackActor;
+    const trackTracker = trackManager.getTrack(trackId);
 
-    if (!trackActor) {
+    if (!trackTracker) {
       return;
     }
 
+    const { trackActor } = trackTracker;
     trackActor.setVisibility(true);
+    trackTracker.detectionsMap.get(frameRef.value)?.setVisibility(true);
     trackActor.getProperty().setLineWidth(5);
 
     const selectedColor = vtkMath.hex2float(
@@ -247,32 +248,9 @@ export default function useTrackDrawer({
   };
 
   const initializeTrack = function initializeTrack(trackWithContext: TrackWithContext) {
-    const annotation = cameraStore.getTracksMerged(trackWithContext.annotation.id);
-
-    // pre-process features in order to represent them
-    const features: Feature[] = annotation.features
-      .filter((feature) => feature !== undefined)
-      .map((feature) => {
-        const { attributes } = feature;
-
-        if (!attributes) {
-          return;
-        }
-
-        const { stereo3d_x: x, stereo3d_y: y, stereo3d_z: z } = attributes;
-
-        if (x === undefined || y === undefined || z === undefined) {
-          return;
-        }
-
-        return {
-          x: Number(x),
-          y: Number(y),
-          z: Number(z),
-          frameNumber: feature.frame,
-        };
-      })
-      .filter((feature) => feature !== undefined) as Feature[];
+    const trackId = trackWithContext.annotation.id;
+    // One Track per camera; the 3D points may live on any of them.
+    const features: Feature[] = extractStereo3dFeatures(cameraStore.getTrackAll(trackId));
 
     if (features.length > 0) {
       const trackColor = getTrackColor(trackWithContext, trackStyleManager);
@@ -288,7 +266,7 @@ export default function useTrackDrawer({
 
       const trackType = getTrackType(trackWithContext);
       trackTypes.push(trackType);
-      trackManager.registerTrack(annotation.id, trackActor, frameDetections, trackColor, trackType);
+      trackManager.registerTrack(trackId, trackActor, frameDetections, trackColor, trackType);
     }
   };
 
@@ -309,7 +287,7 @@ export default function useTrackDrawer({
       const { trackType } = trackTracker;
       const lut = trackTypeToLut.get(trackType);
       const mapper = trackTracker.trackActor.getMapper();
-      if (mapper) { mapper.setLookupTable(lut); }
+      if (mapper && lut) { mapper.setLookupTable(lut); }
     });
   };
 

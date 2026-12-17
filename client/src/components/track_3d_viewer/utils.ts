@@ -1,5 +1,3 @@
-/* eslint-disable import/prefer-default-export */
-
 import { Bounds, RGBColor } from '@kitware/vtk.js/types';
 
 export function float2rgb(color: RGBColor): RGBColor {
@@ -17,4 +15,10 @@ export function smoothBounds(bounds: Bounds): Bounds {
     min, max,
     min, max,
   ];
+}
+
+/** vtk reports empty bounds (nothing visible) as min > max. */
+export function boundsAreValid(bounds: Bounds): boolean {
+  return bounds.every(Number.isFinite)
+    && bounds[0] <= bounds[1] && bounds[2] <= bounds[3] && bounds[4] <= bounds[5];
 }

@@ -1,9 +1,11 @@
 import {
-  ref, Ref, computed, set as VueSet, del as VueDel,
+  ref, Ref, computed,
 } from 'vue';
 import { StringKeyObject } from 'vue-media-annotator/BaseAnnotation';
+import { ensureStereoLengthRendering } from 'dive-common/utils/stereoLengthRendering';
 import { StyleManager, Track } from '..';
 import CameraStore from '../CameraStore';
+import { isReservedAttributeName, RESERVED_ATTRIBUTES } from '../utils';
 import { LineChartData } from './useLineChart';
 import {
   Attribute, AttributeFilter, AttributeKeyFilter,
@@ -50,7 +52,13 @@ export default function UseAttributes(
   });
   const timelineEnabled: Ref<boolean> = ref(false);
 
-  function loadAttributes(metadataAttributes: Record<string, Attribute>) {
+  function loadAttributes(
+    metadataAttributes: Record<string, Attribute>,
+    options?: { enableStereoLengthRender?: boolean },
+  ) {
+    if (options?.enableStereoLengthRender) {
+      ensureStereoLengthRendering(metadataAttributes);
+    }
     attributes.value = metadataAttributes;
     Object.values(attributes.value).forEach((attribute) => {
       if (attribute.color === undefined) {
@@ -64,9 +72,17 @@ export default function UseAttributes(
 
   function setAttribute({ data, oldAttribute }:
      {data: Attribute; oldAttribute?: Attribute }, updateAllTracks = false) {
+    // Validate that the attribute name is not reserved
+    if (isReservedAttributeName(data.name, data.belongs)) {
+      const reservedList = RESERVED_ATTRIBUTES[data.belongs];
+      throw new Error(
+        `Attribute name "${data.name}" is reserved. Reserved ${data.belongs} attributes: ${reservedList.join(', ')}`,
+      );
+    }
+
     if (oldAttribute && data.key !== oldAttribute.key) {
       // Name change should delete the old attribute and create a new one with the updated id
-      VueDel(attributes.value, oldAttribute.key);
+      delete attributes.value[oldAttribute.key];
       markChangesPending({ action: 'delete', attribute: oldAttribute });
       // Create a new attribute to replace it
     }
@@ -77,14 +93,14 @@ export default function UseAttributes(
     if (updateAllTracks && oldAttribute) {
       // TODO: Lengthy track/detection attribute updating function
     }
-    VueSet(attributes.value, data.key, data);
+    attributes.value[data.key] = data;
     markChangesPending({ action: 'upsert', attribute: attributes.value[data.key] });
   }
 
   function deleteAttribute({ data }: {data: Attribute}, removeFromTracks = false) {
     if (attributes.value[data.key] !== undefined) {
       markChangesPending({ action: 'delete', attribute: attributes.value[data.key] });
-      VueDel(attributes.value, data.key);
+      delete attributes.value[data.key];
     }
     if (removeFromTracks) {
       // TODO: Lengthty track/detection attribute deletion function
@@ -94,7 +110,7 @@ export default function UseAttributes(
   function addAttributeFilter(index: number, type: Attribute['belongs'], filter: AttributeFilter) {
     const filterList = attributeFilters.value[type];
     filterList.push(filter);
-    VueSet(attributeFilters.value, type, filterList);
+    attributeFilters.value[type] = filterList;
   }
 
   function deleteAttributeFilter(index: number, type: Attribute['belongs']) {
@@ -109,7 +125,7 @@ export default function UseAttributes(
     const filterList = attributeFilters.value[type];
     if (index < filterList.length) {
       filterList[index] = filter;
-      VueSet(attributeFilters.value, type, filterList);
+      attributeFilters.value[type] = filterList;
     } else {
       throw Error(`Index: ${index} is out of range for the ${type} filter list of length ${filterList.length}`);
     }

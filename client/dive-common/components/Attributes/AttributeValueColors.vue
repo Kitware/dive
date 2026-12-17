@@ -1,9 +1,9 @@
 <!-- eslint-disable max-len -->
 <script lang="ts">
 import {
-  defineComponent, ref, PropType, Ref,
+  defineComponent, ref, PropType, Ref, computed,
 } from 'vue';
-import { useStore } from 'platform/web-girder/store/types';
+import { useUser } from 'platform/web-girder/store/useUser';
 import { StringKeyObject } from 'vue-media-annotator/BaseAnnotation';
 import { useCameraStore, useTrackStyleManager } from 'vue-media-annotator/provides';
 import { Attribute } from 'vue-media-annotator/use/AttributeTypes';
@@ -17,11 +17,12 @@ export default defineComponent({
     },
 
   },
+  emits: ['save'],
   setup(props, { emit }) {
     const typeStylingRef = useTrackStyleManager().typeStyling;
     const cameraStore = useCameraStore();
-    const store = useStore();
-    const user = (store.state.User.user?.login || '') as string;
+    const { user } = useUser();
+    const userLogin = computed(() => user.value?.login || '');
 
     const predeterminedValues = ref(props.attribute.values || []);
 
@@ -39,7 +40,7 @@ export default defineComponent({
             if (!props.attribute.user && track.attributes[props.attribute.name]) {
               valueMap[track.attributes[props.attribute.name] as string] = true;
             } else if (props.attribute.user && track.attributes.userAttributes) {
-              const userAttr = (track.attributes.userAttributes[user]) as StringKeyObject;
+              const userAttr = (track.attributes.userAttributes[userLogin.value]) as StringKeyObject;
               if (userAttr[props.attribute.name]) {
                 valueMap[userAttr[props.attribute.name] as string] = true;
               }
@@ -50,7 +51,7 @@ export default defineComponent({
                 if (!props.attribute.user && feature.attributes[props.attribute.name]) {
                   valueMap[feature.attributes[props.attribute.name] as string] = true;
                 } else if (props.attribute.user && feature.attributes.userAttributes) {
-                  const userAttr = (feature.attributes.userAttributes[user]) as StringKeyObject;
+                  const userAttr = (feature.attributes.userAttributes[userLogin.value]) as StringKeyObject;
                   if (userAttr[props.attribute.name]) {
                     valueMap[userAttr[props.attribute.name] as string] = true;
                   }
@@ -107,8 +108,7 @@ export default defineComponent({
     <h3> Attribute Value Colors</h3>
     <v-container class="attribute-colors">
       <v-row
-        align="center"
-        justify="center"
+        class="align-center justify-center"
         style="border: 2px solid white;"
       >
         <v-spacer />
@@ -129,8 +129,7 @@ export default defineComponent({
       <v-row
         v-for="(val, key) in attributeColors"
         :key="val"
-        align="center"
-        justify="center"
+        class="align-center justify-center"
         style="border: 1px solid white;"
       >
         <v-spacer />
@@ -152,7 +151,7 @@ export default defineComponent({
               :style="{
                 backgroundColor: val,
               }"
-              @click="setEditingColor(key)"
+              @click="setEditingColor(key.toString())"
             />
           </div>
         </v-col>
@@ -164,7 +163,7 @@ export default defineComponent({
       v-model="editingColor"
       max-width="300"
     >
-      <v-card>
+      <v-card data-testid="dialog-attribute-value-color">
         <v-card-title>
           Edit color
         </v-card-title>
@@ -177,14 +176,14 @@ export default defineComponent({
         <v-card-actions>
           <v-spacer />
           <v-btn
-            depressed
-            text
+            variant="text"
             @click="editingColor = false"
           >
             Cancel
           </v-btn>
           <v-btn
             color="primary"
+            variant="elevated"
             @click="saveEditingColor"
           >
             Save
@@ -219,9 +218,6 @@ export default defineComponent({
     cursor: pointer;
     border: 2px solid white
   }
-}
-.border {
-  border: 2px solid gray;
 }
 
 </style>

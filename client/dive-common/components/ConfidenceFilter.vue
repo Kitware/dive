@@ -21,11 +21,17 @@ export default defineComponent({
       type: String,
       default: null,
     },
+    disabled: {
+      type: Boolean,
+      default: false,
+    },
   },
+  emits: ['update:confidence', 'end'],
   setup(props, { emit }) {
-    function _updateConfidence(event: InputEvent & {target: {value: string}}) {
-      if (event.target) {
-        emit('update:confidence', Number.parseFloat(event.target.value));
+    function _updateConfidence(event: Event) {
+      const target = event.target as HTMLInputElement | null;
+      if (target) {
+        emit('update:confidence', Number.parseFloat(target.value));
       }
     }
     function _emitEnd() {
@@ -40,7 +46,7 @@ export default defineComponent({
 
 <template>
   <div>
-    <div class="text-body-2 grey--text text--lighten-1 d-flex flex-row py-0">
+    <div class="text-body-medium text-grey-lighten-1 d-flex flex-row py-0">
       <span
         v-if="color"
         :style="{ color }"
@@ -51,16 +57,17 @@ export default defineComponent({
       <span
         :class="{ 'main-confidence': text === 'Confidence Threshold' }"
       >{{ text }}</span>
-      <v-spacer v-if="!$scopedSlots.default" />
+      <v-spacer v-if="!$slots.default" />
       <span class="pl-2">
         {{ confidence.toFixed(2) }}
       </span>
-      <v-spacer v-if="$scopedSlots.default" />
+      <v-spacer v-if="$slots.default" />
       <slot />
     </div>
     <input
       type="range"
       style="width: 100%"
+      :disabled="disabled"
       :min="min"
       :max="1"
       :step="0.01"

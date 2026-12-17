@@ -1,0 +1,228 @@
+<script lang="ts">
+import {
+  computed, defineComponent, PropType, ref,
+} from 'vue';
+
+import type { DatasetInfoFields } from 'dive-common/apispec';
+import DatasetInfoFieldDialog from 'dive-common/components/DatasetInfo/DatasetInfoFieldDialog.vue';
+
+export default defineComponent({
+  name: 'CustomDatasetInfoPanel',
+
+  components: { DatasetInfoFieldDialog },
+
+  props: {
+    datasetInfo: {
+      type: Object as PropType<DatasetInfoFields>,
+      required: true,
+    },
+    readOnly: {
+      type: Boolean,
+      default: false,
+    },
+  },
+
+  emits: ['change'],
+
+  setup(props, { emit }) {
+    const newKey = ref('');
+    const newValue = ref('');
+    const editorOpen = ref(false);
+    const editorKey = ref('');
+    const fieldInput = ref<{ focus(): void } | null>(null);
+
+    const datasetInfoKeys = computed(() => Object.keys(props.datasetInfo));
+
+    const emitDatasetInfo = (next: DatasetInfoFields) => {
+      emit('change', next);
+    };
+
+    const updateEntry = (key: string, value: string) => {
+      emitDatasetInfo({ ...props.datasetInfo, [key]: value });
+    };
+
+    const removeEntry = (key: string) => {
+      const next = { ...props.datasetInfo };
+      delete next[key];
+      emitDatasetInfo(next);
+    };
+
+    const addEntry = () => {
+      const key = newKey.value.trim();
+      if (!key) {
+        return;
+      }
+      updateEntry(key, newValue.value);
+      newKey.value = '';
+      newValue.value = '';
+      // Return the cursor to the Field input for rapid successive entry.
+      fieldInput.value?.focus();
+    };
+
+    // Custom dataset info values are unknown-typed but edited as text, so coerce to a string for
+    // the editor (matching how inline edits are already stored). Objects only occur for
+    // externally-set values; render them as readable JSON rather than the useless
+    // "[object Object]" that toString() would produce.
+    const editorValue = computed(() => {
+      const value = props.datasetInfo[editorKey.value];
+      if (value === undefined || value === null) {
+        return '';
+      }
+      return typeof value === 'object' ? JSON.stringify(value) : String(value);
+    });
+
+    const openEditor = (key: string) => {
+      editorKey.value = key;
+      editorOpen.value = true;
+    };
+
+    const saveEditor = (value: string) => {
+      updateEntry(editorKey.value, value);
+    };
+
+    return {
+      datasetInfoKeys,
+      newKey,
+      newValue,
+      fieldInput,
+      updateEntry,
+      removeEntry,
+      addEntry,
+      editorOpen,
+      editorKey,
+      editorValue,
+      openEditor,
+      saveEditor,
+    };
+  },
+});
+</script>
+
+<template>
+  <v-expansion-panel class="custom-dataset-info-section mt-3">
+    <v-expansion-panel-title class="dataset-info-panel-header px-1 py-1 text-title-medium font-weight-medium">
+      Custom Dataset Info
+    </v-expansion-panel-title>
+    <v-divider />
+
+    <v-expansion-panel-text>
+      <div
+        v-if="!datasetInfoKeys.length && readOnly"
+        class="pa-2 text-grey"
+      >
+        No custom dataset info.
+      </div>
+
+      <v-list
+        density="compact"
+        class="py-0"
+      >
+        <v-list-item
+          v-for="key in datasetInfoKeys"
+          :key="`customDatasetInfo_${key}`"
+          class="px-1 pt-1 pb-0"
+        >
+          <v-list-item-subtitle class="font-weight-medium wrap-text">
+            {{ key }}
+          </v-list-item-subtitle>
+          <div class="d-flex align-center">
+            <v-text-field
+              v-if="!readOnly"
+              :model-value="datasetInfo[key]"
+              density="compact"
+              hide-details
+              single-line
+              class="pt-0 mt-0"
+              @change="updateEntry(key, ($event.target as HTMLInputElement).value)"
+            />
+            <span
+              v-else
+              class="text-truncate flex-grow-1 min-width-0"
+            >
+              {{ datasetInfo[key] }}
+            </span>
+            <v-btn
+              icon
+              size="small"
+              variant="text"
+              class="ml-1 flex-shrink-0"
+              :aria-label="`Expand ${key}`"
+              :title="`Expand ${key}`"
+              @click="openEditor(key)"
+            >
+              <v-icon size="small">
+                mdi-arrow-expand
+              </v-icon>
+            </v-btn>
+            <v-btn
+              v-if="!readOnly"
+              icon
+              size="small"
+              variant="text"
+              class="flex-shrink-0"
+              :aria-label="`Delete ${key}`"
+              :title="`Delete ${key}`"
+              @click="removeEntry(key)"
+            >
+              <v-icon size="small" color="error">
+                mdi-delete
+              </v-icon>
+            </v-btn>
+          </div>
+        </v-list-item>
+      </v-list>
+
+      <div
+        v-if="!readOnly"
+        class="d-flex align-center px-1 pt-1"
+      >
+        <v-text-field
+          ref="fieldInput"
+          v-model="newKey"
+          label="Field"
+          density="compact"
+          hide-details
+          single-line
+          class="pt-0 mt-0 mr-1"
+          @keyup.enter="addEntry"
+        />
+        <v-text-field
+          v-model="newValue"
+          label="Value"
+          density="compact"
+          hide-details
+          single-line
+          class="pt-0 mt-0 mr-1"
+          @keyup.enter="addEntry"
+        />
+        <v-btn
+          icon
+          size="small"
+          variant="text"
+          :disabled="!newKey.trim()"
+          aria-label="Add dataset info field"
+          title="Add dataset info field"
+          @click="addEntry"
+        >
+          <v-icon>mdi-plus</v-icon>
+        </v-btn>
+      </div>
+    </v-expansion-panel-text>
+
+    <DatasetInfoFieldDialog
+      v-model="editorOpen"
+      :field-name="editorKey"
+      :field-value="editorValue"
+      :readonly="readOnly"
+      @save="saveEditor"
+    />
+  </v-expansion-panel>
+</template>
+
+<style scoped>
+/* Let the read-only value shrink below its content width so text-truncate can
+   ellipsize a long value instead of pushing the action buttons off the row. */
+.min-width-0 {
+  min-width: 0;
+}
+</style>

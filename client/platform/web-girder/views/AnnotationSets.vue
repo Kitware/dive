@@ -11,7 +11,7 @@ import {
   useHandler,
   useTrackStyleManager,
 } from 'vue-media-annotator/provides';
-import { useRouter } from 'vue-router/composables';
+import { useRouter } from 'vue-router';
 
 export default defineComponent({
   name: 'AnnotationSets',
@@ -61,11 +61,17 @@ export default defineComponent({
       setChange(newSet.value);
     };
 
+    const newSetRules = [
+      (v: string) => !sets.value.includes(v) || 'Using a reserved set',
+      (v: string) => !!v || 'requires at least one character',
+    ];
+
     return {
       currentSet,
       selectSet,
       sets,
       newSet,
+      newSetRules,
       addSet,
       validForm,
       computedSets,
@@ -83,14 +89,14 @@ export default defineComponent({
 
 <template>
   <div>
-    <div class="px-4 pt-2 text-body-1">
+    <div class="px-4 pt-2 text-body-large">
       Available Sets
     </div>
     <v-list>
       <v-list-item>
         <v-row
-          dense
-          align="center"
+          density="compact"
+          class="align-center"
         >
           <v-col cols="8">
             Set
@@ -106,13 +112,13 @@ export default defineComponent({
         :class="{ border: (set === currentSet || (!currentSet && set === 'default')) }"
       >
         <v-row
-          dense
-          align="center"
+          density="compact"
+          class="align-center"
         >
           <v-col cols="8">
             <v-chip
-              outlined
-              small
+              variant="outlined"
+              size="small"
               :color="typeStyling.annotationSetColor(set)"
               @click="selectSet(set)"
             >
@@ -124,10 +130,10 @@ export default defineComponent({
           <v-col cols="4">
             <v-switch
               v-if="compareChecks.length"
-              :value="compareChecks[index].checked"
+              :model-value="compareChecks[index].checked"
               :disabled="selectedSet === compareChecks[index].name"
-              dense
-              @change="selectForComparison(set)"
+              density="compact"
+              @update:model-value="selectForComparison(set)"
             />
           </v-col>
         </v-row>
@@ -146,8 +152,8 @@ export default defineComponent({
     </div>
     <v-expansion-panels>
       <v-expansion-panel>
-        <v-expansion-panel-header> Add New Set</v-expansion-panel-header>
-        <v-expansion-panel-content>
+        <v-expansion-panel-title> Add New Set</v-expansion-panel-title>
+        <v-expansion-panel-text>
           <p>
             Add a new Set with a custom name that can be used to reference it in the future.
             'default' is a reserved set which can't be used.
@@ -157,10 +163,7 @@ export default defineComponent({
             <v-text-field
               v-model="newSet"
               label="Set"
-              :rules="[
-                v => !sets.includes(v) || 'Using a reserved set',
-                v => !!v || 'requires at least one character',
-              ]"
+              :rules="newSetRules"
             />
             <v-btn
               :disabled="!validForm"
@@ -169,7 +172,7 @@ export default defineComponent({
               Add Set
             </v-btn>
           </v-form>
-        </v-expansion-panel-content>
+        </v-expansion-panel-text>
       </v-expansion-panel>
     </v-expansion-panels>
   </div>

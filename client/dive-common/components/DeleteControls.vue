@@ -1,8 +1,8 @@
 <script lang="ts">
-import Vue, { PropType } from 'vue';
+import { defineComponent, PropType } from 'vue';
 import { EditAnnotationTypes } from 'vue-media-annotator/layers/';
 
-export default Vue.extend({
+export default defineComponent({
   name: 'DeleteControls',
 
   props: {
@@ -16,6 +16,8 @@ export default Vue.extend({
     },
   },
 
+  emits: ['delete-point', 'delete-annotation', 'add-hole', 'add-polygon'],
+
   computed: {
     disabled(): boolean {
       if (this.selectedFeatureHandle < 0 && this.editingMode === false) {
@@ -24,7 +26,19 @@ export default Vue.extend({
       if (this.editingMode === 'rectangle') {
         return true; // deleting rectangle is unsupported
       }
+      if (this.editingMode === 'Point') {
+        return true; // Point mode uses reset instead of delete
+      }
       return false;
+    },
+    isPolygonMode(): boolean {
+      return this.editingMode === 'Polygon';
+    },
+    editModeIcon(): string {
+      if (this.editingMode === 'Polygon') return 'mdi-vector-polygon';
+      if (this.editingMode === 'LineString') return 'mdi-vector-line';
+      if (this.editingMode === 'rectangle') return 'mdi-vector-square';
+      return 'mdi-shape';
     },
   },
 
@@ -39,33 +53,101 @@ export default Vue.extend({
         this.$emit('delete-annotation');
       }
     },
+    addHole() {
+      this.$emit('add-hole');
+    },
+    addPolygon() {
+      this.$emit('add-polygon');
+    },
   },
 });
 </script>
 
 <template>
-  <span class="mx-1">
-    <v-btn
-      v-if="!disabled"
-      color="error"
-      depressed
-      small
-      @click="deleteSelected"
+  <span data-testid="editbar-delete-controls" class="mx-1 d-flex align-center">
+    <!-- Add Polygon button - shown in polygon edit mode -->
+    <v-tooltip
+      v-if="isPolygonMode"
+      location="bottom"
     >
-      <pre class="mr-1 text-body-2">del</pre>
-      <span v-if="selectedFeatureHandle >= 0">
-        point {{ selectedFeatureHandle }}
-      </span>
-      <span v-else-if="editingMode">
-        {{ editingMode }}
-      </span>
-      <span v-else>unselected</span>
-      <v-icon
-        small
-        class="ml-2"
-      >
-        mdi-delete
-      </v-icon>
-    </v-btn>
+      <template #activator="{ props }">
+        <v-btn
+          color="primary"
+          variant="flat"
+          size="small"
+          class="mr-1"
+          v-bind="props"
+          @click="addPolygon"
+        >
+          <v-icon size="small">
+            mdi-vector-polygon
+          </v-icon>
+          <v-icon
+            size="x-small"
+            class="ml-n1"
+          >
+            mdi-plus-circle-outline
+          </v-icon>
+        </v-btn>
+      </template>
+      <span>Add another polygon</span>
+    </v-tooltip>
+
+    <!-- Add Hole button - shown in polygon edit mode -->
+    <v-tooltip
+      v-if="isPolygonMode"
+      location="bottom"
+    >
+      <template #activator="{ props }">
+        <v-btn
+          color="primary"
+          variant="flat"
+          size="small"
+          class="mr-1"
+          v-bind="props"
+          @click="addHole"
+        >
+          <v-icon size="small">
+            mdi-vector-polygon
+          </v-icon>
+          <v-icon
+            size="x-small"
+            class="ml-n1"
+          >
+            mdi-minus-circle-outline
+          </v-icon>
+        </v-btn>
+      </template>
+      <span>Add hole to polygon</span>
+    </v-tooltip>
+
+    <!-- Delete button -->
+    <v-tooltip
+      v-if="!disabled"
+      location="bottom"
+    >
+      <template #activator="{ props }">
+        <v-btn
+          color="error"
+          variant="flat"
+          size="small"
+          v-bind="props"
+          @click="deleteSelected"
+        >
+          <span class="mr-1 text-body-medium font-weight-bold">DEL</span>
+          <span v-if="selectedFeatureHandle >= 0">
+            pt{{ selectedFeatureHandle }}
+          </span>
+          <v-icon
+            v-else
+            size="small"
+          >
+            {{ editModeIcon }}
+          </v-icon>
+        </v-btn>
+      </template>
+      <span v-if="selectedFeatureHandle >= 0">Delete point {{ selectedFeatureHandle }}</span>
+      <span v-else-if="editingMode">Delete {{ editingMode }}</span>
+    </v-tooltip>
   </span>
 </template>

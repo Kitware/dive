@@ -3,17 +3,43 @@
 import geo, { GeoEvent } from 'geojs';
 import * as d3 from 'd3';
 
-import Vue, {
-  ref, reactive, provide, toRef, Ref, UnwrapRef, computed,
+import {
+  ref, shallowRef, reactive, provide, toRef, Ref, UnwrapRef, computed, watch,
 } from 'vue';
 import { map, over } from 'lodash';
+import { createEventBus } from 'dive-common/utils/eventBus';
+import createViewLink from './viewLink';
 
 import { use } from '../../provides';
-import type { AggregateMediaController, MediaController } from './mediaControllerType';
+import type {
+  AggregateMediaController,
+  AlignedFrameResolver,
+  MediaController,
+  MediaControllerKind,
+} from './mediaControllerType';
+import type { CameraImage } from '../../layers/cameraImage';
+
+interface PaneView {
+  zoom: number;
+  center: { x: number; y: number };
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function viewOf(map: any): PaneView {
+  const center = map.center();
+  return { zoom: map.zoom(), center: { x: center.x, y: center.y } };
+}
+
+function sameView(a: PaneView, b: PaneView) {
+  return Math.abs(a.zoom - b.zoom) < 1e-6
+    && Math.abs(a.center.x - b.center.x) < 1e-3
+    && Math.abs(a.center.y - b.center.y) < 1e-3;
+}
 
 const AggregateControllerSymbol = Symbol('aggregate-controller');
 const CameraInitializerSymbol = Symbol('camera-initializer');
-const bus = new Vue();
+interface CameraEvent { camera: string; event: GeoEvent }
+const bus = createEventBus<{ pan: [CameraEvent]; zoom: [CameraEvent] }>();
 let allowCameraTrigger = true; // Used to prevent infinite loop on Camera Sync
 
 interface MediaControllerReactiveData {
@@ -28,9 +54,27 @@ interface MediaControllerReactiveData {
   volume: number;
   speed: number;
   maxFrame: number;
+  filenames: string[];
   syncedFrame: number;
+  /** False when an aligned-timeline slot has no frame for this camera; pane should blank. */
+  hasFrame: boolean;
+  /**
+   * Bumped whenever the annotator redraws its media quad: the async <img>
+   * swap after a seek finishes loading, an image-enhancement change (the
+   * percentile-stretch URL remap or the CSS filter toggle), or the initial
+   * video quad. Watchers that render a snapshot of the displayed element
+   * (the aligned-view warp, the registration ghost) rely on this as their
+   * only signal that the element changed -- every draw path must bump it.
+   */
+  imageRevision: number;
+  /**
+   * Composited overview texture for tiled large-image panes. Null for
+   * image-sequence / video. Assigned with markRaw (DOM canvas/image).
+   */
+  frameTexture: CameraImage | null;
   cursor: string;
   imageCursor: string;
+  imageCursorEditing: boolean;
   originalBounds: {
     left: number;
     top: number;
@@ -53,12 +97,18 @@ interface CameraInitializerReturn {
   initializeViewer: (width: number, height: number, tileWidth?: number,
     tileHeight?: number, isMap?: boolean, geoSpatial?: boolean) => void;
   mediaController: MediaController;
+  /**
+   * True whenever a global aligned timeline is driving playback (see
+   * AlignedFrameResolver) -- callers should skip starting their own internal
+   * frame-advance loop and rely on the aggregate controller's seek instead.
+   */
+  externallyDriven: Readonly<Ref<boolean>>;
 }
 
-type CameraInitializerFunc = (cameraName: string, {
+type CameraInitializerFunc = (cameraName: string, mediaKind: MediaControllerKind, {
   seek, play, pause, setVolume, setSpeed,
 }: {
-  seek(frame: number): void;
+  seek(frame: number | undefined): void;
   play(): void;
   pause(): void;
   setVolume(level: number): void;
@@ -73,7 +123,10 @@ export function injectCameraInitializer() {
   return use<CameraInitializerFunc>(CameraInitializerSymbol);
 }
 
-export function useMediaController() {
+export function useMediaController(options?: {
+  /** Shared with Viewer provide so the spinning SAM cursor stays visible. */
+  segmentationCursorLoading?: Ref<boolean>;
+}) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let geoViewers: Record<string, Ref<any>> = {};
   let containers: Record<string, Ref<HTMLElement | undefined>> = {};
@@ -83,7 +136,123 @@ export function useMediaController() {
   let state: Record<string, UnwrapRef<MediaControllerReactiveData>> = {};
   let cameraControllerSymbols: Record<string, symbol> = {};
   const synchronizeCameras: Ref<boolean> = ref(false);
+  const segmentationCursorLoading = options?.segmentationCursorLoading ?? ref(false);
+
+  // Installed by the viewer while stereo auto-compute is on; otherwise
+  // synchronised panes only copy each other's screen motion.
+  const viewLink = createViewLink({
+    center: (key) => geoViewers[key]?.value?.center(),
+    cameraName: (key) => state[key]?.cameraName,
+    synced: () => synchronizeCameras.value,
+    recenter: (sourceKey, point) => {
+      allowCameraTrigger = false;
+      Object.entries(geoViewers).forEach(([camera, geoViewer]) => {
+        if (geoViewer.value && camera !== sourceKey) {
+          geoViewer.value.center({ x: point[0], y: point[1] });
+        }
+      });
+      allowCameraTrigger = true;
+    },
+  });
+  const resizeTrigger: Ref<number> = ref(0);
+  // Raised only while onResize applies its programmatic resetZoom, so the
+  // linked-viewer navigation and stereo view-link ignore the resulting
+  // pan/zoom events (see AggregateMediaController.resizing).
+  const resizing: Ref<boolean> = ref(false);
+  // shallowRef: an AlignedFrameResolver carries nested Refs (slotCount, frameRate)
+  // that must NOT be deep-reactive-converted/auto-unwrapped by a plain ref().
+  const alignedFrameResolver: Ref<AlignedFrameResolver | null> = shallowRef(null);
+  const alignedCurrentFrame: Ref<number> = ref(0);
+  const externallyDriven = computed(() => alignedFrameResolver.value !== null);
+  const alignedGapSlots = computed(() => alignedFrameResolver.value?.gapSlots.value ?? []);
+  let alignedPlaybackTimer: ReturnType<typeof setTimeout> | undefined;
+  const emptyControllerFrame = ref(0);
+  const emptyControllerMaxFrame = ref(0);
+  const emptyControllerPlaying = ref(false);
+  const emptyControllerSpeed = ref(1);
+  const emptyControllerVolume = ref(0);
+  const emptyControllerCurrentTime = ref(0);
+  const emptyControllerCameras = computed(() => [] as string[]);
+  const emptyAggregateController: AggregateMediaController = {
+    cameras: emptyControllerCameras,
+    maxFrame: emptyControllerMaxFrame,
+    frame: emptyControllerFrame,
+    seek: () => {},
+    nextFrame: () => {},
+    prevFrame: () => {},
+    volume: emptyControllerVolume,
+    setVolume: () => {},
+    speed: emptyControllerSpeed,
+    setSpeed: () => {},
+    pause: () => {},
+    play: () => {},
+    playing: emptyControllerPlaying,
+    resetZoom: () => {},
+    currentTime: emptyControllerCurrentTime,
+    getController,
+    toggleSynchronizeCameras,
+    setViewLinkResolver,
+    cameraSync: synchronizeCameras,
+    resizeTrigger,
+    resizing,
+    alignedGapSlots,
+    seekCameraFrame: aggregateSeekCameraFrame,
+    translateCameraFrame: aggregateTranslateCameraFrame,
+    cameraFrameToSlot: aggregateCameraFrameToSlot,
+  };
+  function stopAlignedPlaybackTimer() {
+    if (alignedPlaybackTimer !== undefined) {
+      clearTimeout(alignedPlaybackTimer);
+      alignedPlaybackTimer = undefined;
+    }
+  }
+
+  /**
+   * Set (or clear, with null) the resolver that translates a global
+   * aligned-timeline slot into each camera's own local frame index. Called
+   * by Viewer.vue whenever its computed aligned timeline changes.
+   */
+  function setAlignedFrameResolver(resolver: AlignedFrameResolver | null) {
+    stopAlignedPlaybackTimer();
+    alignedFrameResolver.value = resolver;
+    if (resolver) {
+      // Immediately perform an aligned seek to slot 0 so that any camera with
+      // no frame at that slot blanks right away, rather than continuing to
+      // show its own local frame 0 until the first user-driven seek.
+      alignedSeek(resolver, 0);
+    } else {
+      alignedCurrentFrame.value = 0;
+    }
+  }
+
+  /**
+   * Re-apply the current aligned slot whenever the camera roster changes
+   * while a resolver is active. Annotators self-seek to their own local
+   * frame 0 during init (see ImageAnnotator's init()), so a camera that
+   * mounts after the resolver was installed would wrongly display its local
+   * frame 0 even when the current slot has no frame for it. flush: 'post'
+   * ensures this runs after the mounting annotator's own init-time seek.
+   * (Watch the length via a getter: under Vue 2.7 a shallow watch on the ref
+   * itself does not fire for in-place array mutation like push/splice.)
+   */
+  watch(() => cameras.value.length, () => {
+    const resolver = alignedFrameResolver.value;
+    if (resolver && cameras.value.length > 0) {
+      alignedSeek(resolver, alignedCurrentFrame.value);
+    }
+  }, { flush: 'post' });
+
   function clear() {
+    Object.values(geoViewers).forEach((viewerRef) => {
+      const map = viewerRef?.value;
+      if (map && typeof map.exit === 'function') {
+        try {
+          map.exit();
+        } catch {
+          // Map may already be torn down with its DOM node.
+        }
+      }
+    });
     geoViewers = {};
     containers = {};
     imageCursors = {};
@@ -91,6 +260,8 @@ export function useMediaController() {
     subControllers = [];
     state = {};
     cameraControllerSymbols = {};
+    preservedViews = {};
+    setAlignedFrameResolver(null);
   }
 
   function getController(camera?: string) {
@@ -111,6 +282,8 @@ export function useMediaController() {
    * onResize resets the zoom of a camera when its window size changes.
    */
   function onResize() {
+    let resized = false;
+    const pendingResizes: (() => void)[] = [];
     subControllers.forEach((mc) => {
       const camera = cameraControllerSymbols[mc.cameraName.value].toString();
       const geoViewerRef = geoViewers[camera];
@@ -121,16 +294,106 @@ export function useMediaController() {
       const size = containerRef.value.getBoundingClientRect();
       const mapSize = geoViewerRef.value.size();
       if (size.width !== mapSize.width || size.height !== mapSize.height) {
-        window.requestAnimationFrame(() => {
-          geoViewerRef.value.size(size);
-          mc.resetZoom();
+        resized = true;
+        pendingResizes.push(() => {
+          const map = geoViewerRef.value;
+          if (map === undefined) {
+            return;
+          }
+          // Refit a pane still at its last fit; keep a zoomed or panned one.
+          const view = viewOf(map);
+          const fit = fitViews[camera];
+          map.size(size);
+          if (!fit || sameView(view, fit)) {
+            mc.resetZoom();
+          } else {
+            map.zoom(view.zoom);
+            map.center(view.center);
+          }
         });
       }
     });
+    // Resize maps first, then redraw annotation layers once GeoJS has settled.
+    if (resized) {
+      window.requestAnimationFrame(() => {
+        // resetZoom recenters each pane on its OWN native bounds and emits
+        // pan/zoom events synchronously. Suppress the linked-viewer navigation
+        // for the duration so a non-reference pane's native center isn't
+        // broadcast into the shared/reference space (which would strand warped
+        // panes on an empty corner). The resizeTrigger bump below then re-snaps
+        // every pane from a clean reference view.
+        resizing.value = true;
+        try {
+          pendingResizes.forEach((applyResize) => applyResize());
+        } finally {
+          resizing.value = false;
+        }
+        window.requestAnimationFrame(() => {
+          resizeTrigger.value += 1;
+        });
+      });
+    }
   }
 
   function toggleSynchronizeCameras(val: boolean) {
     synchronizeCameras.value = val;
+  }
+
+  function setViewLinkResolver(
+    resolver: Parameters<typeof viewLink.setResolver>[0],
+  ) {
+    viewLink.setResolver(resolver);
+  }
+
+  /**
+   * Optional replacement for the aggregate "reset pan and zoom" behavior,
+   * installed by the aligned-view navigation link (useAlignedNavigation).
+   * While the aligned view is active every pane renders in the shared
+   * reference space, so resetting each pane to its own native bounds parks
+   * the view on an empty corner instead of the imagery. The override returns
+   * true when it handled the reset, false to fall back to the per-pane
+   * native reset. Lives in this closure (not on the aggregate object) so
+   * consumers that cached an earlier aggregate instance still route through
+   * it.
+   */
+  let resetZoomOverride: (() => boolean) | null = null;
+  // Each pane's view after its last reset.
+  const fitViews: Record<string, PaneView> = {};
+  function recordFitViews() {
+    Object.entries(geoViewers).forEach(([camera, viewerRef]) => {
+      if (viewerRef.value) fitViews[camera] = viewOf(viewerRef.value);
+    });
+  }
+  // Views captured by preserveViews() before a layout switch remounts the
+  // annotators, keyed by camera name (the per-mount symbols change). The
+  // remounted pane's initializeViewer consumes its entry instead of keeping
+  // the fresh fit. Only zoomed/panned panes are kept; a pane at its fit
+  // refits to the new layout.
+  let preservedViews: Record<string, PaneView & { right: number; bottom: number }> = {};
+  function preserveViews() {
+    preservedViews = {};
+    subControllers.forEach((mc) => {
+      const name = mc.cameraName.value;
+      const camera = cameraControllerSymbols[name]?.toString();
+      const map = camera ? geoViewers[camera]?.value : undefined;
+      if (!map || !state[camera]) return;
+      const view = viewOf(map);
+      const fit = fitViews[camera];
+      if (fit && sameView(view, fit)) return;
+      const { right, bottom } = state[camera].originalBounds;
+      preservedViews[name] = { ...view, right, bottom };
+    });
+  }
+  function setResetZoomOverride(override: (() => boolean) | null) {
+    resetZoomOverride = override;
+  }
+
+  function aggregateResetZoom() {
+    if (resetZoomOverride && resetZoomOverride()) {
+      recordFitViews();
+      return;
+    }
+    subControllers.forEach((mc) => mc.resetZoom());
   }
 
   bus.$on('pan', (camEvent: {camera: string; event: GeoEvent}) => {
@@ -143,6 +406,12 @@ export function useMediaController() {
         }
       });
       allowCameraTrigger = true;
+      // onResize's resetZoom emits pan/zoom in native space; skip the stereo
+      // lookup so a pane's native center isn't warped onto the other camera
+      // after the resize settles (same guard as aligned/registration nav).
+      if (!resizing.value) {
+        viewLink.schedule(camEvent.camera);
+      }
     }
   });
 
@@ -156,6 +425,9 @@ export function useMediaController() {
         }
       });
       allowCameraTrigger = true;
+      if (!resizing.value) {
+        viewLink.schedule(camEvent.camera);
+      }
     }
   });
   /**
@@ -163,15 +435,33 @@ export function useMediaController() {
    * chicken-and-egg problem, allowing the function consumer to use
    * the state above to construct the dependencies for the methods below.
    */
-  function initialize(cameraName: string, {
+  function initialize(cameraName: string, mediaKind: MediaControllerKind, {
     seek: _seek, play: _play, pause: _pause, setVolume: _setVolume, setSpeed: _setSpeed,
   }: {
-    seek(frame: number): void;
+    seek(frame: number | undefined): void;
     play(): void;
     pause(): void;
     setVolume(level: number): void;
     setSpeed(level: number): void;
   }) {
+    // Clean up existing controller for this camera if it exists (e.g., when view mode switches)
+    const existingIndex = subControllers.findIndex((c) => c.cameraName.value === cameraName);
+    if (existingIndex !== -1) {
+      subControllers.splice(existingIndex, 1);
+      const existingSymbol = cameraControllerSymbols[cameraName];
+      if (existingSymbol) {
+        const existingCamera = existingSymbol.toString();
+        const cameraIndex = cameras.value.indexOf(existingSymbol);
+        if (cameraIndex !== -1) {
+          cameras.value.splice(cameraIndex, 1);
+        }
+        delete geoViewers[existingCamera];
+        delete containers[existingCamera];
+        delete imageCursors[existingCamera];
+        delete state[existingCamera];
+      }
+    }
+
     const cameraSymbol = Symbol(`media-controller-${cameraName}`);
     cameraControllerSymbols[cameraName] = cameraSymbol;
     const camera = cameraSymbol.toString();
@@ -191,9 +481,14 @@ export function useMediaController() {
       volume: 0,
       speed: 1.0,
       maxFrame: 0,
+      filenames: [],
       syncedFrame: 0,
+      hasFrame: true,
+      imageRevision: 0,
+      frameTexture: null as CameraImage | null,
       cursor: 'default',
       imageCursor: '',
+      imageCursorEditing: false,
       originalBounds: {
         left: 0,
         top: 0,
@@ -203,11 +498,16 @@ export function useMediaController() {
     });
 
     function setCursor(newCursor: string) {
-      state[camera].cursor = `${newCursor}`;
+      if (state[camera]) {
+        state[camera].cursor = `${newCursor}`;
+      }
     }
 
-    function setImageCursor(newCursor: string) {
-      state[camera].imageCursor = `${newCursor}`;
+    function setImageCursor(newCursor: string, editing = false) {
+      if (state[camera]) {
+        state[camera].imageCursor = `${newCursor}`;
+        state[camera].imageCursorEditing = editing;
+      }
     }
 
     function centerOn(coords: { x: number; y: number; z: number }) {
@@ -229,9 +529,11 @@ export function useMediaController() {
       const zoomAndCenter = geoViewerRef.value.zoomAndCenterFromBounds(data.originalBounds, 0);
       geoViewerRef.value.zoom(zoomAndCenter.zoom);
       geoViewerRef.value.center(zoomAndCenter.center);
+      fitViews[camera] = viewOf(geoViewerRef.value);
     }
 
-    function resetMapDimensions(width: number, height: number, isMap = false, margin = 0.3) {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- retained for MediaController API compatibility
+    function resetMapDimensions(width: number, height: number, _isMap = false, margin = 0.3) {
       const geoViewerRef = geoViewers[camera];
       const containerRef = containers[camera];
       const data = state[camera];
@@ -256,16 +558,27 @@ export function useMediaController() {
         // 32x zoom max
         max: 32,
       });
-      if (!isMap) {
-        if (Object.keys(geoViewers).length === 1) {
-          geoViewerRef.value.clampBoundsX(true);
-          geoViewerRef.value.clampBoundsY(true);
-          geoViewerRef.value.clampZoom(true);
-        } else {
-          geoViewerRef.value.clampBoundsX(false);
-          geoViewerRef.value.clampBoundsY(false);
-          geoViewerRef.value.clampZoom(false);
-        }
+      // Multicam (including LargeImageAnnotator, which passes isMap=true) must
+      // turn clamp off so Align View can show a shared reference FOV that may
+      // exceed any one camera's native maxBounds. pixelCoordinateParams leaves
+      // clampZoom/clampBounds on by default; the old `if (!isMap)` guard skipped
+      // this for tiled panes and Align snaps were silently rejected.
+      // When a second camera registers, also unlock siblings that may still
+      // hold single-pane clamp from their earlier init.
+      // `_isMap` retained for MediaController API compatibility.
+      if (Object.keys(geoViewers).length === 1) {
+        geoViewerRef.value.clampBoundsX(true);
+        geoViewerRef.value.clampBoundsY(true);
+        geoViewerRef.value.clampZoom(true);
+      } else {
+        Object.values(geoViewers).forEach((viewerRef) => {
+          const map = viewerRef.value;
+          if (map && typeof map.clampZoom === 'function') {
+            map.clampBoundsX(false);
+            map.clampBoundsY(false);
+            map.clampZoom(false);
+          }
+        });
       }
       resetZoom();
     }
@@ -286,6 +599,18 @@ export function useMediaController() {
         // eslint-disable-next-line no-param-reassign
         tileWidth = width;
       }
+      // Tear down any previous map for this camera before allocating a new
+      // one. LargeImageAnnotator (and imageData watches) can re-init; without
+      // this, orphaned geoJS maps accumulate WebGL contexts until the browser
+      // starts dropping the oldest ones and annotation redraws blow up.
+      const previous = geoViewers[camera].value;
+      if (previous && typeof previous.exit === 'function') {
+        try {
+          previous.exit();
+        } catch {
+          // Map may already be partially torn down during a dataset reload.
+        }
+      }
       let params = geo.util.pixelCoordinateParams(containers[camera].value, width, height, tileWidth, tileHeight);
       if (isMap && geoSpatial) {
         params = { map: { node: containers[camera].value } };
@@ -293,6 +618,15 @@ export function useMediaController() {
       geoViewers[camera].value = geo.map(params.map);
       if (!isMap || !geoSpatial) {
         resetMapDimensions(width, height, isMap);
+        // Reopen on the view this camera had before a layout remount, as long
+        // as it is still showing the same image size.
+        const preserved = preservedViews[cameraName];
+        delete preservedViews[cameraName];
+        const bounds = state[camera].originalBounds;
+        if (preserved && preserved.right === bounds.right && preserved.bottom === bounds.bottom) {
+          geoViewers[camera].value.zoom(preserved.zoom);
+          geoViewers[camera].value.center(preserved.center);
+        }
       }
       const interactorOpts = geoViewers[camera].value.interactor().options();
       interactorOpts.keyboard.focusHighlight = false;
@@ -349,6 +683,12 @@ export function useMediaController() {
           bus.$emit('zoom', { camera: camera.toString(), event: e });
         }
       });
+      // geo.map takes its size from the container when it's created. A pane
+      // remounted by a layout switch can be created before its container
+      // has its final size, and with no later container resize to trigger
+      // onResize the map stays at the old size (an unrendered strip). Re-check
+      // once the layout has settled.
+      window.requestAnimationFrame(() => onResize());
     }
 
     function prevFrame() {
@@ -369,7 +709,9 @@ export function useMediaController() {
 
     const cursorHandler = {
       handleMouseLeave() {
-        if (imageCursorRef.value) {
+        // Keep the spinning SAM cursor visible even if the pointer leaves the
+        // pane (e.g. while a long CPU prepare/predict runs).
+        if (imageCursorRef.value && !segmentationCursorLoading.value) {
           imageCursorRef.value.style.display = 'none';
         }
       },
@@ -389,7 +731,15 @@ export function useMediaController() {
       },
     };
 
+    watch(segmentationCursorLoading, (loading) => {
+      if (loading && imageCursorRef.value) {
+        imageCursorRef.value.style.display = 'block';
+      }
+    });
+
     const mediaController: MediaController = {
+      mediaKind,
+      ready: toRef(state[camera], 'ready'),
       geoViewerRef: geoViewers[camera],
       cameraName: toRef(state[camera], 'cameraName'),
       cameras: ref([]),
@@ -398,11 +748,16 @@ export function useMediaController() {
       frame: toRef(state[camera], 'frame'),
       flick: toRef(state[camera], 'flick'),
       filename: toRef(state[camera], 'filename'),
+      filenames: toRef(state[camera], 'filenames'),
       duration: toRef(state[camera], 'duration'),
       volume: toRef(state[camera], 'volume'),
       maxFrame: toRef(state[camera], 'maxFrame'),
       speed: toRef(state[camera], 'speed'),
       syncedFrame: toRef(state[camera], 'syncedFrame'),
+      hasFrame: toRef(state[camera], 'hasFrame'),
+      imageRevision: toRef(state[camera], 'imageRevision'),
+      frameTexture: toRef(state[camera], 'frameTexture'),
+      originalBounds: toRef(state[camera], 'originalBounds'),
       prevFrame,
       nextFrame,
       play: _play,
@@ -418,8 +773,14 @@ export function useMediaController() {
       getController,
       resetMapDimensions,
       toggleSynchronizeCameras,
+      setViewLinkResolver,
       cameraSync: synchronizeCameras,
-
+      resizeTrigger,
+      resizing,
+      alignedGapSlots,
+      seekCameraFrame: aggregateSeekCameraFrame,
+      translateCameraFrame: aggregateTranslateCameraFrame,
+      cameraFrameToSlot: aggregateCameraFrameToSlot,
     };
 
     subControllers.push(mediaController);
@@ -433,30 +794,160 @@ export function useMediaController() {
       cursorHandler,
       initializeViewer,
       mediaController,
+      externallyDriven,
     };
   }
 
+  /** Seeks every camera to its own local frame for the given global aligned-timeline slot. */
+  function alignedSeek(resolver: AlignedFrameResolver, rawFrame: number) {
+    const maxFrame = Math.max(0, resolver.slotCount.value - 1);
+    const clamped = Math.min(Math.max(rawFrame, 0), maxFrame);
+    alignedCurrentFrame.value = clamped;
+    const perCamera = resolver.resolveSlot(clamped);
+    subControllers.forEach((mc) => {
+      mc.seek(perCamera[mc.cameraName.value]);
+    });
+  }
+
+  function aggregateSeek(frame: number) {
+    const resolver = alignedFrameResolver.value;
+    if (resolver) {
+      alignedSeek(resolver, frame);
+    } else {
+      subControllers.forEach((mc) => mc.seek(frame));
+    }
+  }
+
+  /**
+   * Seeks so that `camera` lands on its own local frame `localFrame`. Without
+   * alignment, local and global frame numbers are identical (today's
+   * positional broadcast), so this is just aggregateSeek. Under an aligned
+   * timeline, translates through the global slot via resolveGlobalSlot so
+   * every camera stays aligned; falls back to seeking only `camera` itself
+   * if that local frame isn't part of any slot (shouldn't normally happen).
+   */
+  function aggregateSeekCameraFrame(camera: string, localFrame: number) {
+    const resolver = alignedFrameResolver.value;
+    if (!resolver) {
+      aggregateSeek(localFrame);
+      return;
+    }
+    const slot = resolver.resolveGlobalSlot(camera, localFrame);
+    if (slot !== undefined) {
+      alignedSeek(resolver, slot);
+    } else {
+      getController(camera).seek(localFrame);
+    }
+  }
+
+  /**
+   * Same-capture translation between two cameras' local frame spaces (see
+   * AggregateMediaController.translateCameraFrame). Without an aligned
+   * timeline the spaces are identical, so the frame passes through.
+   */
+  function aggregateTranslateCameraFrame(from: string, localFrame: number, to: string): number | undefined {
+    if (from === to) {
+      return localFrame;
+    }
+    const resolver = alignedFrameResolver.value;
+    if (!resolver) {
+      return localFrame;
+    }
+    const slot = resolver.resolveGlobalSlot(from, localFrame);
+    return slot === undefined ? undefined : resolver.resolveSlot(slot)[to];
+  }
+
+  /**
+   * A camera's local frame expressed as a global slot (see
+   * AggregateMediaController.cameraFrameToSlot).
+   */
+  function aggregateCameraFrameToSlot(camera: string, localFrame: number): number | undefined {
+    const resolver = alignedFrameResolver.value;
+    return resolver ? resolver.resolveGlobalSlot(camera, localFrame) : localFrame;
+  }
+
+  function aggregateNextFrame() {
+    const resolver = alignedFrameResolver.value;
+    if (resolver) {
+      alignedSeek(resolver, alignedCurrentFrame.value + 1);
+    } else {
+      subControllers.forEach((mc) => mc.nextFrame());
+    }
+  }
+
+  function aggregatePrevFrame() {
+    const resolver = alignedFrameResolver.value;
+    if (resolver) {
+      alignedSeek(resolver, alignedCurrentFrame.value - 1);
+    } else {
+      subControllers.forEach((mc) => mc.prevFrame());
+    }
+  }
+
+  function aggregatePause() {
+    subControllers.forEach((mc) => mc.pause());
+    stopAlignedPlaybackTimer();
+  }
+
+  function aggregatePlay() {
+    // Each camera still flips its own `playing` UI state; when a resolver is
+    // set, ImageAnnotator/VideoAnnotator skip starting their own internal
+    // frame-advance loop (see externallyDriven) and this centralized tick
+    // drives seeks instead.
+    subControllers.forEach((mc) => mc.play());
+    const resolver = alignedFrameResolver.value;
+    if (!resolver) {
+      return;
+    }
+    stopAlignedPlaybackTimer();
+    const tick = () => {
+      const maxFrame = Math.max(0, resolver.slotCount.value - 1);
+      if (alignedCurrentFrame.value >= maxFrame) {
+        aggregatePause();
+        return;
+      }
+      alignedSeek(resolver, alignedCurrentFrame.value + 1);
+      alignedPlaybackTimer = setTimeout(tick, 1000 / Math.max(1, resolver.frameRate.value));
+    };
+    alignedPlaybackTimer = setTimeout(tick, 1000 / Math.max(1, resolver.frameRate.value));
+  }
+
   const aggregateController: Ref<AggregateMediaController> = computed(() => {
+    if (cameras.value.length === 0) {
+      // During reload the controllers are cleared before new ones are created.
+      // Return a stub so watchers (e.g. LayerManager resizeTrigger) do not throw.
+      return emptyAggregateController;
+    }
     const defaultController = getController();
+    const resolver = alignedFrameResolver.value;
     return {
       cameras: computed(() => cameras.value.map((v) => String(v))),
-      maxFrame: defaultController.maxFrame,
-      frame: defaultController.frame,
-      seek: over(map(subControllers, 'seek')),
-      nextFrame: over(map(subControllers, 'nextFrame')),
-      prevFrame: over(map(subControllers, 'prevFrame')),
+      maxFrame: resolver
+        ? computed(() => Math.max(0, resolver.slotCount.value - 1))
+        : defaultController.maxFrame,
+      frame: resolver ? alignedCurrentFrame : defaultController.frame,
+      seek: aggregateSeek,
+      nextFrame: aggregateNextFrame,
+      prevFrame: aggregatePrevFrame,
       volume: defaultController.volume,
       setVolume: over(map(subControllers, 'setVolume')),
       speed: defaultController.speed,
       setSpeed: over(map(subControllers, 'setSpeed')),
-      pause: over(map(subControllers, 'pause')),
-      play: over(map(subControllers, 'play')),
+      pause: aggregatePause,
+      play: aggregatePlay,
       playing: defaultController.playing,
-      resetZoom: over(map(subControllers, 'resetZoom')),
+      resetZoom: aggregateResetZoom,
       currentTime: defaultController.currentTime,
       getController,
       toggleSynchronizeCameras,
+      setViewLinkResolver,
       cameraSync: synchronizeCameras,
+      resizeTrigger,
+      resizing,
+      alignedGapSlots,
+      seekCameraFrame: aggregateSeekCameraFrame,
+      translateCameraFrame: aggregateTranslateCameraFrame,
+      cameraFrameToSlot: aggregateCameraFrameToSlot,
     };
   });
 
@@ -471,6 +962,9 @@ export function useMediaController() {
     imageCursors,
     initialize,
     onResize,
+    preserveViews,
     clear,
+    setAlignedFrameResolver,
+    setResetZoomOverride,
   };
 }

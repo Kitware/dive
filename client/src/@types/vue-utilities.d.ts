@@ -1,7 +1,8 @@
-import Vue2 from 'vue';
+import type { ComponentPublicInstance } from 'vue';
 
-declare module 'vue/types/vue' {
-  interface Vue {
-    $promptAttach(): Vue2;
+declare module 'vue' {
+  interface ComponentCustomProperties {
+    /** Adds the prompt-service dialog to this component's element (see prompt-service). */
+    $promptAttach(): ComponentPublicInstance;
   }
 }

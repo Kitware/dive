@@ -1,23 +1,52 @@
 <script lang="ts">
+import {
+  computed,
+  defineComponent,
+  onBeforeUnmount,
+  PropType,
+  ref,
+  watch,
+} from 'vue';
 import { flatten } from 'lodash';
-import Vue, { PropType } from 'vue';
 
-import { Mousetrap } from 'vue-media-annotator/types';
+import { Mousetrap, SuppressionDisplaySettings } from 'vue-media-annotator/types';
 import { EditAnnotationTypes, VisibleAnnotationTypes } from 'vue-media-annotator/layers';
 import Recipe from 'vue-media-annotator/recipe';
+import SegmentationPointClick from 'dive-common/recipes/segmentationpointclick';
+
+import AnnotationVisibilityMenu from './AnnotationVisibilityMenu.vue';
+import OutlinedLabeledGroup from './OutlinedLabeledGroup.vue';
+import ToolbarExpandToggle from './ToolbarExpandToggle.vue';
 
 interface ButtonData {
   id: string;
   icon: string;
   type?: VisibleAnnotationTypes;
   active: boolean;
+  loading?: boolean;
+  unavailable?: boolean;
+  unavailableTooltip?: string;
   mousetrap?: Mousetrap[];
+  description: string;
   click: () => void;
 }
 
-export default Vue.extend({
+export default defineComponent({
   name: 'EditorMenu',
+  components: {
+    AnnotationVisibilityMenu,
+    OutlinedLabeledGroup,
+    ToolbarExpandToggle,
+  },
   props: {
+    hasSelectedTrack: {
+      type: Boolean,
+      default: false,
+    },
+    disabled: {
+      type: Boolean,
+      default: false,
+    },
     editingTrack: {
       type: Boolean,
       required: true,
@@ -46,150 +75,469 @@ export default Vue.extend({
       type: Boolean,
       default: false,
     },
+    lassoModeActive: {
+      type: Boolean,
+      default: false,
+    },
+    lassoDrawing: {
+      type: Boolean,
+      default: false,
+    },
     tailSettings: {
       type: Object as PropType<{ before: number; after: number }>,
       default: () => ({ before: 20, after: 10 }),
     },
+    showUserCreatedIcon: {
+      type: Boolean,
+      default: true,
+    },
+    showSuppressedTags: {
+      type: Boolean,
+      default: true,
+    },
+    suppressionDisplay: {
+      type: Object as PropType<SuppressionDisplaySettings>,
+      default: undefined,
+    },
+    textQueryEnabled: {
+      type: Boolean,
+      default: false,
+    },
+    textQueryAvailable: {
+      type: Boolean,
+      default: false,
+    },
+    /** Re-checks whether the SAM3 add-on is installed at press time. */
+    checkTextQueryAvailable: {
+      type: Function as PropType<() => Promise<boolean>>,
+      default: undefined,
+    },
+    /** True while browser auto-populate (mask/points) is embedding or predicting. */
+    autoPopulateBusy: {
+      type: Boolean,
+      default: false,
+    },
+    /** Live status from the SAM session during auto-populate (encode/predict). */
+    autoPopulateStatus: {
+      type: String as PropType<string | null>,
+      default: null,
+    },
   },
-  data() {
-    return {
-      toolTipForce: false,
-      toolTimeTimeout: 0,
-      modeToolTips: {
-        Creating: {
-          rectangle: 'Drag to draw rectangle. Press ESC to exit.',
-          Polygon: 'Click to place vertices. Right click to close.',
-          LineString: 'Click to place head/tail points.',
-        },
-        Editing: {
-          rectangle: 'Drag vertices to resize the rectangle',
-          Polygon: 'Drag midpoints to create new vertices. Click vertices to select for deletion.',
-          LineString: 'Click endpoints to select for deletion.',
-        },
+  emits: [
+    'confirm-segmentation',
+    'set-annotation-state',
+    'update:tail-settings',
+    'update:show-user-created-icon',
+    'update:show-suppressed-tags',
+    'update:suppression-display',
+    'text-query-init',
+    'text-query',
+    'text-query-all-frames',
+    'open-external-link',
+    'cancel-auto-populate',
+  ],
+  setup(props, { emit }) {
+    const toolsDisabled = computed(() => props.disabled || props.multiSelectActive
+      || props.groupEditActive || props.lassoModeActive || props.lassoDrawing);
+    const creatingAnnotation = computed(() => !props.hasSelectedTrack);
+    const toolTitle = (button: ButtonData) => (creatingAnnotation.value
+      ? `Create annotation: ${button.description}` : button.description);
+    const activateTool = (action: () => void) => {
+      if (!toolsDisabled.value) action();
+    };
+    const toolTimeTimeout = ref<number | null>(null);
+    const STORAGE_KEY = 'editorMenu.editButtonsExpanded';
+
+    // Load from localStorage or default to true
+    const loadExpandedState = (): boolean => {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      return stored !== null ? stored === 'true' : true;
+    };
+
+    const isEditButtonsExpanded = ref(loadExpandedState());
+
+    // Save to localStorage when state changes
+    watch(isEditButtonsExpanded, (value) => {
+      localStorage.setItem(STORAGE_KEY, String(value));
+    });
+
+    // Text query state
+    const textQueryDialogOpen = ref(false);
+    const textQueryInput = ref('');
+    const textQueryLoading = ref(false);
+    const textQueryThreshold = ref(0.3);
+    const textQueryInitializing = ref(false);
+    const textQueryServiceError = ref('');
+    const textQueryAllFrames = ref(false);
+    // When on, existing annotations are removed before the query results are
+    // applied. On by default so a query replaces rather than accumulates.
+    const textQueryReplaceExisting = ref(true);
+    const sam3InfoDialogOpen = ref(false);
+
+    const openSam3InfoDialog = () => {
+      sam3InfoDialogOpen.value = true;
+    };
+
+    const closeSam3InfoDialog = () => {
+      sam3InfoDialogOpen.value = false;
+    };
+
+    const handleTextQueryClick = async () => {
+      if (toolsDisabled.value) return;
+      const available = props.checkTextQueryAvailable
+        ? await props.checkTextQueryAvailable()
+        : props.textQueryAvailable;
+      if (toolsDisabled.value) return;
+      if (!available) {
+        openSam3InfoDialog();
+        return;
+      }
+      openTextQueryDialog();
+    };
+
+    const openTextQueryDialog = () => {
+      textQueryDialogOpen.value = true;
+      textQueryInput.value = '';
+      textQueryServiceError.value = '';
+      textQueryAllFrames.value = false;
+      textQueryReplaceExisting.value = true;
+      textQueryInitializing.value = true;
+      emit('text-query-init');
+    };
+
+    const closeTextQueryDialog = () => {
+      textQueryDialogOpen.value = false;
+      textQueryInput.value = '';
+      textQueryServiceError.value = '';
+      textQueryInitializing.value = false;
+      textQueryAllFrames.value = false;
+      textQueryReplaceExisting.value = true;
+    };
+
+    const onTextQueryServiceReady = (success: boolean, error?: string) => {
+      textQueryInitializing.value = false;
+      if (!success) {
+        textQueryServiceError.value = error || 'Text query service is not available';
+      }
+    };
+
+    const submitTextQuery = () => {
+      if (!textQueryInput.value.trim()) {
+        return;
+      }
+      textQueryLoading.value = true;
+      if (textQueryAllFrames.value) {
+        emit('text-query-all-frames', {
+          text: textQueryInput.value.trim(),
+          boxThreshold: textQueryThreshold.value,
+          replaceExisting: textQueryReplaceExisting.value,
+        });
+      } else {
+        emit('text-query', {
+          text: textQueryInput.value.trim(),
+          boxThreshold: textQueryThreshold.value,
+          replaceExisting: textQueryReplaceExisting.value,
+        });
+      }
+      closeTextQueryDialog();
+      textQueryLoading.value = false;
+    };
+
+    const modeToolTips = {
+      Creating: {
+        rectangle: 'Drag to draw rectangle. Press ESC to exit.',
+        Polygon: 'Click to place vertices. Right click to close.',
+        LineString: 'Place head/tail points, then drag segment midpoints to add vertices.',
+      },
+      Editing: {
+        rectangle: 'Drag vertices to resize the rectangle',
+        Polygon: 'Drag midpoints to create new vertices. Click vertices to select for deletion.',
+        LineString: 'Click a vertex to select it for deletion.',
       },
     };
-  },
-  computed: {
-    editButtons(): ButtonData[] {
-      const em = this.editingMode;
+
+    const editButtons = computed((): ButtonData[] => {
+      const em = props.editingMode;
       return [
         {
           id: 'rectangle',
           icon: 'mdi-vector-square',
-          active: this.editingTrack && em === 'rectangle',
+          active: props.editingTrack && em === 'rectangle',
+          description: 'Rectangle',
           mousetrap: [{
             bind: '1',
             handler: () => {
-              this.$emit('set-annotation-state', { editing: 'rectangle' });
+              activateTool(() => emit('set-annotation-state', { editing: 'rectangle' }));
             },
           }],
           click: () => {
-            this.$emit('set-annotation-state', { editing: 'rectangle' });
+            activateTool(() => emit('set-annotation-state', { editing: 'rectangle' }));
           },
         },
         /* Include recipes as editing modes if they're toggleable */
-        ...this.recipes.filter((r) => r.toggleable.value).map((r, i) => ({
+        ...props.recipes.filter((r) => r.toggleable.value).map((r, i) => ({
           id: r.name,
           icon: r.icon.value || 'mdi-pencil',
-          active: this.editingTrack && r.active.value,
-          click: () => r.activate(),
+          active: props.editingTrack && r.active.value,
+          // Model download/init only — keep the tool usable while a mask runs.
+          loading: r.loading?.value ?? false,
+          description: r.name,
+          click: () => activateTool(() => r.activate()),
           mousetrap: [
             {
               bind: (i + 2).toString(),
-              handler: () => r.activate(),
+              handler: () => activateTool(() => r.activate()),
             },
-            ...r.mousetrap(),
+            ...r.mousetrap().map((shortcut) => ({
+              ...shortcut, handler: () => activateTool(shortcut.handler),
+            })),
           ],
         })),
+        /* Text Query button included alongside other annotation types (desktop only) */
+        ...(props.textQueryEnabled ? [{
+          id: 'Text Query',
+          icon: 'mdi-text-search',
+          active: false,
+          unavailable: !props.textQueryAvailable,
+          unavailableTooltip: 'SAM3 add-on not installed. Click for more information.',
+          description: 'Text Query',
+          mousetrap: [{
+            bind: 'q',
+            handler: () => handleTextQueryClick(),
+          }],
+          click: () => handleTextQueryClick(),
+        }] : []),
       ];
-    },
-    viewButtons(): ButtonData[] {
-      /* Only geometry primitives can be visible types right now */
-      return [
-        {
-          id: 'rectangle',
-          type: 'rectangle',
-          icon: 'mdi-vector-square',
-          active: this.isVisible('rectangle'),
-          click: () => this.toggleVisible('rectangle'),
-        },
-        {
-          id: 'Polygon',
-          type: 'Polygon',
-          icon: 'mdi-vector-polygon',
-          active: this.isVisible('Polygon'),
-          click: () => this.toggleVisible('Polygon'),
-        },
-        {
-          id: 'LineString',
-          type: 'LineString',
-          active: this.isVisible('LineString'),
-          icon: 'mdi-vector-line',
-          click: () => this.toggleVisible('LineString'),
-        },
-        {
-          id: 'text',
-          type: 'text',
-          active: this.isVisible('text'),
-          icon: 'mdi-format-text',
-          click: () => this.toggleVisible('text'),
-        },
-        {
-          id: 'tooltip',
-          type: 'tooltip',
-          active: this.isVisible('tooltip'),
-          icon: 'mdi-tooltip-text-outline',
-          click: () => this.toggleVisible('tooltip'),
-        },
-      ];
-    },
-    mousetrap(): Mousetrap[] {
-      return flatten(this.editButtons.map((b) => b.mousetrap || []));
-    },
-    editingHeader() {
-      if (this.groupEditActive) {
+    });
+
+    const mousetrap = computed((): Mousetrap[] => [
+      ...flatten(editButtons.value.map((b) => b.mousetrap || [])),
+      ...(autoPopulateBusyVisible.value ? [{
+        bind: 'esc',
+        handler: () => { cancelAutoPopulate(); },
+      }] : []),
+    ]);
+
+    const activeEditButton = computed(() => editButtons.value.find((b) => b.active) || editButtons.value[0]);
+
+    const toggleEditButtonsExpanded = () => {
+      isEditButtonsExpanded.value = !isEditButtonsExpanded.value;
+    };
+
+    const editButtonsMenuKey = computed(() => `${props.editingMode}-${editButtons.value.length}-${activeEditButton.value?.id || ''}`);
+
+    const editingHeader = computed(() => {
+      if (props.lassoDrawing) {
+        return { text: 'Lasso Selection', icon: 'mdi-gesture', color: 'info' };
+      }
+      if (props.lassoModeActive) {
+        return { text: 'Lasso Mode', icon: 'mdi-gesture', color: 'info' };
+      }
+      if (props.groupEditActive) {
         return { text: 'Group Edit Mode', icon: 'mdi-group', color: 'primary' };
       }
-      if (this.multiSelectActive) {
+      if (props.multiSelectActive) {
         return { text: 'Multi-select Mode', icon: 'mdi-call-merge', color: 'error' };
       }
-      if (this.editingDetails !== 'disabled') {
+      if (props.autoPopulateBusy && !activeSegmentationRecipe.value) {
         return {
-          text: `${this.editingDetails} ${this.editingMode} `,
-          icon: this.editingDetails === 'Creating' ? 'mdi-pencil-plus' : 'mdi-pencil',
-          color: this.editingDetails === 'Creating' ? 'success' : 'primary',
+          text: 'Auto-populating',
+          icon: 'mdi-loading',
+          color: 'warning',
+          spin: true,
+        };
+      }
+      if (activeSegmentationRecipe.value) {
+        return {
+          text: `${props.editingDetails === 'Editing' ? 'Editing' : 'Creating'} Segment`,
+          icon: 'mdi-auto-fix',
+          color: props.editingDetails === 'Creating' ? 'success' : 'primary',
+        };
+      }
+      if (props.editingDetails !== 'disabled') {
+        return {
+          text: `${props.editingDetails} ${props.editingMode} `,
+          icon: props.editingDetails === 'Creating' ? 'mdi-pencil-plus' : 'mdi-pencil',
+          color: props.editingDetails === 'Creating' ? 'success' : 'primary',
         };
       }
       return { text: 'Not editing', icon: 'mdi-pencil-off-outline', color: '' };
-    },
-  },
-  watch: {
-    editingDetails() {
-      clearTimeout(this.toolTimeTimeout);
-      if (this.editingDetails !== 'disabled') {
-        this.toolTipForce = true;
-        this.toolTimeTimeout = setTimeout(() => { this.toolTipForce = false; }, 2000) as unknown as number;
-      } else {
-        this.toolTipForce = false;
-      }
-    },
-  },
-  methods: {
-    isVisible(mode: VisibleAnnotationTypes) {
-      return this.visibleModes.includes(mode);
-    },
+    });
 
-    toggleVisible(mode: VisibleAnnotationTypes) {
-      if (this.isVisible(mode)) {
-        this.$emit('set-annotation-state', {
-          visible: this.visibleModes.filter((m) => m !== mode),
-        });
-      } else {
-        this.$emit('set-annotation-state', {
-          visible: this.visibleModes.concat([mode]),
-        });
+    const activeSegmentationRecipe = computed((): SegmentationPointClick | null => {
+      const segRecipe = props.recipes.find(
+        (r) => r instanceof SegmentationPointClick && r.active.value,
+      ) as SegmentationPointClick | undefined;
+      return segRecipe || null;
+    });
+
+    const segmentationPredicting = computed(
+      () => activeSegmentationRecipe.value?.predicting.value ?? false,
+    );
+
+    const segmentationLoading = computed(() => {
+      const segRecipe = props.recipes.find(
+        (r) => r instanceof SegmentationPointClick,
+      ) as SegmentationPointClick | undefined;
+      return segRecipe?.loading.value ?? false;
+    });
+
+    /** After a long predict, promote Reset to an explicit Cancel control. */
+    const SEGMENTATION_CANCEL_WARNING_MS = 3000;
+    /** A quick predict keeps the usage hint instead of flashing a busy message. */
+    const SEGMENTATION_BUSY_HINT_MS = 500;
+    const segmentationCancelWarning = ref(false);
+    const segmentationBusyHint = ref(false);
+    let segmentationCancelWarningTimer: ReturnType<typeof setTimeout> | null = null;
+    let segmentationBusyHintTimer: ReturnType<typeof setTimeout> | null = null;
+    watch(segmentationPredicting, (predicting) => {
+      if (segmentationCancelWarningTimer !== null) {
+        clearTimeout(segmentationCancelWarningTimer);
+        segmentationCancelWarningTimer = null;
       }
-    },
+      if (segmentationBusyHintTimer !== null) {
+        clearTimeout(segmentationBusyHintTimer);
+        segmentationBusyHintTimer = null;
+      }
+      if (predicting) {
+        segmentationCancelWarning.value = false;
+        segmentationBusyHint.value = false;
+        segmentationCancelWarningTimer = setTimeout(() => {
+          segmentationCancelWarningTimer = null;
+          if (segmentationPredicting.value) {
+            segmentationCancelWarning.value = true;
+          }
+        }, SEGMENTATION_CANCEL_WARNING_MS);
+        segmentationBusyHintTimer = setTimeout(() => {
+          segmentationBusyHintTimer = null;
+          if (segmentationPredicting.value) {
+            segmentationBusyHint.value = true;
+          }
+        }, SEGMENTATION_BUSY_HINT_MS);
+      } else {
+        segmentationCancelWarning.value = false;
+        segmentationBusyHint.value = false;
+      }
+    });
+
+    /** Same 3s promotion for auto-populate encode/predict (especially CPU). */
+    const autoPopulateCancelWarning = ref(false);
+    let autoPopulateCancelWarningTimer: ReturnType<typeof setTimeout> | null = null;
+    const autoPopulateBusyVisible = computed(
+      () => props.autoPopulateBusy && !activeSegmentationRecipe.value,
+    );
+    watch(autoPopulateBusyVisible, (busy) => {
+      if (autoPopulateCancelWarningTimer !== null) {
+        clearTimeout(autoPopulateCancelWarningTimer);
+        autoPopulateCancelWarningTimer = null;
+      }
+      if (busy) {
+        autoPopulateCancelWarning.value = false;
+        autoPopulateCancelWarningTimer = setTimeout(() => {
+          autoPopulateCancelWarningTimer = null;
+          if (autoPopulateBusyVisible.value) {
+            autoPopulateCancelWarning.value = true;
+          }
+        }, SEGMENTATION_CANCEL_WARNING_MS);
+      } else {
+        autoPopulateCancelWarning.value = false;
+      }
+    });
+    onBeforeUnmount(() => {
+      if (segmentationCancelWarningTimer !== null) {
+        clearTimeout(segmentationCancelWarningTimer);
+      }
+      if (segmentationBusyHintTimer !== null) {
+        clearTimeout(segmentationBusyHintTimer);
+      }
+      if (autoPopulateCancelWarningTimer !== null) {
+        clearTimeout(autoPopulateCancelWarningTimer);
+      }
+    });
+
+    const segmentationTooltip = 'Left click: positive point. Esc to cancel. Middle click or shift+click for negative.';
+    const segmentationStatusHint = computed(() => {
+      if (segmentationLoading.value) return 'Loading segmentation model…';
+      if (segmentationCancelWarning.value) {
+        return 'Still computing — click Cancel or press Esc to abort.';
+      }
+      if (segmentationBusyHint.value) {
+        return 'Computing segmentation… Press Esc to cancel.';
+      }
+      if (autoPopulateBusyVisible.value) {
+        if (autoPopulateCancelWarning.value) {
+          return 'Still auto-populating — click Cancel or press Esc to abort.';
+        }
+        return props.autoPopulateStatus
+          || 'Auto-populating mask/points… Press Esc to cancel.';
+      }
+      return null;
+    });
+
+    function cancelAutoPopulate() {
+      emit('cancel-auto-populate');
+    }
+    const editingTooltip = computed(() => {
+      if (props.editingDetails === 'disabled' || !props.editingMode || typeof props.editingMode !== 'string') {
+        return '';
+      }
+      const tips = modeToolTips[props.editingDetails];
+      if (!tips) {
+        return '';
+      }
+      const mode = props.editingMode as keyof typeof modeToolTips.Creating;
+      return tips[mode] || '';
+    });
+
+    watch(() => props.editingDetails, () => {
+      if (toolTimeTimeout.value !== null) {
+        clearTimeout(toolTimeTimeout.value);
+      }
+      if (props.editingDetails !== 'disabled') {
+        toolTimeTimeout.value = setTimeout(() => {
+          // Tooltip timeout handler - can be extended if needed
+        }, 2000) as unknown as number;
+      }
+    });
+
+    return {
+      toolsDisabled,
+      creatingAnnotation,
+      toolTitle,
+      modeToolTips,
+      editButtons,
+      mousetrap,
+      editingHeader,
+      editingTooltip,
+      isEditButtonsExpanded,
+      toggleEditButtonsExpanded,
+      activeEditButton,
+      editButtonsMenuKey,
+      activeSegmentationRecipe,
+      segmentationPredicting,
+      segmentationLoading,
+      segmentationCancelWarning,
+      segmentationTooltip,
+      segmentationStatusHint,
+      autoPopulateBusyVisible,
+      autoPopulateCancelWarning,
+      cancelAutoPopulate,
+      // Text query
+      textQueryDialogOpen,
+      textQueryInput,
+      textQueryLoading,
+      textQueryThreshold,
+      textQueryInitializing,
+      textQueryServiceError,
+      textQueryAllFrames,
+      textQueryReplaceExisting,
+      openTextQueryDialog,
+      closeTextQueryDialog,
+      onTextQueryServiceReady,
+      submitTextQuery,
+      sam3InfoDialogOpen,
+      closeSam3InfoDialog,
+    };
   },
 });
 </script>
@@ -197,140 +545,488 @@ export default Vue.extend({
 <template>
   <v-row
     v-mousetrap="mousetrap"
-    class="pa-0 ma-0 grow"
+    data-testid="editbar"
+    class="pa-0 ma-0 flex-grow-1 flex-shrink-0"
     no-gutters
   >
-    <div class="d-flex align-center grow">
+    <div class="d-flex align-center flex-grow-1 flex-shrink-0">
       <div
+        data-testid="editbar-mode-header"
         class="pa-1 d-flex"
         style="width: 280px;"
       >
-        <v-icon class="pr-1">
+        <v-icon
+          class="pr-1"
+          :class="{ 'mdi-spin': editingHeader.spin }"
+        >
           {{ editingHeader.icon }}
         </v-icon>
         <div>
-          <div class="text-subtitle-2">
+          <div class="text-title-small">
             {{ editingHeader.text }}
           </div>
           <div
-            style="line-height: 1.22em; font-size: 10px;"
+            style="line-height: 1.22em;"
+            :style="{ fontSize: activeSegmentationRecipe ? '12px' : '10px' }"
           >
-            <span v-if="groupEditActive">
+            <span v-if="lassoDrawing">
+              Release the mouse to select all tracks inside the lasso.
+            </span>
+            <span v-else-if="lassoModeActive">
+              Drag around tracks to select them. Release Alt when finished.
+              Hold Ctrl while dragging to add to the current selection.
+            </span>
+            <span v-else-if="groupEditActive">
               Editing group.  Add or remove tracks.  Esc. to exit.
             </span>
             <span v-else-if="multiSelectActive">
               Multi-select in progress.  Editing is disabled.
               Select additional tracks to merge or group.
             </span>
-            <span v-else-if="editingDetails !== 'disabled'">
-              {{ modeToolTips[editingDetails][editingMode] }}
+            <span v-else-if="segmentationStatusHint">
+              {{ segmentationStatusHint }}
             </span>
-            <span v-else>Right click on an annotation to edit</span>
+            <span v-else-if="activeSegmentationRecipe">
+              {{ segmentationTooltip }}
+            </span>
+            <span v-else-if="editingDetails !== 'disabled' && editingMode && typeof editingMode === 'string'">
+              {{ editingTooltip }}
+            </span>
+            <span v-else>Pick a tool, or right click to edit</span>
           </div>
         </div>
       </div>
-      <v-btn
-        v-for="button in editButtons"
-        :key="button.id + 'view'"
-        :disabled="!editingMode"
-        :outlined="!button.active"
-        :color="button.active ? editingHeader.color : ''"
-        class="mx-1"
-        small
-        @click="button.click"
+      <!-- Collapsed mode for edit buttons -->
+      <span
+        data-testid="editbar-edit-buttons"
+        class="toolbar-group-host"
       >
-        <pre v-if="button.mousetrap">{{ button.mousetrap[0].bind }}:</pre>
-        <v-icon>{{ button.icon }}</v-icon>
-      </v-btn>
-      <slot name="delete-controls" />
-      <v-spacer />
-      <span class="pb-1">
-        <span class="mr-1 px-3 py-1">
-          <v-icon class="pr-1">
-            mdi-eye
-          </v-icon>
-          <span class="text-subtitle-2">
-            Visibility
-          </span>
-        </span>
-        <v-btn
-          v-for="button in viewButtons"
-          :key="button.id"
-          :color="button.active ? 'grey darken-2' : ''"
-          class="mx-1 mode-button"
-          small
-          @click="button.click"
-        >
-          <v-icon>{{ button.icon }}</v-icon>
-        </v-btn>
         <v-menu
-          open-on-hover
-          bottom
-          offset-y
+          v-if="!isEditButtonsExpanded"
+          :key="editButtonsMenuKey"
+          location="bottom"
           :close-on-content-click="false"
         >
-          <template #activator="{ on, attrs }">
+          <template #activator="{ props }">
             <v-btn
-              v-bind="attrs"
-              :color="isVisible('TrackTail') ? 'grey darken-2' : ''"
-              class="mx-1 mode-button"
-              small
-              v-on="on"
-              @click="toggleVisible('TrackTail')"
+              variant="elevated"
+              data-testid="editbar-edit-buttons-activator"
+              v-bind="props"
+              :disabled="toolsDisabled || !!activeEditButton?.loading"
+              :loading="!!activeEditButton?.loading"
+              :color="activeEditButton?.active ? editingHeader.color : ''"
+              class="mx-1 mode-button toolbar-group-activator tool-button"
+              size="small"
             >
-              <v-icon>mdi-navigation</v-icon>
+              <pre
+                v-if="activeEditButton?.mousetrap"
+                :class="{ 'edit-btn-unavailable': toolsDisabled }"
+              >{{ activeEditButton.mousetrap[0].bind }}:</pre>
+              <span class="creation-anchor">
+                <v-icon :class="{ 'edit-btn-unavailable': toolsDisabled }">
+                  {{ activeEditButton?.icon }}
+                </v-icon>
+                <v-icon v-if="creatingAnnotation" size="x-small" class="creation-indicator">
+                  mdi-plus
+                </v-icon>
+              </span>
+              <toolbar-expand-toggle
+                :expanded="false"
+                @click="toggleEditButtonsExpanded"
+              />
             </v-btn>
           </template>
-          <v-card
-            class="pa-4 flex-column d-flex"
-            outlined
-          >
-            <label for="frames-before">Frames before: {{ tailSettings.before }}</label>
-            <input
-              id="frames-before"
-              type="range"
-              name="frames-before"
-              class="tail-slider-width"
-              label
-              min="0"
-              max="100"
-              :value="tailSettings.before"
-              @input="$emit('update:tail-settings', { ...tailSettings, before: Number.parseFloat($event.target.value) })"
+          <v-list data-testid="editbar-edit-buttons-menu" density="compact">
+            <v-list-item
+              v-for="button in editButtons"
+              :key="`${button.id}-menu`"
             >
-            <div class="py-2" />
-            <label for="frames-after">Frames after: {{ tailSettings.after }}</label>
-            <input
-              id="frames-after"
-              type="range"
-              name="frames-after"
-              class="tail-slider-width"
-              min="0"
-              max="100"
-              :value="tailSettings.after"
-              @input="$emit('update:tail-settings', { ...tailSettings, after: Number.parseFloat($event.target.value) })"
-            >
-          </v-card>
+              <template #prepend>
+                <v-tooltip
+                  location="bottom"
+                  :disabled="!button.unavailable"
+                >
+                  <template #activator="{ props: tooltipProps }">
+                    <span
+                      v-bind="button.unavailable ? tooltipProps : {}"
+                    >
+                      <v-btn
+                        :disabled="toolsDisabled || !!button.loading"
+                        :title="toolTitle(button)"
+                        :loading="!!button.loading"
+                        :variant="button.active ? 'elevated' : 'outlined'"
+                        :color="button.active ? editingHeader.color : ''"
+                        :class="{ 'edit-btn-unavailable': button.unavailable && !button.loading }"
+                        class="mx-1 tool-button"
+                        size="small"
+                        @click="button.click"
+                      >
+                        <pre v-if="button.mousetrap">{{ button.mousetrap[0].bind }}:</pre>
+                        <span class="creation-anchor">
+                          <v-icon>
+                            {{ button.icon }}
+                          </v-icon>
+                          <v-icon v-if="creatingAnnotation" size="x-small" class="creation-indicator">
+                            mdi-plus
+                          </v-icon>
+                        </span>
+                      </v-btn>
+                    </span>
+                  </template>
+                  <span>{{ button.unavailableTooltip }}</span>
+                </v-tooltip>
+              </template>
+
+              <v-list-item-title>{{ button.id }}</v-list-item-title>
+
+            </v-list-item>
+          </v-list>
         </v-menu>
+
+        <!-- Expanded mode for edit buttons -->
+        <outlined-labeled-group v-else data-testid="editbar-edit-buttons-group">
+          <template #legend>
+            <span class="d-inline-flex align-center">
+              <v-icon
+                size="small"
+                class="pr-1"
+              >
+                mdi-pencil
+              </v-icon>
+              <span>{{ creatingAnnotation ? 'Create Annotation' : 'Edit Types' }}</span>
+              <toolbar-expand-toggle
+                :expanded="true"
+                @click="toggleEditButtonsExpanded"
+              />
+            </span>
+          </template>
+          <v-tooltip
+            v-for="(button, index) in editButtons"
+            :key="button.id + 'view'"
+            location="bottom"
+            :disabled="!button.unavailable"
+          >
+            <template #activator="{ props: tooltipProps }">
+              <span
+                v-bind="button.unavailable ? tooltipProps : {}"
+                class="d-inline-block"
+              >
+                <v-btn
+                  :data-testid="'editbar-btn-' + index"
+                  :disabled="toolsDisabled || !!button.loading"
+                  :title="toolTitle(button)"
+                  :loading="!!button.loading"
+                  :variant="button.active ? 'elevated' : 'outlined'"
+                  :color="button.active ? editingHeader.color : ''"
+                  :class="{ 'edit-btn-unavailable': button.unavailable && !button.loading }"
+                  class="mx-1 tool-button"
+                  size="small"
+                  @click="button.click"
+                >
+                  <pre v-if="button.mousetrap">{{ button.mousetrap[0].bind }}:</pre>
+                  <span class="creation-anchor">
+                    <v-icon>
+                      {{ button.icon }}
+                    </v-icon>
+                    <v-icon v-if="creatingAnnotation" size="x-small" class="creation-indicator">
+                      mdi-plus
+                    </v-icon>
+                  </span>
+                </v-btn>
+              </span>
+            </template>
+            <span>{{ button.unavailableTooltip }}</span>
+          </v-tooltip>
+        </outlined-labeled-group>
       </span>
+      <slot name="annotation-tools" />
+      <!-- Segmentation Reset / Cancel and Confirm buttons -->
+      <template v-if="activeSegmentationRecipe && editingMode === 'Point'">
+        <v-btn
+          variant="elevated"
+          :color="segmentationCancelWarning ? 'warning' : 'error'"
+          class="mx-1"
+          size="small"
+          :disabled="!segmentationPredicting
+            && !activeSegmentationRecipe.hasPoints()
+            && !activeSegmentationRecipe.hasPendingPrediction()"
+          :title="segmentationPredicting
+            ? (segmentationCancelWarning
+              ? 'Cancel the in-progress segmentation'
+              : 'Cancel (Esc)')
+            : 'Clear points (Esc)'"
+          @click="activeSegmentationRecipe.resetPoints()"
+        >
+          <v-icon start>
+            {{ segmentationCancelWarning ? 'mdi-cancel' : 'mdi-close' }}
+          </v-icon>
+          {{ segmentationCancelWarning ? 'Cancel' : 'Reset' }}
+          <span
+            v-if="segmentationPredicting && !segmentationCancelWarning"
+            class="text-body-small ml-1"
+          >(Esc)</span>
+        </v-btn>
+        <v-btn
+          variant="elevated"
+          color="success"
+          class="mx-1"
+          size="small"
+          data-testid="editbar-segmentation-confirm"
+          :disabled="segmentationPredicting || !activeSegmentationRecipe.hasPendingPrediction()"
+          title="Keep the segmentation and exit segmentation mode"
+          @click="$emit('confirm-segmentation')"
+        >
+          <v-icon start>
+            mdi-check
+          </v-icon>
+          Confirm
+        </v-btn>
+      </template>
+      <!-- Auto-populate Cancel (promotes after 3s like magic wand) -->
+      <template v-else-if="autoPopulateBusyVisible">
+        <v-btn
+          variant="elevated"
+          :color="autoPopulateCancelWarning ? 'warning' : 'error'"
+          class="mx-1"
+          size="small"
+          :title="autoPopulateCancelWarning
+            ? 'Cancel the in-progress auto-populate'
+            : 'Cancel (Esc)'"
+          @click="cancelAutoPopulate"
+        >
+          <v-icon start>
+            {{ autoPopulateCancelWarning ? 'mdi-cancel' : 'mdi-close' }}
+          </v-icon>
+          Cancel
+          <span
+            v-if="!autoPopulateCancelWarning"
+            class="text-body-small ml-1"
+          >(Esc)</span>
+        </v-btn>
+      </template>
+      <!-- Hide delete controls when in segmentation mode -->
+      <slot
+        v-if="!activeSegmentationRecipe"
+        name="delete-controls"
+      />
+      <v-spacer />
+      <slot name="multicam-controls" />
+      <annotation-visibility-menu
+        :visible-modes="visibleModes"
+        :tail-settings="tailSettings"
+        :show-user-created-icon="showUserCreatedIcon"
+        :show-suppressed-tags="showSuppressedTags"
+        :suppression-display="suppressionDisplay"
+        @set-annotation-state="$emit('set-annotation-state', $event)"
+        @update:tail-settings="$emit('update:tail-settings', $event)"
+        @update:show-user-created-icon="$emit('update:show-user-created-icon', $event)"
+        @update:show-suppressed-tags="$emit('update:show-suppressed-tags', $event)"
+        @update:suppression-display="$emit('update:suppression-display', $event)"
+      />
     </div>
+
+    <!-- Text Query Dialog -->
+    <v-dialog
+      v-if="textQueryEnabled"
+      v-model="textQueryDialogOpen"
+      max-width="500"
+      :persistent="textQueryInitializing || textQueryLoading"
+    >
+      <v-card data-testid="dialog-text-query">
+        <v-card-title class="text-title-large">
+          <v-icon start>
+            mdi-text-search
+          </v-icon>
+          Text Query
+        </v-card-title>
+        <v-card-text>
+          <!-- Loading state while initializing service -->
+          <div
+            v-if="textQueryInitializing"
+            class="text-center py-4"
+          >
+            <v-progress-circular
+              indeterminate
+              color="primary"
+              size="48"
+            />
+            <p class="text-body-medium mt-3">
+              Loading text query model...
+            </p>
+          </div>
+          <!-- Error state if service failed to initialize -->
+          <div
+            v-else-if="textQueryServiceError"
+            class="text-center py-4"
+          >
+            <v-icon
+              color="error"
+              size="48"
+            >
+              mdi-alert-circle
+            </v-icon>
+            <p class="text-body-medium mt-3 text-error">
+              {{ textQueryServiceError }}
+            </p>
+          </div>
+          <!-- Normal input form when service is ready -->
+          <template v-else>
+            <p class="text-body-medium mb-3">
+              Enter a description of objects to find in the current frame.
+            </p>
+            <v-text-field
+              v-model="textQueryInput"
+              label="Object description"
+              placeholder="e.g., fish swimming near coral"
+              variant="outlined"
+              density="compact"
+              autofocus
+              :disabled="textQueryLoading"
+              @keyup.enter="submitTextQuery"
+            />
+            <v-slider
+              v-model="textQueryThreshold"
+              :label="`Confidence threshold: ${Number(textQueryThreshold).toFixed(2)}`"
+              min="0.1"
+              max="0.9"
+              step="0.05"
+              thumb-label
+              :disabled="textQueryLoading"
+            />
+            <v-checkbox
+              v-model="textQueryAllFrames"
+              label="Apply to all frames"
+              hint="Run across all frames instead of only the current (this will run as a job)"
+              persistent-hint
+              :disabled="textQueryLoading"
+            />
+            <v-checkbox
+              v-model="textQueryReplaceExisting"
+              label="Replace existing annotations"
+              hint="Remove annotations already present before adding query results (off = keep them)"
+              persistent-hint
+              :disabled="textQueryLoading"
+            />
+          </template>
+          <p class="text-body-small mt-3 mb-0 text-medium-emphasis">
+            Textual query support uses architectures derived from Meta's SAM3 project
+          </p>
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn
+            variant="text"
+            :disabled="textQueryLoading"
+            @click="closeTextQueryDialog"
+          >
+            {{ textQueryServiceError ? 'Close' : 'Cancel' }}
+          </v-btn>
+          <v-btn
+            v-if="!textQueryInitializing && !textQueryServiceError"
+            variant="elevated"
+            color="primary"
+            :loading="textQueryLoading"
+            :disabled="!textQueryInput.trim() || textQueryLoading"
+            @click="submitTextQuery"
+          >
+            Search
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
+    <!-- SAM3 Add-On Info Dialog -->
+    <v-dialog
+      v-if="textQueryEnabled"
+      v-model="sam3InfoDialogOpen"
+      max-width="500"
+    >
+      <v-card data-testid="dialog-sam3-info">
+        <v-card-title class="text-title-large">
+          <v-icon start>
+            mdi-package-down
+          </v-icon>
+          SAM3 Add-On Required
+        </v-card-title>
+        <v-card-text>
+          <p class="text-body-medium mb-3">
+            Text query requires the SAM3 Text Query Segmentation and Tracking Models
+            add-on to be installed in your VIAME directory.
+          </p>
+          <p class="text-body-medium mb-0">
+            Download and install the add-on directly from the Add-Ons page.
+          </p>
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn
+            variant="text"
+            @click="closeSam3InfoDialog"
+          >
+            Close
+          </v-btn>
+          <v-btn
+            variant="elevated"
+            color="primary"
+            :to="{ name: 'addons' }"
+            @click="closeSam3InfoDialog"
+          >
+            Open Add-Ons
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
   </v-row>
 </template>
 
-<style scoped>
+<style scoped lang="scss">
+@import './toolbarGroup.scss';
+
 .modechip {
   border-radius: 16px;
   white-space: nowrap;
   border: 1px solid;
-  cursor: default;
 }
-.mode-group {
-  border: 1px solid grey;
-  border-radius: 4px;
+
+.edit-btn-unavailable {
+  opacity: 0.45 !important;
 }
+
 .mode-button{
   border: 1px solid grey;
+  min-width: 36px;
 }
-.tail-slider-width {
-  width: 240px;
+
+/* Room on the right for the creation +, kept in every mode so the buttons never resize */
+.v-btn.v-btn--size-small.tool-button {
+  padding-left: 9px;
+  padding-right: 11px;
+}
+
+/* An active tool drops its outline; the same-width border keeps its neighbors still */
+.v-btn.tool-button:not(.v-btn--variant-outlined):not(.mode-button) {
+  border: thin solid transparent;
+}
+
+.creation-anchor {
+  position: relative;
+  display: inline-flex;
+}
+
+.creation-indicator {
+  position: absolute;
+  top: 50%;
+  right: -9px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+/*
+ * Keep the segmentation reset divider from stretching to the full toolbar
+ * height (the flex row can be tall when the edit-types group is expanded).
+ */
+.segmentation-divider {
+  align-self: center;
+  max-height: 28px;
 }
 </style>

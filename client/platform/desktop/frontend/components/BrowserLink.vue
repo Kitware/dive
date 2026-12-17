@@ -35,7 +35,7 @@ export default defineComponent({
 
 <style scoped>
 .link {
-  color: var(--v-primary-lighten3);
+  color: rgb(var(--v-theme-primary-lighten-3));
   cursor: pointer;
 }
 </style>

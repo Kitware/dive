@@ -10,21 +10,25 @@ export default defineComponent({
 </script>
 
 <template>
-  <v-tab :to="{ name: 'jobs' }">
+  <v-tab
+    :to="{ name: 'jobs' }"
+    data-testid="topbar-jobs-tab"
+  >
     Jobs
     <v-badge
-      :value="runningJobs.length >= 1"
-      overlap
-      bottom
+      :model-value="runningJobs.length >= 1"
+      color="warning"
+      floating
+      location="bottom end"
       offset-x="-6"
       offset-y="28"
     >
-      <template slot="badge">
+      <template #badge>
         <v-icon
-          dark
-          class="rotate"
+          class="mdi-spin"
+          size="x-small"
         >
-          mdi-spin mdi-sync
+          mdi-autorenew
         </v-icon>
       </template>
       <v-icon>mdi-format-list-checks</v-icon>

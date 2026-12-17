@@ -1,39 +1,45 @@
 <script lang="ts">
 import {
-  defineComponent, ref, toRef, watch,
+  defineComponent, onBeforeUnmount, ref, watch,
 } from 'vue';
-import { GirderJobList } from '@girder/components/src';
+import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
+import { GirderJobList } from 'platform/web-girder/components/job';
 import { setUsePrivateQueue } from 'platform/web-girder/api';
+import eventBus from 'platform/web-girder/eventBus';
 import { useGirderRest } from 'platform/web-girder/plugins/girder';
-import { useStore } from '../store/types';
+import { useConfig } from '../store/useConfig';
+import { useJobs } from '../store/useJobs';
 
 export default defineComponent({
   name: 'Jobs',
   components: { GirderJobList },
   setup() {
+    const { mdAndDown } = useDiveDisplay();
     const privateQueueEnabled = ref(false);
     const loading = ref(true);
     const restClient = useGirderRest();
-    const store = useStore();
+    const { distributedWorkerEnabled } = useConfig();
+    const { runningJobIds } = useJobs();
     const outstandingJobs = ref(0);
-    const distributedWorkerEnabled = ref(false);
+    const jobList = ref<{ refreshJobList:() => void } | null>(null);
 
-    watch(toRef(store.getters, 'Jobs/runningJobIds'), () => {
+    // The list only reloads on job notifications, which a dropped socket misses.
+    const refreshJobList = () => jobList.value?.refreshJobList();
+    eventBus.$on('jobs-synced', refreshJobList);
+    onBeforeUnmount(() => eventBus.$off('jobs-synced', refreshJobList));
+
+    watch(runningJobIds, () => {
       restClient.get('job/queued').then(({ data }) => {
         outstandingJobs.value = data.outstanding;
       });
     });
 
-    async function setPrivateQueueEnabled(value: boolean) {
+    async function setPrivateQueueEnabled(value: boolean | null) {
       loading.value = true;
-      const resp = await setUsePrivateQueue(restClient.user._id, value);
+      const resp = await setUsePrivateQueue(restClient.user._id, !!value);
       privateQueueEnabled.value = resp.data.user_private_queue_enabled;
       loading.value = false;
     }
-
-    restClient.get('dive_configuration').then((data) => {
-      distributedWorkerEnabled.value = !!(data.data.distributedWorker);
-    });
 
     restClient.fetchUser()
       .then((user) => {
@@ -45,10 +51,12 @@ export default defineComponent({
     });
 
     return {
+      mdAndDown,
       privateQueueEnabled,
       distributedWorkerEnabled,
       loading,
       outstandingJobs,
+      jobList,
       /* methods */
       setPrivateQueueEnabled,
     };
@@ -57,31 +65,34 @@ export default defineComponent({
 </script>
 
 <template>
-  <v-container :fluid="$vuetify.breakpoint.mdAndDown">
+  <v-container :fluid="mdAndDown">
     <v-alert
       v-if="outstandingJobs"
       type="warning"
+      data-testid="girder-jobs-queue-alert"
     >
       There are {{ outstandingJobs }} jobs currently in the job queue (including yours).
       Jobs will be processed in the order in which they are received.
     </v-alert>
-    <GirderJobList>
+    <GirderJobList
+      ref="jobList"
+      data-testid="girder-jobs-list"
+    >
       <template #jobwidget="{ item }">
         <v-tooltip
           v-if="item.dataset_id"
-          bottom
+          location="bottom"
         >
-          <template #activator="{ on, attrs }">
+          <template #activator="{ props }">
             <v-btn
-              v-bind="attrs"
-              x-small
-              depressed
+              size="x-small"
+              variant="flat"
               :to="{ name: 'viewer', params: { id: item.dataset_id } }"
               color="info"
               class="mr-2"
-              v-on="on"
+              v-bind="props"
             >
-              <v-icon small>
+              <v-icon size="small">
                 mdi-eye
               </v-icon>
             </v-btn>
@@ -91,19 +102,18 @@ export default defineComponent({
 
         <v-tooltip
           v-if="item.type == 'export' && item.statusText == 'Success'"
-          bottom
+          location="bottom"
         >
-          <template #activator="{ on, attrs }">
+          <template #activator="{ props }">
             <v-btn
-              v-bind="attrs"
-              x-small
-              depressed
+              size="x-small"
+              variant="flat"
               :href="`/#/folder/${JSON.parse(item.kwargs).params.input_folder}`"
               color="info"
               class="mr-2"
-              v-on="on"
+              v-bind="props"
             >
-              <v-icon small>
+              <v-icon size="small">
                 mdi-folder
               </v-icon>
             </v-btn>
@@ -111,18 +121,17 @@ export default defineComponent({
           <span>Navigate to exported file</span>
         </v-tooltip>
 
-        <v-tooltip bottom>
-          <template #activator="{ on, attrs }">
+        <v-tooltip location="bottom">
+          <template #activator="{ props }">
             <v-btn
-              v-bind="attrs"
-              x-small
-              depressed
-              :href="`/girder/#job/${item._id}`"
+              size="x-small"
+              variant="flat"
+              :to="{ name: 'job', params: { jobId: item._id } }"
               color="info"
               class="mr-2"
-              v-on="on"
+              v-bind="props"
             >
-              <v-icon small>
+              <v-icon size="small">
                 mdi-text-box-outline
               </v-icon>
             </v-btn>
@@ -132,16 +141,20 @@ export default defineComponent({
         <span>{{ item.statusText.replace('Inactive', 'Queued') }}</span>
       </template>
     </GirderJobList>
-    <v-card class="mt-4 pa-6">
+    <v-card
+      class="mt-4 pa-6"
+      data-testid="girder-jobs-runner-info"
+    >
       <v-card
-        outlined
+        border
         class="mb-6"
+        data-testid="girder-jobs-shared-runner"
       >
         <v-card-title>
           Shared Job Runner
         </v-card-title>
         <v-card-text>
-          <p class="white--text">
+          <p class="text-white">
             The job runner is shared between all users of this system and has
             limited GPU capacity. Jobs in queue will be processed in the order in
             which they are received.
@@ -150,30 +163,31 @@ export default defineComponent({
       </v-card>
       <v-card
         v-if="distributedWorkerEnabled"
-        outlined
+        border
+        data-testid="girder-jobs-private-runner"
       >
         <v-card-title>
           Private Job runner
         </v-card-title>
         <v-card-text>
-          <p class="white--text">
+          <p class="text-white">
             You can run your own personal, dedicated job runner anywhere you have
             compute resources. This could be a lab workstation or a cloud environment like
             Google Cloud. You'll need a local installation of VIAME.
           </p>
           <v-switch
-            :input-value="privateQueueEnabled"
+            :model-value="privateQueueEnabled"
             :loading="loading"
             :disabled="loading"
             label="Enable private runner queue"
             hide-details
-            @change="setPrivateQueueEnabled"
+            @update:model-value="setPrivateQueueEnabled"
           />
           <v-alert
             v-if="privateQueueEnabled"
             type="warning"
             class="my-5"
-            outlined
+            variant="outlined"
           >
             You have enabled the private queue. Jobs created by your user
             account must be processed by a private runner, and will remain
@@ -185,14 +199,14 @@ export default defineComponent({
         </v-card-title>
         <v-card-text>
           <v-btn
-            depressed
+            variant="flat"
             class="mr-3"
             href="https://kitware.github.io/dive/Deployment-Overview/"
           >
             Deployment documentation
           </v-btn>
           <v-btn
-            depressed
+            variant="flat"
             href="https://kitware.github.io/dive/Deployment-Docker-Compose/"
           >
             Docker docs
@@ -202,16 +216,18 @@ export default defineComponent({
           Docker Quickstart
         </v-card-title>
         <v-card-text>
-          <p class="white--text">
+          <p class="text-white">
             Run the worker container under nvidia-docker.
           </p>
           <pre class="code-container">docker run --rm --name dive_worker \
       --gpus all \
       --ipc host \
       --volume "/opt/noaa/viame:/tmp/addons/extracted:ro" \
+      -e "WORKER_CONCURRENCY=2" \
       -e "DIVE_USERNAME=username" \
       -e "DIVE_PASSWORD=CHANGEME" \
-      kitware/viame-worker:latest</pre>
+      -e "DIVE_API_URL=https://viame.kitware.com/api/v1" \
+      kitware/viame-worker:gpu</pre>
         </v-card-text>
       </v-card>
     </v-card>

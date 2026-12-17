@@ -1,24 +1,41 @@
 <script lang="ts">
 import {
-  defineComponent, computed, PropType, ref, onBeforeMount, watch, toRef,
+  defineComponent, computed, PropType, ref, onBeforeMount, watch, mergeProps,
 } from 'vue';
+import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
 
 import { useApi, TrainingConfigs } from 'dive-common/apispec';
+import DescribedSelectItem from 'dive-common/components/DescribedSelectItem.vue';
 import JobLaunchDialog from 'dive-common/components/JobLaunchDialog.vue';
 import ImportButton from 'dive-common/components/ImportButton.vue';
+import { summarizeTrainingSplits } from 'dive-common/trainingSplit';
+import {
+  DEFAULT_TRAINING_CAMERAS, TRAINING_CAMERA_OPTIONS, TrainingCameras,
+} from 'dive-common/trainingCameras';
 import { useRequest } from 'dive-common/use';
 import { simplifyTrainingName } from 'dive-common/constants';
-import { useStore } from 'platform/web-girder/store/types';
+import { useBrand } from 'platform/web-girder/store/useBrand';
+import { useConfig } from 'platform/web-girder/store/useConfig';
 
 export default defineComponent({
   name: 'RunTrainingMenu',
 
-  components: { JobLaunchDialog, ImportButton },
+  components: { DescribedSelectItem, JobLaunchDialog, ImportButton },
 
   props: {
     selectedDatasetIds: {
       type: Array as PropType<string[]>,
       default: () => [],
+    },
+    /** Training split per selected dataset, aligned with selectedDatasetIds. */
+    datasetSplits: {
+      type: Array as PropType<(string | null)[]>,
+      default: () => [],
+    },
+    /** A selected dataset is stereo or multicamera, so ask which cameras to use. */
+    includesMultiCamDataset: {
+      type: Boolean,
+      default: false,
     },
     buttonOptions: {
       type: Object,
@@ -31,13 +48,17 @@ export default defineComponent({
   },
 
   setup(props) {
-    const store = useStore();
-    const brandData = toRef(store.state.Brand, 'brandData');
+    const { mdAndDown } = useDiveDisplay();
+    const { brandData } = useBrand();
     const { getTrainingConfigurations, runTraining } = useApi();
+    const { jobsDisabled, jobsDisabledMessage } = useConfig();
 
     const trainingConfigurations = ref<TrainingConfigs | null>(null);
     const selectedTrainingConfig = ref<string | null>(null);
     const annotatedFramesOnly = ref<boolean>(false);
+    const fineTuning = ref<boolean>(false);
+    const selectedFineTune = ref<string>('');
+    const trainingCameras = ref<TrainingCameras>(DEFAULT_TRAINING_CAMERAS);
     const {
       request: _runTrainingRequest,
       reset: dismissJobDialog,
@@ -45,14 +66,51 @@ export default defineComponent({
     } = useRequest();
 
     const successMessage = computed(() => `Started training on ${props.selectedDatasetIds.length} dataset(s)`);
+    const splitSummary = computed(() => summarizeTrainingSplits(props.datasetSplits));
 
+    const fineTuneModelList = computed(() => {
+      const modelList: {text: string, type: 'user' | 'system', name: string}[] = [];
+      if (trainingConfigurations.value?.models) {
+        Object.entries(trainingConfigurations.value.models)
+          .forEach(([, value]) => {
+            modelList.push({
+              text: `${value.name} - ${value.folderId ? 'User' : 'System'} Model`,
+              type: value.folderId ? 'user' : 'system',
+              name: value.name,
+            });
+          });
+      }
+      modelList.sort((a, b) => b.type.localeCompare(a.type));
+      return modelList;
+    });
+    const selectedFineTuneObject = computed(() => {
+      if (selectedFineTune.value !== '' && trainingConfigurations.value?.models) {
+        return Object.values(trainingConfigurations.value.models)
+          .find((model) => model.name === selectedFineTune.value);
+      }
+      return undefined;
+    });
     onBeforeMount(async () => {
       const resp = await getTrainingConfigurations();
-      trainingConfigurations.value = resp;
-      selectedTrainingConfig.value = resp.default;
+      // Normalize incomplete API payloads (e.g. empty/partial jobs settings).
+      trainingConfigurations.value = {
+        training: {
+          configs: resp?.training?.configs ?? [],
+          default: resp?.training?.default ?? '',
+        },
+        models: resp?.models ?? {},
+      };
+      selectedTrainingConfig.value = trainingConfigurations.value.training.default || null;
     });
 
-    const trainingDisabled = computed(() => props.selectedDatasetIds.length === 0);
+    const trainingDisabled = computed(() => (
+      props.selectedDatasetIds.length === 0 || jobsDisabled.value
+    ));
+    const trainingTooltip = computed(() => (
+      jobsDisabled.value
+        ? (jobsDisabledMessage.value || 'Jobs are temporarily disabled')
+        : 'Train a detector model on this data'
+    ));
     const trainingOutputName = ref<string | null>(null);
     const menuOpen = ref(false);
     const labelText = ref<string>('');
@@ -60,27 +118,21 @@ export default defineComponent({
 
     async function runTrainingOnFolder() {
       const outputPipelineName = trainingOutputName.value;
-      if (trainingDisabled.value || !outputPipelineName) {
+      if (trainingDisabled.value || !outputPipelineName || jobsDisabled.value) {
         return;
       }
       await _runTrainingRequest(() => {
         if (!trainingConfigurations.value || !selectedTrainingConfig.value) {
           throw new Error('Training configurations not found.');
         }
-        if (labelText.value) {
-          return runTraining(
-            props.selectedDatasetIds,
-            outputPipelineName,
-            selectedTrainingConfig.value,
-            annotatedFramesOnly.value,
-            labelText.value,
-          );
-        }
         return runTraining(
           props.selectedDatasetIds,
           outputPipelineName,
           selectedTrainingConfig.value,
           annotatedFramesOnly.value,
+          labelText.value || undefined,
+          selectedFineTuneObject.value,
+          props.includesMultiCamDataset ? trainingCameras.value : undefined,
         );
       });
       menuOpen.value = false;
@@ -102,6 +154,8 @@ export default defineComponent({
     };
 
     return {
+      mergeProps,
+      mdAndDown,
       brandData,
       trainingConfigurations,
       selectedTrainingConfig,
@@ -109,13 +163,23 @@ export default defineComponent({
       trainingOutputName,
       menuOpen,
       trainingDisabled,
+      trainingTooltip,
+      jobsDisabled,
       jobState,
       successMessage,
+      splitSummary,
       dismissJobDialog,
       runTrainingOnFolder,
       labelFile,
       clearLabelText,
       simplifyTrainingName,
+      // Fine-Tuning
+      fineTuning,
+      fineTuneModelList,
+      selectedFineTune,
+      // Stereo and multicamera datasets
+      trainingCameras,
+      trainingCameraOptions: TRAINING_CAMERA_OPTIONS,
     };
   },
 });
@@ -128,39 +192,48 @@ export default defineComponent({
       max-width="500"
       v-bind="menuOptions"
       :close-on-content-click="false"
+      :disabled="jobsDisabled"
     >
-      <template #activator="{ on: menuOn }">
+      <template #activator="{ props: menuProps }">
         <v-tooltip
-          bottom
-          :disabled="menuOptions.offsetX"
+          location="bottom"
+          :open-delay="250"
+          :disabled="menuOptions.offsetX && !jobsDisabled"
         >
-          <template #activator="{ on: tooltipOn }">
-            <v-btn
-              v-bind="buttonOptions"
-              :disabled="trainingDisabled || buttonOptions.disabled"
-              v-on="{ ...tooltipOn, ...menuOn }"
+          <template #activator="{ props: tooltipProps }">
+            <!-- Wrapper keeps tooltip working when the button is disabled -->
+            <span
+              class="d-inline-block"
+              style="width: 100%"
+              v-bind="tooltipProps"
             >
-              <v-icon>
-                mdi-brain
-              </v-icon>
-              <span
-                v-show="!$vuetify.breakpoint.mdAndDown || buttonOptions.block"
-                class="pl-1"
+              <v-btn
+                v-bind="mergeProps(buttonOptions, jobsDisabled ? {} : menuProps)"
+                :disabled="trainingDisabled || buttonOptions.disabled"
               >
-                Run Training
-              </span>
-              <v-spacer />
-              <v-icon>mdi-chevron-right</v-icon>
-            </v-btn>
+                <v-icon>
+                  mdi-brain
+                </v-icon>
+                <span
+                  v-show="!mdAndDown || buttonOptions.block"
+                  class="pl-1"
+                >
+                  Run Training
+                </span>
+                <v-spacer />
+                <v-icon>mdi-chevron-right</v-icon>
+              </v-btn>
+            </span>
           </template>
-          <span>Train a detector model on this data</span>
+          <span>{{ trainingTooltip }}</span>
         </v-tooltip>
       </template>
 
-      <template>
+      <template #default>
         <v-card
           v-if="trainingConfigurations"
-          outlined
+          border
+          class="training-menu"
         >
           <v-card-title class="pb-1">
             Run Training
@@ -178,35 +251,45 @@ export default defineComponent({
             </p>
             <v-alert
               v-if="brandData.trainingMessage"
-              dense
+              density="compact"
               color="warning"
-              outlined
+              variant="outlined"
             >
               {{ brandData.trainingMessage }}
             </v-alert>
 
             <v-text-field
               v-model="trainingOutputName"
-              outlined
+              variant="outlined"
+              density="default"
               class="my-4"
               label="New Model Name"
               hint="Choose a name for the newly trained model"
               persistent-hint
             />
             <v-select
+              v-if="(trainingConfigurations.training.configs || []).length > 0"
               v-model="selectedTrainingConfig"
-              outlined
+              variant="outlined"
+              density="default"
               class="my-4"
               label="Configuration File"
-              :items="trainingConfigurations.configs"
-              :hint="selectedTrainingConfig"
+              :items="trainingConfigurations.training.configs || []"
+              item-title="name"
+              item-value="name"
+              :hint="selectedTrainingConfig ?? undefined"
               persistent-hint
             >
-              <template #item="row">
-                {{ simplifyTrainingName(row.item) }}
+              <template #item="{ item, props: itemProps }">
+                <DescribedSelectItem
+                  v-bind="itemProps"
+                  :description="item.description"
+                >
+                  {{ simplifyTrainingName(item.name || String(item)) }}
+                </DescribedSelectItem>
               </template>
               <template #selection="{ item }">
-                {{ simplifyTrainingName(item) }}
+                {{ simplifyTrainingName(item.name || String(item)) }}
               </template>
             </v-select>
             <v-file-input
@@ -218,6 +301,17 @@ export default defineComponent({
               clearable
               @click:clear="clearLabelText"
             />
+            <v-select
+              v-if="includesMultiCamDataset"
+              v-model="trainingCameras"
+              variant="outlined"
+              class="my-4"
+              label="Stereo / Multicamera Datasets"
+              :items="trainingCameraOptions"
+              item-title="text"
+              hint="Train across every camera, or only the left or right camera, of each stereo or multicamera dataset"
+              persistent-hint
+            />
             <v-checkbox
               v-model="annotatedFramesOnly"
               label="Use annotated frames only"
@@ -225,12 +319,49 @@ export default defineComponent({
               persistent-hint
               class="pt-0"
             />
+            <v-checkbox
+              v-model="fineTuning"
+              label="Fine Tune Model"
+              hint="Fine Tune an existing model"
+              persistent-hint
+              class="pt-0"
+            />
+            <v-select
+              v-if="fineTuning"
+              v-model="selectedFineTune"
+              variant="outlined"
+              density="default"
+              class="my-4"
+              label="Fine Tune Model"
+              :items="fineTuneModelList"
+              item-value="name"
+              item-title="text"
+              hint="Model to Fine Tune"
+              persistent-hint
+            />
+            <div
+              v-if="splitSummary.labeled"
+              class="text-body-small text-grey mt-2"
+            >
+              Split: {{ splitSummary.text }}. Unlabeled datasets train; validation datasets
+              are held out to monitor training; test datasets are scored once training finishes.
+            </div>
+            <v-alert
+              v-if="selectedDatasetIds.length > 0 && !splitSummary.trainable"
+              density="compact"
+              variant="outlined"
+              type="warning"
+              class="mt-2"
+            >
+              Every selected dataset is labeled validation or test; label at least one
+              as Train or clear its split.
+            </v-alert>
             <v-btn
-              depressed
+              variant="flat"
               block
               color="primary"
               class="mt-4"
-              :disabled="!trainingOutputName || !selectedTrainingConfig"
+              :disabled="!trainingOutputName || !selectedTrainingConfig || !splitSummary.trainable"
               @click="runTrainingOnFolder"
             >
               Train on {{ selectedDatasetIds.length }} dataset(s)
@@ -242,9 +373,21 @@ export default defineComponent({
     <JobLaunchDialog
       :value="jobState.count > 0"
       :loading="jobState.loading"
-      :error="jobState.error"
+      :error="jobState.error ?? undefined"
       :message="successMessage"
       @close="dismissJobDialog"
     />
   </div>
 </template>
+
+<style lang="css" scoped>
+.training-menu {
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+/* Vuetify 2 alerts were 16px, not the card text's 14px. */
+.training-menu .v-alert {
+  font-size: 1rem;
+}
+</style>

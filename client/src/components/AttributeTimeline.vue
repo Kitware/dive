@@ -51,7 +51,7 @@ export default defineComponent({
 </script>
 
 <template>
-  <v-card>
+  <v-card data-testid="context-panel-attribute-timeline">
     <ul>
       <li>
         Display the selected attributes numberical values in the timeline
@@ -66,9 +66,9 @@ export default defineComponent({
     <v-card-text>
       <v-row>
         <v-switch
-          :input-value="timelineEnabled"
+          :model-value="timelineEnabled"
           label="Draw Timeline"
-          @change="setTimelineEnabled"
+          @update:model-value="setTimelineEnabled(Boolean($event))"
         />
       </v-row>
       <v-row>

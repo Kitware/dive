@@ -1,12 +1,15 @@
 <template>
-  <v-card class="data-details">
+  <v-card
+    class="data-details"
+    data-testid="girder-data-details"
+  >
     <v-toolbar
-      flat="flat"
-      dark="dark"
-      dense="dense"
+      flat
+      density="compact"
       color="primary"
+      data-testid="girder-data-details-toolbar"
     >
-      <v-toolbar-title class="subtitle-1">
+      <v-toolbar-title class="text-title-medium">
         <v-icon class="pr-2 mdi-18px">
           {{ icon }}
         </v-icon>{{ title }}
@@ -15,23 +18,20 @@
     <girder-detail-list
       :rows="info"
       title="Info"
+      data-testid="girder-data-details-info"
     />
     <slot name="actions" />
   </v-card>
 </template>
 
 <script>
-import Vue from 'vue';
+import { defineComponent } from 'vue';
 import {
   GirderDetailList,
-  mixins,
-} from '@girder/components/src';
-
-const {
-  dateFormatter,
-  sizeFormatter,
-  usernameFormatter,
-} = mixins;
+  formatDate,
+  formatSize,
+  formatUsername,
+} from '@girder/components';
 
 /**
  * @type {Array<{
@@ -44,12 +44,12 @@ export const DefaultInfoKeys = [
   {
     value: 'size',
     name: 'Contents: ',
-    transform: sizeFormatter.methods.formatSize,
+    transform: formatSize,
   },
   {
     value: 'created',
     name: 'Created on ',
-    transform: dateFormatter.methods.formatDate,
+    transform: formatDate,
   },
   {
     value: 'public',
@@ -70,13 +70,17 @@ export const DefaultInfoKeys = [
     value: 'published',
     name: 'Published: ',
   },
+  {
+    meta: true,
+    value: 'trainingSplit',
+    name: 'Training split: ',
+  },
 ];
 
-export default Vue.extend({
+export default defineComponent({
   components: {
     GirderDetailList,
   },
-  mixins: [sizeFormatter, usernameFormatter],
   inject: ['girderRest'],
   props: {
     value: {
@@ -91,23 +95,13 @@ export default Vue.extend({
   data() {
     return {
       showUpsert: false,
+      details: null,
     };
-  },
-  asyncComputed: {
-    async details() {
-      if (this.datum && this.datum.created) {
-        return this.datum;
-      } if (this.datum && this.datum._id && this.datum._modelType) {
-        const { data } = await this.girderRest.get(`${this.datum._modelType}/${this.datum._id}`);
-        return data;
-      }
-      return null;
-    },
   },
   computed: {
     title() {
       if (this.details) {
-        return this.details.name || this.formatUsername(this.details);
+        return this.details.name || formatUsername(this.details);
       }
       if (this.datum) {
         if (this.datum._modelType) {
@@ -123,9 +117,7 @@ export default Vue.extend({
       return this.value.length === 1 ? this.value[0] : undefined;
     },
     icon() {
-      return this.datum
-        ? this.$vuetify.icons.values[this.datum._modelType]
-        : this.$vuetify.icons.values.fileMultiple;
+      return this.datum ? `$${this.datum._modelType}` : '$fileMultiple';
     },
     info() {
       if (this.details) {
@@ -159,11 +151,59 @@ export default Vue.extend({
         const countMessages = ['item', 'folder']
           .filter((k) => typeCounts[k] > 0)
           .map((k) => `${typeCounts[k]} ${k}(s) selected`);
-        const sizeMessage = `Total size: ${this.formatSize(typeCounts.size)}`;
+        const sizeMessage = `Total size: ${formatSize(typeCounts.size)}`;
         return [...countMessages, sizeMessage];
       }
       return [];
     },
   },
+  watch: {
+    // Was a vue-async-computed property (Vue 2 GWC installed the plugin).
+    datum: {
+      async handler(datum) {
+        const details = await this.fetchDetails(datum);
+        // Drop a response for a selection that has since changed.
+        if (datum === this.datum) {
+          this.details = details;
+        }
+      },
+      immediate: true,
+    },
+  },
+  methods: {
+    async fetchDetails(datum) {
+      if (datum && datum.created) {
+        return datum;
+      } if (datum && datum._id && datum._modelType) {
+        const { data } = await this.girderRest.get(`${datum._modelType}/${datum._id}`);
+        return data;
+      }
+      return null;
+    },
+  },
 });
 </script>
+
+<style lang="scss" scoped>
+/*
+ * GirderDetailList in Vuetify 2's dense look (GWC's Vue 3 build passes the
+ * v2-only `dense` prop): a 40px dimmed "Info" heading and 40px rows of 14px text.
+ */
+.data-details :deep(.v-list) {
+  > div:first-child {
+    display: flex;
+    align-items: center;
+    height: 40px;
+    color: rgba(var(--v-theme-on-surface), 0.7);
+  }
+
+  .v-list-item {
+    min-height: 40px;
+    padding-inline: 0;
+  }
+
+  .v-list-item-title {
+    font-size: 0.875rem;
+  }
+}
+</style>

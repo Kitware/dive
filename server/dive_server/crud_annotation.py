@@ -2,13 +2,13 @@ from typing import Callable, Generator, Iterable, List, Optional, Tuple
 
 from girder.constants import AccessType
 from girder.models.folder import Folder
-from pydantic import Field
-from pydantic.main import BaseModel
+from pydantic import ConfigDict, Field
 import pymongo
 from pymongo.cursor import Cursor
 
 from dive_server import crud, crud_dataset
 from dive_utils import constants, fromMeta, models, types
+from dive_utils.base_model import DiveModel, LaxInt
 from dive_utils.serializers import viame
 
 DATASET = 'dataset'
@@ -30,8 +30,20 @@ class BaseItem(crud.PydanticModel):
         offset=0,
         sort=DEFAULT_ANNOTATION_SORT,
         revision: Optional[int] = None,
-        set: Optional[int] = None,
+        set: Optional[str] = None,
     ) -> Cursor:
+        query = self.list_query(dsFolder, revision, set)
+        return self.find(
+            offset=offset, limit=limit, sort=sort, query=query, fields=self.PROJECT_FIELDS
+        )
+
+    def list_query(
+        self,
+        dsFolder: types.GirderModel,
+        revision: Optional[int] = None,
+        set: Optional[str] = None,
+    ) -> dict:
+        """Query for the annotations visible at revision (default latest)"""
         head: int = RevisionLogItem().latest(dsFolder, set) if revision is None else revision
         query = {
             DATASET: dsFolder['_id'],
@@ -42,9 +54,7 @@ class BaseItem(crud.PydanticModel):
             query[SET] = set
         else:
             query[SET] = None
-        return self.find(
-            offset=offset, limit=limit, sort=sort, query=query, fields=self.PROJECT_FIELDS
-        )
+        return query
 
     def initialize(self):
         self._indices = [
@@ -59,7 +69,7 @@ class BaseItem(crud.PydanticModel):
 class TrackItem(BaseItem):
     PROJECT_FIELDS = {
         **{'_id': 0},
-        **{key: 1 for key in models.Track.schema()['properties'].keys()},
+        **{key: 1 for key in models.Track.model_fields.keys()},
     }
     NAME = 'trackItem'
     MODEL = models.TrackItemSchema
@@ -68,7 +78,7 @@ class TrackItem(BaseItem):
 class GroupItem(BaseItem):
     PROJECT_FIELDS = {
         **{'_id': 0},
-        **{key: 1 for key in models.Group.schema()['properties'].keys()},
+        **{key: 1 for key in models.Group.model_fields.keys()},
     }
     NAME = 'groupItem'
     MODEL = models.GroupItemSchema
@@ -133,6 +143,61 @@ class RevisionLogItem(crud.PydanticModel):
         return cursor
 
 
+def track_authors(
+    dsFolder: types.GirderModel,
+    limit=0,
+    offset=0,
+    sort=DEFAULT_ANNOTATION_SORT,
+    revision: Optional[int] = None,
+    set: Optional[str] = None,
+) -> Tuple[List[dict], int]:
+    """
+    List the visible version of each track with the revision log entry that saved it.
+
+    A save rewrites the whole track, so the author is the last user to change the
+    track, not necessarily the user who created each detection.
+    """
+    track_model = TrackItem()
+    query = track_model.list_query(dsFolder, revision, set)
+    # Leave out features: they are the bulk of each document and only the count is needed
+    fields = {
+        '_id': 0,
+        IDENTIFIER: 1,
+        'begin': 1,
+        'end': 1,
+        REVISION_CREATED: 1,
+        'featureCount': {'$size': {'$ifNull': ['$features', []]}},
+    }
+    cursor = track_model.find(query=query, offset=offset, limit=limit, sort=sort, fields=fields)
+    tracks = list(cursor)
+    total = track_model.collection.count_documents(query)
+
+    revisions = {
+        entry[REVISION]: entry
+        for entry in RevisionLogItem().find(
+            query={
+                DATASET: dsFolder['_id'],
+                REVISION: {'$in': list({track[REVISION_CREATED] for track in tracks})},
+            },
+            fields={
+                '_id': 0,
+                REVISION: 1,
+                'author_id': 1,
+                'author_name': 1,
+                'created': 1,
+                'description': 1,
+            },
+        )
+    }
+    for track in tracks:
+        entry = revisions.get(track[REVISION_CREATED], {})
+        track['author_id'] = entry.get('author_id')
+        track['author_name'] = entry.get('author_name')
+        track['created'] = entry.get('created')
+        track['description'] = entry.get('description')
+    return tracks, total
+
+
 def rollback(dsFolder: types.GirderModel, revision: int):
     """Reset to previous revision."""
     # TODO implement immutabble forward-rollback (like git revert)
@@ -140,12 +205,18 @@ def rollback(dsFolder: types.GirderModel, revision: int):
     # And erase deletions for anything deleted after revision
     dsId = dsFolder['_id']
     RevisionLogItem().removeWithQuery({DATASET: dsId, REVISION: {'$gt': revision}})
-    listQuery = {DATASET: dsId, REVISION_CREATED: {'$gt': revision}}
+    removeQuery = {DATASET: dsId, REVISION_CREATED: {'$gt': revision}}
+    # Deletion is lazy, so restoring a record means clearing its rev_deleted
+    # tombstone.  Those records must be selected by REVISION_DELETED: keying this
+    # off REVISION_CREATED only ever matches records removeWithQuery just dropped,
+    # leaving live records tombstoned with a revision number that save_annotations
+    # will re-issue, silently deleting them again on the next save.
+    restoreQuery = {DATASET: dsId, REVISION_DELETED: {'$gt': revision}}
     updateQuery = {'$unset': {REVISION_DELETED: ""}}
-    TrackItem().removeWithQuery(listQuery)
-    TrackItem().update(listQuery, updateQuery)
-    GroupItem().removeWithQuery(listQuery)
-    GroupItem().update(listQuery, updateQuery)
+    TrackItem().removeWithQuery(removeQuery)
+    TrackItem().update(restoreQuery, updateQuery)
+    GroupItem().removeWithQuery(removeQuery)
+    GroupItem().update(restoreQuery, updateQuery)
 
 
 def get_annotation_csv_generator(
@@ -154,6 +225,7 @@ def get_annotation_csv_generator(
     excludeBelowThreshold=False,
     typeFilter=None,
     revision=None,
+    set: Optional[str] = None,
 ) -> Tuple[str, Callable[[], Generator[str, None, None]]]:
     """Get the annotation generator for a folder"""
     fps = None
@@ -166,9 +238,10 @@ def get_annotation_csv_generator(
         imageFiles = [img['name'] for img in crud.valid_images(folder, user)]
 
     thresholds = fromMeta(folder, "confidenceFilters", {})
+    datasetInfo = fromMeta(folder, "datasetInfo", {})
 
     def downloadGenerator():
-        datalist = TrackItem().list(folder, revision=revision)
+        datalist = TrackItem().list(folder, revision=revision, set=set)
         for data in viame.export_tracks_as_csv(
             datalist,
             excludeBelowThreshold,
@@ -177,6 +250,7 @@ def get_annotation_csv_generator(
             fps=fps,
             typeFilter=typeFilter,
             revision=revision,
+            datasetInfo=datasetInfo,
         ):
             yield data
 
@@ -184,23 +258,22 @@ def get_annotation_csv_generator(
     return filename, downloadGenerator
 
 
-class TrackUpdateArgs(BaseModel):
-    delete: List[int] = Field(default_factory=list)
+class TrackUpdateArgs(DiveModel):
+    delete: List[LaxInt] = Field(default_factory=list)
     upsert: List[models.Track] = Field(default_factory=list)
 
 
-class GroupUpdateArgs(BaseModel):
-    delete: List[int] = Field(default_factory=list)
+class GroupUpdateArgs(DiveModel):
+    delete: List[LaxInt] = Field(default_factory=list)
     upsert: List[models.Group] = Field(default_factory=list)
 
 
-class AnnotationUpdateArgs(BaseModel):
+class AnnotationUpdateArgs(DiveModel):
     tracks: TrackUpdateArgs = Field(default_factory=TrackUpdateArgs)
     groups: GroupUpdateArgs = Field(default_factory=GroupUpdateArgs)
-    set: Optional[str]
+    set: Optional[str] = None
 
-    class Config:
-        extra = 'ignore'
+    model_config = ConfigDict(extra='ignore')
 
 
 def save_annotations(
@@ -343,10 +416,10 @@ def get_annotations(
         'version': constants.AnnotationsCurrentVersion,
     }
     for t in tracks:
-        serialized = models.Track(**t).dict(exclude_none=True)
+        serialized = models.Track(**t).model_dump(exclude_none=True)
         annotations['tracks'][serialized['id']] = serialized
     for g in groups:
-        serialized = models.Group(**g).dict(exclude_none=True)
+        serialized = models.Group(**g).model_dump(exclude_none=True)
         annotations['groups'][serialized['id']] = serialized
     return annotations
 
@@ -366,7 +439,7 @@ def add_annotations(
     }
     max_track_id = -1
     for t in tracks:
-        serialized = models.Track(**t).dict(exclude_none=True)
+        serialized = models.Track(**t).model_dump(exclude_none=True)
         annotations['tracks'][serialized['id']] = serialized
         max_track_id = max(max_track_id, serialized['id'])
     # Now add in the new tracks while renaming them
@@ -386,7 +459,13 @@ def add_annotations(
 
 
 def get_labels(user: types.GirderUserModel, published=False, shared=False):
-    """Find all the labels in all datasets belonging to the user"""
+    """Find raw highest-score confidence-pair labels in datasets visible to ``user``.
+
+    This aggregation intentionally does not resolve type hierarchies.  Resolved display
+    types depend on each viewer's checked types and confidence thresholds, neither of
+    which the server has.  The aggregation chooses the maximum raw score while keeping
+    the first stored pair when scores tie.
+    """
     accessLevel = AccessType.WRITE
     if published or shared:
         accessLevel = AccessType.READ
@@ -410,10 +489,42 @@ def get_labels(user: types.GirderUserModel, published=False, shared=False):
                     {'$match': {'$expr': {'$eq': [{'$type': "$rev_deleted"}, 'missing']}}},
                     # Select the confidencePairs, which is the only field needed
                     {'$project': {'confidencePairs': 1}},
-                    # Use the first confidence pair in the array, which assumes they are
-                    # sorted in descending order
-                    {'$set': {'confidencePairs': {'$first': '$confidencePairs'}}},
-                    {'$set': {'confidencePairs': {'$first': '$confidencePairs'}}},
+                    # Preserve the raw highest-score pair.  Do not resolve hierarchy here:
+                    # resolved display types are viewer-specific (checked types/thresholds).
+                    # A strict comparison keeps the first stored pair when scores tie.
+                    {
+                        '$set': {
+                            'confidencePairs': {
+                                '$reduce': {
+                                    'input': '$confidencePairs',
+                                    'initialValue': [],
+                                    'in': {
+                                        '$cond': [
+                                            {
+                                                '$or': [
+                                                    {'$eq': [{'$size': '$$value'}, 0]},
+                                                    {
+                                                        '$gt': [
+                                                            {'$arrayElemAt': ['$$this', 1]},
+                                                            {'$arrayElemAt': ['$$value', 1]},
+                                                        ]
+                                                    },
+                                                ]
+                                            },
+                                            '$$this',
+                                            '$$value',
+                                        ],
+                                    },
+                                },
+                            }
+                        }
+                    },
+                    # Reduce returns the winning [type, score] pair.  Library labels are
+                    # strings, so project the pair back to its raw type name before grouping.
+                    {'$set': {'confidencePairs': {'$arrayElemAt': ['$confidencePairs', 0]}}},
+                    # Imported empty vectors have no raw label and must not create a null
+                    # Library row.  The public label API guarantees string identifiers.
+                    {'$match': {'$expr': {'$eq': [{'$type': '$confidencePairs'}, 'string']}}},
                 ],
             },
         },

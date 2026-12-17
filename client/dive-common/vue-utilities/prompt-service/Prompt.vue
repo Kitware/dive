@@ -48,7 +48,7 @@ export default defineComponent({
 
     async function focusPositive() {
       if (positive.value) {
-        // vuetify 2 hack: need to add extra .$el property, may be removed in vuetify 3
+        // the ref is the VBtn component; focus its root <button>
         positive.value.$el.focus();
         selected.value = 'positive';
       }
@@ -56,7 +56,7 @@ export default defineComponent({
 
     async function focusNegative() {
       if (negative.value) {
-        // vuetify 2 hack: need to add extra .$el property, may be removed in vuetify 3
+        // the ref is the VBtn component; focus its root <button>
         negative.value.$el.focus();
         selected.value = 'negative';
       }
@@ -70,7 +70,7 @@ export default defineComponent({
         // Needs to mount and then dialog transition, single tick doesn't work
         await nextTick();
         await nextTick();
-        // vuetify 2 hack: need to add extra .$el property, may be removed in vuetify 3
+        // the ref is the VBtn component; focus its root <button>
         positive.value.$el.focus();
       }
     });
@@ -99,9 +99,14 @@ export default defineComponent({
 <template>
   <v-dialog
     v-model="show"
-    max-width="400"
+    max-width="560"
+    :z-index="1000"
+    scrim="#212121"
+    :opacity="0.46"
   >
-    <v-card>
+    <v-card class="prompt-card">
+      <!-- Vuetify's v-card-title is nowrap + ellipsis; text-wrap lets long titles
+        (e.g. pipeline names) wrap, and word-break: normal keeps words whole. -->
       <v-card-title
         v-if="title"
         v-mousetrap="[
@@ -109,7 +114,8 @@ export default defineComponent({
           { bind: 'right', handler: () => focusPositive(), disable: !show },
           { bind: 'enter', handler: () => select(), disable: !show },
         ]"
-        class="title"
+        class="text-title-large text-wrap"
+        style="word-break: normal;"
       >
         {{ title }}
       </v-card-title>
@@ -117,6 +123,7 @@ export default defineComponent({
         <div
           v-for="(item, key) in text"
           :key="key"
+          :class="{ 'prompt-blank-line': !item }"
         >
           {{ item }}
         </div>
@@ -129,7 +136,7 @@ export default defineComponent({
         <v-btn
           v-if="confirm && negativeButton && negativeButton.length"
           ref="negative"
-          text
+          variant="text"
           @click="clickNegative"
         >
           {{ negativeButton }}
@@ -137,7 +144,7 @@ export default defineComponent({
         <v-btn
           ref="positive"
           color="primary"
-          text
+          variant="text"
           @click="clickPositive"
         >
           {{ positiveButton }}
@@ -146,3 +153,31 @@ export default defineComponent({
     </v-card>
   </v-dialog>
 </template>
+
+<style scoped>
+.prompt-blank-line {
+  height: 1em;
+}
+
+/* Vuetify 2 dialog card spacing and text style (v4 uses 8px/16px title padding,
+  16px full-opacity text and 16px top padding on the text). */
+.prompt-card > .v-card-title {
+  padding: 16px 24px 10px;
+}
+
+.prompt-card > .v-card-text {
+  padding: 0 24px 20px;
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+  letter-spacing: 0.0071428571em;
+  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+}
+
+.prompt-card > .v-card-text:first-child {
+  padding-top: 20px;
+}
+
+.prompt-card > .v-card-actions {
+  padding: 8px 16px;
+}
+</style>

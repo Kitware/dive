@@ -11,58 +11,74 @@ jobs:
         working-directory: client
     strategy:
       matrix:
-        target: ['web', 'lib', 'electron']
+        target: ['web', 'electron']
 
     name: Client Tests
     runs-on: ubuntu-latest
     steps:
     -
       uses: actions/checkout@v2
-    - 
-      uses: actions/setup-node@v2
-      with:
-        node-version: '18.18.0'
     -
-      name: Get yarn cache directory path
-      id: yarn-cache-dir-path
-      run: echo "::set-output name=dir::$(yarn cache dir)"
-    -
-      uses: actions/cache@v4
-      id: yarn-cache # use this to check for `cache-hit` (`steps.yarn-cache.outputs.cache-hit != 'true'`)
+      uses: actions/setup-node@v6
       with:
-        path: ${{ steps.yarn-cache-dir-path.outputs.dir }}
-        key: ${{ runner.os }}-yarn-${{ hashFiles('**/yarn.lock') }}
-        restore-keys: |
-          ${{ runner.os }}-yarn-
-    - 
-      name: Yarn install
-      run: yarn install --frozen-lockfile
+        node-version: '24.15.0'
+        cache: npm
+        cache-dependency-path: client/package-lock.json
+    -
+      name: npm install
+      # onnxruntime-node's postinstall downloads extra binaries from external hosts and
+      # flakes with ETIMEDOUT; CI doesn't need them (the app uses onnxruntime-web).
+      env:
+        ONNXRUNTIME_NODE_INSTALL: skip
+      run: npm ci
     -
       name: Lint
       if: ${{ matrix.target == 'web' }}
-      run: yarn lint
+      run: npm run lint
     -
       name: Lint templates
       if: ${{ matrix.target == 'web' }}
-      run: yarn lint:templates  
-    - 
+      run: npm run lint:templates
+    -
+      name: Typecheck
+      if: ${{ matrix.target == 'web' }}
+      run: npm run typecheck
+    -
       name: Run tests
       if: ${{ matrix.target == 'web' }}
-      run: yarn test --collect-coverage
+      run: npm test -- --coverage
     -
       name: Build Web
       if: ${{ matrix.target == 'web' }}
-      run: yarn build:web
+      run: npm run build:web
       env:
         SENTRY_AUTH_TOKEN: ${{ github.ref == 'refs/heads/main' && secrets.SENTRY_AUTH_TOKEN || '' }}
-    - 
-      name: Build lib
-      if: ${{ matrix.target == 'lib' }}
-      run: yarn build:lib
     -
       name: Build electron
       if: ${{ matrix.target == 'electron' }}
-      run: yarn build:electron
+      run: npm run build:electron -- --linux AppImage
+
+  windows-index:
+    name: Windows search index lifecycle
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-node@v6
+      with:
+        node-version: '24.15.0'
+        cache: npm
+        cache-dependency-path: client/package-lock.json
+    - name: Test the native index process
+      run: |
+        $vitest = node -p "require('./package-lock.json').packages['node_modules/vitest'].version"
+        # vitest needs vite but does not install it.
+        $vite = node -p "require('./package-lock.json').packages['node_modules/vite'].version"
+        $config = Join-Path $env:RUNNER_TEMP 'vitest-index.config.mjs'
+        Set-Content $config 'export default {}'
+        npx --yes -p "vitest@$vitest" -p "vite@$vite" vitest run --config $config --globals platform/desktop/backend/native/indexProcess.spec.ts
 
   test-server:
     name: Server Tests
@@ -86,7 +102,10 @@ jobs:
       with:
         python-version: ${{ matrix.python-version }}
     - name: Install tox
-      run: pip install tox
+      run: pip install tox tox-uv
+    - name: Lint
+      run: tox -e lint
+      working-directory: server
     - name: Run tests
       run: tox -e testunit
       working-directory: server

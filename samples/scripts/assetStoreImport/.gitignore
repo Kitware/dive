@@ -1,0 +1,6 @@
+*.json
+*.csv
+*.jpg
+*.jpeg
+*.mp4
+.seaweedfs/

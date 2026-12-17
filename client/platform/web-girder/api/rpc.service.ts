@@ -1,32 +1,68 @@
+import type { AxiosProgressEvent } from 'axios';
 import girderRest from 'platform/web-girder/plugins/girder';
-import type { GirderModel } from '@girder/components/src';
-import { Pipe } from 'dive-common/apispec';
+import type { GirderModel } from '@girder/components';
+import type { Pipe, PipelineParams } from 'dive-common/apispec';
+import type { StitchedSide } from 'vue-media-annotator/stitchedStereo';
+import type { TrainingCameras } from 'dive-common/trainingCameras';
+import { resolveDatasetFolderId } from './multicamResolve';
 
-function postProcess(folderId: string, skipJobs = false, skipTranscoding = false, additive = false, additivePrepend = '', set: string | undefined = undefined) {
-  return girderRest.post<[GirderModel, string[]]>(`dive_rpc/postprocess/${folderId}`, null, {
+function postProcess(
+  folderId: string,
+  skipJobs = false,
+  skipTranscoding = false,
+  additive = false,
+  additivePrepend = '',
+  set: string | undefined = undefined,
+  stitchedSide: StitchedSide | undefined = undefined,
+  /** Associate convert/split jobs with this folder (multicam parent) for UI status. */
+  jobDatasetId: string | undefined = undefined,
+) {
+  return girderRest.post<{folder: GirderModel, warnings: string[], job_ids: string[]}>(`dive_rpc/postprocess/${folderId}`, null, {
     params: {
-      skipJobs, skipTranscoding, additive, additivePrepend, set,
+      skipJobs, skipTranscoding, additive, additivePrepend, set, stitchedSide, jobDatasetId,
     },
   });
 }
 
-function runPipeline(itemId: string, pipeline: Pipe) {
-  return girderRest.post('dive_rpc/pipeline', null, {
-    params: {
-      folderId: itemId,
-      pipeline,
-    },
-  });
+async function runPipeline(itemId: string, pipeline: Pipe, pipelineParams?: PipelineParams) {
+  // Composite multicam ids (parent/camera) resolve to the camera folder so
+  // single-camera pipelines can run on the selected camera.
+  const { folderId } = await resolveDatasetFolderId(itemId);
+  const params: Record<string, unknown> = {
+    folderId,
+    pipeline,
+  };
+  if (pipelineParams) {
+    params.pipelineParams = pipelineParams;
+  }
+  return girderRest.post('dive_rpc/pipeline', null, { params });
 }
 
-function runTraining(
+async function runTraining(
   folderIds: string[],
   pipelineName: string,
   config: string,
   annotatedFramesOnly: boolean,
   labelText?: string,
+  fineTuneModel?: {
+    name: string;
+    type: string;
+    path?: string;
+    folderId?: string;
+  },
+  trainingCameras?: TrainingCameras,
 ) {
-  return girderRest.post('dive_rpc/train', { folderIds, labelText }, {
+  // A camera picked inside a multicamera dataset arrives as parentId/camera.
+  const resolvedIds = await Promise.all(folderIds.map(
+    async (id) => (await resolveDatasetFolderId(id)).folderId,
+  ));
+  const body = {
+    folderIds: resolvedIds,
+    labelText,
+    fineTuneModel,
+    ...(trainingCameras ? { trainingCameras } : {}),
+  };
+  return girderRest.post('dive_rpc/train', body, {
     params: {
       pipelineName, config, annotatedFramesOnly,
     },
@@ -46,6 +82,23 @@ function exportTrainedPipeline(path: string, pipeline: Pipe) {
   });
 }
 
+/**
+ * Upload a model-pack ZIP. `onProgress` reports uploaded bytes so the UI can
+ * show a determinate bar; `total` is absent when the length is not computable.
+ */
+function importModelPack(
+  archive: File,
+  onProgress?: (loaded: number, total?: number) => void,
+) {
+  const body = new FormData();
+  body.append('archive', archive);
+  return girderRest.post('dive_rpc/model/import', body, {
+    onUploadProgress: onProgress
+      ? (event: AxiosProgressEvent) => onProgress(event.loaded, event.total)
+      : undefined,
+  });
+}
+
 function convertLargeImage(folderId: string) {
   return girderRest.post(`dive_rpc/convert_large_image/${folderId}`, null, {});
 }
@@ -57,4 +110,5 @@ export {
   runTraining,
   deleteTrainedPipeline,
   exportTrainedPipeline,
+  importModelPack,
 };

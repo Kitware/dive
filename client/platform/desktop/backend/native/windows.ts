@@ -13,6 +13,7 @@ import {
   DesktopJob, RunPipeline, NvidiaSmiReply, RunTraining,
   DesktopJobUpdater,
   ExportTrainedPipeline,
+  RunScoring,
 } from 'platform/desktop/constants';
 import * as viame from './viame';
 
@@ -25,6 +26,8 @@ const DefaultSettings: Settings = {
   dataPath: npath.join(os.homedir(), 'VIAME_DATA'),
   // read only mode flag
   readonlyMode: false,
+  // Use native video playback (no transcoding) - off by default
+  nativeVideoPlayback: false,
   // environment overrides
   overrides: {
     // override VIAME install path from env
@@ -38,8 +41,7 @@ const DefaultSettings: Settings = {
 
 const ViameWindowsConstants = {
   setup: 'setup_viame.bat',
-  trainingExe: 'viame_train_detector.exe',
-  kwiverExe: 'kwiver.exe',
+  viameExe: 'viame.exe',
   shell: true,
 };
 
@@ -47,7 +49,7 @@ let programFiles = 'C:\\Program Files';
 // There exists no app.getPath('programfiles') so we need to
 // check the variable for the default location
 async function initialize() {
-  const environmentVarPath = observeChild(spawn('cmd.exe', ['/c', 'echo %PROGRAMFILES%'], { shell: true }));
+  const environmentVarPath = observeChild(spawn('cmd.exe', ['/c', 'echo %PROGRAMFILES%']));
   environmentVarPath.stdout.on('data', (data) => {
     const trimmed = data.toString().trim();
     programFiles = trimmed;
@@ -62,23 +64,39 @@ async function validateViamePath(settings: Settings): Promise<true | string> {
     return `${setupScriptPath} does not exist`;
   }
 
+  const viameExePath = npath.join(settings.viamePath, 'bin', ViameWindowsConstants.viameExe);
+  const viameExists = await fs.pathExists(viameExePath);
+  if (!viameExists) {
+    return `${viameExePath} does not exist`;
+  }
+
   const modifiedCommand = `"${setupScriptPath.replace(/\\/g, '\\')}"`;
-  const kwiverExistsOnPath = observeChild(spawn(`${modifiedCommand} && kwiver.exe help`, {
-    shell: true,
-  }));
+  const viameOnPath = observeChild(spawn(
+    `${modifiedCommand} && ${ViameWindowsConstants.viameExe} help`,
+    { shell: true },
+  ));
   return new Promise((resolve) => {
-    kwiverExistsOnPath.on('exit', (code) => {
+    viameOnPath.on('exit', (code) => {
       if (code === 0) {
         resolve(true);
       } else {
-        resolve('kwiver failed to initialize');
+        resolve('viame failed to initialize');
       }
     });
   });
 }
 
-// Mock the validate call when starting jobs because it just takes too long to run.
-// TODO: maybe perform a lightweight check or some other test that doesn't spawn() kwiver
+function getViameConstants(settings: Settings): viame.ViameConstants {
+  return {
+    ...ViameWindowsConstants,
+    setupScriptAbs: `"${npath.join(settings.viamePath, ViameWindowsConstants.setup)}"`,
+  };
+}
+
+function getViamePythonExe(settings: Settings): string {
+  return npath.join(settings.viamePath, 'bin', 'python.exe');
+}
+// TODO: maybe perform a lightweight check or some other test that doesn't spawn() viame
 const validateFake = () => Promise.resolve(true as const);
 
 async function runPipeline(
@@ -86,10 +104,7 @@ async function runPipeline(
   runPipelineArgs: RunPipeline,
   updater: DesktopJobUpdater,
 ): Promise<DesktopJob> {
-  return viame.runPipeline(settings, runPipelineArgs, updater, validateFake, {
-    ...ViameWindowsConstants,
-    setupScriptAbs: `"${npath.join(settings.viamePath, ViameWindowsConstants.setup)}"`,
-  });
+  return viame.runPipeline(settings, runPipelineArgs, updater, validateFake, getViameConstants(settings));
 }
 
 async function exportTrainedPipeline(
@@ -97,10 +112,13 @@ async function exportTrainedPipeline(
   exportTrainedPipelineArgs: ExportTrainedPipeline,
   updater: DesktopJobUpdater,
 ): Promise<DesktopJob> {
-  return viame.exportTrainedPipeline(settings, exportTrainedPipelineArgs, updater, validateFake, {
-    ...ViameWindowsConstants,
-    setupScriptAbs: `"${npath.join(settings.viamePath, ViameWindowsConstants.setup)}"`,
-  });
+  return viame.exportTrainedPipeline(
+    settings,
+    exportTrainedPipelineArgs,
+    updater,
+    validateFake,
+    getViameConstants(settings),
+  );
 }
 
 async function train(
@@ -108,17 +126,21 @@ async function train(
   runTrainingArgs: RunTraining,
   updater: DesktopJobUpdater,
 ): Promise<DesktopJob> {
-  return viame.train(settings, runTrainingArgs, updater, validateFake, {
-    ...ViameWindowsConstants,
-    setupScriptAbs: `"${npath.join(settings.viamePath, ViameWindowsConstants.setup)}"`,
-  });
+  return viame.train(settings, runTrainingArgs, updater, validateFake, getViameConstants(settings));
+}
+
+async function runScoring(
+  settings: Settings,
+  runScoringArgs: RunScoring,
+  updater: DesktopJobUpdater,
+): Promise<DesktopJob> {
+  return viame.runScoring(settings, runScoringArgs, updater, validateFake, getViameConstants(settings));
 }
 
 function checkDefaultNvidiaSmi(resolve: (value: NvidiaSmiReply) => void) {
   const smi = observeChild(spawn(
-    `"${programFiles}\\NVIDIA Corporation\\NVSMI\\nvidia-smi.exe"`,
+    `${programFiles}\\NVIDIA Corporation\\NVSMI\\nvidia-smi.exe`,
     ['-q', '-x'],
-    { shell: true },
   ));
   let result = '';
   smi.stdout.on('data', (chunk) => {
@@ -149,7 +171,7 @@ function checkDefaultNvidiaSmi(resolve: (value: NvidiaSmiReply) => void) {
 // it doesn't guarantee that the system doesn't have a relevant GPU
 async function nvidiaSmi(): Promise<NvidiaSmiReply> {
   return new Promise((resolve) => {
-    const pathsmi = observeChild(spawn('nvidia-smi', ['-q', '-x'], { shell: true }));
+    const pathsmi = observeChild(spawn('nvidia-smi', ['-q', '-x']));
     let result = '';
     pathsmi.stdout.on('data', (chunk) => {
       // eslint-disable-next-line no-console
@@ -182,6 +204,9 @@ export default {
   runPipeline,
   exportTrainedPipeline,
   train,
+  runScoring,
   nvidiaSmi,
   initialize,
+  getViameConstants,
+  getViamePythonExe,
 };

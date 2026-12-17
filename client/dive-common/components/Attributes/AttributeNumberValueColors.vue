@@ -1,7 +1,7 @@
 <!-- eslint-disable max-len -->
 <script lang="ts">
 import {
-  defineComponent, ref, PropType, Ref, watch, onMounted,
+  computed, defineComponent, ref, PropType, Ref, watch, onMounted,
 } from 'vue';
 import * as d3 from 'd3';
 import { Attribute } from 'vue-media-annotator/use/AttributeTypes';
@@ -15,6 +15,7 @@ export default defineComponent({
     },
 
   },
+  emits: ['save'],
   setup(props, { emit }) {
     const attributeColors: Ref<{key: number; val: string}[]> = ref([]);
 
@@ -130,6 +131,12 @@ export default defineComponent({
       }
     };
     const validForm = ref(false);
+    const keyRules = computed(() => [
+      (val: number | string) => Number(val) >= 0 || 'Must be >= 0',
+      (val: number | string) => attributeColors.value
+        .findIndex((item) => item.key.toString() === val.toString()) === -1
+        || 'Values need to be unique',
+    ]);
     return {
       attributeColors,
       editingColor,
@@ -138,6 +145,7 @@ export default defineComponent({
       currentEditKey,
       gradientSVG,
       validForm,
+      keyRules,
       setEditingColor,
       saveEditingColor,
       addColor,
@@ -151,8 +159,7 @@ export default defineComponent({
     <h3> Attribute Value Colors</h3>
     <v-container class="attribute-colors">
       <v-row
-        align="center"
-        justify="center"
+        class="align-center justify-center"
         style="border: 2px solid white;"
       >
         <v-spacer />
@@ -174,8 +181,7 @@ export default defineComponent({
       <v-row
         v-for="(item, index) in attributeColors"
         :key="`${item.key}_${item.val}`"
-        align="center"
-        justify="center"
+        class="align-center justify-center"
         style="border: 1px solid white;"
       >
         <v-spacer />
@@ -214,8 +220,8 @@ export default defineComponent({
         </v-col>
       </v-row>
       <v-row
-        dense
-        align="center"
+        density="compact"
+        class="align-center"
       >
         <v-btn
           color="success"
@@ -238,20 +244,16 @@ export default defineComponent({
       v-model="editingColor"
       max-width="300"
     >
-      <v-card>
+      <v-card data-testid="dialog-attribute-number-value-color">
         <v-card-title>
           Edit color
         </v-card-title>
         <v-card-text>
           <v-form v-model="validForm">
-            <v-row dense>
+            <v-row density="compact">
               <v-text-field
                 v-model="currentEditKey"
-                :rules="[
-                  val => val >= 0 || 'Must be >= 0',
-                  val => attributeColors.findIndex((item) => item.key.toString() === val) === -1 || 'Values need to be unique',
-                ]"
-
+                :rules="keyRules"
                 type="number"
                 label="Value"
               />
@@ -267,14 +269,14 @@ export default defineComponent({
         <v-card-actions>
           <v-spacer />
           <v-btn
-            depressed
-            text
+            variant="text"
             @click="editingColor = false"
           >
             Cancel
           </v-btn>
           <v-btn
             color="primary"
+            variant="elevated"
             :disabled="!validForm"
             @click="saveEditingColor"
           >
@@ -310,9 +312,6 @@ export default defineComponent({
     cursor: pointer;
     border: 2px solid white
   }
-}
-.border {
-  border: 2px solid gray;
 }
 
 </style>

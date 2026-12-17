@@ -53,6 +53,7 @@ export default defineComponent({
 
 <template>
   <StackedVirtualSidebarContainer
+    data-testid="context-panel-attribute-details"
     :width="width"
     :enable-slot="false"
   >
@@ -78,7 +79,6 @@ export default defineComponent({
               size="large"
               outlined
               :color="currentMode === 'Timeline' ? 'primary' : 'default'"
-
               tile
               @click="currentMode = 'Timeline'"
             />

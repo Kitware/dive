@@ -1,5 +1,7 @@
 declare module '*.vue' {
-  import Vue from 'vue';
+  import type { DefineComponent } from 'vue';
 
-  export default Vue;
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-explicit-any
+  const component: DefineComponent<{}, {}, any>;
+  export default component;
 }

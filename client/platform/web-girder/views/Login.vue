@@ -1,12 +1,13 @@
 <script lang="ts">
 import {
-  defineComponent, reactive, toRefs, onBeforeUnmount, toRef,
+  defineComponent, reactive, toRefs, onBeforeUnmount,
 } from 'vue';
-import { GirderAuthentication } from '@girder/components/src';
+import { GirderAuthentication } from '@girder/components';
 
 import { useGirderRest } from 'platform/web-girder/plugins/girder';
-import { useRouter } from 'vue-router/composables';
-import { useStore } from 'platform/web-girder/store/types';
+import { useRouter } from 'vue-router';
+import { useBrand } from 'platform/web-girder/store/useBrand';
+import defaultHomeRoute from 'platform/web-girder/defaultHomeRoute';
 
 export default defineComponent({
   name: 'Login',
@@ -19,18 +20,20 @@ export default defineComponent({
       userDialog: true,
     });
     const router = useRouter();
-    const store = useStore();
-    const brandData = toRef(store.state.Brand, 'brandData');
+    const { brandData } = useBrand();
     const girderRest = useGirderRest();
     function onLogin() {
-      router.push('/');
+      if (girderRest.token) {
+        window.localStorage.setItem('girderToken', girderRest.token);
+      }
+      router.push(defaultHomeRoute());
     }
-    girderRest.$on('login', onLogin);
-    onBeforeUnmount(() => girderRest.$off('login', onLogin));
+    girderRest.on('userLoggedIn', onLogin);
+    onBeforeUnmount(() => girderRest.off('userLoggedIn', onLogin));
 
     /** Redirect if user already logged in */
     if (girderRest.user) {
-      router.replace('/');
+      router.replace(defaultHomeRoute());
       data.userDialog = false;
     }
 
@@ -45,16 +48,18 @@ export default defineComponent({
 <template>
   <v-container>
     <v-dialog
-      :value="userDialog"
+      :model-value="userDialog"
       persistent
       max-width="400px"
+      content-class="dive-login-dialog"
     >
       <v-alert
-        border="left"
+        border="start"
+        border-color="primary"
+        color="surface"
         elevation="2"
-        colored-border
-        color="primary"
         class="pl-8"
+        data-testid="dialog-login"
       >
         <img
           style="width: 100%"
@@ -66,8 +71,9 @@ export default defineComponent({
           Log in or register to get started.
         </div>
         <v-alert
-          outlined
+          variant="outlined"
           class="my-4"
+          data-testid="girder-login-message"
         >
           {{ brandData.loginMessage }}
         </v-alert>
@@ -81,8 +87,41 @@ export default defineComponent({
       </v-alert>
       <GirderAuthentication
         register
+        data-testid="girder-login-form"
         forgot-password-url="/girder#?dialog=resetpassword"
       />
     </v-dialog>
   </v-container>
 </template>
+
+<style lang="scss">
+/*
+ * GirderAuthentication's own scoped styles ship only in GWC's components.css,
+ * which DIVE does not load: no padding around the tab bar. The bar itself is
+ * primary, as in Vuetify 2 GWC (the Vue 3 build passes the v2-only
+ * `background-color` prop).
+ */
+/* v2 `colored-border` drew the border at full strength. */
+.dive-login-dialog .v-alert__border {
+  opacity: 1;
+}
+
+.dive-login-dialog .authentication {
+  > .v-card-item {
+    padding: 0;
+  }
+
+  > .v-card-text {
+    padding: 0;
+  }
+
+  .v-tabs {
+    background-color: rgb(var(--v-theme-primary));
+  }
+
+  /* GWC's Vuetify 4 build hardcodes `rounded` on its buttons; v2 was square. */
+  .v-btn {
+    border-radius: 4px;
+  }
+}
+</style>

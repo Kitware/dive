@@ -1,6 +1,23 @@
-from typing import Any
+import math
+from typing import Any, Optional
 
 from dive_utils import constants, models, types
+
+
+def frame_rate_from_dive(data: Any) -> Optional[float]:
+    """Annotation FPS recorded on a DIVE JSON document, if usable.
+
+    Same rules as the VIAME CSV ``fps:`` header and COCO ``videos[].annotation_fps``:
+    a finite number greater than zero. Absent or unusable values are not an error.
+    """
+    if not isinstance(data, dict):
+        return None
+    rate = data.get('fps')
+    if isinstance(rate, bool) or not isinstance(rate, (int, float)):
+        return None
+    if math.isfinite(rate) and rate > 0:
+        return float(rate)
+    return None
 
 
 def migrate(jsonData: Any) -> types.DIVEAnnotationSchema:
@@ -10,16 +27,20 @@ def migrate(jsonData: Any) -> types.DIVEAnnotationSchema:
     version = jsonData.get('version', 1)
     if version == constants.AnnotationsCurrentVersion:
         tracks = {
-            str(trackId): models.Track(**track).dict(exclude_none=True)
+            str(trackId): models.Track(**track).model_dump(exclude_none=True)
             for trackId, track in jsonData['tracks'].items()
         }
         groups = {
-            str(groupId): models.Group(**group).dict(exclude_none=True)
+            str(groupId): models.Group(**group).model_dump(exclude_none=True)
             for groupId, group in jsonData['groups'].items()
         }
-        return types.DIVEAnnotationSchema(
+        migrated: types.DIVEAnnotationSchema = types.DIVEAnnotationSchema(
             tracks=tracks, groups=groups, version=constants.AnnotationsCurrentVersion
         )
+        fps = frame_rate_from_dive(jsonData)
+        if fps is not None:
+            migrated['fps'] = fps
+        return migrated
     elif version == 1:
         for track in jsonData.values():
             track['id'] = track['trackId']

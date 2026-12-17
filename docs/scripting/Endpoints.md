@@ -33,10 +33,25 @@ Operating on the Annotations for a specific DIVE Dataset Id.  These incloude get
 #### `dive_annotation/track`
 - **Method:** GET
 - **Usage:** This endpoint is used to get detailed information about specific tracks within a dataset, including their attributes and associated detections.  There are options to retrieve the annotations at specific revisions
+- **Query parameters:** `revision` (optional), `set` (optional string). Omit `set` for the default annotation collection.
+
+#### `dive_annotation/track/authors`
+- **Method:** GET
+- **Usage:** Lists each track visible at a revision (latest by default) with the revision that saved it and that revision's author. Each row has `id`, `begin`, `end`, `featureCount`, `rev_created`, `author_id`, `author_name`, `created` and `description`. A `description` of `save` is a manual edit in the annotator; `Import ...` is an uploaded file or pipeline output. A save rewrites the whole track, so the author is the last user to change the track, not necessarily the creator of every detection. Paged with `limit`/`offset` and returns the total in the `Girder-Total-Count` header. For ops dumps that need full history, feature frames, or image-name mapping, see the Mongo sample script in `samples/scripts/userEdits/`.
+- **Query parameters:** `revision` (optional), `set` (optional string), `limit`, `offset`, `sort`.
+
+#### `dive_annotation/group`
+- **Method:** GET
+- **Usage:** Same as `dive_annotation/track`, but returns group annotations. Supports `revision` and `set` query parameters.
+
+#### `dive_annotation/sets`
+- **Method:** GET
+- **Usage:** Returns the list of named annotation set strings that exist for the dataset (excluding the default collection).
 
 #### `dive_annotation/revision`
 - **Method:** GET
 - **Usage:** This endpoint is used to access the list of revisions for annotations.  I.E everytime a user modified the annotations through a pipeline or through saving changes
+- **Query parameters:** `set` (optional string) limits the revision log to changes made while editing that set.
 
 #### `dive_annotation/rollback`
 - **Method:** POST
@@ -45,6 +60,7 @@ Operating on the Annotations for a specific DIVE Dataset Id.  These incloude get
 #### `dive_annotation`
 - **Method:** PATCH
 - **Usage:** This endpoint is used to modify existing annotations, such as updating track information or adding new attributes.
+- **Body:** Include optional `set` in the JSON body to target a named annotation set. Omit `set` for the default collection. See [Annotation Sets](Annotation-Sets.md).
 
 
 ####  `dive_annotation/export`
@@ -59,6 +75,7 @@ These are remote procedural calls to run jobs or perform actions that may be a b
 ####  `dive_rpc/postprocess/{id}`
 - **Method:** POST
 - **Usage:** This endpoint is used to trigger postprocessing tasks on a dataset.  It is a requirement that after new data is uploaded this endpoint is called to transcode data and process any uploaded CSV or JSON files to generate attributes and the base annotations.  After uploading any data this endpoint should be called with `skipJobs = True` to process the annotation file and update the attributes.
+- **Parameters:** Optional `set` directs imported annotation files into a named set instead of default.
 
 #### `dive_rpc/pipeline`
 - **Method:** POST
@@ -67,3 +84,31 @@ These are remote procedural calls to run jobs or perform actions that may be a b
 ####  `dive_rpc/train`
 - **Method:** POST
 - **Usage:** This endpoint is used to train a machine learning model using the annotations and media in a dataset, allowing for the creation of custom models for specific tasks.
+
+#### `dive_rpc/score`
+- **Method:** POST
+- **Usage:** Runs the VIAME scoring tool to compare computed annotations against ground truth. Body fields: `pairs` (array of `{ computed, truth }` sources with `datasetId` and optional `set`, `revision`, or `file`), `params` (IoU, confidence, match mode, tracking, sweep options), and optional `title`. Returns a Girder job. See [Scoring](Scoring.md).
+
+### dive_scoring/
+
+Stored scoring results (metrics JSON in each dataset's auxiliary folder).
+
+#### `dive_scoring`
+- **Method:** GET
+- **Usage:** Lists scoring result summaries for all datasets the current user can read.
+
+#### `dive_dataset/{id}/scoring`
+- **Method:** GET
+- **Usage:** Lists scoring results stored on one dataset.
+
+#### `dive_dataset/{id}/scoring/{resultId}`
+- **Method:** GET
+- **Usage:** Loads the full scoring result JSON (metrics, matches, sweep curves).
+
+#### `dive_dataset/{id}/scoring/{resultId}`
+- **Method:** DELETE
+- **Usage:** Deletes a stored scoring result.
+
+#### `dive_dataset/{id}/scoring_sources`
+- **Method:** GET
+- **Usage:** Returns annotation sets, revisions, and auxiliary files available as scoring inputs for the dataset.

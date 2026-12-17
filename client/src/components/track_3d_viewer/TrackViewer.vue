@@ -6,13 +6,11 @@ import {
 import '@kitware/vtk.js/Rendering/Profiles/Glyph';
 import '@kitware/vtk.js/Rendering/Profiles/Geometry';
 
-// @ts-expect-error no declaration file
 import vtkCubeAxesActor from '@kitware/vtk.js/Rendering/Core/CubeAxesActor';
 import vtkOpenGLRenderWindow from '@kitware/vtk.js/Rendering/OpenGL/RenderWindow';
 import vtkRenderer from '@kitware/vtk.js/Rendering/Core/Renderer';
 import vtkRenderWindow from '@kitware/vtk.js/Rendering/Core/RenderWindow';
 import vtkRenderWindowInteractor from '@kitware/vtk.js/Rendering/Core/RenderWindowInteractor';
-// @ts-expect-error no declaration file
 import vtkInteractorStyleTrackballCamera from '@kitware/vtk.js/Interaction/Style/InteractorStyleTrackballCamera';
 import { debounce } from '@kitware/vtk.js/macros';
 import {
@@ -22,7 +20,7 @@ import {
 import { ViewUtils } from './trackUtils';
 import TrackManager from './TrackManager';
 import useTrackDrawer from './useTrackDrawer';
-import { smoothBounds } from './utils';
+import { boundsAreValid, smoothBounds } from './utils';
 import { noOp } from './misc';
 import { useOrientationMarkerWidget } from './useOrientationMarkerWidget';
 import { useLabelDrawer } from './useLabelDrawer';
@@ -30,13 +28,6 @@ import { injectAggregateController } from '../annotators/useMediaController';
 
 export default defineComponent({
   name: 'TrackViewer',
-
-  props: {
-    controlsHeight: {
-      type: Number,
-      required: true,
-    },
-  },
 
   setup() {
     const orientationMarkerWidget = useOrientationMarkerWidget();
@@ -119,11 +110,11 @@ export default defineComponent({
 
       openglRenderWindow.value = vtkOpenGLRenderWindow.newInstance();
       renderWindow.addView(openglRenderWindow.value);
-      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+
       openglRenderWindow.value.setContainer(vtkContainer.value!);
 
       // Initialize the openglRenderWindow original size
-      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+
       const { width, height } = vtkContainer.value!.getBoundingClientRect();
       openglRenderWindow.value.setSize(width, height);
       viewportDimensions.value.width = width;
@@ -141,7 +132,7 @@ export default defineComponent({
       });
       const { labelTextCanvas } = initializeLabelDrawer();
       // Initialize the openglRenderWindow original size
-      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+
       vtkContainer.value!.appendChild(labelTextCanvas);
       renderWindow.addRenderer(renderer.value);
 
@@ -172,15 +163,17 @@ export default defineComponent({
         if (!renderWindow || renderWindow.isDeleted() || !renderer.value) {
           // pass
         } else {
-          if (!adjustCubeAxesBoundsManually.value) {
-            renderer.value.removeActor(cubeAxes);
-            const bounds = renderer.value.computeVisiblePropBounds();
-            const smoothedBounds = smoothBounds(bounds);
-            cubeAxes.setDataBounds(smoothedBounds);
-            renderer.value.addActor(cubeAxes);
+          // With nothing visible (e.g. "only selected track" and no selection)
+          // keep the axes and camera where they are rather than collapsing them.
+          renderer.value.removeActor(cubeAxes);
+          const bounds = renderer.value.computeVisiblePropBounds();
+          const hasVisibleProps = boundsAreValid(bounds);
+          if (!adjustCubeAxesBoundsManually.value && hasVisibleProps) {
+            cubeAxes.setDataBounds(smoothBounds(bounds));
           }
+          renderer.value.addActor(cubeAxes);
           drawCurrentFrameDetectionLabels();
-          if (resetCamera) {
+          if (resetCamera && hasVisibleProps) {
             renderer.value.resetCamera();
           }
           renderWindow.render();
@@ -188,7 +181,7 @@ export default defineComponent({
       }, 10);
 
       orientationMarkerWidget.enable(
-        renderWindow.getInteractor(),
+        renderWindowInteractor,
         renderer.value.getActiveCamera(),
         viewUtils.rerender,
       );
@@ -198,7 +191,7 @@ export default defineComponent({
 
       const bounds = renderer.value.computeVisiblePropBounds();
       // Always override the default bounds value on initialize
-      const smoothedBounds = smoothBounds(bounds);
+      const smoothedBounds = smoothBounds(boundsAreValid(bounds) ? bounds : [-1, 1, -1, 1, -1, 1]);
       cubeAxes.setDataBounds(smoothedBounds);
 
       cubeAxesBounds.value = {
@@ -222,7 +215,7 @@ export default defineComponent({
 
       vtkContainerResizeObserver = new ResizeObserver((entries: readonly ResizeObserverEntry[]) => {
         const vtkContainerEntry = entries[0];
-        // eslint-disable-next-line no-shadow
+
         const { width, height } = vtkContainerEntry.contentRect;
         if (openglRenderWindow.value) openglRenderWindow.value.setSize(width, height);
 
@@ -234,7 +227,7 @@ export default defineComponent({
         viewUtils.rerender();
       });
       // Observe the renderWindow container so we automatically resize the openglRenderWindow
-      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+
       vtkContainerResizeObserver.observe(vtkContainer.value!);
       renderer.value.resetCamera();
       viewUtils.rerender();
@@ -270,13 +263,14 @@ export default defineComponent({
   <div
     ref="vtkContainer"
     class="vtk-container"
-    :style="`--controls-height: ${controlsHeight}px`"
   />
 </template>
 
 <style>
 .vtk-container {
+  position: relative;
   width: 100%;
   height: 100%;
+  overflow: hidden;
 }
 </style>

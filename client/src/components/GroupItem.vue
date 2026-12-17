@@ -1,11 +1,11 @@
 <script lang="ts">
 import { computed, defineComponent, PropType } from 'vue';
 
-import useVuetify from 'vue-media-annotator/use/useVuetify';
+import { useDiveTheme } from 'vue-media-annotator/use/useDiveVuetify';
 import { useGroupFilterControls, useHandler, useReadOnlyMode } from '../provides';
 import Group from '../Group';
 
-import TypePicker from './TypePicker.vue';
+import TypePicker from './Types/TypePicker.vue';
 
 export default defineComponent({
   name: 'GroupItem',
@@ -40,7 +40,7 @@ export default defineComponent({
   },
 
   setup(props) {
-    const vuetify = useVuetify();
+    const { themes } = useDiveTheme();
     const groupFilters = useGroupFilterControls();
     const readOnlyMode = useReadOnlyMode();
     const handler = useHandler();
@@ -48,7 +48,7 @@ export default defineComponent({
     const style = computed(() => {
       if (props.selected) {
         return {
-          'background-color': `${vuetify.theme.themes.dark.accentBackground}`,
+          'background-color': `${themes.value.dark.accentBackground}`,
         };
       }
       if (props.secondarySelected) {
@@ -80,22 +80,22 @@ export default defineComponent({
     >
       <v-checkbox
         class="my-0 ml-0 pt-0"
-        dense
+        density="compact"
         hide-details
-        :input-value="inputValue"
+        :model-value="inputValue"
         :color="color"
-        @change="groupFilters.updateCheckedId(group.id, $event)"
+        @update:model-value="groupFilters.updateCheckedId(group.id, !!$event)"
       />
       <v-tooltip
         open-delay="200"
-        bottom
+        location="bottom"
         max-width="200"
         :disabled="group.id.toString().length < 8"
       >
-        <template #activator="{ on }">
+        <template #activator="{ props }">
           <div
             class="trackNumber pl-0 pr-2"
-            v-on="on"
+            v-bind="props"
             @click.self="handler.groupEdit(group.id)"
           >
             {{ group.id }}
@@ -105,11 +105,11 @@ export default defineComponent({
       </v-tooltip>
       <v-spacer />
       <TypePicker
-        :value="group.getType()"
+        :model-value="group.getType()[0]"
         :all-types="groupFilters.allTypes.value"
         :read-only-mode="readOnlyMode"
         data-list-source="allGroupTypesOptions"
-        @input="group.setType($event)"
+        @update:model-value="group.setType($event)"
       />
     </v-row>
     <v-row
@@ -117,7 +117,7 @@ export default defineComponent({
       class="mt-1"
     >
       <v-spacer />
-      <div class="text-caption grey--text text--lighten-1">
+      <div class="text-body-small text-grey-lighten-1">
         {{ group.memberIds.join(', ') }}
       </div>
     </v-row>

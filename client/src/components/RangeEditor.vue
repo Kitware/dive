@@ -1,5 +1,5 @@
 <script lang="ts">
-import { defineComponent } from 'vue';
+import { computed, defineComponent } from 'vue';
 import TooltipBtn from 'vue-media-annotator/components/TooltipButton.vue';
 
 export default defineComponent({
@@ -35,7 +35,8 @@ export default defineComponent({
       default: false,
     },
   },
-  setup(_, { emit }) {
+  emits: ['click:add-range', 'click:begin', 'click:end', 'click:remove-range', 'update:begin', 'update:end'],
+  setup(props, { emit }) {
     function updateBegin(input: string) {
       const num = parseInt(input, 10);
       emit('update:begin', num);
@@ -44,9 +45,19 @@ export default defineComponent({
       const num = parseInt(input, 10);
       emit('update:end', num);
     }
+    const beginRules = computed(() => [
+      (v: number) => v <= Math.min(props.end, props.max) || 'Begin must be less than end and max',
+      (v: number) => v >= props.min || 'Begin must be >= min',
+    ]);
+    const endRules = computed(() => [
+      (v: number) => v >= Math.max(props.begin, props.min) || 'End must be >= begin and min',
+      (v: number) => v <= props.max || 'End must be <= max',
+    ]);
     return {
       updateBegin,
       updateEnd,
+      beginRules,
+      endRules,
     };
   },
 });
@@ -64,10 +75,10 @@ export default defineComponent({
       }"
     >
       <v-text-field
-        :value="begin"
+        :model-value="begin"
         :disabled="disabled"
         single-line
-        dense
+        density="compact"
         class="px-2 mt-0"
         style="width: 100%"
         type="number"
@@ -75,15 +86,12 @@ export default defineComponent({
         hide-details
         :min="min"
         :max="Math.min(end, max)"
-        :rules="[
-          (v) => v <= Math.min(end, max) || 'Begin must be less than end and max',
-          (v) => v >= min || 'Begin must be >= min',
-        ]"
-        @input="updateBegin"
+        :rules="beginRules"
+        @update:model-value="updateBegin"
       >
         <template
           v-if="!disabled"
-          #append-outer
+          #append
         >
           <tooltip-btn
             icon="mdi-map-marker"
@@ -96,26 +104,23 @@ export default defineComponent({
         </template>
       </v-text-field>
       <v-text-field
-        :value="end"
+        :model-value="end"
         :disabled="disabled"
         hide-details
         single-line
-        dense
+        density="compact"
         class="px-2 mt-0"
         style="width: 100%"
         type="number"
         label="End frame"
         :min="Math.max(begin, min)"
         :max="max"
-        :rules="[
-          (v) => v >= Math.max(begin, min) || 'End must be >= begin and min',
-          (v) => v <= max || 'End must be <= max',
-        ]"
-        @input="updateEnd"
+        :rules="endRules"
+        @update:model-value="updateEnd"
       >
         <template
           v-if="!disabled"
-          #append-outer
+          #append
         >
           <tooltip-btn
             icon="mdi-map-marker"

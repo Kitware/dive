@@ -6,6 +6,7 @@
  * Recipes will usually deactivate themselves when the recipe is complete.
  */
 import { Ref } from 'vue';
+import type EventBus from 'dive-common/utils/eventBus';
 
 import { Mousetrap } from './types';
 import Track from './track';
@@ -28,7 +29,9 @@ interface Recipe {
   icon: Ref<string>;
   active: Ref<boolean>;
   toggleable: Ref<boolean>;
-  bus: Vue;
+  /** Whether the recipe is currently loading (e.g., initializing models) */
+  loading?: Ref<boolean>;
+  bus: EventBus;
   update: (
     mode: 'in-progress' | 'editing',
     frameNum: number,
@@ -52,6 +55,8 @@ interface Recipe {
   activate: () => unknown;
   mousetrap: () => Mousetrap[];
   deactivate: () => void;
+  /** Optional method to confirm/lock the current annotation (e.g., for segmentation) */
+  confirm?: () => void;
 }
 
 export default Recipe;

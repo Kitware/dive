@@ -1,10 +1,15 @@
-import Vue from 'vue';
-import Router, { Route } from 'vue-router';
+import {
+  createRouter, createWebHashHistory, type NavigationGuardReturn, type RouteLocationNormalized,
+} from 'vue-router';
 
 import girderRest from './plugins/girder';
+import defaultHomeRoute from './defaultHomeRoute';
 import Home from './views/Home.vue';
 import Jobs from './views/Jobs.vue';
+import JobDetail from './views/JobDetail.vue';
 import TrainedModels from './views/TrainedModels.vue';
+import Scoring from './views/Scoring.vue';
+import Review from './views/Review.vue';
 import Login from './views/Login.vue';
 import RouterPage from './views/RouterPage.vue';
 import AdminPage from './views/AdminPage.vue';
@@ -13,34 +18,34 @@ import DataShared from './views/DataShared.vue';
 import DataBrowser from './views/DataBrowser.vue';
 import Summary from './views/Summary.vue';
 
-Vue.use(Router);
+export { default as defaultHomeRoute } from './defaultHomeRoute';
 
-// eslint-disable-next-line @typescript-eslint/ban-types
-function beforeEnter(to: Route, from: Route, next: Function) {
+function beforeEnter(): NavigationGuardReturn {
   if (!girderRest.user) {
-    next('/login');
-  } else {
-    next();
+    return { name: 'login' };
   }
+  return true;
 }
 
-// eslint-disable-next-line @typescript-eslint/ban-types
-function adminGuard(to: Route, from: Route, next: Function) {
+function adminGuard(): NavigationGuardReturn {
+  if (!girderRest.user) {
+    return { name: 'login' };
+  }
   if (!girderRest.user.admin) {
-    next('/');
-  } else {
-    next();
+    return defaultHomeRoute();
   }
+  return true;
 }
 
-function toArray(data: string | (string | null)[]) {
+function toArray(data: RouteLocationNormalized['query'][string]) {
   if (data && typeof data === 'string') {
     return [data];
   }
   return data;
 }
 
-const router = new Router({
+const router = createRouter({
+  history: createWebHashHistory(),
   routes: [
     {
       path: '/login',
@@ -93,15 +98,38 @@ const router = new Router({
           beforeEnter,
         },
         {
+          path: 'jobs/:jobId',
+          name: 'job',
+          component: JobDetail,
+          props: true,
+          beforeEnter,
+        },
+        {
           path: 'trained-models',
           name: 'trained-models',
           component: TrainedModels,
           beforeEnter,
         },
         {
+          path: 'scoring',
+          name: 'scoring',
+          component: Scoring,
+          beforeEnter,
+        },
+        {
+          path: 'review',
+          name: 'review',
+          component: Review,
+          beforeEnter,
+        },
+        {
           path: '',
           component: Home,
           children: [
+            {
+              path: '',
+              redirect: defaultHomeRoute,
+            },
             {
               path: 'shared',
               name: 'shared',
@@ -115,7 +143,8 @@ const router = new Router({
               beforeEnter,
             },
             {
-              path: ':routeType?/:routeId?',
+              // routeType is required: bare `/` is handled by the redirect above.
+              path: ':routeType/:routeId?',
               name: 'home',
               component: DataBrowser,
               beforeEnter,
