@@ -6,6 +6,8 @@ import {
   estimateSegmentationTime, formatEstimate, recordSegmentationTime, resetSegmentationTimes,
 } from './segmentationTiming';
 
+type BoxParams = Extract<Parameters<SegmentFrameFunc>[0], { source: 'box' }>;
+
 const keyframe = (frame: number, x: number, interpolate = true) => ({
   frame, keyframe: true, interpolate, bounds: [x, 0, x + 10, 10] as [number, number, number, number],
 });
@@ -18,7 +20,8 @@ function makeTrack(last = 6) {
 }
 
 /** Stores its box, as a successful segmentation does. */
-const segmentInto = (track: Track) => vi.fn<SegmentFrameFunc>(async ({ frameNum, bounds }, { write }) => {
+const segmentInto = (track: Track) => vi.fn<SegmentFrameFunc>(async (params, { write }) => {
+  const { frameNum, bounds } = params as BoxParams;
   write(() => track.setFeature({
     frame: frameNum, keyframe: true, interpolate: true, bounds,
   }));
@@ -118,7 +121,7 @@ it('skips frames the user drew, and follows corrections made during the run', as
   });
   const result = await run(target([1, 2, 3, 4, 5]), () => track, segmentFrame, options);
   expect(segmentFrame.mock.calls.map(([{ frameNum }]) => frameNum)).toEqual([1, 2, 2, 3, 5]);
-  expect(segmentFrame.mock.calls[2][0].bounds[0]).toBeCloseTo(40);
+  expect((segmentFrame.mock.calls[2][0] as BoxParams).bounds[0]).toBeCloseTo(40);
   expect(track.features[4].bounds![0]).toBe(100);
   expect(result).toMatchObject({ segmented: 4, failed: 0 });
 });
@@ -130,7 +133,7 @@ it('prompts with the original boxes when only rounding moved them', async () => 
   const { run } = useSegmentInterpolated();
   const segmentFrame = segmentInto(track);
   await run(target([1, 2, 3, 4, 5, 6]), () => track, segmentFrame, options);
-  segmentFrame.mock.calls.forEach(([{ frameNum, bounds }]) => expect(bounds[0]).toBeCloseTo((frameNum * 3) / 7));
+  segmentFrame.mock.calls.forEach(([params]) => expect((params as BoxParams).bounds[0]).toBeCloseTo((params.frameNum * 3) / 7));
 });
 
 it('carries on past a frame that fails, but gives up when they keep failing', async () => {
