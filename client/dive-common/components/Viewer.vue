@@ -69,6 +69,7 @@ import useSegmentInterpolated, {
   framesBetween, interpolatedRange, SegmentFrameFunc,
 } from 'dive-common/use/segmentation/useSegmentInterpolated';
 import useFollowFrames from 'dive-common/use/segmentation/useFollowFrames';
+import useSegmentAhead, { SegmentAheadSettings } from 'dive-common/use/segmentation/useSegmentAhead';
 import { createAutoRegisterJobService, provideAutoRegisterJob } from 'dive-common/use/useAutoRegisterJob';
 import type {
   StereoAnnotationCompleteParams,
@@ -111,6 +112,7 @@ import MultiCamToolbar from './MultiCamToolbar.vue';
 import AlignedViewToggle from './AlignedViewToggle.vue';
 import PrimaryAttributeTrackFilter from './PrimaryAttributeTrackFilter.vue';
 import SegmentInterpolated from './SegmentInterpolated.vue';
+import SegmentAhead, { FramePreview } from './SegmentAhead.vue';
 import UserSettingsDialog from './UserSettingsDialog.vue';
 import UnsavedChangesDialog from './UnsavedChangesDialog.vue';
 
@@ -137,6 +139,7 @@ const SIDEBAR_MODE_STORAGE_KEY = 'dive.viewer.sidebarMode';
 export default defineComponent({
   components: {
     SegmentInterpolated,
+    SegmentAhead,
     ControlsContainer,
     BottomPanel,
     DeleteControls,
@@ -1032,8 +1035,12 @@ export default defineComponent({
       // The same array while the gap is the same, so scrubbing through it renders nothing.
       return range && previous && range.join() === previous.join() ? previous : range;
     });
-    const segmentGapUnavailable = computed(() => (!props.segmentOffScreenVideo && segmentGapCameraType.value === 'video'
+    const offScreenVideoUnavailable = computed(() => (!props.segmentOffScreenVideo && segmentGapCameraType.value === 'video'
       ? 'Video frames that are not displayed cannot be segmented in the browser. Use DIVE Desktop, or an image sequence.' : ''));
+    // Assigned once "Segment ahead" is set up below; the two runs never overlap.
+    const segmentAheadRunning = ref(false);
+    const segmentGapUnavailable = computed(() => offScreenVideoUnavailable.value
+      || (segmentAheadRunning.value ? 'Wait for "Segment ahead" to finish, or cancel it.' : ''));
     /** What a run stores follows the auto-populate settings; with both off, a mask. */
     const segmentGapStores = computed(() => {
       const { autoPopulateMask, autoPopulatePoints } = clientSettings.trackSettings.newTrackSettings;
@@ -1072,6 +1079,120 @@ export default defineComponent({
     watch([() => progress.loaded, readonlyState], () => segmentInterpolated.cancel());
     onBeforeUnmount(segmentInterpolated.cancel);
 
+    // Following a track's annotation forward, each frame prompted from the
+    // centroid of the annotation on the frame before.
+    const segmentAheadRun = useSegmentAhead();
+    watch(() => !!segmentAheadRun.progress.value, (running) => { segmentAheadRunning.value = running; });
+    const segmentAheadCamera = ref('');
+    const followSegmentAhead = useFollowFrames(
+      () => cameraFrame(segmentAheadCamera.value || selectedCamera.value),
+      (frame) => aggregateController.value.seekCameraFrame(segmentAheadCamera.value, frame),
+    );
+    watch(selectedTrackId, followSegmentAhead.stop);
+    /** Whether the tool shows at all: a track is selected and segmentation is possible. */
+    const segmentAheadShown = computed(() => !!props.segmentFrame && progress.loaded && !readonlyState.value
+      && !linkingState.value && !multiSelectActive.value && editingGroupId.value === null
+      && selectedTrackId.value !== null && segmentGapCameraType.value !== 'large-image');
+    /** The frame to start from, when the selected track has an annotation on it. */
+    const segmentAheadStart = computed((): number | null => {
+      dependOnAnnotations();
+      if (!segmentAheadShown.value || selectedTrackId.value === null) return null;
+      const frame = cameraFrame(selectedCamera.value);
+      const track = cameraStore.getPossibleTrack(selectedTrackId.value, selectedCamera.value);
+      return track?.getFeature(frame)[0] ? frame : null;
+    });
+    const segmentAheadLastFrame = computed(() => {
+      const camera = selectedCamera.value;
+      const images = imageData.value[camera];
+      if (images?.length) return images.length - 1;
+      try {
+        return aggregateController.value.getController(camera).maxFrame.value;
+      } catch {
+        return aggregateController.value.maxFrame.value;
+      }
+    });
+    // Unlike "Segment gap", a run ahead goes one frame at a time with the view
+    // following, so a video frame the browser cannot read off screen is shown first.
+    const segmentAheadUnavailable = computed(() => (segmentInterpolated.progress.value
+      ? 'Wait for "Segment gap" to finish, or cancel it.' : ''));
+    const segmentAheadShowsFrames = computed(() => !props.segmentOffScreenVideo && segmentGapCameraType.value === 'video');
+    const pauseFor = (ms: number) => new Promise((resolve) => { setTimeout(resolve, ms); });
+    /** How long to wait for the player to land on a frame before segmenting it anyway. */
+    const SHOW_FRAME_TIMEOUT_MS = 5000;
+    /** Puts the frame on screen, where the browser can read it, and waits for it to load. */
+    const segmentDisplayedFrame = (segmentFrame: SegmentFrameFunc): SegmentFrameFunc => async (params, options) => {
+      if (!followSegmentAhead.following.value) followSegmentAhead.start();
+      followSegmentAhead.show(params.frameNum);
+      const waitUntil = Date.now() + SHOW_FRAME_TIMEOUT_MS;
+      while (cameraFrame(params.camera) !== params.frameNum && Date.now() < waitUntil && !options.cancelled()) {
+        // eslint-disable-next-line no-await-in-loop
+        await pauseFor(50);
+      }
+      for (let attempt = 0; ; attempt += 1) {
+        try {
+          // eslint-disable-next-line no-await-in-loop
+          return await segmentFrame(params, options);
+        } catch (err) {
+          // The video is still decoding the frame it was moved to.
+          const loading = /not ready/i.test(err instanceof Error ? err.message : String(err));
+          if (!loading || options.cancelled() || attempt >= 20) throw err;
+          // eslint-disable-next-line no-await-in-loop
+          await pauseFor(150);
+        }
+      }
+    };
+    function segmentAheadPreview(frame: number): FramePreview | null {
+      const camera = selectedCamera.value;
+      const image = imageData.value[camera]?.[frame];
+      if (image?.url) return { kind: 'image', url: image.url };
+      const url = videoUrl.value[camera];
+      const fps = time.frameRate.value;
+      if (url && Number.isFinite(fps) && fps > 0) return { kind: 'video', url, time: (frame + 0.5) / fps };
+      return null;
+    }
+    /** What the wand's hover menu offers: nothing while running or without an annotation here. */
+    const segmentAheadMenu = computed(() => (segmentAheadStart.value === null || segmentAheadRun.progress.value
+      ? null : { ready: !segmentAheadUnavailable.value, reason: segmentAheadUnavailable.value }));
+    const segmentAheadControls = ref<InstanceType<typeof SegmentAhead> | null>(null);
+    function openSegmentAhead() {
+      segmentAheadControls.value?.show();
+    }
+    function seekSegmentAhead(frame: number) {
+      aggregateController.value.seekCameraFrame(selectedCamera.value, frame);
+    }
+    async function startSegmentAhead(settings: SegmentAheadSettings) {
+      if (!props.segmentFrame || selectedTrackId.value === null || segmentInterpolated.progress.value) return;
+      const camera = selectedCamera.value;
+      const trackId = selectedTrackId.value;
+      const undoGroup = {};
+      segmentAheadCamera.value = camera;
+      followSegmentAhead.start();
+      const result = await segmentAheadRun.run(
+        { camera, trackId, ...settings },
+        () => cameraStore.getPossibleTrack(trackId, camera),
+        segmentAheadShowsFrames.value ? segmentDisplayedFrame(props.segmentFrame) : props.segmentFrame,
+        { ...segmentGapStores.value, write: (apply) => annotationUndo.grouped(undoGroup, apply) },
+        followSegmentAhead.show,
+      );
+      if (!segmentAheadRun.progress.value) {
+        followSegmentAhead.stop();
+        segmentAheadCamera.value = '';
+      }
+      if (!result?.failed) return;
+      await prompt({
+        title: 'Segment ahead',
+        text: [
+          `Segmented ${result.segmented} of ${result.total} frames on track ${trackId}`
+            + `${result.kept ? `, kept ${result.kept} already annotated` : ''}; ${result.failed} failed.`,
+          ...(result.stoppedEarly ? [`Stopped early: ${result.stoppedEarly}`] : []),
+          `Last error: ${result.lastError}`,
+        ],
+        positiveButton: 'OK',
+      });
+    }
+    watch([() => progress.loaded, readonlyState], () => segmentAheadRun.cancel());
+    onBeforeUnmount(segmentAheadRun.cancel);
+
     const canUndoAnnotation = computed(() => annotationUndo.canUndo.value
       && progress.loaded && !readonlyState.value && !saveInProgress.value
       && !segmentationRecipe.predicting.value && !segmentationRecipe.loading.value
@@ -1080,6 +1201,7 @@ export default defineComponent({
       if (!canUndoAnnotation.value) return;
       // A run still going would put back what is being undone.
       segmentInterpolated.cancel();
+      segmentAheadRun.cancel();
       annotationUndo.undo(handler.prepareAnnotationUndo);
     }
     const onUndoKeydown = (event: KeyboardEvent) => annotationUndoShortcut(event, undoAnnotation, canUndoAnnotation.value);
@@ -2774,8 +2896,24 @@ export default defineComponent({
       segmentGapFollowing: followSegmentGap.following,
       toggleSegmentGapFollow: followSegmentGap.toggle,
       // Moving on would discard a click or drag the user just started on the image.
-      stopSegmentGapFollow: followSegmentGap.stop,
+      stopSegmentGapFollow: () => { followSegmentGap.stop(); followSegmentAhead.stop(); },
       cancelSegmentGap: segmentInterpolated.cancel,
+      segmentAheadShown,
+      segmentAheadStart,
+      segmentAheadLastFrame,
+      segmentAheadMenu,
+      segmentAheadShowsFrames,
+      segmentAheadControls,
+      openSegmentAhead,
+      segmentAheadUnavailable,
+      segmentAheadProgress: segmentAheadRun.progress,
+      segmentAheadPreview,
+      seekSegmentAhead,
+      startSegmentAhead,
+      segmentAheadFollowing: followSegmentAhead.following,
+      toggleSegmentAheadFollow: followSegmentAhead.toggle,
+      toggleSegmentAheadPause: segmentAheadRun.togglePause,
+      cancelSegmentAhead: segmentAheadRun.cancel,
       canUndoAnnotation,
       undoAnnotation,
       runAnnotationOperation,
@@ -3055,6 +3193,7 @@ export default defineComponent({
             checkTextQueryAvailable,
             autoPopulateBusy,
             autoPopulateStatus,
+            segmentAhead: segmentAheadMenu,
           }"
           v-model:tail-settings="clientSettings.annotatorPreferences.trackTails"
           v-model:show-user-created-icon="clientSettings.annotatorPreferences.showUserCreatedIcon"
@@ -3065,6 +3204,7 @@ export default defineComponent({
           @set-annotation-state="handler.setAnnotationState"
           @exit-edit="handler.trackAbort"
           @confirm-segmentation="handler.segmentationConfirmAndExit"
+          @segment-ahead="openSegmentAhead"
           @cancel-auto-populate="$emit('cancel-auto-populate')"
           @text-query-init="$emit('text-query-init')"
           @text-query="onTextQuerySubmit"
@@ -3084,6 +3224,25 @@ export default defineComponent({
               @toggle-follow="toggleSegmentGapFollow"
               @start="startSegmentGap"
               @cancel="cancelSegmentGap"
+            />
+            <SegmentAhead
+              v-if="segmentAheadShown || segmentAheadProgress"
+              ref="segmentAheadControls"
+              :start-frame="segmentAheadStart"
+              :last-frame="segmentAheadLastFrame"
+              :progress="segmentAheadProgress"
+              :mask="segmentGapStores.mask"
+              :points="segmentGapStores.points"
+              :unavailable="segmentAheadUnavailable"
+              :camera="multiCamList.length > 1 ? selectedCamera : ''"
+              :following="segmentAheadFollowing"
+              :shows-frames="segmentAheadShowsFrames"
+              :frame-preview="segmentAheadPreview"
+              @toggle-follow="toggleSegmentAheadFollow"
+              @toggle-pause="toggleSegmentAheadPause"
+              @seek="seekSegmentAhead"
+              @start="startSegmentAhead"
+              @cancel="cancelSegmentAhead"
             />
           </template>
           <template #delete-controls>
