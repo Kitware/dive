@@ -38,6 +38,7 @@ import {
 import { parentDatasetId, parseCompositeDatasetId } from 'dive-common/compositeDatasetId';
 import { parseCategoryFile } from 'dive-common/categoryImport';
 import declareSpeciesTypes from 'dive-common/speciesList';
+import { isStereo3dReady, withStereo3dAttributes } from 'vue-media-annotator/stereo3dAttributes';
 import type {
   ScoringDatasetSummary, ScoringResultFile, ScoringResultSummary,
   ScoringSource, ScoringSourceOptions,
@@ -3326,6 +3327,7 @@ async function finalizeMediaImport(
     ? { ...jsonConfig.typeHierarchy }
     : undefined;
   const importWarnings: string[] = [];
+  let cameraHasStereo3d = false;
   if (datasetType === MultiType && jsonConfig.multiCam?.cameras) {
     const { cameras } = jsonConfig.multiCam;
     const orderedCameraNames = orderedMultiCamCameraNames(jsonConfig.multiCam);
@@ -3366,6 +3368,9 @@ async function finalizeMediaImport(
         true,
       );
       importWarnings.push(...imported.warnings);
+      if (isStereo3dReady(Object.values(imported.jsonConfig.attributes ?? {}))) {
+        cameraHasStereo3d = true;
+      }
       if (imported.typeHierarchy) {
         const merged = mergeCameraTypeHierarchy(
           promotedTypeHierarchy,
@@ -3381,6 +3386,13 @@ async function finalizeMediaImport(
   }
   if (promotedTypeHierarchy && Object.keys(promotedTypeHierarchy).length > 0) {
     jsonConfig.typeHierarchy = promotedTypeHierarchy;
+  }
+  // The viewer reads attribute definitions from the parent dataset, but the ones
+  // inferred from each camera's annotation file stay on that camera. When a
+  // camera's annotations carry stereo3d_x/y/z values, give the parent their
+  // definitions so the Track 3D Viewer can plot them.
+  if (jsonConfig.subType === 'stereo' && cameraHasStereo3d) {
+    jsonConfig.attributes = withStereo3dAttributes(jsonConfig.attributes);
   }
   const finalImport = await _importTrackFile(
     settings,

@@ -78,8 +78,9 @@ import type {
 } from 'dive-common/use/useModeManager';
 import clientSettingsSetup, { clientSettings, isStereoInteractiveModeEnabled } from 'dive-common/store/settings';
 import {
-  useApi, FrameImage, DatasetType, GlobalStyleSettings,
+  useApi, FrameImage, DatasetType, GlobalStyleSettings, DatasetStereoCalibration,
 } from 'dive-common/apispec';
+import { parentDatasetId } from 'dive-common/compositeDatasetId';
 import { orderedMultiCamCameraNames } from 'dive-common/multicamDisplay';
 import {
   buildAlignedTimeline, buildInverseAlignedIndex, computeGapSlots, TimelineResult,
@@ -99,6 +100,10 @@ import {
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 import context from 'dive-common/store/context';
 import { MarkChangesPendingFilter } from 'vue-media-annotator/BaseFilterControls';
+import TrackViewer from 'vue-media-annotator/components/track_3d_viewer/TrackViewer.vue';
+import TrackViewerSettings from 'vue-media-annotator/components/track_3d_viewer/TrackViewerSettings.vue';
+import TrackViewerSettingsStore from 'vue-media-annotator/components/track_3d_viewer/TrackViewerSettingsStore';
+import { isStereo3dReady, hasStereo3dValues } from 'vue-media-annotator/components/track_3d_viewer/misc';
 import GroupSidebarVue from './GroupSidebar.vue';
 import MultiCamToolsVue from './MultiCamTools.vue';
 import RegistrationToolsVue from './CameraRegistration/RegistrationTools.vue';
@@ -148,6 +153,7 @@ export default defineComponent({
     EditorMenu,
     MultiCamToolbar,
     AlignedViewToggle,
+    TrackViewer,
     PrimaryAttributeTrackFilter,
     TrackList,
     FilterList,
@@ -294,7 +300,7 @@ export default defineComponent({
     const {
       loadDetections, loadConfig, saveConfig, getTiles, getTileURL, getTileHistogram,
       loadGlobalStyleSettings, saveGlobalStyleSettings,
-      getPipelineList, runPipeline, watchPipelineJob,
+      getPipelineList, runPipeline, watchPipelineJob, getDatasetCalibration,
     } = useApi();
     const progress = reactive({
       // Loaded flag prevents annotator window from populating
@@ -501,9 +507,19 @@ export default defineComponent({
     let annotationHistory: AnnotationHistory | undefined;
     /** Bumped on every annotation edit; tracks themselves are not reactive. */
     const annotationRevision = ref(0);
+    /**
+     * Whether any detection carries a 3D position the Track 3D Viewer can plot.
+     * Scanned in full once per load, then only the edited track is checked, so
+     * a stereo measurement made in the annotator offers the viewer at once.
+     */
+    const tracksHaveStereo3dValues = ref(false);
     const markChangesPending: typeof markSaveChangesPending = (change) => {
       markSaveChangesPending(change);
       annotationRevision.value += 1;
+      if (!tracksHaveStereo3dValues.value && change?.track
+        && hasStereo3dValues([change.track])) {
+        tracksHaveStereo3dValues.value = true;
+      }
       if (change && change.action !== 'meta' && (change.track || change.group)) {
         annotationHistory?.record({
           ...change, action: change.action, cameraName: change.cameraName ?? 'singleCam',
@@ -655,6 +671,7 @@ export default defineComponent({
     groupStyleManager.onStyleEdit = (change) => onStyleEdit(change, 'group');
 
     const cameraStore = new CameraStore({ markChangesPending });
+    const trackViewerSettingsStore = new TrackViewerSettingsStore();
     const annotationUndo = new AnnotationHistory(cameraStore);
     annotationHistory = annotationUndo;
     function runAnnotationOperation<T>(operation: () => Promise<T>) {
@@ -2353,6 +2370,56 @@ export default defineComponent({
       segmentationRecipe.handleFrameChange(newFrame);
     });
 
+    /*
+     * Track 3D Viewer: plots detection positions in 3D, read from stereo3d_x/y/z,
+     * or the midpoint_x/y/z (or head/tail) stereo measurement writes.
+     */
+    const showTrack3dViewer = ref(false);
+    // Positions may arrive without definitions (stereo measurement, a pipeline
+    // or an annotation upload), so the loaded tracks are checked too, and each
+    // edited track afterwards (see markChangesPending). The flag keeps its
+    // value while annotations reload, so an open viewer is not closed by it.
+    watch(() => progress.loaded, (loaded) => {
+      if (!loaded) return;
+      tracksHaveStereo3dValues.value = hasStereo3dValues(
+        Array.from(cameraStore.camMap.value.values())
+          .flatMap(({ trackStore }) => Array.from(trackStore.annotationMap.values())),
+      );
+    }, { immediate: true });
+    const hasStereo3dAttributes = computed(
+      () => isStereo3dReady(attributes.value) || tracksHaveStereo3dValues.value,
+    );
+    const showTrack3dViewerToggle = computed(() => progress.loaded && hasStereo3dAttributes.value);
+    watch(hasStereo3dAttributes, (ready) => {
+      const item = { description: 'Track Viewer Settings', component: TrackViewerSettings };
+      if (ready) {
+        context.register(item);
+      } else {
+        context.unregister(item);
+        showTrack3dViewer.value = false;
+      }
+    }, { immediate: true });
+    // The stereo rig, so the viewer can draw its cameras
+    const rigCalibration = ref(null as DatasetStereoCalibration | null);
+    let rigCalibrationRequest = 0;
+    watch([showTrack3dViewer, datasetId], async ([show]) => {
+      rigCalibrationRequest += 1;
+      const request = rigCalibrationRequest;
+      rigCalibration.value = null;
+      if (!show || subType.value !== 'stereo') return;
+      let calibration: DatasetStereoCalibration | null = null;
+      try {
+        calibration = (await getDatasetCalibration(parentDatasetId(datasetId.value)))
+          ?.calibration ?? null;
+      } catch {
+        calibration = null;
+      }
+      if (request === rigCalibrationRequest) rigCalibration.value = calibration;
+    });
+    onBeforeUnmount(() => {
+      context.unregister({ description: 'Track Viewer Settings', component: TrackViewerSettings });
+    });
+
     function handleResize() {
       if (controlsRef.value) {
         controlsHeight.value = controlsRef.value.$el.clientHeight;
@@ -2381,7 +2448,7 @@ export default defineComponent({
     // width when the panes resize. Trigger a resize explicitly so the panes'
     // GeoJS size() stays in sync (an unnoticed shrink leaves content anchored
     // in a corner).
-    watch([controlsCollapsed, sidebarMode, () => context.state.active], async () => {
+    watch([controlsCollapsed, sidebarMode, () => context.state.active, showTrack3dViewer], async () => {
       await nextTick();
       handleResize();
     });
@@ -2429,6 +2496,7 @@ export default defineComponent({
         cameraStore,
         cameraRegistration,
         alignedView,
+        trackViewerSettingsStore,
         datasetId,
         editingMode,
         groupFilters,
@@ -2661,6 +2729,9 @@ export default defineComponent({
       controlsRef,
       cameraPanesRef,
       controlsHeight,
+      showTrack3dViewer,
+      showTrack3dViewerToggle,
+      rigCalibration,
       controlsCollapsed,
       sideBarCollapsed,
       editorMenuRef,
@@ -3052,6 +3123,27 @@ export default defineComponent({
           </template>
         </v-select>
         <aligned-view-toggle v-if="multiCamList.length > 1 && subType !== 'stereo'" />
+        <v-tooltip
+          v-if="showTrack3dViewerToggle"
+          location="bottom"
+          :z-index="20"
+        >
+          <template #activator="{ props }">
+            <v-btn
+              v-bind="props"
+              data-testid="annotator-track-3d-viewer-toggle"
+              class="mx-1"
+              :color="showTrack3dViewer ? 'primary' : undefined"
+              :variant="showTrack3dViewer ? 'flat' : 'text'"
+              size="small"
+              prepend-icon="mdi-axis-arrow"
+              @click="showTrack3dViewer = !showTrack3dViewer"
+            >
+              3D
+            </v-btn>
+          </template>
+          <span>Toggle the Track 3D Viewer</span>
+        </v-tooltip>
 
         <slot name="extension-right" />
 
@@ -3198,9 +3290,17 @@ export default defineComponent({
           class="d-flex flex-column flex-grow-1 flex-shrink-0"
         >
           <div
+            v-if="showTrack3dViewer"
+            data-testid="annotator-track-3d-viewer"
+            class="track-3d-viewer-pane"
+          >
+            <TrackViewer :calibration="rigCalibration" />
+          </div>
+          <div
             ref="cameraPanesRef"
             data-testid="annotator-camera-panes"
             class="d-flex flex-grow-1 flex-shrink-0"
+            :style="showTrack3dViewer ? { minHeight: 0, flexBasis: 0 } : undefined"
             @pointerdown.capture="stopSegmentGapFollow"
           >
             <!--
@@ -3314,6 +3414,13 @@ export default defineComponent({
           style="min-height: 0; min-width: 0;"
         >
           <!-- Video/annotator area -->
+          <div
+            v-if="showTrack3dViewer"
+            data-testid="annotator-track-3d-viewer"
+            class="track-3d-viewer-pane"
+          >
+            <TrackViewer :calibration="rigCalibration" />
+          </div>
           <div
             ref="cameraPanesRef"
             data-testid="annotator-camera-panes"
@@ -3448,6 +3555,12 @@ export default defineComponent({
 </template>
 
 <style lang="scss">
+.track-3d-viewer-pane {
+  position: relative;
+  flex: 0 0 40%;
+  min-height: 0;
+  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
 html {
   overflow-y: auto;
  scrollbar-face-color: #646464;
