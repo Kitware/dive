@@ -373,27 +373,32 @@ export default function useTrackDrawer({
   const onFilteredAnnotationsChange = function onFilteredAnnotationsChange(
     annotations: AnnotationWithContext<Track>[],
   ) {
-    const trackIds: AnnotationId[] = [];
+    const trackIds = new Set<AnnotationId>();
 
     annotations.forEach((trackWithContext) => {
       const trackId = trackWithContext.annotation.id;
-      trackIds.push(trackId);
+      trackIds.add(trackId);
 
-      const trackTracker = trackManager.getTrack(trackId);
+      let trackTracker = trackManager.getTrack(trackId);
 
       // New track, so initialize it
       if (!trackTracker) {
         initializeTrack(trackWithContext);
-      } else {
-        // The track exists, so just show it
+        trackTracker = trackManager.getTrack(trackId);
+      }
+      if (trackTracker) {
+        // The track passes the filters; in only-selected mode its line is
+        // still drawn only when it is the selected track.
         trackTracker.hidden = false;
-        trackTracker.trackActor.setVisibility(true);
+        trackTracker.trackActor.setVisibility(
+          !onlyShowSelectedTrack.value || trackId === selectedTrackIdRef.value,
+        );
       }
     });
 
-    // All tracks that we have should be hidden
+    // Tracks that no longer pass the filters are hidden
     trackManager.forEachTrack((track, trackId) => {
-      if (!trackIds.includes(trackId)) {
+      if (!trackIds.has(trackId)) {
         // eslint-disable-next-line no-param-reassign
         track.hidden = true;
         track.trackActor.setVisibility(false);
