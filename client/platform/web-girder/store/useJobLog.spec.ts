@@ -66,6 +66,22 @@ describe('useJobLog', () => {
     wrapper.unmount();
   });
 
+  it('applies live progress notifications for this job only', async () => {
+    vi.spyOn(girderRest, 'get').mockResolvedValue(serverJob(2, []) as never);
+    const { wrapper, state } = mountLog();
+    await flush();
+    notificationBus.emit('message:progress', {
+      data: {
+        total: 10, current: 4, message: 'Frames', resource: { _id: 'job1' },
+      },
+    });
+    notificationBus.emit('message:progress', {
+      data: { total: 99, current: 1, resource: { _id: 'other' } },
+    });
+    expect(state.job.value?.progress).toEqual({ total: 10, current: 4, message: 'Frames' });
+    wrapper.unmount();
+  });
+
   it('re-fetches the full log when the job finishes', async () => {
     const get = vi.spyOn(girderRest, 'get')
       .mockResolvedValueOnce(serverJob(2, ['start\n']) as never)
