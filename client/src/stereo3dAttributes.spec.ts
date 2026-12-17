@@ -1,6 +1,8 @@
 import type { Attribute } from './use/AttributeTypes';
 import {
   extractStereo3dFeatures,
+  featurePosition3d,
+  hasStereo3dValues,
   isStereo3dReady,
   withStereo3dAttributes,
 } from './stereo3dAttributes';
@@ -92,5 +94,65 @@ describe('extractStereo3dFeatures', () => {
   it('returns nothing for tracks without 3D attributes', () => {
     expect(extractStereo3dFeatures([{ features: [{ frame: 0, attributes: { other: 1 } }] }])).toEqual([]);
     expect(extractStereo3dFeatures([])).toEqual([]);
+  });
+});
+
+describe('featurePosition3d', () => {
+  it('prefers stereo3d_*, then midpoint_*, then the middle of head and tail', () => {
+    const midpoint = { midpoint_x: 1, midpoint_y: '2.5', midpoint_z: -3 };
+    const ends = {
+      head_x: 0, head_y: 0, head_z: 10, tail_x: 4, tail_y: 2, tail_z: 20,
+    };
+    expect(featurePosition3d({
+      stereo3d_x: 7, stereo3d_y: 8, stereo3d_z: 9, ...midpoint,
+    }))
+      .toEqual([7, 8, 9]);
+    expect(featurePosition3d({ ...midpoint, ...ends })).toEqual([1, 2.5, -3]);
+    expect(featurePosition3d(ends)).toEqual([2, 1, 15]);
+  });
+
+  it('skips an incomplete source for the next one', () => {
+    expect(featurePosition3d({
+      stereo3d_x: 1, midpoint_x: 4, midpoint_y: 5, midpoint_z: 6,
+    }))
+      .toEqual([4, 5, 6]);
+  });
+
+  it('is null without a usable position', () => {
+    expect(featurePosition3d(undefined)).toBeNull();
+    expect(featurePosition3d({ length: 10 })).toBeNull();
+    expect(featurePosition3d({ midpoint_x: 1, midpoint_y: '', midpoint_z: 3 })).toBeNull();
+    expect(featurePosition3d({ head_x: 0, head_y: 0, head_z: 0 })).toBeNull();
+  });
+});
+
+describe('hasStereo3dValues', () => {
+  it('finds a position on any detection of any track', () => {
+    const plain = { features: [{ frame: 0, attributes: { length: 1 } }] };
+    const measured = {
+      features: [undefined, { frame: 4, attributes: { midpoint_x: 0, midpoint_y: 0, midpoint_z: 2 } }],
+    };
+    expect(hasStereo3dValues([plain])).toBe(false);
+    expect(hasStereo3dValues([plain, measured])).toBe(true);
+    expect(hasStereo3dValues(new Set([measured]))).toBe(true);
+    expect(hasStereo3dValues([])).toBe(false);
+  });
+});
+
+describe('extractStereo3dFeatures with stereo measurement attributes', () => {
+  it('reads midpoint_* when stereo3d_* is missing', () => {
+    expect(extractStereo3dFeatures([{
+      features: [
+        { frame: 2, attributes: { midpoint_x: 1, midpoint_y: 2, midpoint_z: 3 } },
+        { frame: 1, attributes: { stereo3d_x: 0, stereo3d_y: 0, stereo3d_z: 1 } },
+      ],
+    }])).toEqual([
+      {
+        x: 0, y: 0, z: 1, frameNumber: 1,
+      },
+      {
+        x: 1, y: 2, z: 3, frameNumber: 2,
+      },
+    ]);
   });
 });

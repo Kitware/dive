@@ -24,6 +24,7 @@ export default defineComponent({
       detectionGlyphSize,
       adjustCubeAxesBoundsManually,
       cubeAxesBounds,
+      showAxesBox,
     } = trackViewerSettingsStore;
 
     const axes: { key: Axis; label: string }[] = [
@@ -53,6 +54,7 @@ export default defineComponent({
       detectionGlyphSize,
       adjustCubeAxesBoundsManually,
       cubeAxesBounds,
+      showAxesBox,
       setBound,
       setGlyphSize,
     };
@@ -87,21 +89,28 @@ export default defineComponent({
       :model-value="detectionGlyphSize"
       class="mt-2"
       type="number"
-      step="0.001"
+      step="0.1"
       min="0"
-      label="Detection glyph size"
+      label="Detection glyph size (% of scene)"
       variant="outlined"
       density="compact"
       hide-details
       @update:model-value="setGlyphSize"
     />
     <v-checkbox
+      v-model="showAxesBox"
+      label="Show axes box"
+      density="compact"
+      hide-details
+    />
+    <v-checkbox
+      v-if="showAxesBox"
       v-model="adjustCubeAxesBoundsManually"
       label="Set axes range manually"
       density="compact"
       hide-details
     />
-    <template v-if="adjustCubeAxesBoundsManually">
+    <template v-if="showAxesBox && adjustCubeAxesBoundsManually">
       <div
         v-for="axis in axes"
         :key="axis.key"

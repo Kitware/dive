@@ -78,8 +78,9 @@ import type {
 } from 'dive-common/use/useModeManager';
 import clientSettingsSetup, { clientSettings, isStereoInteractiveModeEnabled } from 'dive-common/store/settings';
 import {
-  useApi, FrameImage, DatasetType, GlobalStyleSettings,
+  useApi, FrameImage, DatasetType, GlobalStyleSettings, DatasetStereoCalibration,
 } from 'dive-common/apispec';
+import { parentDatasetId } from 'dive-common/compositeDatasetId';
 import { orderedMultiCamCameraNames } from 'dive-common/multicamDisplay';
 import {
   buildAlignedTimeline, buildInverseAlignedIndex, computeGapSlots, TimelineResult,
@@ -102,7 +103,7 @@ import { MarkChangesPendingFilter } from 'vue-media-annotator/BaseFilterControls
 import TrackViewer from 'vue-media-annotator/components/track_3d_viewer/TrackViewer.vue';
 import TrackViewerSettings from 'vue-media-annotator/components/track_3d_viewer/TrackViewerSettings.vue';
 import TrackViewerSettingsStore from 'vue-media-annotator/components/track_3d_viewer/TrackViewerSettingsStore';
-import { isStereo3dReady } from 'vue-media-annotator/components/track_3d_viewer/misc';
+import { isStereo3dReady, hasStereo3dValues } from 'vue-media-annotator/components/track_3d_viewer/misc';
 import GroupSidebarVue from './GroupSidebar.vue';
 import MultiCamToolsVue from './MultiCamTools.vue';
 import RegistrationToolsVue from './CameraRegistration/RegistrationTools.vue';
@@ -299,7 +300,7 @@ export default defineComponent({
     const {
       loadDetections, loadConfig, saveConfig, getTiles, getTileURL, getTileHistogram,
       loadGlobalStyleSettings, saveGlobalStyleSettings,
-      getPipelineList, runPipeline, watchPipelineJob,
+      getPipelineList, runPipeline, watchPipelineJob, getDatasetCalibration,
     } = useApi();
     const progress = reactive({
       // Loaded flag prevents annotator window from populating
@@ -2359,11 +2360,24 @@ export default defineComponent({
       segmentationRecipe.handleFrameChange(newFrame);
     });
 
-    /* Track 3D Viewer: plots stereo3d_x/y/z detection attributes in 3D */
+    /*
+     * Track 3D Viewer: plots detection positions in 3D, read from stereo3d_x/y/z,
+     * or the midpoint_x/y/z (or head/tail) stereo measurement writes.
+     */
     const showTrack3dViewer = ref(false);
-    const hasStereo3dAttributes = computed(() => isStereo3dReady(attributes.value));
-    // Only datasets that define the numeric stereo3d_x/y/z detection attributes
-    // (stereo datasets get them at import/upload) offer the viewer.
+    // Positions may arrive without definitions (stereo measurement, a pipeline
+    // or an annotation upload), so the loaded tracks are checked too. They are
+    // checked once per load: a full scan on every edit would be too costly.
+    const tracksHaveStereo3dValues = ref(false);
+    watch(() => progress.loaded, (loaded) => {
+      tracksHaveStereo3dValues.value = loaded && hasStereo3dValues(
+        Array.from(cameraStore.camMap.value.values())
+          .flatMap(({ trackStore }) => Array.from(trackStore.annotationMap.values())),
+      );
+    }, { immediate: true });
+    const hasStereo3dAttributes = computed(
+      () => isStereo3dReady(attributes.value) || tracksHaveStereo3dValues.value,
+    );
     const showTrack3dViewerToggle = computed(() => progress.loaded && hasStereo3dAttributes.value);
     watch(hasStereo3dAttributes, (ready) => {
       const item = { description: 'Track Viewer Settings', component: TrackViewerSettings };
@@ -2374,6 +2388,23 @@ export default defineComponent({
         showTrack3dViewer.value = false;
       }
     }, { immediate: true });
+    // The stereo rig, so the viewer can draw its cameras
+    const rigCalibration = ref(null as DatasetStereoCalibration | null);
+    let rigCalibrationRequest = 0;
+    watch([showTrack3dViewer, datasetId], async ([show]) => {
+      rigCalibrationRequest += 1;
+      const request = rigCalibrationRequest;
+      rigCalibration.value = null;
+      if (!show || subType.value !== 'stereo') return;
+      let calibration: DatasetStereoCalibration | null = null;
+      try {
+        calibration = (await getDatasetCalibration(parentDatasetId(datasetId.value)))
+          ?.calibration ?? null;
+      } catch {
+        calibration = null;
+      }
+      if (request === rigCalibrationRequest) rigCalibration.value = calibration;
+    });
     onBeforeUnmount(() => {
       context.unregister({ description: 'Track Viewer Settings', component: TrackViewerSettings });
     });
@@ -2689,6 +2720,7 @@ export default defineComponent({
       controlsHeight,
       showTrack3dViewer,
       showTrack3dViewerToggle,
+      rigCalibration,
       controlsCollapsed,
       sideBarCollapsed,
       editorMenuRef,
@@ -3251,7 +3283,7 @@ export default defineComponent({
             data-testid="annotator-track-3d-viewer"
             class="track-3d-viewer-pane"
           >
-            <TrackViewer />
+            <TrackViewer :calibration="rigCalibration" />
           </div>
           <div
             ref="cameraPanesRef"
@@ -3376,7 +3408,7 @@ export default defineComponent({
             data-testid="annotator-track-3d-viewer"
             class="track-3d-viewer-pane"
           >
-            <TrackViewer />
+            <TrackViewer :calibration="rigCalibration" />
           </div>
           <div
             ref="cameraPanesRef"

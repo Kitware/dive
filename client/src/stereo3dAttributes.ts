@@ -18,7 +18,12 @@ export interface Feature3d {
   frameNumber: number;
 }
 
-/** True when the dataset defines all three stereo3d_* attributes as numeric detection attributes. */
+/**
+ * True when the dataset defines all three stereo3d_* attributes as numeric
+ * detection attributes. Data that carries positions without the definitions
+ * (midpoint_* from stereo measurement, or an annotation upload) is found by
+ * hasStereo3dValues instead.
+ */
 export function isStereo3dReady(attrs: readonly Attribute[]) {
   return STEREO3D_ATTRIBUTE_NAMES.every((name) => attrs.some(
     (attr) => attr.name === name && attr.belongs === 'detection' && attr.datatype === 'number',
@@ -31,28 +36,55 @@ function toFiniteNumber(value: unknown): number | undefined {
   return Number.isFinite(num) ? num : undefined;
 }
 
+type Point3 = [number, number, number];
+
+function readPoint(attributes: Record<string, unknown>, prefix: string): Point3 | null {
+  const point = (['x', 'y', 'z'] as const).map((axis) => toFiniteNumber(attributes[`${prefix}_${axis}`]));
+  return point.every((value) => value !== undefined) ? point as Point3 : null;
+}
+
+/**
+ * The 3D position of one detection. stereo3d_x/y/z wins; otherwise the
+ * midpoint_x/y/z that DIVE's and VIAME's stereo measurement write; otherwise
+ * the middle of head_x/y/z and tail_x/y/z.
+ */
+export function featurePosition3d(attributes?: Record<string, unknown>): Point3 | null {
+  if (!attributes) return null;
+  const direct = readPoint(attributes, 'stereo3d') ?? readPoint(attributes, 'midpoint');
+  if (direct) return direct;
+  const head = readPoint(attributes, 'head');
+  const tail = readPoint(attributes, 'tail');
+  return head && tail ? head.map((value, axis) => (value + tail[axis]) / 2) as Point3 : null;
+}
+
+type CameraTracks = readonly { features: readonly (Feature | undefined)[] }[];
+
 /**
  * Collect the 3D points of a track, one per frame, sorted by frame.
  * A multi-camera track has one Track per camera; the first camera carrying a
- * complete stereo3d_x/y/z triple for a frame wins.
+ * position (see featurePosition3d) for a frame wins.
  */
-export function extractStereo3dFeatures(
-  cameraTracks: readonly { features: readonly (Feature | undefined)[] }[],
-): Feature3d[] {
+export function extractStereo3dFeatures(cameraTracks: CameraTracks): Feature3d[] {
   const byFrame = new Map<number, Feature3d>();
   cameraTracks.forEach((track) => {
     track.features.forEach((feature) => {
-      if (!feature?.attributes || byFrame.has(feature.frame)) return;
-      const x = toFiniteNumber(feature.attributes.stereo3d_x);
-      const y = toFiniteNumber(feature.attributes.stereo3d_y);
-      const z = toFiniteNumber(feature.attributes.stereo3d_z);
-      if (x === undefined || y === undefined || z === undefined) return;
+      if (!feature || byFrame.has(feature.frame)) return;
+      const position = featurePosition3d(feature.attributes);
+      if (!position) return;
+      const [x, y, z] = position;
       byFrame.set(feature.frame, {
         x, y, z, frameNumber: feature.frame,
       });
     });
   });
   return [...byFrame.values()].sort((a, b) => a.frameNumber - b.frameNumber);
+}
+
+/** True when any detection of any of the tracks carries a 3D position. */
+export function hasStereo3dValues(tracks: Iterable<{ features: readonly (Feature | undefined)[] }>) {
+  return Array.from(tracks).some(
+    (track) => track.features.some((feature) => featurePosition3d(feature?.attributes) !== null),
+  );
 }
 
 /**

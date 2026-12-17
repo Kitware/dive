@@ -15,10 +15,14 @@ export default class TrackViewerSettingsStore {
 
   adjustCubeAxesBoundsManually: Ref<boolean>;
 
+  /** The vtk axes box; the floor grid and its axes are drawn either way. */
+  showAxesBox: Ref<boolean>;
+
   constructor() {
-    this.cameraParallelProjection = ref(true);
+    this.cameraParallelProjection = ref(false);
     this.onlyShowSelectedTrack = ref(false);
-    this.detectionGlyphSize = ref(0.003);
+    // Radius as a percentage of the scene's extent, so it suits any units
+    this.detectionGlyphSize = ref(2);
 
     this.cubeAxesBounds = ref({
       xrange: [-1, 1],
@@ -26,5 +30,6 @@ export default class TrackViewerSettingsStore {
       zrange: [-1, 1],
     });
     this.adjustCubeAxesBoundsManually = ref(false);
+    this.showAxesBox = ref(false);
   }
 }

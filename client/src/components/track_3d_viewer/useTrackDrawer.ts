@@ -1,4 +1,4 @@
-import { Ref, watch } from 'vue';
+import { computed, Ref, watch } from 'vue';
 import {
   useTrackFilters,
   useSelectedTrackId,
@@ -25,6 +25,7 @@ import {
 } from './trackUtils';
 import { buildLookupTable } from './lookupTable';
 import { extractStereo3dFeatures } from './misc';
+import { Bounds3, robustBounds, Vec3 } from './positions';
 
 export interface TrackDrawerParams {
   trackManager: TrackManager;
@@ -46,14 +47,44 @@ export default function useTrackDrawer({
   const trackStyleManager = useTrackStyleManager();
   const filteredTracksRef = useTrackFilters();
   const cameraStore = useCameraStore();
-  const { frame: frameRef } = mediaController.value;
+  // The aggregate controller is replaced when cameras or alignment change, so
+  // read its frame through it rather than holding on to the first one.
+  const frameRef = computed(() => mediaController.value.frame.value);
   const trackTypes = new Set<string>();
 
   // We uses a sphere to represents a detection in space
   const detectionGlyphSource = vtkSphereSource.newInstance();
 
-  watch(detectionGlyphSize, (newSize) => {
-    detectionGlyphSource.setRadius(newSize);
+  let sceneBounds: Bounds3 | null = null;
+  // eslint-disable-next-line no-param-reassign
+  viewUtils.sceneBounds = () => sceneBounds;
+
+  /**
+   * Measure the scene from the tracks that pass the filters, ignoring
+   * outliers, and size the spheres as a percentage of it so they suit any
+   * units (metres or millimetres).
+   */
+  const updateSceneBounds = function updateSceneBounds() {
+    const points: Vec3[] = [];
+    trackManager.forEachTrack(({ hidden, detectionsMap }) => {
+      if (!hidden) detectionsMap.forEach((position) => points.push(position));
+    });
+    sceneBounds = robustBounds(points);
+    const bounds = sceneBounds;
+    const extent = bounds
+      ? Math.max(bounds[1] - bounds[0], bounds[3] - bounds[2], bounds[5] - bounds[4]) : 0;
+    const distance = bounds ? Math.max(...bounds.map(Math.abs)) : 0;
+    let scale = 1;
+    if (extent > 0) {
+      scale = extent;
+    } else if (distance > 0) {
+      scale = distance;
+    }
+    detectionGlyphSource.setRadius((Number(detectionGlyphSize.value) / 100) * scale);
+  };
+
+  watch(detectionGlyphSize, () => {
+    updateSceneBounds();
     viewUtils.rerender();
   }, {
     immediate: true,
@@ -102,10 +133,14 @@ export default function useTrackDrawer({
         shown.push({ trackId, position: frameTracker.positions[idx] });
       }
     });
+    const selectedColor = vtkMath.hex2float(
+      trackStyleManager.stateStyles.selected.color,
+    ) as [number, number, number];
     shown.forEach(({ trackId, position }, idx) => {
       const sphere = getSphere(idx);
       sphere.setPosition(...position);
-      const color = trackManager.getTrack(trackId)?.trackColor;
+      const color = trackId === selectedTrackIdRef.value
+        ? selectedColor : trackManager.getTrack(trackId)?.trackColor;
       if (color) sphere.getProperty().setColor(...color);
       sphere.setVisibility(true);
     });
@@ -407,6 +442,7 @@ export default function useTrackDrawer({
       }
     });
 
+    updateSceneBounds();
     showFrameDetections(frameRef.value);
     viewUtils.rerender();
   };
@@ -443,6 +479,7 @@ export default function useTrackDrawer({
       redrawn = true;
     });
     if (redrawn) {
+      updateSceneBounds();
       updateLookupTables(frameRef.value);
       showFrameDetections(frameRef.value);
       viewUtils.rerender();
@@ -451,12 +488,33 @@ export default function useTrackDrawer({
 
   const initializeTracks = function drawTracks() {
     filteredTracksRef.filteredAnnotations.value.forEach(initializeTrack);
+    updateSceneBounds();
 
     onFrameChange(frameRef.value);
     onSelectedTrackChange(selectedTrackIdRef.value, null);
   };
 
+  /** Follow type color changes made while the viewer is open. */
+  const onStyleChange = function onStyleChange() {
+    trackManager.forEachTrack((trackTracker) => {
+      // eslint-disable-next-line no-param-reassign
+      trackTracker.trackColor = getTrackTypeColor(trackTracker.trackType, trackStyleManager);
+    });
+    updateLookupTables(frameRef.value);
+    showFrameDetections(frameRef.value);
+    viewUtils.rerender();
+  };
+
+  /** The spheres drawn on the current frame, in world units, for picking. */
+  const visibleBalls = function visibleBalls() {
+    const radius = detectionGlyphSource.getRadius();
+    return trackManager.shownDetections.map(({ trackId, position }) => ({
+      trackId, center: position as Vec3, radius,
+    }));
+  };
+
   watch(selectedTrackIdRef, onSelectedTrackChange);
+  watch(trackStyleManager.typeStyling, onStyleChange);
   watch(frameRef, onFrameChange);
   watch(onlyShowSelectedTrack, onOnlyShowSelectedTrackChange);
   watch(filteredTracksRef.filteredAnnotations, onFilteredAnnotationsChange);
@@ -472,5 +530,6 @@ export default function useTrackDrawer({
     onFrameChange,
     initializeTracks,
     initialize: initializeTracks,
+    visibleBalls,
   };
 }

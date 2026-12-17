@@ -263,7 +263,7 @@ There are specific pipelines that can be used on multi-camera or stereo datasets
 
 ## Track 3D Viewer
 
-When a stereo dataset's detections carry 3D positions in the numeric detection attributes `stereo3d_x`, `stereo3d_y` and `stereo3d_z` (from an imported annotation file, for example), the ==:material-axis-arrow: 3D== button opens the [Track 3D Viewer](UI-Track-3D-Viewer.md), which plots each track's path in 3D above the camera panes.
+When a stereo dataset's detections carry 3D positions, in the numeric detection attributes `stereo3d_x`, `stereo3d_y` and `stereo3d_z` (from an imported annotation file, for example) or in the `midpoint_x/y/z` that stereo measurement writes, the ==:material-axis-arrow: 3D== button opens the [Track 3D Viewer](UI-Track-3D-Viewer.md), which plots each track's path in 3D above the camera panes, with the stereo rig drawn from the dataset's calibration.
 
 ## Interactive Stereo (Desktop)
 
