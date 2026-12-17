@@ -18,7 +18,7 @@ import vtkSphereSource from '@kitware/vtk.js/Filters/Sources/SphereSource';
 import vtkRenderer from '@kitware/vtk.js/Rendering/Core/Renderer';
 import vtkCellArray from '@kitware/vtk.js/Common/Core/CellArray';
 import vtkLookupTable from '@kitware/vtk.js/Common/Core/LookupTable';
-import TrackManager, { TrackTracker } from './TrackManager';
+import TrackManager, { Position, ShownDetection, TrackTracker } from './TrackManager';
 import { injectAggregateController } from '../annotators/useMediaController';
 import {
   getTrackColor, getTrackType, getTrackTypeColor, ViewUtils, Feature,
@@ -61,15 +61,62 @@ export default function useTrackDrawer({
 
   detectionGlyphSource.setThetaResolution(20);
 
+  // Spheres are only drawn for the current frame, so a small pool of actors
+  // sharing one mapper is reused on every frame instead of one actor per
+  // detection in the dataset.
+  const sphereMapper = vtkMapper.newInstance();
+  sphereMapper.setInputConnection(detectionGlyphSource.getOutputPort());
+  const spherePool: vtkActor[] = [];
+
+  const getSphere = function getSphere(index: number) {
+    if (!spherePool[index]) {
+      const actor = vtkActor.newInstance();
+      actor.setMapper(sphereMapper);
+      actor.getProperty().setDiffuse(0.6);
+      actor.getProperty().setAmbient(0.6);
+      actor.setVisibility(false);
+      renderer.value?.addActor(actor);
+      spherePool[index] = actor;
+    }
+    return spherePool[index];
+  };
+
+  const isDetectionShown = function isDetectionShown(trackId: AnnotationId) {
+    if (onlyShowSelectedTrack.value && selectedTrackIdRef.value !== null) {
+      return trackId === selectedTrackIdRef.value;
+    }
+    return true;
+  };
+
+  /** Draw a sphere for each shown detection of the given frame. */
+  const showFrameDetections = function showFrameDetections(frameNumber: number) {
+    const frameTracker = trackManager.getFrameTracker(frameNumber);
+    const shown: ShownDetection[] = [];
+    frameTracker?.trackIds.forEach((trackId, idx) => {
+      if (isDetectionShown(trackId)) {
+        shown.push({ trackId, position: frameTracker.positions[idx] });
+      }
+    });
+    shown.forEach(({ trackId, position }, idx) => {
+      const sphere = getSphere(idx);
+      sphere.setPosition(...position);
+      const color = trackManager.getTrack(trackId)?.trackColor;
+      if (color) sphere.getProperty().setColor(...color);
+      sphere.setVisibility(true);
+    });
+    spherePool.slice(shown.length).forEach((sphere) => sphere.setVisibility(false));
+    // eslint-disable-next-line no-param-reassign
+    trackManager.shownDetections = shown;
+  };
+
   const drawFeature = function drawFeature(
     points: vtkPoints,
     lines: vtkCellArray,
-    trackColor: [number, number, number],
     { x, y, z }: { x: number; y: number; z: number},
     idx: number,
     frameDataArray: vtkDataArray,
     frameNumber: number,
-  ) {
+  ): Position {
     points.setPoint(
       idx,
       x,
@@ -86,21 +133,7 @@ export default function useTrackDrawer({
       lines.getData()[idx + 1] = idx;
     }
 
-    const pointMapper = vtkMapper.newInstance();
-    pointMapper.setInputConnection(detectionGlyphSource.getOutputPort());
-
-    const pointActor = vtkActor.newInstance();
-
-    pointActor.setPosition(Number(x), Number(y), Number(z));
-    pointActor.setMapper(pointMapper);
-    pointActor.getProperty().setColor(...trackColor);
-    pointActor.setVisibility(false);
-
-    if (renderer.value) {
-      renderer.value.addActor(pointActor);
-    }
-
-    return pointActor;
+    return [x, y, z];
   };
 
   /**
@@ -111,7 +144,6 @@ export default function useTrackDrawer({
    */
   const drawTrack = function drawTrack(
     mapper: vtkMapper,
-    trackColor: [number, number, number],
     features: Array<{x: number; y: number; z: number; frameNumber: number}>,
   ) {
     const numberOfFeatures = features.length;
@@ -133,18 +165,17 @@ export default function useTrackDrawer({
     const lines = vtkCellArray.newInstance({ size: numberOfFeatures + 1 });
     lines.getData()[0] = numberOfFeatures;
 
-    const frameDetections: [number, vtkActor][] = features
+    const frameDetections: [number, Position][] = features
       .map((feature, idx) => {
-        const featureActor = drawFeature(
+        const position = drawFeature(
           points,
           lines,
-          trackColor,
           feature,
           idx,
           frameDataArray,
           feature.frameNumber,
         );
-        return [feature.frameNumber, featureActor];
+        return [feature.frameNumber, position];
       });
 
     trackPolyData.setPoints(points);
@@ -182,7 +213,6 @@ export default function useTrackDrawer({
 
     const { trackActor } = trackTracker;
     trackActor.setVisibility(true);
-    trackTracker.detectionsMap.get(frameRef.value)?.setVisibility(true);
     trackActor.getProperty().setLineWidth(5);
 
     const selectedColor = vtkMath.hex2float(
@@ -212,19 +242,15 @@ export default function useTrackDrawer({
 
   const hideTrack = function hideTrack(trackMap: TrackTracker) {
     trackMap.trackActor.setVisibility(false);
-    trackMap.detectionsMap.forEach((actor) => actor.setVisibility(false));
   };
 
   /**
    * Hide all tracks except the one matching the track id passed in the except param.
    */
   const hideAllTracks = function hideAllTracks(except?: AnnotationId | null) {
-    trackManager.forEachTrack(({ trackActor, detectionsMap }, trackId) => {
+    trackManager.forEachTrack(({ trackActor }, trackId) => {
       if (trackId !== except) {
         trackActor.setVisibility(false);
-        detectionsMap.forEach((sphereActor) => {
-          sphereActor.setVisibility(false);
-        });
       }
     });
   };
@@ -233,17 +259,12 @@ export default function useTrackDrawer({
    * Show all tracks, except the ones that are explicitly flagged as hidden
    */
   const showAllTracks = function showAllTracks() {
-    trackManager.forEachTrack(({ trackActor, detectionsMap, hidden }) => {
+    trackManager.forEachTrack(({ trackActor, hidden }) => {
       if (hidden) {
         return;
       }
 
       trackActor.setVisibility(true);
-      detectionsMap.forEach((sphereActor, frameNumber) => {
-        if (frameNumber === frameRef.value) {
-          sphereActor.setVisibility(true);
-        }
-      });
     });
   };
 
@@ -262,7 +283,7 @@ export default function useTrackDrawer({
       mapper.setColorModeToMapScalars();
       mapper.setInterpolateScalarsBeforeMapping(true);
 
-      const { trackActor, frameDetections } = drawTrack(mapper, trackColor, features);
+      const { trackActor, frameDetections } = drawTrack(mapper, features);
 
       const trackType = getTrackType(trackWithContext);
       trackTypes.push(trackType);
@@ -295,37 +316,9 @@ export default function useTrackDrawer({
    * Show the detections representation for the current frame and hide others.
    * If onlyShowSelectedTrack is true, only detections from this track will be shown.
    */
-  const onFrameChange = function onFrameChange(
-    newFrameNumber: number,
-    oldFrameNumber?: number,
-  ) {
+  const onFrameChange = function onFrameChange(newFrameNumber: number) {
     updateLookupTables(newFrameNumber);
-
-    if (onlyShowSelectedTrack.value && selectedTrackIdRef.value !== null) {
-      // Draw only detection from this frame and the selected track
-      const actor = trackManager.getTrackFrameDetection(selectedTrackIdRef.value, newFrameNumber);
-
-      if (actor) {
-        actor.setVisibility(true);
-      }
-    } else {
-      // Draw all frame actors if there are some.
-      const frameTracker = trackManager.getFrameTracker(newFrameNumber);
-
-      if (frameTracker) {
-        frameTracker.detectionActors.forEach((detectionActor) => {
-          detectionActor.setVisibility(true);
-        });
-      }
-    }
-
-    if (oldFrameNumber !== undefined) {
-      const frameTracker = trackManager.getFrameTracker(oldFrameNumber);
-
-      if (frameTracker) {
-        frameTracker.detectionActors.forEach((sphereActor) => sphereActor.setVisibility(false));
-      }
-    }
+    showFrameDetections(newFrameNumber);
     viewUtils.rerender();
   };
 
@@ -354,6 +347,7 @@ export default function useTrackDrawer({
       }
     }
 
+    showFrameDetections(frameRef.value);
     viewUtils.rerender();
   };
 
@@ -366,6 +360,7 @@ export default function useTrackDrawer({
     } else {
       showAllTracks();
     }
+    showFrameDetections(frameRef.value);
 
     viewUtils.rerender(true);
   };
@@ -406,7 +401,7 @@ export default function useTrackDrawer({
   const initializeTracks = function drawTracks() {
     filteredTracksRef.filteredAnnotations.value.forEach(initializeTrack);
 
-    onFrameChange(frameRef.value, undefined);
+    onFrameChange(frameRef.value);
     onSelectedTrackChange(selectedTrackIdRef.value, null);
   };
 

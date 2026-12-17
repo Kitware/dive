@@ -13,10 +13,7 @@ import vtkRenderWindow from '@kitware/vtk.js/Rendering/Core/RenderWindow';
 import vtkRenderWindowInteractor from '@kitware/vtk.js/Rendering/Core/RenderWindowInteractor';
 import vtkInteractorStyleTrackballCamera from '@kitware/vtk.js/Interaction/Style/InteractorStyleTrackballCamera';
 import { debounce } from '@kitware/vtk.js/macros';
-import {
-  useTrackViewerSettingsStore,
-  useSelectedTrackId,
-} from 'vue-media-annotator/provides';
+import { useTrackViewerSettingsStore } from 'vue-media-annotator/provides';
 import { ViewUtils } from './trackUtils';
 import TrackManager from './TrackManager';
 import useTrackDrawer from './useTrackDrawer';
@@ -24,7 +21,6 @@ import { boundsAreValid, smoothBounds } from './utils';
 import { noOp } from './misc';
 import { useOrientationMarkerWidget } from './useOrientationMarkerWidget';
 import { useLabelDrawer } from './useLabelDrawer';
-import { injectAggregateController } from '../annotators/useMediaController';
 
 export default defineComponent({
   name: 'TrackViewer',
@@ -59,11 +55,6 @@ export default defineComponent({
       rerender: noOp,
     };
 
-    const mediaController = injectAggregateController();
-
-    const selectedTrackIdRef = useSelectedTrackId();
-    const { frame: frameRef } = mediaController.value;
-
     let vtkContainerResizeObserver: ResizeObserver | null = null;
 
     const { initialize: initializeTrackDrawer } = useTrackDrawer({
@@ -82,27 +73,11 @@ export default defineComponent({
 
     const drawCurrentFrameDetectionLabels = function drawCurrentFrameDetectionLabels() {
       clearLabelContext();
-
-      if (!onlyShowSelectedTrack.value) {
-        const frameTracker = trackManager.getFrameTracker(frameRef.value);
-        if (frameTracker) {
-          const positionToLabel = new Map();
-          frameTracker.detectionActors.forEach((actor, idx) => {
-            positionToLabel.set(actor.getPosition(), frameTracker.trackIds[idx]);
-          });
-          drawLabels(positionToLabel);
-        }
-      } else if (selectedTrackIdRef.value !== null) {
-        const trackTracker = trackManager.getTrack(selectedTrackIdRef.value);
-        if (trackTracker) {
-          const frameDetectionActor = trackTracker.detectionsMap.get(frameRef.value);
-          if (frameDetectionActor) {
-            const positionToLabel = new Map();
-            positionToLabel.set(frameDetectionActor.getPosition(), selectedTrackIdRef.value);
-            drawLabels(positionToLabel);
-          }
-        }
-      }
+      const positionToLabel = new Map<[number, number, number], string>();
+      trackManager.shownDetections.forEach(({ trackId, position }) => {
+        positionToLabel.set(position, String(trackId));
+      });
+      if (positionToLabel.size) drawLabels(positionToLabel);
     };
 
     onMounted(() => {
