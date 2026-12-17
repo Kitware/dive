@@ -70,16 +70,17 @@ export default defineComponent({
     const filterTypes: Ref<string[]> = ref(jobTypes.value);
     const trainingInputList: Ref<[string, number][]> = ref([]);
     const trainingListDialog = ref(false);
+    const nowrap = { class: 'text-no-wrap' };
     const headers: Ref<DataTableHeader[]> = ref([
-      { title: 'Title', key: 'title' },
-      { title: 'Type', key: 'type' },
-      { title: 'Login', key: 'login' },
-      { title: 'User Dir', key: 'userDir' },
-      { title: 'Created', key: 'created' },
-      { title: 'Updated', key: 'modified' },
+      { title: 'Title', key: 'title', cellProps: { class: 'admin-job-title-cell' } },
+      { title: 'Type', key: 'type', cellProps: nowrap },
+      { title: 'Login', key: 'login', cellProps: nowrap },
+      { title: 'User Dir', key: 'userDir', cellProps: nowrap },
+      { title: 'Created', key: 'created', cellProps: nowrap },
+      { title: 'Updated', key: 'modified', cellProps: nowrap },
       { title: 'Status', key: 'status' },
       { title: 'Info', key: 'params' },
-      { title: 'Actions', key: 'actions' },
+      { title: 'Actions', key: 'actions', cellProps: nowrap },
     ]);
     const initTypes = async () => {
       const typesAndStatus = (await getJobTypesStatus());
@@ -150,9 +151,11 @@ export default defineComponent({
           type: item.type,
           login: params?.user_login || 'Unknown',
           userDir: params?.user_id || params?.userId || 'Unknown',
-          created: moment(item.created).format('MM/DD/YY @ h:mm a'),
+          created: moment(item.created).format('M/D/YY h:mm a'),
+          createdTitle: moment(item.created).format('dddd, MMMM D, YYYY @ h:mm a'),
           updated: item.updated,
-          modified: moment(item.updated).format('MM/DD/YY @ h:mm a'),
+          modified: moment(item.updated).format('M/D/YY h:mm a'),
+          modifiedTitle: moment(item.updated).format('dddd, MMMM D, YYYY @ h:mm a'),
           status: item.status,
           params,
           datasetId,
@@ -297,6 +300,14 @@ export default defineComponent({
           data-testid="girder-admin-jobs-table"
           class="elevation-1"
         >
+          <template #[`item.title`]="{ item }">
+            <div
+              class="admin-job-title"
+              :title="item.title"
+            >
+              {{ item.title }}
+            </div>
+          </template>
           <template #[`item.userDir`]="{ item }">
             <div v-if="item.userDir === 'Unknown'">
               Unknown
@@ -324,6 +335,12 @@ export default defineComponent({
           </template>
           <template #[`item.type`]="{ item }">
             {{ item.type }}
+          </template>
+          <template #[`item.created`]="{ item }">
+            <span :title="item.createdTitle">{{ item.created }}</span>
+          </template>
+          <template #[`item.modified`]="{ item }">
+            <span :title="item.modifiedTitle">{{ item.modified }}</span>
           </template>
           <template #[`item.status`]="{ item }">
             <JobProgress :formatted-job="formatStatus(item.status, item.updated)" />
@@ -380,7 +397,7 @@ export default defineComponent({
                   variant="flat"
                   :to="{ name: 'job', params: { jobId: item.actions } }"
                   color="info"
-                  class="ma-2"
+                  class="ma-1"
                   v-bind="props"
                 >
                   <v-icon size="small">
@@ -399,7 +416,7 @@ export default defineComponent({
                   size="x-small"
                   variant="flat"
                   color="warning"
-                  class="ma-2"
+                  class="ma-1"
                   v-bind="props"
                   @click="modifyJob('Cancel', item.actions, item.title)"
                 >
@@ -418,7 +435,7 @@ export default defineComponent({
                   size="x-small"
                   variant="flat"
                   color="error"
-                  class="ma-2"
+                  class="ma-1"
                   v-bind="props"
                   @click="modifyJob('Delete', item.actions, item.title)"
                 >
@@ -486,3 +503,18 @@ export default defineComponent({
     </v-dialog>
   </v-container>
 </template>
+
+<style lang="scss" scoped>
+/* max-width: 0 lets the title column absorb whatever width the others leave,
+   instead of growing the table past its container. */
+:deep(.admin-job-title-cell) {
+  width: 100%;
+  max-width: 0;
+}
+
+.admin-job-title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+</style>
