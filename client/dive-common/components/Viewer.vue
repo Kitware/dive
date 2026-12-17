@@ -2362,9 +2362,9 @@ export default defineComponent({
     /* Track 3D Viewer: plots stereo3d_x/y/z detection attributes in 3D */
     const showTrack3dViewer = ref(false);
     const hasStereo3dAttributes = computed(() => isStereo3dReady(attributes.value));
-    const showTrack3dViewerToggle = computed(() => (
-      progress.loaded && (subType.value === 'stereo' || hasStereo3dAttributes.value)
-    ));
+    // Only datasets that define the numeric stereo3d_x/y/z detection attributes
+    // (stereo datasets get them at import/upload) offer the viewer.
+    const showTrack3dViewerToggle = computed(() => progress.loaded && hasStereo3dAttributes.value);
     watch(hasStereo3dAttributes, (ready) => {
       const item = { description: 'Track Viewer Settings', component: TrackViewerSettings };
       if (ready) {
@@ -2689,7 +2689,6 @@ export default defineComponent({
       controlsHeight,
       showTrack3dViewer,
       showTrack3dViewerToggle,
-      hasStereo3dAttributes,
       controlsCollapsed,
       sideBarCollapsed,
       editorMenuRef,
@@ -3087,25 +3086,20 @@ export default defineComponent({
           :z-index="20"
         >
           <template #activator="{ props }">
-            <div
+            <v-btn
               v-bind="props"
+              data-testid="annotator-track-3d-viewer-toggle"
               class="mx-1"
+              :color="showTrack3dViewer ? 'primary' : undefined"
+              :variant="showTrack3dViewer ? 'flat' : 'text'"
+              size="small"
+              prepend-icon="mdi-axis-arrow"
+              @click="showTrack3dViewer = !showTrack3dViewer"
             >
-              <v-btn
-                data-testid="annotator-track-3d-viewer-toggle"
-                :disabled="!hasStereo3dAttributes"
-                :color="showTrack3dViewer ? 'primary' : undefined"
-                :variant="showTrack3dViewer ? 'flat' : 'text'"
-                size="small"
-                prepend-icon="mdi-axis-arrow"
-                @click="showTrack3dViewer = !showTrack3dViewer"
-              >
-                3D
-              </v-btn>
-            </div>
+              3D
+            </v-btn>
           </template>
-          <span v-if="hasStereo3dAttributes">Toggle the Track 3D Viewer</span>
-          <span v-else>Track 3D Viewer needs numeric detection attributes stereo3d_x, stereo3d_y and stereo3d_z</span>
+          <span>Toggle the Track 3D Viewer</span>
         </v-tooltip>
 
         <slot name="extension-right" />
