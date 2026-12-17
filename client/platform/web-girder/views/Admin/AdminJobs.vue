@@ -152,8 +152,10 @@ export default defineComponent({
           login: params?.user_login || 'Unknown',
           userDir: params?.user_id || params?.userId || 'Unknown',
           created: moment(item.created).format('M/D/YY h:mm a'),
+          createdTitle: moment(item.created).format('dddd, MMMM D, YYYY @ h:mm a'),
           updated: item.updated,
           modified: moment(item.updated).format('M/D/YY h:mm a'),
+          modifiedTitle: moment(item.updated).format('dddd, MMMM D, YYYY @ h:mm a'),
           status: item.status,
           params,
           datasetId,
@@ -331,6 +333,12 @@ export default defineComponent({
           </template>
           <template #[`item.type`]="{ item }">
             {{ item.type }}
+          </template>
+          <template #[`item.created`]="{ item }">
+            <span :title="item.createdTitle">{{ item.created }}</span>
+          </template>
+          <template #[`item.modified`]="{ item }">
+            <span :title="item.modifiedTitle">{{ item.modified }}</span>
           </template>
           <template #[`item.status`]="{ item }">
             <JobProgress :formatted-job="formatStatus(item.status, item.updated)" />
