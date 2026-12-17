@@ -101,11 +101,25 @@ export function extractStereo3dFeatures(cameraTracks: CameraTracks): Feature3d[]
   return [...byFrame.values()].sort((a, b) => a.frameNumber - b.frameNumber);
 }
 
+/**
+ * Cheap pre-check for featurePosition3d: every source it reads needs an x
+ * value (head and tail both do), so a detection without any of these keys
+ * cannot have a position. Skips building the candidate points for the vast
+ * majority of detections in a dataset without 3D data.
+ */
+function mayHavePosition3d(attributes?: Record<string, unknown>) {
+  return attributes !== undefined && (
+    attributes.stereo3d_x !== undefined
+    || attributes.midpoint_x !== undefined
+    || attributes.head_x !== undefined
+  );
+}
+
 /** True when any detection of any of the tracks carries a 3D position. */
 export function hasStereo3dValues(tracks: Iterable<{ features: readonly (Feature | undefined)[] }>) {
-  return Array.from(tracks).some(
-    (track) => track.features.some((feature) => featurePosition3d(feature?.attributes) !== null),
-  );
+  return Array.from(tracks).some((track) => track.features.some((feature) => (
+    mayHavePosition3d(feature?.attributes) && featurePosition3d(feature?.attributes) !== null
+  )));
 }
 
 /**

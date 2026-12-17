@@ -138,6 +138,17 @@ describe('hasStereo3dValues', () => {
     expect(hasStereo3dValues(new Set([measured]))).toBe(true);
     expect(hasStereo3dValues([])).toBe(false);
   });
+
+  it('finds every position source the pre-check lets through', () => {
+    const track = (attributes: Record<string, unknown>) => ({ features: [{ frame: 0, attributes }] });
+    expect(hasStereo3dValues([track({ stereo3d_x: 1, stereo3d_y: 2, stereo3d_z: 3 })])).toBe(true);
+    expect(hasStereo3dValues([track({
+      head_x: 0, head_y: 0, head_z: 0, tail_x: 2, tail_y: 2, tail_z: 2,
+    })])).toBe(true);
+    // Only y and z, or a head without a tail, is no position.
+    expect(hasStereo3dValues([track({ stereo3d_y: 2, stereo3d_z: 3 })])).toBe(false);
+    expect(hasStereo3dValues([track({ head_x: 0, head_y: 0, head_z: 0 })])).toBe(false);
+  });
 });
 
 describe('extractStereo3dFeatures with stereo measurement attributes', () => {
