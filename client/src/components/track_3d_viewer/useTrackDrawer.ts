@@ -336,11 +336,11 @@ export default function useTrackDrawer({
     newTrackId: number|null,
     oldTrackId: number|null,
   ) {
-    if (newTrackId) {
+    if (newTrackId !== null) {
       emphasizeTrack(newTrackId);
     }
 
-    if (oldTrackId) {
+    if (oldTrackId !== null) {
       const trackTracker = trackManager.getTrack(oldTrackId);
 
       if (!trackTracker) {

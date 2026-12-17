@@ -92,7 +92,7 @@ export default defineComponent({
           });
           drawLabels(positionToLabel);
         }
-      } else if (selectedTrackIdRef.value) {
+      } else if (selectedTrackIdRef.value !== null) {
         const trackTracker = trackManager.getTrack(selectedTrackIdRef.value);
         if (trackTracker) {
           const frameDetectionActor = trackTracker.detectionsMap.get(frameRef.value);
