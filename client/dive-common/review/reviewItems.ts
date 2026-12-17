@@ -7,6 +7,7 @@ import type { StringKeyObject } from 'vue-media-annotator/BaseAnnotation';
 import type { Attribute } from 'vue-media-annotator/use/AttributeTypes';
 import { compareTypeNames } from 'dive-common/typeHierarchy';
 import type { RectBounds } from 'vue-media-annotator/utils';
+import { sightingIdOf } from 'dive-common/sightings';
 import {
   REVIEW_PLAYBACK_FPS_LIMITS,
   type ReviewEntry, type ReviewFrameGeometry, type ReviewFrameRef, type ReviewItem, type ReviewPolygon, type ReviewQuery, type ReviewSortOrder,
@@ -420,6 +421,59 @@ export function groupReviewItems(
   return entries.map((entry) => (entry.items.length > 1
     ? { ...entry, items: alignCameraFrames(entry.items, trackOf, maxSequenceFrames) }
     : entry));
+}
+
+/** The sighting a track belongs to: its own attribute, else its first detection's that has one. */
+export function trackSightingId(track: TrackData): string | null {
+  const onTrack = sightingIdOf(track, null);
+  if (onTrack !== null) return onTrack;
+  for (let i = 0; i < track.features.length; i += 1) {
+    const id = sightingIdOf(null, track.features[i]);
+    if (id !== null) return id;
+  }
+  return null;
+}
+
+/**
+ * Group items into sightings: one entry per animal, holding every detection
+ * that shares its sighting id within a sequence (all cameras of a rig), in
+ * frame then camera order. Items without a sighting id stay entries of
+ * their own. Unlike {@link groupReviewItems} the items of an entry are
+ * different tracks on their own frames, so nothing is frame-aligned.
+ */
+export function groupSightingItems(
+  items: readonly ReviewItem[],
+  membershipOf: (datasetId: string) => CameraMembership | undefined,
+  trackOf: (item: ReviewItem) => TrackData | undefined,
+): ReviewEntry[] {
+  const entries: ReviewEntry[] = [];
+  const groups = new Map<string, { items: ReviewItem[]; order: [number, number][]; labels: string[] }>();
+  items.forEach((item) => {
+    const membership = membershipOf(item.datasetId);
+    const track = trackOf(item);
+    const sighting = track ? trackSightingId(track) : null;
+    const label = [membership?.camera, `f${item.primary.frame}`].filter(Boolean).join(' ');
+    if (sighting === null) {
+      entries.push({ key: item.key, items: [item], labels: [membership ? label : ''] });
+      return;
+    }
+    const key = `${membership?.parent ?? item.datasetId}#sighting:${sighting}`;
+    let group = groups.get(key);
+    if (!group) {
+      group = { items: [], order: [], labels: [] };
+      groups.set(key, group);
+      entries.push({
+        key, items: group.items, labels: group.labels, sighting,
+      });
+    }
+    const order: [number, number] = [item.primary.frame, membership?.rank ?? 0];
+    let at = group.order.findIndex(([frame, rank]) => frame > order[0] || (frame === order[0] && rank > order[1]));
+    if (at < 0) at = group.order.length;
+    group.items.splice(at, 0, item);
+    group.order.splice(at, 0, order);
+    group.labels.splice(at, 0, label);
+  });
+  return entries;
 }
 
 /** Every type named by any confidence pair, in type order. */

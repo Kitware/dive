@@ -29,6 +29,13 @@ const CELL_FOOTER_BASE_PX = 48;
 
 type ReviewView = 'results' | 'datasets';
 
+/** Height of the strip naming each view of a sighting, at scale 1. */
+const VIEW_STRIP_BASE_PX = 18;
+
+const SIGHTING_SORT_OPTION: { value: ReviewSortOrder; text: string } = {
+  value: 'sighting-concern', text: 'Sightings, most in doubt first',
+};
+
 const SORT_OPTIONS: { value: ReviewSortOrder; text: string }[] = [
   { value: 'confidence-desc', text: 'Confidence, high first' },
   { value: 'confidence-asc', text: 'Confidence, low first' },
@@ -94,7 +101,14 @@ export default defineComponent({
     const hoveredEntryKeys = ref(new Set<string>());
     const gridActive = computed(() => view.value === 'results' && !resuming.value);
     const cellScale = computed(() => cellScaleFor(review.grid.columns, review.grid.rows));
-    const footerPx = computed(() => Math.round(CELL_FOOTER_BASE_PX * cellScale.value));
+    const grouped = computed(() => review.groupBySighting.value);
+    const footerPx = computed(() => Math.round(
+      (CELL_FOOTER_BASE_PX + (grouped.value ? VIEW_STRIP_BASE_PX : 0)) * cellScale.value,
+    ));
+    const sortOptions = computed(() => (grouped.value ? [SIGHTING_SORT_OPTION, ...SORT_OPTIONS] : SORT_OPTIONS));
+    /** Entries picked for merging, in the order picked: the first is merged into. */
+    const picked = ref<string[]>([]);
+    watch([review.queryGeneration, grouped], () => { picked.value = []; });
     const grid = useReviewGrid<ReviewEntry>({
       items: review.entries,
       chipItemsOf: (entry) => entry.items,
@@ -141,7 +155,17 @@ export default defineComponent({
         if (showDatasetNames.value) subtitleBits.push(review.datasetName(parent));
         subtitleBits.push(`#${item.trackId}`);
         subtitleBits.push(item.frames.length > 1 ? `${item.keyframeCount} frames` : `frame ${item.primary.frame}`);
+        // A sighting's views are different detections: each shows its own
+        // type, and the entry speaks for the view that is counted.
+        const states = grouped.value ? entry.items.map((view) => review.viewState(view)) : null;
+        const lead = states?.find((state) => state.counted) ?? states?.[0];
+        const confident = states ? review.confidentViews(entry) : null;
         const views: ReviewCellView[] = entry.items.map((view, index) => ({
+          counted: states ? states[index].counted : undefined,
+          caption: states
+            ? `${states[index].type || 'untyped'} ${states[index].confidence.toFixed(2)}`
+            : undefined,
+          color: states ? review.colorFor(states[index].type) : undefined,
           key: view.key,
           src: chipStore.chips.value[view.key] || null,
           srcs: chipStore.sequences.value[view.key] || null,
@@ -157,8 +181,11 @@ export default defineComponent({
           item,
           revision,
           views,
-          type: current.type,
-          confidence: current.confidence,
+          type: lead ? lead.type : current.type,
+          confidence: lead ? lead.confidence : current.confidence,
+          disagree: !!confident && new Set(confident.map((state) => state.type)).size > 1,
+          countedViews: confident ? confident.filter((state) => state.counted).length : 1,
+          picked: picked.value.includes(entry.key),
           pending: entry.items.some((view) => review.isPending(view)),
           title: `${review.datasetName(parent)} · track ${item.trackId} · frame ${item.primary.frame}`,
           subtitle: subtitleBits.join(' · '),
@@ -227,6 +254,31 @@ export default defineComponent({
 
     function deleteEntry(entry: ReviewEntry) {
       entry.items.forEach((item) => review.deleteTrack(item));
+    }
+
+    function splitView(entry: ReviewEntry, viewIndex: number) {
+      const item = entry.items[viewIndex];
+      if (item) review.splitView(item);
+    }
+
+    function countView(entry: ReviewEntry, viewIndex: number) {
+      const item = entry.items[viewIndex];
+      if (item) review.countView(entry, item);
+    }
+
+    function togglePicked(entry: ReviewEntry) {
+      picked.value = picked.value.includes(entry.key)
+        ? picked.value.filter((key) => key !== entry.key)
+        : [...picked.value, entry.key];
+    }
+
+    /** Merge the picked entries into the first one picked. */
+    function mergePicked() {
+      const byKey = new Map(review.entries.value.map((entry) => [entry.key, entry]));
+      const chosen = picked.value.map((key) => byKey.get(key)).filter((entry): entry is ReviewEntry => !!entry);
+      if (chosen.length < 2) return;
+      review.mergeEntries(chosen[0], chosen.slice(1));
+      picked.value = [];
     }
 
     function openDataset(datasetId: string) {
@@ -421,7 +473,13 @@ export default defineComponent({
       cellScale,
       typeItems,
       typeListId: TYPE_LIST_ID,
-      sortOptions: SORT_OPTIONS,
+      sortOptions,
+      grouped,
+      picked,
+      splitView,
+      countView,
+      togglePicked,
+      mergePicked,
       scopeOptions: SCOPE_OPTIONS,
       readyDatasets,
       countLabel,
@@ -587,6 +645,26 @@ export default defineComponent({
         </template>
       </template>
 
+      <v-btn
+        v-if="view === 'results' && review.hasSightings.value"
+        data-testid="review-group-sightings"
+        size="small"
+        height="28"
+        class="mr-2"
+        :variant="grouped ? 'flat' : 'outlined'"
+        :color="grouped ? 'primary' : undefined"
+        title="One entry per animal: every detection of it in other frames and cameras side by side"
+        @click="review.groupBySighting.value = !grouped"
+      >
+        <v-icon
+          size="small"
+          start
+        >
+          mdi-animation-outline
+        </v-icon>
+        Sightings
+      </v-btn>
+
       <v-spacer />
 
       <v-btn
@@ -672,6 +750,23 @@ export default defineComponent({
           @update:model-value="review.sort.value = $event"
         />
       </template>
+      <v-btn
+        v-if="grouped"
+        data-testid="review-merge-picked"
+        size="small"
+        variant="text"
+        :disabled="picked.length < 2"
+        title="The picked entries are one animal: join them into the first one picked, counted once"
+        @click="mergePicked"
+      >
+        <v-icon
+          size="small"
+          start
+        >
+          mdi-call-merge
+        </v-icon>
+        Merge picked{{ picked.length ? ` (${picked.length})` : '' }}
+      </v-btn>
       <v-menu
         location="bottom"
         :close-on-content-click="false"
@@ -830,6 +925,13 @@ export default defineComponent({
             :subtitle="cell.subtitle"
             :attribute-text="cell.attributeText"
             :type-options="review.knownTypes.value"
+            :view-actions="grouped"
+            :selectable="grouped"
+            :selected="cell.picked"
+            :highlight="grouped && (cell.disagree || cell.countedViews !== 1) ? 'negative' : ''"
+            @split-view="splitView(cell.entry, $event)"
+            @count-view="countView(cell.entry, $event)"
+            @toggle-select="togglePicked(cell.entry)"
             @hover-change="setEntryHovered(cell.entry.key, $event)"
             @assign="assignEntryType(cell.entry, $event)"
             @accept="acceptEntry(cell.entry)"

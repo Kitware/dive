@@ -55,4 +55,17 @@ Enable **Suppression** (==:material-eye-off:==) to apply outline/fill styling to
 * **Fill color** — optional fill hex; leave at the default picker value when you want the detection's type color.
 * **Fill opacity** — fill strength (default 30%). Set to 0 for outline-only.
 
-These controls affect attribute-suppressed detections only. Region-suppressed detections remain hidden regardless of this menu.
+* **Show detections under suppression regions** — draw region-suppressed detections with this styling instead of hiding them (off by default). They stay out of every count; this only lets you look at a duplicate next to the view that was counted.
+
+The other controls affect attribute-suppressed detections, and region-suppressed ones once the last option is on.
+
+## Detections counted despite a region
+
+A detection carrying a truthy `best_view` attribute is not suppressed by a region. A pipeline sets it when the view under the region is the one that should be counted, for example because the earlier frame saw the same animal only faintly.
+
+## Sightings
+
+A pipeline can mark the detections of one animal in different frames and cameras with a shared `sighting_id` attribute (and `sighting_offset`, the distance in pixels between a detection and the earlier one it was matched to). DIVE uses it in two places:
+
+* **Track editor** — selecting a detection lists the other views of its sighting, each with its camera, frame, type, confidence and whether it is the view that is counted. Click a row to go to that view. On the canvas, the other views of the selected sighting on the current frame are outlined like the selection.
+* **[Review](Review.md#sightings)** — one entry per animal, with every view side by side.

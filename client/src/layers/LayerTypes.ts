@@ -28,6 +28,10 @@ export interface FrameDataTrack {
    * eye-off tag on the canvas label and hover tooltip. Real type is unchanged. */
   suppressed?: string;
 
+  /* Another view of the selected detection's sighting (same sighting_id):
+   * outlined like the selection so the same animal can be found at a glance. */
+  counterpart?: boolean;
+
   /* The Set if it exists for the Track */
   set?: string;
 

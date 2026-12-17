@@ -46,6 +46,8 @@ interface RectGeoJSData{
   boxArea: number;
   /** Suppression type name when attribute-flagged as suppressed (dashed/fill styling). */
   suppressed?: string;
+  /** Another view of the selected detection's sighting. */
+  counterpart?: boolean;
   set?: string;
   dashed?: boolean;
   rotation?: number;
@@ -289,6 +291,7 @@ export default class RectangleLayer extends BaseLayer<RectGeoJSData> {
           boxRing,
           boxArea: rectBoundsArea(track.features.bounds),
           suppressed: track.suppressed,
+          counterpart: track.counterpart,
           set: track.set,
           dashed,
           rotation,
@@ -337,7 +340,7 @@ export default class RectangleLayer extends BaseLayer<RectGeoJSData> {
       // Style conversion to get array objects to work in geoJS
       position: (point) => this.transformPoint(point),
       strokeColor: (_point, _index, data) => {
-        if (data.selected) {
+        if (data.selected || data.counterpart) {
           return this.stateStyling.selected.color;
         }
         if (data.styleType) {
@@ -405,7 +408,7 @@ export default class RectangleLayer extends BaseLayer<RectGeoJSData> {
         if (this.drawingOther && data.hasPoly) {
           return this.stateStyling.disabled.opacity;
         }
-        if (data.selected) {
+        if (data.selected || data.counterpart) {
           return this.stateStyling.selected.opacity;
         }
         if (this.styleSuppressed(data)) {
