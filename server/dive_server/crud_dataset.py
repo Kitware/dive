@@ -32,7 +32,7 @@ from dive_utils import (
 )
 from dive_utils.base_model import DiveModel
 from dive_utils.serializers import kwcoco
-from dive_utils.stereo3d import with_stereo3d_attributes
+from dive_utils.stereo3d import has_stereo3d_attributes, with_stereo3d_attributes
 from dive_utils.type_hierarchy import (
     HierarchyWrite,
     TypeHierarchyError,
@@ -1980,10 +1980,14 @@ def create_multicam(
         constants.ConfidenceFiltersMarker,
         {'default': 0.1},
     )
-    if validated.subType == 'stereo':
-        # The viewer reads attribute definitions from the parent, not the camera
-        # folders; give stereo datasets the stereo3d_x/y/z definitions the Track
-        # 3D Viewer plots (desktop imports do the same).
+    if validated.subType == 'stereo' and any(
+        has_stereo3d_attributes(fromMeta(child, 'attributes', required=False))
+        for child in loaded_children.values()
+    ):
+        # The viewer reads attribute definitions from the parent, but the ones
+        # inferred from each camera's annotation file stay on the camera folders.
+        # When a camera's annotations carry stereo3d_x/y/z values, give the
+        # parent their definitions so the Track 3D Viewer can plot them.
         parent_folder_doc['meta']['attributes'] = with_stereo3d_attributes(
             parent_folder_doc['meta'].get('attributes')
         )

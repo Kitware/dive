@@ -7,6 +7,16 @@ from typing import Any, Dict, Optional
 STEREO3D_ATTRIBUTE_NAMES = ('stereo3d_x', 'stereo3d_y', 'stereo3d_z')
 
 
+def has_stereo3d_attributes(attributes: Optional[Dict[str, Any]]) -> bool:
+    """True when the attribute definitions include all three stereo3d_* detection attributes."""
+    names = {
+        attr.get('name')
+        for attr in (attributes or {}).values()
+        if isinstance(attr, dict) and attr.get('belongs') == 'detection'
+    }
+    return all(name in names for name in STEREO3D_ATTRIBUTE_NAMES)
+
+
 def with_stereo3d_attributes(attributes: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     """
     Return a copy of a dataset's attribute definitions with the numeric

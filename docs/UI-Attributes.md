@@ -107,7 +107,7 @@ Attributes are part of the dataset configuration that can be imported and export
 
 Some attribute names have a special meaning in DIVE:
 
-- `stereo3d_x`, `stereo3d_y`, `stereo3d_z` (numeric **detection** attributes) hold the 3D position of a detection, typically written by a stereo measurement pipeline. Stereo datasets get these three definitions automatically when they are imported (DIVE Desktop) or uploaded (DIVE Web). When all three are defined, the **3D** button in the annotator toolbar opens the [Track 3D Viewer](UI-Track-3D-Viewer.md), which plots each track's path through 3D space.
+- `stereo3d_x`, `stereo3d_y`, `stereo3d_z` (numeric **detection** attributes) hold the 3D position of a detection, typically written by a stereo measurement pipeline. They are defined automatically when imported annotations carry their values, on stereo datasets too. When all three are defined, the **3D** button in the annotator toolbar opens the [Track 3D Viewer](UI-Track-3D-Viewer.md), which plots each track's path through 3D space.
 
 ## Applying Attributes Demo
 

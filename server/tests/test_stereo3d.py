@@ -1,4 +1,4 @@
-from dive_utils.stereo3d import with_stereo3d_attributes
+from dive_utils.stereo3d import has_stereo3d_attributes, with_stereo3d_attributes
 
 
 def _attr(name, belongs='detection', datatype='number', key=None):
@@ -41,3 +41,13 @@ def test_keeps_existing_definitions_and_does_not_mutate_input():
 def test_track_attribute_with_same_name_does_not_block_detection_one():
     result = with_stereo3d_attributes({'track_stereo3d_x': _attr('stereo3d_x', belongs='track')})
     assert result['detection_stereo3d_x'] == _attr('stereo3d_x')
+
+
+def test_has_stereo3d_attributes_needs_all_three_detection_attributes():
+    full = {f'detection_{n}': _attr(n) for n in ('stereo3d_x', 'stereo3d_y', 'stereo3d_z')}
+    assert has_stereo3d_attributes(full)
+    assert not has_stereo3d_attributes(None)
+    assert not has_stereo3d_attributes(
+        {k: v for k, v in full.items() if k != 'detection_stereo3d_z'}
+    )
+    assert not has_stereo3d_attributes({k: {**v, 'belongs': 'track'} for k, v in full.items()})

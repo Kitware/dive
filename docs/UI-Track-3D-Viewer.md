@@ -16,8 +16,10 @@ The viewer reads three **numeric detection attributes** (see [Reserved Attribute
 
 The ==:material-axis-arrow: 3D== button only appears when the dataset defines all three. This works for any dataset type, single camera or multi-camera.
 
-* **Stereo datasets** get the three definitions automatically, when imported in DIVE Desktop or uploaded in DIVE Web.
-* **Stereo datasets created before this feature, and other datasets:** add the three attributes yourself in [Attributes](UI-AttributeConfiguration.md). Set **Datatype** to `Number` and make them detection attributes.
+* **Imported annotations with 3D values**: when an annotation file you import carries `stereo3d_x/y/z` values, DIVE defines the three attributes for you, like any attribute found in a [VIAME CSV](DataFormats.md#viame-csv). On a stereo dataset the definitions are added to the stereo dataset itself, so the button appears there too.
+* **Otherwise** (for example a dataset whose 3D values will come from a pipeline run later): add the three attributes yourself in [Attributes](UI-AttributeConfiguration.md). Set **Datatype** to `Number` and make them detection attributes.
+
+Datasets with no 3D values don't show the button.
 
 Defining the attributes is enough to show the button. Only detections with values for all three attributes are plotted. If none have values yet, the viewer shows only the axes.
 

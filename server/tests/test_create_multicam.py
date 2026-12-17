@@ -106,6 +106,40 @@ def test_create_multicam_links_children(_verify, valid_images_mock, folder_cls, 
     assert saved_meta['typeHierarchy'] == {'salmon': 'fish'}
     assert saved_meta['customTypeStyling'] == {'salmon': {'color': '#123456'}}
     assert saved_meta['confidenceFilters'] == {'default': 0.7, 'salmon': 0.85}
+    # No camera has stereo3d_* values, so the parent gets no definitions
+    assert 'attributes' not in saved_meta
+
+
+@patch('dive_server.crud_dataset.crud.get_or_create_auxiliary_folder')
+@patch('dive_server.crud_dataset.Folder')
+@patch('dive_server.crud_dataset.crud.valid_images')
+@patch('dive_server.crud_dataset.crud.verify_dataset')
+def test_create_multicam_stereo3d_attributes_from_cameras(
+    _verify, valid_images_mock, folder_cls, _aux
+):
+    dataset_parent = _dataset_parent()
+    dataset_parent['meta'] = {}
+    left = _child_folder('left-id', 'left')
+    right = _child_folder('right-id', 'right')
+    # Inferred from the right camera's annotation file
+    right['meta']['attributes'] = {
+        f'detection_{name}': {
+            'belongs': 'detection',
+            'datatype': 'number',
+            'key': f'detection_{name}',
+            'name': name,
+        }
+        for name in ('stereo3d_x', 'stereo3d_y', 'stereo3d_z')
+    }
+    folder_cls.return_value.load.side_effect = lambda folder_id, level=None, user=None: {
+        'left-id': left,
+        'right-id': right,
+    }.get(folder_id)
+    valid_images_mock.return_value = _default_stereo_images()
+
+    crud_dataset.create_multicam({'login': 'tester'}, dataset_parent, _stereo_data())
+
+    saved_meta = _saved_parent_meta(folder_cls)
     assert {
         key: (attr['name'], attr['belongs'], attr['datatype'])
         for key, attr in saved_meta['attributes'].items()
