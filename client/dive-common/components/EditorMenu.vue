@@ -29,6 +29,8 @@ interface ButtonData {
   mousetrap?: Mousetrap[];
   description: string;
   click: () => void;
+  /** The SAM wand, which offers "Segment ahead" on hover. */
+  segmentAhead?: boolean;
 }
 
 export default defineComponent({
@@ -122,9 +124,18 @@ export default defineComponent({
       type: String as PropType<string | null>,
       default: null,
     },
+    /**
+     * "Segment ahead" on the wand's hover menu: null hides it, and ready says
+     * whether it can run now, with the reason when it cannot.
+     */
+    segmentAhead: {
+      type: Object as PropType<{ ready: boolean; reason: string } | null>,
+      default: null,
+    },
   },
   emits: [
     'confirm-segmentation',
+    'segment-ahead',
     'set-annotation-state',
     'update:tail-settings',
     'update:show-user-created-icon',
@@ -282,6 +293,7 @@ export default defineComponent({
           // Model download/init only — keep the tool usable while a mask runs.
           loading: r.loading?.value ?? false,
           description: r.name,
+          segmentAhead: r instanceof SegmentationPointClick,
           click: () => activateTool(() => r.activate()),
           mousetrap: [
             {
@@ -629,6 +641,14 @@ export default defineComponent({
                 <v-icon v-if="creatingAnnotation" size="x-small" class="creation-indicator">
                   mdi-plus
                 </v-icon>
+                <v-icon
+                  v-if="activeEditButton?.segmentAhead && segmentAhead?.ready"
+                  size="x-small"
+                  class="ahead-indicator"
+                  color="warning"
+                >
+                  mdi-fast-forward
+                </v-icon>
               </span>
               <toolbar-expand-toggle
                 :expanded="false"
@@ -669,7 +689,35 @@ export default defineComponent({
                           <v-icon v-if="creatingAnnotation" size="x-small" class="creation-indicator">
                             mdi-plus
                           </v-icon>
+                          <v-icon
+                            v-if="button.segmentAhead && segmentAhead?.ready"
+                            size="x-small"
+                            class="ahead-indicator"
+                            color="warning"
+                          >
+                            mdi-fast-forward
+                          </v-icon>
                         </span>
+                        <v-menu
+                          v-if="button.segmentAhead && segmentAhead"
+                          activator="parent"
+                          open-on-hover
+                          :open-delay="150"
+                          location="bottom"
+                        >
+                          <v-list density="compact" data-testid="segment-ahead-menu">
+                            <v-list-item
+                              prepend-icon="mdi-fast-forward"
+                              title="Segment ahead…"
+                              :subtitle="segmentAhead.ready
+                                ? 'Seed each next frame from this annotation\'s center point'
+                                : segmentAhead.reason"
+                              :disabled="!segmentAhead.ready"
+                              data-testid="segment-ahead-menu-item"
+                              @click="$emit('segment-ahead')"
+                            />
+                          </v-list>
+                        </v-menu>
                       </v-btn>
                     </span>
                   </template>
@@ -731,7 +779,35 @@ export default defineComponent({
                     <v-icon v-if="creatingAnnotation" size="x-small" class="creation-indicator">
                       mdi-plus
                     </v-icon>
+                    <v-icon
+                      v-if="button.segmentAhead && segmentAhead?.ready"
+                      size="x-small"
+                      class="ahead-indicator"
+                      color="warning"
+                    >
+                      mdi-fast-forward
+                    </v-icon>
                   </span>
+                  <v-menu
+                    v-if="button.segmentAhead && segmentAhead"
+                    activator="parent"
+                    open-on-hover
+                    :open-delay="150"
+                    location="bottom"
+                  >
+                    <v-list density="compact" data-testid="segment-ahead-menu">
+                      <v-list-item
+                        prepend-icon="mdi-fast-forward"
+                        title="Segment ahead…"
+                        :subtitle="segmentAhead.ready
+                          ? 'Seed each next frame from this annotation\'s center point'
+                          : segmentAhead.reason"
+                        :disabled="!segmentAhead.ready"
+                        data-testid="segment-ahead-menu-item"
+                        @click="$emit('segment-ahead')"
+                      />
+                    </v-list>
+                  </v-menu>
                 </v-btn>
               </span>
             </template>
@@ -1011,6 +1087,15 @@ export default defineComponent({
 .creation-anchor {
   position: relative;
   display: inline-flex;
+}
+
+.ahead-indicator {
+  /* Inside the button, which clips what overflows it. */
+  position: absolute;
+  bottom: -2px;
+  right: -11px;
+  font-size: 13px !important;
+  pointer-events: none;
 }
 
 .creation-indicator {

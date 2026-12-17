@@ -96,3 +96,34 @@ it.each(['true', 'false'])('puts extra annotation tools right after the tool but
   wrapper.unmount();
   localStorage.removeItem('editorMenu.editButtonsExpanded');
 });
+
+describe('segment ahead on the wand', () => {
+  function mountWand(segmentAhead: { ready: boolean; reason: string } | null) {
+    const recipe = new SegmentationPointClick();
+    recipe.active.value = true;
+    recipe.toggleable.value = true;
+    return mount(EditorMenu, {
+      props: {
+        editingTrack: true,
+        editingMode: 'Point',
+        editingDetails: 'Editing',
+        visibleModes: ['rectangle'],
+        recipes: [markRaw(recipe)],
+        segmentAhead,
+      },
+      global: { directives: { mousetrap: () => {} } },
+    });
+  }
+
+  it('marks the wand only when segmenting ahead can run', () => {
+    [
+      [{ ready: true, reason: '' }, true],
+      [{ ready: false, reason: 'Busy' }, false],
+      [null, false],
+    ].forEach(([segmentAhead, marked]) => {
+      const wrapper = mountWand(segmentAhead as { ready: boolean; reason: string } | null);
+      expect(wrapper.find('.ahead-indicator').exists()).toBe(marked);
+      wrapper.unmount();
+    });
+  });
+});
