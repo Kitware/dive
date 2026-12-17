@@ -81,11 +81,16 @@ export default function useTrackDrawer({
     return spherePool[index];
   };
 
+  /**
+   * A track's detections are shown when the track passes the filters and,
+   * in only-selected mode, when it is the selected track.
+   */
   const isDetectionShown = function isDetectionShown(trackId: AnnotationId) {
-    if (onlyShowSelectedTrack.value && selectedTrackIdRef.value !== null) {
-      return trackId === selectedTrackIdRef.value;
+    const trackTracker = trackManager.getTrack(trackId);
+    if (!trackTracker || trackTracker.hidden) {
+      return false;
     }
-    return true;
+    return !onlyShowSelectedTrack.value || trackId === selectedTrackIdRef.value;
   };
 
   /** Draw a sphere for each shown detection of the given frame. */
@@ -395,6 +400,7 @@ export default function useTrackDrawer({
       }
     });
 
+    showFrameDetections(frameRef.value);
     viewUtils.rerender();
   };
 
