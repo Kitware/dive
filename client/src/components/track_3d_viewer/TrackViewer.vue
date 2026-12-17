@@ -164,26 +164,44 @@ export default defineComponent({
       // Initial track drawing
       initializeTrackDrawer();
 
-      const bounds = renderer.value.computeVisiblePropBounds();
-      // Always override the default bounds value on initialize
-      const smoothedBounds = smoothBounds(boundsAreValid(bounds) ? bounds : [-1, 1, -1, 1, -1, 1]);
-      cubeAxes.setDataBounds(smoothedBounds);
-
-      cubeAxesBounds.value = {
-        xrange: smoothedBounds.slice(0, 2) as [number, number],
-        yrange: smoothedBounds.slice(2, 4) as [number, number],
-        zrange: smoothedBounds.slice(4, 6) as [number, number],
+      const applyManualBounds = function applyManualBounds() {
+        const { xrange, yrange, zrange } = cubeAxesBounds.value;
+        cubeAxes.setDataBounds([...xrange, ...yrange, ...zrange]);
+      };
+      // Seed the manual ranges from the axes currently drawn
+      const storeCurrentBounds = function storeCurrentBounds() {
+        const b = cubeAxes.getDataBounds();
+        cubeAxesBounds.value = {
+          xrange: [b[0], b[1]],
+          yrange: [b[2], b[3]],
+          zrange: [b[4], b[5]],
+        };
       };
 
-      watch(cubeAxesBounds, (newRanges) => {
-        cubeAxes.setDataBounds([
-          ...newRanges.xrange,
-          ...newRanges.yrange,
-          ...newRanges.zrange,
-        ]);
+      if (adjustCubeAxesBoundsManually.value) {
+        // Keep the ranges the user set before the viewer was last closed
+        applyManualBounds();
+      } else {
+        const bounds = renderer.value.computeVisiblePropBounds();
+        cubeAxes.setDataBounds(
+          smoothBounds(boundsAreValid(bounds) ? bounds : [-1, 1, -1, 1, -1, 1]),
+        );
+        storeCurrentBounds();
+      }
+
+      watch(cubeAxesBounds, () => {
+        if (!adjustCubeAxesBoundsManually.value) return;
+        applyManualBounds();
         viewUtils.rerender();
       }, {
         deep: true,
+      });
+
+      watch(adjustCubeAxesBoundsManually, (manual) => {
+        // Turning manual ranges on starts from the axes shown; turning them
+        // off goes back to the automatic ranges straight away.
+        if (manual) storeCurrentBounds();
+        viewUtils.rerender();
       });
 
       renderer.value.addActor(cubeAxes);

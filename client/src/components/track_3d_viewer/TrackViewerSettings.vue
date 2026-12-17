@@ -35,6 +35,9 @@ export default defineComponent({
     function setBound(axis: Axis, index: 0 | 1, value: string | number) {
       const num = Number(value);
       if (!Number.isFinite(num)) return;
+      // Keep every range non-empty: min must stay below max
+      const [min, max] = cubeAxesBounds.value[axis];
+      if (index === 0 ? num >= max : num <= min) return;
       cubeAxesBounds.value[axis][index] = num;
     }
 
