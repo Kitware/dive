@@ -94,6 +94,7 @@ export function useOrientationMarkerWidget() {
   const disable = function disable() {
     orientationMarkerWidget.delete();
     widgetManager.removeWidget(interactiveOrientationWidget);
+    interactiveOrientationWidget.delete();
     widgetManager.delete();
     axes.delete();
   };

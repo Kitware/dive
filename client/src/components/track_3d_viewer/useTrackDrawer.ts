@@ -47,7 +47,7 @@ export default function useTrackDrawer({
   const filteredTracksRef = useTrackFilters();
   const cameraStore = useCameraStore();
   const { frame: frameRef } = mediaController.value;
-  const trackTypes: string[] = [];
+  const trackTypes = new Set<string>();
 
   // We uses a sphere to represents a detection in space
   const detectionGlyphSource = vtkSphereSource.newInstance();
@@ -286,7 +286,7 @@ export default function useTrackDrawer({
       const { trackActor, frameDetections } = drawTrack(mapper, features);
 
       const trackType = getTrackType(trackWithContext);
-      trackTypes.push(trackType);
+      trackTypes.add(trackType);
       trackManager.registerTrack(trackId, trackActor, frameDetections, trackColor, trackType);
     }
   };
