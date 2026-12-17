@@ -261,6 +261,10 @@ There are specific pipelines that can be used on multi-camera or stereo datasets
 | <pre>gmm</pre> | measurement | stereoscopic | 2 | Stereo pipeline used to compute fish length measurement |
 | <pre>X-cam</pre> | X-cam | multicamera | 2 or 3 | Multiple pipelines that can act on either 2 or 3 camera datasets. |
 
+## Track 3D Viewer
+
+Stereo datasets get the numeric detection attributes `stereo3d_x`, `stereo3d_y` and `stereo3d_z` when they are imported or uploaded. Once a measurement pipeline or an imported annotation file fills them in, the ==:material-axis-arrow: 3D== button opens the [Track 3D Viewer](UI-Track-3D-Viewer.md), which plots each track's path in 3D above the camera panes.
+
 ## Interactive Stereo (Desktop)
 
 [DIVE Desktop](Dive-Desktop.md) provides **interactive stereo** tools for real-time annotation assistance on calibrated stereo datasets. These are separate from batch VIAME pipelines like `gmm` above — they run inside the annotator while you work.
