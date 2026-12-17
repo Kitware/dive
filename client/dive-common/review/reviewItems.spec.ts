@@ -8,11 +8,13 @@ import {
   cycleIntervalFor,
   frameGeometry,
   groupReviewItems,
+  groupSightingItems,
   interpolateBounds,
   matchTypePair,
   sampleFrames,
   sortReviewItems,
   tracksOverlapping,
+  trackSightingId,
 } from './reviewItems';
 import { DEFAULT_REVIEW_QUERY } from './types';
 
@@ -307,5 +309,43 @@ describe('tracksOverlapping', () => {
       box(1, 3, [1, 1, 11, 11]), box(2, 4, [0, 0, 10, 10]), box(3, 3, [9, 9, 20, 20]), box(99, 3, [0, 0, 10, 10]),
     ], probe, 0.5);
     expect(hits.map((t) => t.id)).toEqual([1]);
+  });
+});
+
+describe('groupSightingItems', () => {
+  function sighted(id: number, frame: number, sighting?: number): TrackData {
+    return {
+      id,
+      begin: frame,
+      end: frame,
+      confidencePairs: [['pup', 0.9]],
+      attributes: {},
+      features: [{
+        frame, keyframe: true, bounds: [0, 0, 10, 10], attributes: sighting === undefined ? {} : { sighting_id: sighting },
+      }],
+    };
+  }
+
+  it('groups by sighting id within a sequence, in frame then camera order, and keeps the rest single', () => {
+    const tracks: Record<string, TrackData> = {
+      'm/right#1': sighted(1, 3, 9),
+      'm/left#2': sighted(2, 3, 9),
+      'm/left#3': sighted(3, 1, 9),
+      'm/left#4': sighted(4, 1),
+      'other#5': sighted(5, 0, 9),
+    };
+    const items = Object.entries(tracks).map(([key, track]) => {
+      const [datasetId] = key.split('#');
+      return buildReviewItems(datasetId, [track], { ...DEFAULT_REVIEW_QUERY, threshold: 0 }, 8)[0];
+    });
+    const membership = (id: string) => (id.startsWith('m/')
+      ? { parent: 'm', camera: id.slice(2), rank: id === 'm/left' ? 0 : 1 } : undefined);
+    const entries = groupSightingItems(items, membership, (item) => tracks[`${item.datasetId}#${item.trackId}`]);
+    expect(entries.map((entry) => [entry.sighting, entry.items.map((item) => item.trackId), entry.labels])).toEqual([
+      ['9', [3, 2, 1], ['left f1', 'left f3', 'right f3']],
+      [undefined, [4], ['left f1']],
+      ['9', [5], ['f0']],
+    ]);
+    expect(trackSightingId(tracks['m/left#4'])).toBeNull();
   });
 });

@@ -15,6 +15,12 @@ export interface SuppressionDisplaySettings {
   fillColor: string;
   /** Fill opacity in [0, 1]. Fill is drawn when this is > 0. */
   fillOpacity: number;
+  /**
+   * Draw detections lying under a suppression region with this styling
+   * instead of hiding them, so duplicates can be checked against the view
+   * that was counted. They stay out of every count either way.
+   */
+  showRegionSuppressed?: boolean;
 }
 
 export const DEFAULT_SUPPRESSION_DISPLAY: SuppressionDisplaySettings = {
@@ -23,6 +29,7 @@ export const DEFAULT_SUPPRESSION_DISPLAY: SuppressionDisplaySettings = {
   outlineOpacity: 1,
   fillColor: '',
   fillOpacity: 0.3,
+  showRegionSuppressed: false,
 };
 
 export function resolveSuppressionDisplay(

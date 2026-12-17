@@ -33,6 +33,7 @@ import AttributeInput from 'dive-common/components/Attributes/AttributeInput.vue
 import AttributeEditor from 'dive-common/components/Attributes/AttributeEditor.vue';
 import AttributeSubsection from 'dive-common/components/Attributes/AttributesSubsection.vue';
 import ConfidenceSubsection from 'dive-common/components/ConfidenceSubsection.vue';
+import SightingViews from 'dive-common/components/SightingViews.vue';
 import { clientSettings } from 'dive-common/store/settings';
 
 export default defineComponent({
@@ -42,6 +43,7 @@ export default defineComponent({
     AttributeEditor,
     AttributeSubsection,
     ConfidenceSubsection,
+    SightingViews,
     RangeEditor,
     TooltipBtn,
     TypePicker,
@@ -516,6 +518,11 @@ export default defineComponent({
           </template>
         </v-card>
       </div>
+      <SightingViews
+        v-if="!multiSelectInProgress && selectedTrackList.length === 1"
+        :track="selectedTrackList[0]"
+        class="mx-2 mb-2"
+      />
       <div data-testid="trackdetails-actions" class="d-flex flex-column">
         <v-btn
           v-if="!multiSelectInProgress && !multiCam"
