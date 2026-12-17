@@ -1,9 +1,10 @@
+import gzip
 from typing import List, Optional
 
 import cherrypy
 from girder.api import access
 from girder.api.describe import Description, autoDescribeRoute
-from girder.api.rest import Resource, setRawResponse
+from girder.api.rest import Resource, setRawResponse, setResponseHeader
 from girder.constants import AccessType, TokenScope
 from girder.exceptions import RestException
 from girder.models.folder import Folder
@@ -34,6 +35,34 @@ def annotation_params(summary: str) -> Description:
 GetAnnotationParams = annotation_params("Get annotations of a dataset")
 
 
+def _accepts_gzip() -> bool:
+    for encoding in cherrypy.request.headers.elements('Accept-Encoding'):
+        if encoding.value in ('gzip', '*') and encoding.qvalue > 0:
+            return True
+    return False
+
+
+def _annotation_list(model, folder, limit: int, offset: int, sort, revision, set):
+    """
+    The whole list comes from the revision-keyed cache as gzip-compressed JSON;
+    a page or another order is read and encoded per request as before.
+    """
+    if (
+        limit
+        or offset
+        or [tuple(s) for s in sort] != [tuple(s) for s in crud_annotation.DEFAULT_ANNOTATION_SORT]
+    ):
+        return model.list(folder, limit=limit, offset=offset, sort=sort, revision=revision, set=set)
+    body = crud_annotation.annotation_list_gzip(model, folder, revision=revision, set=set)
+    setRawResponse()
+    setResponseHeader('Content-Type', 'application/json')
+    setResponseHeader('Vary', 'Accept-Encoding')
+    if _accepts_gzip():
+        setResponseHeader('Content-Encoding', 'gzip')
+        return body
+    return gzip.decompress(body)
+
+
 class AnnotationResource(Resource):
     """RESTFul Annotation Resource"""
 
@@ -54,8 +83,8 @@ class AnnotationResource(Resource):
     @access.user
     @autoDescribeRoute(GetAnnotationParams)
     def get_tracks(self, limit: int, offset: int, sort, folder, revision, set):
-        return crud_annotation.TrackItem().list(
-            folder, limit=limit, offset=offset, sort=sort, revision=revision, set=set
+        return _annotation_list(
+            crud_annotation.TrackItem(), folder, limit, offset, sort, revision, set
         )
 
     @access.user
@@ -75,8 +104,8 @@ class AnnotationResource(Resource):
     @access.user
     @autoDescribeRoute(GetAnnotationParams)
     def get_groups(self, limit: int, offset: int, sort, folder, revision, set):
-        return crud_annotation.GroupItem().list(
-            folder, limit=limit, offset=offset, sort=sort, revision=revision, set=set
+        return _annotation_list(
+            crud_annotation.GroupItem(), folder, limit, offset, sort, revision, set
         )
 
     @access.user
