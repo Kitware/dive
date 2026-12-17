@@ -362,7 +362,8 @@ export default function useTrackDrawer({
     }
 
     const { trackActor } = trackTracker;
-    trackActor.setVisibility(true);
+    // A filtered-out or unchecked track can still be selected from the list
+    trackActor.setVisibility(!trackTracker.hidden);
     trackActor.getProperty().setLineWidth(5);
     // Its selection color comes from updateLookupTables: the line is colored
     // by its frame scalars, so the actor color would be ignored.
@@ -484,17 +485,13 @@ export default function useTrackDrawer({
       emphasizeTrack(newTrackId);
     }
 
-    if (oldTrackId !== null) {
-      const trackTracker = trackManager.getTrack(oldTrackId);
-
-      if (!trackTracker) {
-        return;
-      }
-
-      deEmphasizeTrack(trackTracker.trackActor);
+    // The old track may have no 3D positions, and so no tracker
+    const oldTracker = oldTrackId !== null ? trackManager.getTrack(oldTrackId) : undefined;
+    if (oldTracker) {
+      deEmphasizeTrack(oldTracker.trackActor);
 
       if (onlyShowSelectedTrack.value) {
-        hideTrack(trackTracker);
+        hideTrack(oldTracker);
       }
     }
 

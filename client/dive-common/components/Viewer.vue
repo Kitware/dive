@@ -2377,9 +2377,11 @@ export default defineComponent({
     const showTrack3dViewer = ref(false);
     // Positions may arrive without definitions (stereo measurement, a pipeline
     // or an annotation upload), so the loaded tracks are checked too, and each
-    // edited track afterwards (see markChangesPending).
+    // edited track afterwards (see markChangesPending). The flag keeps its
+    // value while annotations reload, so an open viewer is not closed by it.
     watch(() => progress.loaded, (loaded) => {
-      tracksHaveStereo3dValues.value = loaded && hasStereo3dValues(
+      if (!loaded) return;
+      tracksHaveStereo3dValues.value = hasStereo3dValues(
         Array.from(cameraStore.camMap.value.values())
           .flatMap(({ trackStore }) => Array.from(trackStore.annotationMap.values())),
       );

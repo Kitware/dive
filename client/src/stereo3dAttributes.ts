@@ -51,8 +51,17 @@ function readPoint(attributes: Record<string, unknown>, prefix: string): Point3 
  * midpoint_x/y/z that DIVE's and VIAME's stereo measurement write; otherwise
  * the middle of head_x/y/z and tail_x/y/z.
  */
+/**
+ * DIVE flags a detection's stereo measurement stale when its annotation
+ * changes after measuring, until it is measured again. Its 3D values then no
+ * longer match the annotation, so they are not plotted.
+ */
+function isMeasurementStale(attributes: Record<string, unknown>) {
+  return attributes.measurement_stale === true || attributes.measurement_stale === 'true';
+}
+
 export function featurePosition3d(attributes?: Record<string, unknown>): Point3 | null {
-  if (!attributes) return null;
+  if (!attributes || isMeasurementStale(attributes)) return null;
   const direct = readPoint(attributes, 'stereo3d') ?? readPoint(attributes, 'midpoint');
   if (direct) return direct;
   const head = readPoint(attributes, 'head');
@@ -62,7 +71,7 @@ export function featurePosition3d(attributes?: Record<string, unknown>): Point3 
 
 /** Head and tail of a detection, when both are complete and apart. */
 export function featureEnds3d(attributes?: Record<string, unknown>): { head: Point3; tail: Point3 } | null {
-  if (!attributes) return null;
+  if (!attributes || isMeasurementStale(attributes)) return null;
   const head = readPoint(attributes, 'head');
   const tail = readPoint(attributes, 'tail');
   if (!head || !tail || head.every((value, axis) => value === tail[axis])) return null;

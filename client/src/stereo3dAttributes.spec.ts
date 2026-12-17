@@ -186,3 +186,20 @@ describe('featureEnds3d', () => {
     }]);
   });
 });
+
+describe('stale stereo measurements', () => {
+  const measured = {
+    midpoint_x: 2, midpoint_y: 1, midpoint_z: 15, head_x: 0, head_y: 0, head_z: 10, tail_x: 4, tail_y: 2, tail_z: 20,
+  };
+
+  it('are not plotted until measured again', () => {
+    expect(featurePosition3d({ ...measured, measurement_stale: true })).toBeNull();
+    expect(featureEnds3d({ ...measured, measurement_stale: true })).toBeNull();
+    expect(hasStereo3dValues([{ features: [{ frame: 0, attributes: { ...measured, measurement_stale: true } }] }]))
+      .toBe(false);
+  });
+
+  it('are plotted once measured again', () => {
+    expect(featurePosition3d({ ...measured, measurement_stale: false })).toEqual([2, 1, 15]);
+  });
+});
