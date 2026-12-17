@@ -19,10 +19,12 @@ import type { ReviewItem } from 'dive-common/review/types';
 import ReviewGrid from 'dive-common/components/Review/ReviewGrid.vue';
 import ReviewGridControls from 'dive-common/components/Review/ReviewGridControls.vue';
 import ReviewCell from 'dive-common/components/Review/ReviewCell.vue';
+import QueryExemplar from 'dive-common/components/QueryExemplar.vue';
+import { QueryDocs } from 'dive-common/docsLinks';
+import DocsHelpButton from './DocsHelpButton.vue';
 import NavigationBar from './NavigationBar.vue';
 import QueryDatasetsPanel from './QueryDatasetsPanel.vue';
 import VideoSearchResultsGrid from './VideoSearchResultsGrid.vue';
-import QueryExemplar from './QueryExemplar.vue';
 import { takeQueryLaunch } from '../queryLaunch';
 import { unsavedChangesCloseGuard, useDesktopCloseGuard } from '../store/closeGuard';
 
@@ -47,7 +49,14 @@ const TextCellFooterPx = 44;
 export default defineComponent({
   name: 'QueryPage',
   components: {
-    NavigationBar, QueryDatasetsPanel, VideoSearchResultsGrid, QueryExemplar, ReviewGrid, ReviewGridControls, ReviewCell,
+    NavigationBar,
+    QueryDatasetsPanel,
+    VideoSearchResultsGrid,
+    QueryExemplar,
+    ReviewGrid,
+    ReviewGridControls,
+    ReviewCell,
+    DocsHelpButton,
   },
   setup() {
     const route = useRoute();
@@ -87,7 +96,9 @@ export default defineComponent({
       hidden: (result) => searchReview.isRemoved(result),
     });
     const textChips = resumed?.textChips ?? createItemChips(page.textItems);
-    const resultsMemory = resumed?.results ?? reactive({ page: 0, hideReviewed: false });
+    const resultsMemory = resumed?.results ?? reactive({
+      page: 0, hideReviewed: false, space: false, spaceCount: 25,
+    });
     const gridSettings = usePersistentGridSettings();
     const textGridActive = computed(() => view.value === 'query' && page.mode.value === 'text');
     const textGrid = useReviewGrid({
@@ -131,6 +142,7 @@ export default defineComponent({
       if (ret.canceled || !ret.filePaths?.length) return;
       [page.imagePath.value] = ret.filePaths;
       page.imageBox.value = null;
+      page.imageExemplars.value = null;
     }
 
     async function pickVideoFile() {
@@ -231,6 +243,7 @@ export default defineComponent({
         page.mode.value = 'image';
         page.imagePath.value = launch.imagePath;
         page.imageBox.value = launch.box || null;
+        page.imageExemplars.value = launch.exemplars?.length ? launch.exemplars : null;
         page.warmStartModel.value = launch.modelPath || '';
         page.onlySelected.value = false;
         page.search.selectIndex(launch.streamName);
@@ -296,7 +309,12 @@ export default defineComponent({
       }
     }
 
+    /** The user guide section for what is on screen. */
+    const helpHref = computed(() => (view.value === 'query' && page.mode.value === 'text'
+      ? QueryDocs.textQueries : QueryDocs.searchByExample));
+
     return {
+      helpHref,
       page,
       view,
       showLayout,
@@ -373,6 +391,10 @@ export default defineComponent({
           </v-btn>
         </v-btn-toggle>
         <v-spacer />
+        <DocsHelpButton
+          :href="helpHref"
+          title="How to search, index and refine (user guide)"
+        />
       </div>
 
       <v-alert
@@ -463,6 +485,11 @@ export default defineComponent({
                     <span class="ml-1 text-grey">({{ page.datasets.value.length }})</span>
                   </v-btn>
                 </v-btn-toggle>
+                <v-spacer />
+                <DocsHelpButton
+                  :href="helpHref"
+                  title="How to search, index and refine (user guide)"
+                />
               </div>
               <div
                 class="d-flex align-center flex-wrap mb-3 mode-row"
@@ -523,8 +550,15 @@ export default defineComponent({
                   v-if="imageUrl"
                   :src="imageUrl"
                   :box="page.imageBox.value"
-                  @update:box="page.imageBox.value = $event"
+                  @update:box="page.imageBox.value = $event; page.imageExemplars.value = null"
                 />
+                <div
+                  v-if="page.imageExemplars.value"
+                  class="text-body-small mt-1"
+                >
+                  Searching with {{ page.imageExemplars.value.length }} frames of the track.
+                  <a @click.prevent="page.imageExemplars.value = null">Use this frame only</a>
+                </div>
                 <div class="text-body-small text-truncate text-grey mt-1">
                   {{ page.imagePath.value }}
                 </div>
@@ -780,6 +814,9 @@ export default defineComponent({
                 :search-chips="searchChips"
                 :search-review="searchReview"
                 :memory="resultsMemory"
+                :exemplar-url="page.mode.value === 'video' ? videoFrameUrl : imageUrl"
+                :exemplar-box="page.mode.value === 'video'
+                  ? page.videoFrameBox.value : page.imageBox.value"
                 @open-result="openViewer"
                 @save-model="openSaveModel"
               />

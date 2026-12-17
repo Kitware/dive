@@ -17,7 +17,7 @@ import CalibrationMenu from 'dive-common/components/CalibrationMenu.vue';
 import SidebarContext from 'dive-common/components/SidebarContext.vue';
 import context from 'dive-common/store/context';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
-import { SegmentationPredictRequest, SegmentationPolygon } from 'dive-common/apispec';
+import { SegmentationPredictRequest, SegmentationPolygon, TextQueryModelOptions } from 'dive-common/apispec';
 import { clientSettings } from 'dive-common/store/settings';
 import { resolveConfidenceThreshold } from 'dive-common/typeHierarchy';
 import { isStereoscopicDatasetConfig } from 'dive-common/multicamDisplay';
@@ -39,8 +39,8 @@ import {
   segmentationPolygonKeypoints,
   segmentationEnsureStarted,
   segmentationSam3Installed,
-  loadConfig, saveConfig, textQuery,
-  runTextQueryPipeline,
+  loadConfig, saveConfig, textQuery, vlmDetect,
+  runTextQueryPipeline, runVlmTextQueryPipeline,
   stereoEnable, stereoDisable, stereoSetFrame, stereoTransferLine, stereoTransferPoints,
   stereoMeasureLine, stereoAggregateLengths,
   onStereoDisparityReady, onStereoDisparityError, onStereoStopped,
@@ -60,11 +60,13 @@ import Export from './Export.vue';
 import JobTab from './JobTab.vue';
 import AnnotationOtherMenu from './AnnotationOtherMenu.vue';
 import DatasetSourceInfo from './DatasetSourceInfo.vue';
+import TextQueryContext from './TextQueryContext.vue';
 import VideoSearchContext from './VideoSearchContext.vue';
 import RevisionHistory from './RevisionHistory.vue';
 import {
   createVideoSearch, provideVideoSearch, VideoSearchMediaInfo,
 } from '../useVideoSearch';
+import { createVlm, provideTextQuery, provideVlm } from '../useVlm';
 import { datasets, rememberAnnotation } from '../store/dataset';
 import { settings } from '../store/settings';
 import { runningJobs } from '../store/jobs';
@@ -84,8 +86,12 @@ function joinPath(base: string, file: string): string {
 // Desktop-only context panel: registered here (not in the shared context
 // store) so the web build does not pick it up.
 context.register({
-  description: 'Video Search',
+  description: 'Image Query',
   component: VideoSearchContext,
+});
+context.register({
+  description: 'Text Query',
+  component: TextQueryContext,
 });
 
 context.register({
@@ -238,15 +244,33 @@ export default defineComponent({
       || revisionNum.value !== undefined);
     const timeFilter: Ref<[number, number] | null> = ref(null);
     const textQueryAvailable = ref(false);
+    const sam3Installed = ref(false);
+    const vlm = createVlm((frameNum: number) => {
+      const imagePath = segmentationGetImagePath?.(frameNum) || getImagePathForFrame(frameNum);
+      return imagePath ? { imagePath, frameTime: segmentationGetFrameTime?.(frameNum) } : null;
+    });
+    provideVlm(vlm);
 
     async function refreshTextQueryAvailability() {
-      try {
-        const result = await segmentationSam3Installed();
-        textQueryAvailable.value = result.installed;
-      } catch {
-        textQueryAvailable.value = false;
-      }
+      const [sam3, models] = await Promise.all([
+        segmentationSam3Installed().then((r) => r.installed).catch(() => false),
+        vlm.refreshModels(),
+      ]);
+      sam3Installed.value = sam3;
+      textQueryAvailable.value = sam3 || models.some((m) => m.installed);
       return textQueryAvailable.value;
+    }
+
+    async function loadTextQueryModels(): Promise<TextQueryModelOptions> {
+      await refreshTextQueryAvailability();
+      return {
+        sam3: sam3Installed.value,
+        vlm: {
+          available: vlm.state.available,
+          models: vlm.state.models,
+          error: vlm.state.error || undefined,
+        },
+      };
     }
 
     // Keep button chrome current if the add-on is installed while this
@@ -503,15 +527,23 @@ export default defineComponent({
       boxThreshold: number;
       frameNum: number;
       replaceExisting?: boolean;
+      vlmModel?: string;
     }) {
       const {
-        text, boxThreshold, frameNum, replaceExisting = false,
+        text, boxThreshold, frameNum, replaceExisting = false, vlmModel,
       } = params;
+
+      const datasetId = props.id;
+      const cameraStore = viewerRef.value?.cameraStore;
+      const selectedCamera = viewerRef.value?.selectedCamera || 'singleCam';
+      const trackStore = cameraStore?.camMap.value.get(selectedCamera)?.trackStore;
+      if (!trackStore || !cameraStore) return;
 
       // Ensure metadata is loaded
       if (!cachedMeta) {
         try {
-          const meta = await loadConfig(props.id);
+          const meta = await loadConfig(datasetId);
+          if (props.id !== datasetId || viewerRef.value?.cameraStore !== cameraStore) return;
           cachedMeta = {
             originalBasePath: meta.originalBasePath,
             originalImageFiles: meta.originalImageFiles,
@@ -527,6 +559,7 @@ export default defineComponent({
         }
       }
 
+      if ((viewerRef.value?.selectedCamera || 'singleCam') !== selectedCamera) return;
       // Prefer the segmentation resolvers (selected-camera + video aware); fall
       // back to the single-cam image-sequence getter if segmentation never
       // initialized.
@@ -541,14 +574,24 @@ export default defineComponent({
       }
 
       textQueryRunning.value = true;
+      let resultDiscarded = false;
       try {
-        const response = await textQuery({
-          imagePath,
-          frameTime,
-          text,
-          boxThreshold,
-          maxDetections: 10,
-        });
+        const vlmInfo = vlm.state.models.find((m) => m.name === vlmModel);
+        const response = vlmModel
+          ? await vlmDetect({
+            model: vlmModel,
+            think: vlmInfo?.thinking ? false : undefined,
+            imagePath,
+            frameTime,
+            text,
+          })
+          : await textQuery({
+            imagePath,
+            frameTime,
+            text,
+            boxThreshold,
+            maxDetections: 10,
+          });
         // Query finished; drop the loading bar before any result/error prompts.
         textQueryRunning.value = false;
 
@@ -558,11 +601,11 @@ export default defineComponent({
 
         const detections = response.detections || [];
 
-        // Resolve the target camera/track store up front so that "replace"
-        // can clear the current frame even when the query returns nothing.
-        const cameraStore = viewerRef.value?.cameraStore;
-        const selectedCamera = viewerRef.value?.selectedCamera || 'singleCam';
-        const trackStore = cameraStore?.camMap.value.get(selectedCamera)?.trackStore;
+        if (props.id !== datasetId || viewerRef.value?.cameraStore !== cameraStore
+          || cameraStore.camMap.value.get(selectedCamera)?.trackStore !== trackStore) {
+          resultDiscarded = true;
+          return;
+        }
 
         // When replacing, remove annotations already present on this frame
         // before adding the query results. Tracks that exist only on this
@@ -694,7 +737,7 @@ export default defineComponent({
       } finally {
         textQueryRunning.value = false;
         // Exit edit/draw mode after text query completes (success or failure)
-        if (viewerRef.value?.handler) {
+        if (!resultDiscarded && viewerRef.value?.handler) {
           viewerRef.value.handler.trackAbort();
         }
       }
@@ -734,16 +777,17 @@ export default defineComponent({
     async function handleTextQueryInit() {
       try {
         // Check if the service is already ready
+        const modelOptions = await loadTextQueryModels();
         const status = await segmentationIsReady();
         if (status.ready) {
-          viewerRef.value?.onTextQueryServiceReady(true);
+          viewerRef.value?.onTextQueryServiceReady(true, undefined, modelOptions);
           return;
         }
 
         // Start the service process only -- do NOT warm the point-segmentation
         // model. The text-query model loads lazily on the first query.
         await segmentationEnsureStarted();
-        viewerRef.value?.onTextQueryServiceReady(true);
+        viewerRef.value?.onTextQueryServiceReady(true, undefined, modelOptions);
       } catch (error) {
         // Provide text-query specific error message instead of generic segmentation error
         const rawMessage = error instanceof Error ? error.message : '';
@@ -761,11 +805,19 @@ export default defineComponent({
       text: string;
       boxThreshold: number;
       replaceExisting?: boolean;
+      vlmModel?: string;
+      tracked?: boolean;
     }) {
-      const { text, boxThreshold, replaceExisting = false } = params;
+      const {
+        text, boxThreshold, replaceExisting = false, vlmModel, tracked,
+      } = params;
 
       try {
-        await runTextQueryPipeline(props.id, text, boxThreshold, replaceExisting);
+        if (vlmModel) {
+          await runVlmTextQueryPipeline(props.id, text, vlmModel, replaceExisting, tracked);
+        } else {
+          await runTextQueryPipeline(props.id, text, boxThreshold, replaceExisting, tracked);
+        }
         await prompt({
           title: 'Text Query Pipeline Started',
           text: [
@@ -780,6 +832,14 @@ export default defineComponent({
         });
       }
     }
+
+    provideTextQuery({
+      sam3Installed,
+      running: textQueryRunning,
+      loadModels: loadTextQueryModels,
+      runFrame: handleTextQuerySubmit,
+      runAllFrames: handleTextQueryAllFrames,
+    });
 
     /**
      * Interactive Stereo Service
@@ -2753,6 +2813,7 @@ export default defineComponent({
       handleTextQueryAllFrames,
       textQueryAvailable,
       refreshTextQueryAvailability,
+      loadTextQueryModels,
       openLink,
       /* Stereo */
       stereoLoadingDialog,
@@ -2803,7 +2864,7 @@ export default defineComponent({
       :initial-track-id="viewerFocus.trackId"
       :text-query-enabled="true"
       :text-query-available="textQueryAvailable"
-      :check-text-query-available="refreshTextQueryAvailability"
+      :load-text-query-models="loadTextQueryModels"
       :stereo-view-link="stereoViewLink"
       :segment-frame="segmentInterpolatedFrame"
       @return-to-current-annotations="returnToCurrentAnnotations"
