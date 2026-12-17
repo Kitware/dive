@@ -273,8 +273,20 @@ export default function useTrackDrawer({
     });
   };
 
+  /**
+   * Sum of the revisions of a track's per-camera copies: it changes whenever a
+   * feature, an attribute or the type of the track changes on any camera.
+   */
+  const getTrackRevision = function getTrackRevision(trackId: AnnotationId) {
+    return cameraStore.getTrackAll(trackId)
+      .reduce((sum, track) => sum + track.revision.value, 0);
+  };
+  // Revision each track was last drawn at, to redraw tracks edited since.
+  const drawnRevisions = new Map<AnnotationId, number>();
+
   const initializeTrack = function initializeTrack(trackWithContext: TrackWithContext) {
     const trackId = trackWithContext.annotation.id;
+    drawnRevisions.set(trackId, getTrackRevision(trackId));
     // One Track per camera; the 3D points may live on any of them.
     const features: Feature[] = extractStereo3dFeatures(cameraStore.getTrackAll(trackId));
 
@@ -409,6 +421,44 @@ export default function useTrackDrawer({
     viewUtils.rerender();
   };
 
+  /** Redraw the filtered tracks edited since they were drawn. */
+  const onTrackRevisionsChange = function onTrackRevisionsChange(
+    revisions: [AnnotationId, number][],
+  ) {
+    let redrawn = false;
+    revisions.forEach(([trackId, revision]) => {
+      const drawnRevision = drawnRevisions.get(trackId);
+      if (drawnRevision === undefined || drawnRevision === revision) {
+        // New tracks are drawn by onFilteredAnnotationsChange
+        return;
+      }
+      const trackWithContext = filteredTracksRef.filteredAnnotations.value
+        .find((track) => track.annotation.id === trackId);
+      if (!trackWithContext) return;
+      const removed = trackManager.removeTrack(trackId);
+      if (removed) {
+        renderer.value?.removeActor(removed.trackActor);
+        removed.trackActor.delete();
+      }
+      initializeTrack(trackWithContext);
+      const trackTracker = trackManager.getTrack(trackId);
+      if (trackTracker) {
+        trackTracker.trackActor.setVisibility(
+          !onlyShowSelectedTrack.value || trackId === selectedTrackIdRef.value,
+        );
+        if (trackId === selectedTrackIdRef.value) {
+          emphasizeTrack(trackId);
+        }
+      }
+      redrawn = true;
+    });
+    if (redrawn) {
+      updateLookupTables(frameRef.value);
+      showFrameDetections(frameRef.value);
+      viewUtils.rerender();
+    }
+  };
+
   const initializeTracks = function drawTracks() {
     filteredTracksRef.filteredAnnotations.value.forEach(initializeTrack);
 
@@ -420,6 +470,12 @@ export default function useTrackDrawer({
   watch(frameRef, onFrameChange);
   watch(onlyShowSelectedTrack, onOnlyShowSelectedTrackChange);
   watch(filteredTracksRef.filteredAnnotations, onFilteredAnnotationsChange);
+  watch(
+    () => filteredTracksRef.filteredAnnotations.value.map(
+      ({ annotation }) => [annotation.id, getTrackRevision(annotation.id)] as [AnnotationId, number],
+    ),
+    onTrackRevisionsChange,
+  );
 
   return {
     onSelectedTrackChange,

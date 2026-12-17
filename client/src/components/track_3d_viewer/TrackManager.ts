@@ -75,6 +75,28 @@ export default class TrackManager {
     });
   }
 
+  /** Forget a track and its detections; returns it so its actor can be deleted. */
+  removeTrack(trackId: AnnotationId) {
+    const trackTracker = this.tracksMap.get(trackId);
+    if (!trackTracker) {
+      return undefined;
+    }
+    trackTracker.detectionsMap.forEach((_, frameNumber) => {
+      const frameTracker = this.framesMap.get(frameNumber);
+      if (!frameTracker) return;
+      const idx = frameTracker.trackIds.indexOf(trackId);
+      if (idx >= 0) {
+        frameTracker.trackIds.splice(idx, 1);
+        frameTracker.positions.splice(idx, 1);
+      }
+      if (frameTracker.trackIds.length === 0) {
+        this.framesMap.delete(frameNumber);
+      }
+    });
+    this.tracksMap.delete(trackId);
+    return trackTracker;
+  }
+
   getFrameTracker(frameNumber: FrameNumber) {
     return this.framesMap.get(frameNumber);
   }
