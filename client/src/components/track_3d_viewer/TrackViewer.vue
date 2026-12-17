@@ -1,6 +1,6 @@
 <script lang="ts">
 import {
-  ref, onMounted, onBeforeUnmount, defineComponent, watch, PropType,
+  ref, computed, onMounted, onBeforeUnmount, defineComponent, watch, PropType,
 } from 'vue';
 
 import '@kitware/vtk.js/Rendering/Profiles/Glyph';
@@ -30,6 +30,7 @@ import useSceneGuides from './useSceneGuides';
 import { RigCalibration } from './sceneGuides';
 import { Vec3 } from './positions';
 import { ballAt, Point2 } from './picking';
+import { injectAggregateController } from '../annotators/useMediaController';
 
 const TRACK_FONT = 'bold 14px sans-serif';
 const SELECTED_FONT = 'bold 18px sans-serif';
@@ -63,8 +64,12 @@ export default defineComponent({
       cubeAxesBounds,
       adjustCubeAxesBoundsManually,
       showAxesBox,
+      lockToSelectedTrack,
     } = trackViewerSettingsStore;
     const selectedTrackIdRef = useSelectedTrackId();
+    const mediaController = injectAggregateController();
+    // The aggregate controller is replaced when cameras or alignment change
+    const frameRef = computed(() => mediaController.value.frame.value);
     const trackStyleManager = useTrackStyleManager();
     const handler = useHandler();
 
@@ -92,10 +97,44 @@ export default defineComponent({
     // framed again when the pane changes size, since the pane only reaches
     // its final size after the viewer mounts.
     let viewIsFramed = false;
+    /**
+     * While locked, the view turns around the selected track: the camera's
+     * focal point, which the mouse rotates about, follows the track's
+     * detection on the current frame. The camera moves with it, keeping its
+     * direction and distance. On frames without a detection the view stays put.
+     */
+    const followSelectedTrack = function followSelectedTrack() {
+      const selectedId = selectedTrackIdRef.value;
+      if (!lockToSelectedTrack.value || selectedId === null || !renderer.value) return false;
+      const target = trackManager.getTrack(selectedId)?.detectionsMap.get(frameRef.value);
+      if (!target) return false;
+      const camera = renderer.value.getActiveCamera();
+      const focal = camera.getFocalPoint();
+      const position = camera.getPosition();
+      camera.setFocalPoint(...target);
+      camera.setPosition(
+        position[0] + target[0] - focal[0],
+        position[1] + target[1] - focal[1],
+        position[2] + target[2] - focal[2],
+      );
+      // Framing looks at the scene's middle; centered on the track it is off
+      camera.setWindowCenter(0, 0);
+      renderer.value.resetCameraClippingRange();
+      return true;
+    };
+
     const resetView = () => {
       frameView();
+      followSelectedTrack();
       viewUtils.rerender();
     };
+
+    const toggleLock = () => {
+      lockToSelectedTrack.value = !lockToSelectedTrack.value;
+    };
+    watch([lockToSelectedTrack, selectedTrackIdRef, frameRef], () => {
+      if (followSelectedTrack()) viewUtils.rerender();
+    });
     /**
      * Turns the scene about the vertical through what the view looks at:
      * -1 counter-clockwise as seen from above, 1 clockwise.
@@ -329,7 +368,10 @@ export default defineComponent({
         framedRig = rigKey;
         framedData = sceneBounds !== null;
         sceneGuides.build(sceneBounds, props.calibration);
-        if (reframe) frameView();
+        if (reframe) {
+          frameView();
+          followSelectedTrack();
+        }
       };
 
       viewUtils.rerender = debounce((resetCamera = false) => {
@@ -413,7 +455,10 @@ export default defineComponent({
 
         labelTextCanvas.setAttribute('width', String(width));
         labelTextCanvas.setAttribute('height', String(height));
-        if (viewIsFramed) frameView();
+        if (viewIsFramed) {
+          frameView();
+          followSelectedTrack();
+        }
         viewUtils.rerender();
       });
       // Observe the renderWindow container so we automatically resize the openglRenderWindow
@@ -456,6 +501,8 @@ export default defineComponent({
       vtkContainer,
       resetView,
       rotateView,
+      lockToSelectedTrack,
+      toggleLock,
     };
   },
 });
@@ -467,6 +514,21 @@ export default defineComponent({
       ref="vtkContainer"
       class="vtk-container"
     />
+    <v-btn
+      class="vtk-button vtk-lock"
+      :class="{ 'vtk-lock--on': lockToSelectedTrack }"
+      icon
+      size="small"
+      :color="lockToSelectedTrack ? 'primary' : undefined"
+      :title="lockToSelectedTrack
+        ? 'Unlock: stop turning around the selected track'
+        : 'Lock: turn the view around the selected track'"
+      :aria-pressed="lockToSelectedTrack"
+      data-testid="track-viewer-lock"
+      @click="toggleLock"
+    >
+      <v-icon>{{ lockToSelectedTrack ? 'mdi-lock' : 'mdi-lock-open-variant-outline' }}</v-icon>
+    </v-btn>
     <v-btn
       class="vtk-button vtk-reset"
       icon
@@ -522,6 +584,16 @@ export default defineComponent({
 .vtk-reset {
   top: 8px;
   right: 8px;
+}
+
+.vtk-lock {
+  top: 8px;
+  right: 52px;
+}
+
+/* The primary color shows through instead of the dark button backdrop */
+.vtk-button.vtk-lock--on {
+  background: rgb(var(--v-theme-primary));
 }
 
 .vtk-rotate-left {

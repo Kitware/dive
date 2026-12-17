@@ -18,6 +18,9 @@ export default class TrackViewerSettingsStore {
   /** The vtk axes box; the floor grid and its axes are drawn either way. */
   showAxesBox: Ref<boolean>;
 
+  /** Turn the view around the selected track's current detection. */
+  lockToSelectedTrack: Ref<boolean>;
+
   constructor() {
     this.cameraParallelProjection = ref(false);
     this.onlyShowSelectedTrack = ref(false);
@@ -31,5 +34,6 @@ export default class TrackViewerSettingsStore {
     });
     this.adjustCubeAxesBoundsManually = ref(false);
     this.showAxesBox = ref(false);
+    this.lockToSelectedTrack = ref(false);
   }
 }

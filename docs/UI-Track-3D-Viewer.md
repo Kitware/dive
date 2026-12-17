@@ -69,6 +69,7 @@ The view opens looking down the depth axis from just behind and above the camera
 | Select a track | Click its sphere |
 | Clear the selection | Click empty space |
 | Reset the view | ==:material-image-filter-center-focus:== (top right) |
+| Turn the view around the selected track | ==:material-lock-open-variant-outline:== (top right, beside reset); it turns blue ==:material-lock:== while locked. The view then follows the track's detection as frames change, and stays put on frames where the track has none |
 | Turn the view 15° | ==:material-rotate-left:== / ==:material-rotate-right:== (bottom corners) |
 
 ## Settings
