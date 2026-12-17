@@ -153,3 +153,15 @@ export function orderPipelineCategories(pipelines: Pipelines): Pipelines {
     .forEach(({ name }) => { ordered[name] = pipelines[name]; });
   return ordered;
 }
+
+/** Pipes whose name or description contains the search text, case-insensitively. */
+export function searchPipes(pipes: Pipe[], text: string): Pipe[] {
+  const needle = text.trim().toLowerCase();
+  if (!needle) {
+    return pipes;
+  }
+  return pipes.filter((pipe) => (
+    pipe.name.toLowerCase().includes(needle)
+    || (pipe.metadata?.description ?? '').toLowerCase().includes(needle)
+  ));
+}

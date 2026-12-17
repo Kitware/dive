@@ -3,6 +3,7 @@ import {
   filterPipelinesForDatasets,
   getMultiCamCameraCount,
   orderPipelineCategories,
+  searchPipes,
 } from './pipelineMenuFilters';
 import type { Pipelines } from './apispec';
 
@@ -120,5 +121,20 @@ describe('pipelineMenuFilters', () => {
   it('orders categories in filterPipelinesForDatasets', () => {
     const filtered = filterPipelinesForDatasets(samplePipelines, ['stereo'], [2]);
     expect(Object.keys(filtered)).toEqual(['detector', 'stereo']);
+  });
+
+  it('searches pipes by name or description', () => {
+    const pipes = [
+      { name: 'Scallop Model', type: 'trained', pipe: 'a.pipe' },
+      {
+        name: 'fish v2', type: 'trained', pipe: 'b.pipe', metadata: { description: 'Trained on SCALLOP survey' },
+      },
+      { name: 'other', type: 'trained', pipe: 'c.pipe' },
+    ];
+    expect(searchPipes(pipes, '').length).toBe(3);
+    expect(searchPipes(pipes, '  ').length).toBe(3);
+    expect(searchPipes(pipes, 'scallop').map((p) => p.name)).toEqual(['Scallop Model', 'fish v2']);
+    expect(searchPipes(pipes, 'OTH').map((p) => p.name)).toEqual(['other']);
+    expect(searchPipes(pipes, 'zzz')).toEqual([]);
   });
 });

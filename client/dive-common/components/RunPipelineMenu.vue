@@ -8,6 +8,7 @@ import {
   onBeforeMount,
   onMounted,
   onBeforeUnmount,
+  reactive,
   watch, mergeProps,
 } from 'vue';
 import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
@@ -33,7 +34,7 @@ import {
   LargeImageType,
 } from 'dive-common/constants';
 import { parentDatasetId } from 'dive-common/compositeDatasetId';
-import { filterPipelinesForDatasets } from 'dive-common/pipelineMenuFilters';
+import { filterPipelinesForDatasets, searchPipes } from 'dive-common/pipelineMenuFilters';
 import {
   pipelineDisabledForMissingCalibration,
 } from 'dive-common/pipelineCalibration';
@@ -53,6 +54,9 @@ import {
 import PipelineCalibrationWarningIcon from 'dive-common/components/PipelineCalibrationWarningIcon.vue';
 
 type MenuState = 'idle' | 'configuring';
+
+/* Roughly the row count at which the submenu starts scrolling. */
+const PIPE_SEARCH_THRESHOLD = 12;
 
 export default defineComponent({
   name: 'RunPipelineMenu',
@@ -274,6 +278,32 @@ export default defineComponent({
     /* Icon slots are reserved per category so the columns line up across rows. */
     function categoryPipes(pipeType: string) {
       return pipelines.value?.[pipeType]?.pipes ?? [];
+    }
+
+    const pipeSearch = reactive<Record<string, string>>({});
+
+    function categorySearchable(pipeType: string) {
+      return categoryPipes(pipeType).length > PIPE_SEARCH_THRESHOLD;
+    }
+
+    function visiblePipes(pipeType: string) {
+      if (!categorySearchable(pipeType)) {
+        return categoryPipes(pipeType);
+      }
+      return searchPipes(categoryPipes(pipeType), pipeSearch[pipeType] ?? '');
+    }
+
+    function onCategoryMenuToggle(pipeType: string, open: boolean) {
+      if (!open) {
+        pipeSearch[pipeType] = '';
+      }
+    }
+
+    /* The list would otherwise claim Home/End/arrows for item navigation. */
+    function onSearchKeydown(event: KeyboardEvent) {
+      if (event.key !== 'Escape') {
+        event.stopPropagation();
+      }
     }
 
     function categoryHasParams(pipeType: string) {
@@ -535,6 +565,11 @@ export default defineComponent({
       pipelineHasParams,
       categoryHasParams,
       categoryHasCalibrationWarning,
+      pipeSearch,
+      categorySearchable,
+      visiblePipes,
+      onCategoryMenuToggle,
+      onSearchKeydown,
       cameraAssignRequest,
       settleCameraAssignment,
     };
@@ -666,6 +701,7 @@ export default defineComponent({
                 location="end"
                 max-height="none"
                 content-class="pipeline-menu-content"
+                @update:model-value="onCategoryMenuToggle(pipeType, $event)"
               >
                 <template #activator="{ props }">
                   <v-btn
@@ -691,8 +727,34 @@ export default defineComponent({
                   border
                   class="pipeline-submenu-list"
                 >
+                  <div
+                    v-if="categorySearchable(pipeType)"
+                    class="pipeline-search"
+                    @click.stop
+                    @keydown="onSearchKeydown"
+                  >
+                    <v-text-field
+                      v-model="pipeSearch[pipeType]"
+                      :data-testid="'topbar-run-pipeline-search-' + categoryIndex"
+                      placeholder="Search name or description"
+                      prepend-inner-icon="mdi-magnify"
+                      density="compact"
+                      variant="outlined"
+                      single-line
+                      hide-details
+                      clearable
+                    />
+                  </div>
+                  <v-list-item
+                    v-if="categorySearchable(pipeType) && !visiblePipes(pipeType).length"
+                    disabled
+                  >
+                    <v-list-item-title class="font-weight-regular">
+                      No matching pipelines
+                    </v-list-item-title>
+                  </v-list-item>
                   <v-tooltip
-                    v-for="pipeline in pipelines[pipeType].pipes"
+                    v-for="pipeline in visiblePipes(pipeType)"
                     :key="`${pipeline.name}-${pipeline.pipe}`"
                     location="left"
                     :open-delay="250"
@@ -793,6 +855,15 @@ export default defineComponent({
   /* Otherwise the scrollbar is carved out of the width the menu already sized
      itself to, and the widest rows overflow by that much. */
   scrollbar-gutter: stable;
+}
+
+.pipeline-search {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  min-width: 280px;
+  padding: 4px 8px 8px;
+  background: rgb(var(--v-theme-surface));
 }
 
 .pipeline-item-title.v-list-item-title {
