@@ -219,30 +219,13 @@ export default function useTrackDrawer({
     const { trackActor } = trackTracker;
     trackActor.setVisibility(true);
     trackActor.getProperty().setLineWidth(5);
-
-    const selectedColor = vtkMath.hex2float(
-      trackStyleManager.stateStyles.selected.color,
-    ) as [number, number, number];
-
-    trackActor.getProperty().setColor(...selectedColor);
+    // Its selection color comes from updateLookupTables: the line is colored
+    // by its frame scalars, so the actor color would be ignored.
   };
 
-  const deEmphasizeTrack = function deEmphasizeTrack(trackId: AnnotationId, trackActor: vtkActor) {
+  const deEmphasizeTrack = function deEmphasizeTrack(trackActor: vtkActor) {
     // Restore line width
     trackActor.getProperty().setLineWidth(3);
-
-    const trackWithContext = filteredTracksRef
-      .filteredAnnotations
-      .value
-      .find((track) => track.annotation.id === trackId);
-
-    // If we do not find the track anymore in the list,
-    // this is because the track has been filtered out in the meantime
-    // In this case we cannot get the color, so we do nothing as the track will be hidden anyway
-    if (trackWithContext) {
-      const trackColor = getTrackColor(trackWithContext, trackStyleManager);
-      trackActor.getProperty().setColor(...trackColor);
-    }
   };
 
   const hideTrack = function hideTrack(trackMap: TrackTracker) {
@@ -313,6 +296,10 @@ export default function useTrackDrawer({
    * Then, assign the correct lookup table to the track actor mapper.
    */
   const updateLookupTables = function updateLookupTables(currentFrame: number) {
+    const selectedColor = vtkMath.hex2float(
+      trackStyleManager.stateStyles.selected.color,
+    ) as [number, number, number];
+    const selectedLut = buildLookupTable(selectedColor, currentFrame);
     const trackTypeToLut: Map<string, vtkLookupTable> = new Map();
     trackTypes.forEach((trackType) => {
       if (!trackTypeToLut.get(trackType)) {
@@ -321,9 +308,11 @@ export default function useTrackDrawer({
       }
     });
 
-    trackManager.forEachTrack((trackTracker) => {
+    trackManager.forEachTrack((trackTracker, trackId) => {
       const { trackType } = trackTracker;
-      const lut = trackTypeToLut.get(trackType);
+      const lut = trackId === selectedTrackIdRef.value
+        ? selectedLut
+        : trackTypeToLut.get(trackType);
       const mapper = trackTracker.trackActor.getMapper();
       if (mapper && lut) { mapper.setLookupTable(lut); }
     });
@@ -357,13 +346,14 @@ export default function useTrackDrawer({
         return;
       }
 
-      deEmphasizeTrack(oldTrackId, trackTracker.trackActor);
+      deEmphasizeTrack(trackTracker.trackActor);
 
       if (onlyShowSelectedTrack.value) {
         hideTrack(trackTracker);
       }
     }
 
+    updateLookupTables(frameRef.value);
     showFrameDetections(frameRef.value);
     viewUtils.rerender();
   };
