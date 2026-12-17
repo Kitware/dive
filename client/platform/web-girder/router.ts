@@ -6,6 +6,7 @@ import girderRest from './plugins/girder';
 import defaultHomeRoute from './defaultHomeRoute';
 import Home from './views/Home.vue';
 import Jobs from './views/Jobs.vue';
+import JobDetail from './views/JobDetail.vue';
 import TrainedModels from './views/TrainedModels.vue';
 import Scoring from './views/Scoring.vue';
 import Review from './views/Review.vue';
@@ -103,6 +104,13 @@ const router = createRouter({
           path: 'jobs',
           name: 'jobs',
           component: Jobs,
+          beforeEnter,
+        },
+        {
+          path: 'jobs/:jobId',
+          name: 'job',
+          component: JobDetail,
+          props: true,
           beforeEnter,
         },
         {
