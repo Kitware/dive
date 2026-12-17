@@ -34,7 +34,11 @@ import {
   LargeImageType,
 } from 'dive-common/constants';
 import { parentDatasetId } from 'dive-common/compositeDatasetId';
-import { filterPipelinesForDatasets, searchPipes } from 'dive-common/pipelineMenuFilters';
+import {
+  filterPipelinesForDatasets,
+  groupPipesByOwner,
+  searchPipes,
+} from 'dive-common/pipelineMenuFilters';
 import {
   pipelineDisabledForMissingCalibration,
 } from 'dive-common/pipelineCalibration';
@@ -130,6 +134,11 @@ export default defineComponent({
     excludePipelineTerms: {
       type: Array as PropType<string[]>,
       default: () => ([]),
+    },
+    /** Splits trained models into the user's own and those shared with them; empty on desktop. */
+    currentUserId: {
+      type: String,
+      default: '',
     },
   },
 
@@ -299,11 +308,8 @@ export default defineComponent({
       }
     }
 
-    /* The list would otherwise claim Home/End/arrows for item navigation. */
-    function onSearchKeydown(event: KeyboardEvent) {
-      if (event.key !== 'Escape') {
-        event.stopPropagation();
-      }
+    function pipeGroups(pipeType: string) {
+      return groupPipesByOwner(visiblePipes(pipeType), props.currentUserId);
     }
 
     function categoryHasParams(pipeType: string) {
@@ -569,7 +575,7 @@ export default defineComponent({
       categorySearchable,
       visiblePipes,
       onCategoryMenuToggle,
-      onSearchKeydown,
+      pipeGroups,
       cameraAssignRequest,
       settleCameraAssignment,
     };
@@ -731,7 +737,6 @@ export default defineComponent({
                     v-if="categorySearchable(pipeType)"
                     class="pipeline-search"
                     @click.stop
-                    @keydown="onSearchKeydown"
                   >
                     <v-text-field
                       v-model="pipeSearch[pipeType]"
@@ -743,6 +748,7 @@ export default defineComponent({
                       single-line
                       hide-details
                       clearable
+                      autofocus
                     />
                   </div>
                   <v-list-item
@@ -753,56 +759,79 @@ export default defineComponent({
                       No matching pipelines
                     </v-list-item-title>
                   </v-list-item>
-                  <v-tooltip
-                    v-for="pipeline in visiblePipes(pipeType)"
-                    :key="`${pipeline.name}-${pipeline.pipe}`"
-                    location="left"
-                    :open-delay="250"
-                    :disabled="pipelineTooltipDisabled(pipeline)"
-                    max-width="400"
-                    content-class="pipeline-description-tooltip"
+                  <template
+                    v-for="group in pipeGroups(pipeType)"
+                    :key="group.key"
                   >
-                    <template #activator="{ props }">
-                      <v-list-item
-                        v-bind="props"
-                        :class="{ 'pipeline-item--unavailable': isPipelineDisabledForCalibration(pipeline) }"
-                        @click="runPipelineOnSelectedItem(pipeline)"
+                    <v-list-subheader
+                      v-if="group.title && group.pipes.length"
+                      class="pipeline-group-header"
+                      :data-testid="`topbar-run-pipeline-group-${group.key}`"
+                    >
+                      <v-icon
+                        size="small"
+                        class="mr-2"
                       >
-                        <v-list-item-title class="font-weight-regular pipeline-item-title">
-                          <span class="pipeline-item-name">{{ pipeline.name }}</span>
-                          <span class="pipeline-item-actions">
+                        {{ group.key === 'mine' ? 'mdi-account' : 'mdi-account-multiple' }}
+                      </v-icon>
+                      {{ group.title }}
+                      <span class="pipeline-group-count">{{ group.pipes.length }}</span>
+                    </v-list-subheader>
+                    <v-tooltip
+                      v-for="pipeline in group.pipes"
+                      :key="`${pipeline.folderId ?? ''}-${pipeline.name}-${pipeline.pipe}`"
+                      location="left"
+                      :open-delay="250"
+                      :disabled="pipelineTooltipDisabled(pipeline)"
+                      max-width="400"
+                      content-class="pipeline-description-tooltip"
+                    >
+                      <template #activator="{ props }">
+                        <v-list-item
+                          v-bind="props"
+                          :class="{ 'pipeline-item--unavailable': isPipelineDisabledForCalibration(pipeline) }"
+                          @click="runPipelineOnSelectedItem(pipeline)"
+                        >
+                          <v-list-item-title class="font-weight-regular pipeline-item-title">
+                            <span class="pipeline-item-name">{{ pipeline.name }}</span>
                             <span
-                              v-if="categoryHasCalibrationWarning(pipeType)"
-                              class="pipeline-item-action"
-                            >
-                              <PipelineCalibrationWarningIcon
-                                v-if="isPipelineDisabledForCalibration(pipeline)"
-                              />
-                            </span>
-                            <span
-                              v-if="categoryHasParams(pipeType)"
-                              class="pipeline-item-action"
-                            >
-                              <!-- The gear is its own hit target: clicking it
-                                configures, clicking anywhere else on the entry
-                                runs with the pipeline's own defaults. -->
-                              <v-btn
-                                v-if="pipelineHasParams(pipeline)"
-                                icon
-                                size="small"
-                                class="pipeline-params-button"
-                                :aria-label="`Configure ${pipeline.name}`"
-                                @click.stop="openDiveParamsDialog(pipeline)"
+                              v-if="group.key === 'shared'"
+                              class="pipeline-item-owner"
+                            >{{ pipeline.ownerLogin }}</span>
+                            <span class="pipeline-item-actions">
+                              <span
+                                v-if="categoryHasCalibrationWarning(pipeType)"
+                                class="pipeline-item-action"
                               >
-                                <v-icon>mdi-cog-outline</v-icon>
-                              </v-btn>
+                                <PipelineCalibrationWarningIcon
+                                  v-if="isPipelineDisabledForCalibration(pipeline)"
+                                />
+                              </span>
+                              <span
+                                v-if="categoryHasParams(pipeType)"
+                                class="pipeline-item-action"
+                              >
+                                <!-- The gear is its own hit target: clicking it
+                                  configures, clicking anywhere else on the entry
+                                  runs with the pipeline's own defaults. -->
+                                <v-btn
+                                  v-if="pipelineHasParams(pipeline)"
+                                  icon
+                                  size="small"
+                                  class="pipeline-params-button"
+                                  :aria-label="`Configure ${pipeline.name}`"
+                                  @click.stop="openDiveParamsDialog(pipeline)"
+                                >
+                                  <v-icon>mdi-cog-outline</v-icon>
+                                </v-btn>
+                              </span>
                             </span>
-                          </span>
-                        </v-list-item-title>
-                      </v-list-item>
-                    </template>
-                    <RunPipelineToast :pipeline="pipeline" />
-                  </v-tooltip>
+                          </v-list-item-title>
+                        </v-list-item>
+                      </template>
+                      <RunPipelineToast :pipeline="pipeline" />
+                    </v-tooltip>
+                  </template>
                 </v-list>
               </v-menu>
             </v-col>
@@ -877,6 +906,48 @@ export default defineComponent({
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Strong enough to read as a section break between the user's models and
+   the shared ones; the default subheader is easy to miss. */
+.pipeline-group-header.v-list-subheader {
+  min-height: 32px;
+  margin-top: 4px;
+  padding-inline: 12px !important;
+  background: rgba(var(--v-theme-primary), 0.12);
+  border-left: 3px solid rgb(var(--v-theme-primary));
+  color: rgb(var(--v-theme-on-surface));
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 1;
+}
+
+.pipeline-group-header .v-list-subheader__text {
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.pipeline-group-count {
+  margin-left: auto;
+  padding: 0 8px;
+  border-radius: 10px;
+  background: rgba(var(--v-theme-primary), 0.24);
+  font-weight: 600;
+  letter-spacing: normal;
+}
+
+.pipeline-item-owner {
+  flex: 0 1 auto;
+  max-width: 40%;
+  margin-left: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
 }
 
 .pipeline-item-actions {

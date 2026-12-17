@@ -604,8 +604,11 @@ export default defineComponent({
       router.replace({ name: 'viewer', params: { id: props.id } });
     }
 
+    const currentUserId = computed(() => girderRest.user?._id ?? '');
+
     return {
       canWrite,
+      currentUserId,
       readOnlyReason,
       buttonOptions,
       brandData,
@@ -747,6 +750,7 @@ export default defineComponent({
           :read-only-mode="revisionNum !== undefined || !canWrite"
           :time-filter="timeFilter"
           :exclude-pipeline-terms="webExcludedPipelineTerms"
+          :current-user-id="currentUserId"
           :jobs-disabled="jobsDisabled"
           :jobs-disabled-message="jobsDisabledMessage"
         />
