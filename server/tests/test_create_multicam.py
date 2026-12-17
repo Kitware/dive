@@ -106,6 +106,14 @@ def test_create_multicam_links_children(_verify, valid_images_mock, folder_cls, 
     assert saved_meta['typeHierarchy'] == {'salmon': 'fish'}
     assert saved_meta['customTypeStyling'] == {'salmon': {'color': '#123456'}}
     assert saved_meta['confidenceFilters'] == {'default': 0.7, 'salmon': 0.85}
+    assert {
+        key: (attr['name'], attr['belongs'], attr['datatype'])
+        for key, attr in saved_meta['attributes'].items()
+    } == {
+        'detection_stereo3d_x': ('stereo3d_x', 'detection', 'number'),
+        'detection_stereo3d_y': ('stereo3d_y', 'detection', 'number'),
+        'detection_stereo3d_z': ('stereo3d_z', 'detection', 'number'),
+    }
 
 
 @patch('dive_server.crud_dataset.crud.get_or_create_auxiliary_folder')
@@ -326,6 +334,8 @@ def test_create_multicam_accepts_image_sequence_fps_sentinel(
     assert result == dataset_parent
     saved_meta = folder_cls.return_value.save.call_args_list[-1][0][0]['meta']
     assert saved_meta[constants.FPSMarker] == 1.0
+    # Only stereo datasets get the stereo3d_* attribute definitions.
+    assert 'attributes' not in saved_meta
 
 
 @patch('dive_server.crud_dataset.crud.valid_images')

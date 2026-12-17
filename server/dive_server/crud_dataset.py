@@ -32,6 +32,7 @@ from dive_utils import (
 )
 from dive_utils.base_model import DiveModel
 from dive_utils.serializers import kwcoco
+from dive_utils.stereo3d import with_stereo3d_attributes
 from dive_utils.type_hierarchy import (
     HierarchyWrite,
     TypeHierarchyError,
@@ -1979,6 +1980,13 @@ def create_multicam(
         constants.ConfidenceFiltersMarker,
         {'default': 0.1},
     )
+    if validated.subType == 'stereo':
+        # The viewer reads attribute definitions from the parent, not the camera
+        # folders; give stereo datasets the stereo3d_x/y/z definitions the Track
+        # 3D Viewer plots (desktop imports do the same).
+        parent_folder_doc['meta']['attributes'] = with_stereo3d_attributes(
+            parent_folder_doc['meta'].get('attributes')
+        )
     Folder().save(parent_folder_doc)
     # The parent is now the durable canonical owner.  Do not remove the only hierarchy
     # copies from camera folders until every fallible validation above has succeeded.
