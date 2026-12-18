@@ -58,7 +58,7 @@ In **Detection** mode with **Continuous** enabled, each foreground click can sta
 
 ### Auto-populate from a new box or line
 
-Instead of (or in addition to) point-click Segment mode, you can have DIVE segment each **newly drawn** box or head/tail line automatically. Open the ==:material-cog:== [creation settings](UI-Track-List.md) menu and enable either toggle (Desktop only; both need the interactive segmentation service):
+Instead of (or in addition to) point-click Segment mode, you can have DIVE segment each **newly drawn** box or head/tail line automatically. Open the ==:material-cog:== [creation settings](UI-Track-List.md) menu and enable either toggle (both need the interactive segmentation service on Desktop, or the in-browser model on Web):
 
 | Setting | Behavior |
 |---------|----------|
@@ -86,6 +86,8 @@ Before anything runs, DIVE shows how many frames will be segmented and, once it 
 ![Segment gap confirmation](images/SegmentGap/Dialog.png){ width=48% }
 
 The editing bar then shows the progress, the time left, ==Unlock view== and ==Cancel==.
+
+![Segment gap running: progress, time left, Unlock view and Cancel](images/SegmentGap/Running.png)
 
 * **The segmented frames become keyframes.** Moving the keyframes at either end afterwards no longer moves them, so correct the track before segmenting it.
 * Frames get a mask and/or head/tail points according to the **Auto-populate** settings; with both off, a mask.
@@ -189,7 +191,7 @@ Verify your **VIAME Install Path** in Desktop Settings. Ensure VIAME is installe
 
 > **Segmentation button missing or disabled**
 
-Interactive segmentation is only available in DIVE Desktop, not the web annotator.
+On DIVE Desktop, check the VIAME install as above. In DIVE Web, the wand is not offered on large-image datasets, and it is disabled while the model downloads and loads (see [Web segmentation](#web-segmentation)).
 
 > **Stereo settings not visible**
 
