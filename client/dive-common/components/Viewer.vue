@@ -3376,6 +3376,7 @@ export default defineComponent({
             v-else
             :indeterminate="progressValue === 0"
             :model-value="progressValue"
+            :transition="false"
             size="100"
             width="15"
             color="light-blue"
@@ -3520,6 +3521,7 @@ export default defineComponent({
             v-else
             :indeterminate="progressValue === 0"
             :model-value="progressValue"
+            :transition="false"
             size="100"
             width="15"
             color="light-blue"
