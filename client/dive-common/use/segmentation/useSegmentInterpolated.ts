@@ -15,9 +15,13 @@ export interface SegmentFrameOptions {
   cancelled: () => boolean;
 }
 
-/** Segments one interpolated frame. Rejects when that frame could not be segmented. */
+/**
+ * Segments one frame of a run: from its box (an interpolated frame of
+ * "Segment gap") or from points (the frame ahead of "Segment ahead").
+ * Rejects when that frame could not be segmented.
+ */
 export type SegmentFrameFunc = (
-  params: NewAnnotationGeometryParams & { source: 'box' },
+  params: Extract<NewAnnotationGeometryParams, { source: 'box' | 'points' }>,
   options: SegmentFrameOptions,
 ) => Promise<'applied' | 'changed'>;
 
