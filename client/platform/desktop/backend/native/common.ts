@@ -65,6 +65,7 @@ import {
 import {
   cleanString, filterByGlob, makeid, strNumericCompare,
 } from 'platform/desktop/sharedUtils';
+import { assertWindowsPathLength } from 'platform/desktop/pathLength';
 import { parseFrameTimestamp } from 'dive-common/frameTimestamp';
 import {
   HierarchyWrite,
@@ -3318,6 +3319,10 @@ async function finalizeMediaImport(
           jsonConfig.transcodedImageFiles.push(npath.basename(destAbsPath));
         }
       }
+      // Storage folder + video/image name can exceed Windows MAX_PATH once
+      // DIVE_Projects/<id>/ is prepended; fail with a clear message instead of
+      // a silent conversion/pipeline breakdown later.
+      assertWindowsPathLength(destAbsPath, 'Transcoded media path');
       srcDstList.push([absPath, destAbsPath]);
     });
   }

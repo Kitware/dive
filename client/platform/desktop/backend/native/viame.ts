@@ -12,6 +12,7 @@ import {
   RunScoring,
 } from 'platform/desktop/constants';
 import { cleanString } from 'platform/desktop/sharedUtils';
+import { assertWindowsPathLength } from 'platform/desktop/pathLength';
 import { serialize } from 'platform/desktop/backend/serializers/viame';
 import { spawnJob, TrainingCloseGraceMs, whenProcessEnds } from 'platform/desktop/backend/native/processManager';
 import { convertMedia } from 'platform/desktop/backend/native/mediaJobs';
@@ -276,6 +277,12 @@ async function launchPipeline(
   const timestamp = (new Date()).toISOString().replace(/[:.]/g, '-');
   const outputDirName = `${runPipelineArgs.pipeline.name}_${runPipelineArgs.datasetId}_${timestamp}`;
   const outputDir = `${npath.join(settings.dataPath, JobsOutputFolderName, outputDirName)}`;
+  // Jobs-output paths embed pipeline name + dataset id + timestamp twice for
+  // transcode outputs; fail before mkdir when that would exceed Windows MAX_PATH.
+  assertWindowsPathLength(
+    npath.join(outputDir, `${outputDirName}.mp4`),
+    'Pipeline output directory',
+  );
   if (createsNewDataset) {
     if (outputDir !== jobWorkDir) {
       await fs.mkdir(outputDir, { recursive: true });

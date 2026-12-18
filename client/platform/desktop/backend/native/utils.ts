@@ -8,6 +8,7 @@ import { observeChild, whenProcessEnds } from 'platform/desktop/backend/native/p
 import {
   DesktopJob, DesktopJobUpdater, JsonConfig, Settings, JobsFolderName,
 } from 'platform/desktop/constants';
+import { assertWindowsPathLength } from 'platform/desktop/pathLength';
 
 const ProgressRedrawIntervalMs = 1_000;
 const PartialLineFlushMs = 1_000;
@@ -243,6 +244,12 @@ async function createWorkingDirectory(settings: Settings, jsonConfigList: JsonCo
   const safePipeline = pathSafeSegment(pipeline);
   const runFolderName = moment().format(`[${safeDatasetName}_${safePipeline}]_MM-DD-yy_hh-mm-ss.SSS`);
   const runFolderPath = path.join(jobFolderPath, runFolderName);
+  // Nested outputs (detector_output.csv, groundtruth_*.csv, runlog.txt) sit
+  // under the run folder; check a representative file path before mkdir.
+  assertWindowsPathLength(
+    path.join(runFolderPath, 'detector_output.csv'),
+    'Job working directory',
+  );
   if (!fs.existsSync(jobFolderPath)) {
     await fs.mkdir(jobFolderPath);
   }
@@ -257,6 +264,10 @@ async function createCustomWorkingDirectory(settings: Settings, prefix: string, 
   const safePipeline = pathSafeSegment(pipeline);
   const runFolderName = moment().format(`[${safePrefix}_${safePipeline}]_MM-DD-yy_hh-mm-ss.SSS`);
   const runFolderPath = path.join(jobFolderPath, runFolderName);
+  assertWindowsPathLength(
+    path.join(runFolderPath, 'detector_output.csv'),
+    'Job working directory',
+  );
   if (!fs.existsSync(jobFolderPath)) {
     await fs.mkdir(jobFolderPath);
   }
