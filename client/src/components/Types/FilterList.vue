@@ -201,10 +201,16 @@ export default defineComponent({
      * The resolver only matters for finding region tracks, and a region track has to
      * list the suppression type. With no track listing it, this stays null, so moving a
      * confidence threshold (which rebuilds the resolver) does not rescan every track.
+     * usedTypes lists only the canonical (first) camera's classifications, while the
+     * scan below reads every camera's own copy of a track, so with more than one camera
+     * the resolver always stays.
      */
     const regionResolverRef = computed(() => {
       const suppType = clientSettings.typeSettings.suppressionType;
-      if (!suppType || !usedTypesRef.value.includes(suppType)) {
+      if (!suppType) {
+        return null;
+      }
+      if (cameraStore.camMap.value.size <= 1 && !usedTypesRef.value.includes(suppType)) {
         return null;
       }
       return suppressionResolutionRef.value;
