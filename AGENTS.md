@@ -97,7 +97,7 @@ User-facing changes update `docs/` in the same PR, and new pages go in `mkdocs.y
 
 - One concern per PR. Don't put unrelated fixes on the current branch; check `git branch` before editing.
 - Large features go in their own subfolder (with a README), not into shared hubs like `LayerManager.vue`.
-- Fill in `.github/pull_request_template.md`. The Summary explains the user workflow: what the annotator does, step by step, where the feature lives in the UI, and how it differs from before. PRs are squash-merged with the title as the commit message: imperative, sentence case, describing the behavior ("Fix browser hang when deleting many tracks").
+- Fill in every section of `.github/PULL_REQUEST_TEMPLATE/agent.md` and pass it as the PR body (`gh pr create --body-file <filled copy>`). GitHub doesn't pre-fill it for human PRs. The Summary explains the user workflow: what the annotator does, step by step, where the feature lives in the UI, and how it differs from before. PRs are squash-merged with the title as the commit message: imperative, sentence case, describing the behavior ("Fix browser hang when deleting many tracks").
 - **UI PRs** include:
   - Screenshots of the main changed elements. If you can't attach images, list the shots needed under Screenshots so a human can add them.
   - Step-by-step local test instructions.

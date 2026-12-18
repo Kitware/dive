@@ -18,7 +18,7 @@ description: Prepare a DIVE pull request - run the gates, check platform parity,
    - If the change also updates `docs/`, save the images to `docs/images/<Feature>/` and link them from the docs.
    - If you can't attach images to the PR, list each needed shot (view + state) under Screenshots for a human to add.
 6. **Docs.** Update `docs/` for user-facing changes, and replace screenshots that now show outdated UI.
-7. **Description.** Fill in every section of `.github/pull_request_template.md`.
+7. **Description.** Fill in every section of `.github/PULL_REQUEST_TEMPLATE/agent.md`.
    - Write the Summary's "User workflow" from the annotator's point of view: where they start, what they click, and what they see. For a behavior change, cover before and after.
    - Under "How to test locally", write numbered steps a reviewer can follow cold: the branch, the commands, the data to load, what to click, and the expected result.
    - Tick only the boxes that were actually done, and state what wasn't exercised (for desktop, use the debug-port method in the root AGENTS.md "Definition of done").
