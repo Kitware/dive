@@ -271,9 +271,9 @@ the native window title is **VIAME - DIVE Interface**. Standalone launches use
 
 Open **Jobs** from the top menu to follow pipelines, training, conversions, and indexing.
 
-* **Job History** lists this session's jobs and prior runs found under `DIVE_Jobs`. Closing and reopening DIVE keeps that history so you can open a working directory again or inspect logs.
+* **Job History** lists this session's jobs and prior runs found under `DIVE_Jobs`, newest first. Closing and reopening DIVE keeps that history so you can open a working directory again or inspect logs. Long lists show the newest runs first with **Show more** for older ones.
 * Jobs interrupted by closing the app show as **interrupted**.
-* **Delete** on a finished job (or **Clear finished**) removes it from the list and deletes its working directory. Running jobs cannot be deleted this way. Imported results and trained models are not deleted with history.
+* **Delete** on a finished job (or **Clear finished**) removes it from the list and deletes its working directory, including any interrupted training resume state in that folder. Running jobs cannot be deleted this way. Imported results and trained models under `DIVE_Pipelines` are not deleted with history.
 
 ## Desktop navigation
 

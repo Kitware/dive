@@ -28,6 +28,9 @@ export default defineComponent({
     const { prompt } = usePrompt();
     const visibleOutput = ref(null as string | null);
     const deleting = ref(false);
+    /** How many history cards to mount; full list stays in the store. */
+    const pageSize = 25;
+    const visibleCount = ref(pageSize);
 
     /* clockDriver causes the page to re-render every second */
     const clockDriver = ref(0);
@@ -39,6 +42,14 @@ export default defineComponent({
     const finishedJobs = computed(() => recentHistory.value
       .filter((entry) => entry.job.endTime !== undefined)
       .map((entry) => entry.job));
+    // recentHistory is newest-first; only mount a window so the 1s clock
+    // refresh does not re-render every card when DIVE_Jobs is large.
+    const visibleHistory = computed(() => recentHistory.value.slice(0, visibleCount.value));
+    const hiddenCount = computed(() => Math.max(0, recentHistory.value.length - visibleCount.value));
+
+    function showMoreJobs() {
+      visibleCount.value += pageSize;
+    }
 
     function toggleVisibleOutput(job: DesktopJob) {
       if (job.key === visibleOutput.value) {
@@ -134,7 +145,8 @@ export default defineComponent({
         'Delete job history',
         [
           'Remove this job from history and delete its working directory on disk?',
-          'Pipeline outputs already imported into a dataset are not affected.',
+          'If this was an interrupted training run, its resume state is deleted too.',
+          'Pipeline outputs already imported into a dataset, and trained models under DIVE_Pipelines, are not affected.',
         ],
       );
     }
@@ -145,7 +157,8 @@ export default defineComponent({
         'Clear finished jobs',
         [
           `Remove ${finishedJobs.value.length} finished job(s) from history and delete their working directories?`,
-          'Running jobs are kept. Pipeline outputs already imported into a dataset are not affected.',
+          'Running jobs are kept. Interrupted training folders (resume state) are removed with the rest.',
+          'Pipeline outputs already imported into a dataset, and trained models under DIVE_Pipelines, are not affected.',
         ],
       );
     }
@@ -154,6 +167,8 @@ export default defineComponent({
       clockDriver,
       datasets,
       recentHistory,
+      visibleHistory,
+      hiddenCount,
       finishedJobs,
       deleting,
       gpuJobQueue,
@@ -171,6 +186,7 @@ export default defineComponent({
       cancelInProgressJob,
       deleteJob,
       clearFinishedJobs,
+      showMoreJobs,
     };
   },
 });
@@ -210,7 +226,7 @@ export default defineComponent({
             </v-btn>
           </div>
           <v-card
-            v-for="(job, index) in recentHistory.slice().reverse()"
+            v-for="(job, index) in visibleHistory"
             :key="`${job.job.key}_${job.job.exitCode}_${job.job.cancelledJob}`"
             class=" mb-4"
             min-width="100%"
@@ -446,6 +462,18 @@ export default defineComponent({
               </v-card>
             </v-row>
           </v-card>
+          <div
+            v-if="hiddenCount > 0"
+            class="d-flex justify-center mb-4"
+          >
+            <v-btn
+              variant="outlined"
+              data-testid="desktop-jobs-history-show-more"
+              @click="showMoreJobs"
+            >
+              Show more ({{ hiddenCount }} older)
+            </v-btn>
+          </div>
         </v-col>
       </v-row>
     </v-col>

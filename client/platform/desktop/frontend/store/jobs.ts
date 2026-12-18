@@ -46,7 +46,12 @@ const cancelledJobExitCode = 143; // SIGTERM (128 + 15)
 // value. The renderer is not given the signal name, so one generic code is used.
 const abnormalTerminationExitCode = 139; // 128 + SIGSEGV (11)
 const jobHistory: Ref<Record<string, DesktopJobHistory>> = ref({});
-const recentHistory = computed(() => Object.values(jobHistory.value));
+/** Newest startTime first. Do not rely on object insertion order: restore from
+ * disk inserts prior jobs newest-first, which would reverse under a naive
+ * Object.values().reverse() display. */
+const recentHistory = computed(() => Object.values(jobHistory.value).sort(
+  (a, b) => new Date(b.job.startTime).getTime() - new Date(a.job.startTime).getTime(),
+));
 // A job is still running until it reports an endTime. Do NOT key this off
 // exitCode === null: a process killed by a signal (e.g. a segfault or OOM kill)
 // also reports a null exit code, which would otherwise pin the job as "running"

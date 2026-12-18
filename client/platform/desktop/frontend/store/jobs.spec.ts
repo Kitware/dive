@@ -111,6 +111,40 @@ it('restores prior-session jobs from the jobs folder after settings init', async
   expect(prompt).not.toHaveBeenCalled();
 });
 
+it('lists restored history newest-first regardless of insert order', async () => {
+  const older: DesktopJob = {
+    key: 'older',
+    command: '',
+    workingDir: '/jobs/older',
+    jobType: 'indexing',
+    pid: 1,
+    title: 'older',
+    args: { type: JobType.BuildSearchIndex, datasetId: 'fish', method: 'detections' },
+    datasetIds: ['fish'],
+    exitCode: 0,
+    startTime: new Date('2026-01-01'),
+    endTime: new Date('2026-01-01'),
+  };
+  const newer: DesktopJob = {
+    ...older,
+    key: 'newer',
+    workingDir: '/jobs/newer',
+    title: 'newer',
+    startTime: new Date('2026-01-03'),
+    endTime: new Date('2026-01-03'),
+  };
+  // Newest first, as list-job-history returns — previously Object.values().reverse()
+  // flipped this to oldest-first in the UI.
+  const invoke = mockInvoke({
+    'list-jobs': [],
+    'list-job-history': [newer, older],
+  });
+  vi.stubGlobal('window', { navigator: { userAgent: '' }, diveDesktop: { on: vi.fn(), invoke } });
+  const { recentHistory, restoreJobs } = await import('./jobs');
+  await restoreJobs();
+  expect(recentHistory.value.map((entry) => entry.job.key)).toEqual(['newer', 'older']);
+});
+
 it('deletes finished jobs from history after the main process removes them', async () => {
   const invoke = mockInvoke({
     'list-jobs': [],
