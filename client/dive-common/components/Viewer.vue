@@ -1153,6 +1153,20 @@ export default defineComponent({
     /** What the wand's hover menu offers: nothing while running or without an annotation here. */
     const segmentAheadMenu = computed(() => (segmentAheadStart.value === null || segmentAheadRun.progress.value
       ? null : { ready: !segmentAheadUnavailable.value, reason: segmentAheadUnavailable.value }));
+    /** "Segment gap" on the wand's hover menu, while the current frame is in a gap. */
+    const segmentGapMenu = computed(() => {
+      if (!segmentGap.value || segmentInterpolated.progress.value) return null;
+      const [start, end] = segmentGap.value;
+      return {
+        ready: !segmentGapUnavailable.value,
+        reason: segmentGapUnavailable.value,
+        description: `Segment the ${framesBetween(segmentGap.value).length} interpolated frame(s) between keyframes ${start} and ${end}`,
+      };
+    });
+    const segmentGapControls = ref<InstanceType<typeof SegmentInterpolated> | null>(null);
+    function openSegmentGap() {
+      segmentGapControls.value?.show();
+    }
     const segmentAheadControls = ref<InstanceType<typeof SegmentAhead> | null>(null);
     function openSegmentAhead() {
       segmentAheadControls.value?.show();
@@ -2902,6 +2916,9 @@ export default defineComponent({
       segmentAheadStart,
       segmentAheadLastFrame,
       segmentAheadMenu,
+      segmentGapMenu,
+      segmentGapControls,
+      openSegmentGap,
       segmentAheadShowsFrames,
       segmentAheadControls,
       openSegmentAhead,
@@ -3194,6 +3211,7 @@ export default defineComponent({
             autoPopulateBusy,
             autoPopulateStatus,
             segmentAhead: segmentAheadMenu,
+            segmentGap: segmentGapMenu,
           }"
           v-model:tail-settings="clientSettings.annotatorPreferences.trackTails"
           v-model:show-user-created-icon="clientSettings.annotatorPreferences.showUserCreatedIcon"
@@ -3204,6 +3222,7 @@ export default defineComponent({
           @set-annotation-state="handler.setAnnotationState"
           @exit-edit="handler.trackAbort"
           @confirm-segmentation="handler.segmentationConfirmAndExit"
+          @segment-gap="openSegmentGap"
           @segment-ahead="openSegmentAhead"
           @cancel-auto-populate="$emit('cancel-auto-populate')"
           @text-query-init="$emit('text-query-init')"
@@ -3214,6 +3233,7 @@ export default defineComponent({
           <template #annotation-tools>
             <SegmentInterpolated
               v-if="segmentGap || segmentGapProgress"
+              ref="segmentGapControls"
               :range="segmentGap"
               :progress="segmentGapProgress"
               :mask="segmentGapStores.mask"

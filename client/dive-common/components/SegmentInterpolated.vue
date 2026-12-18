@@ -5,7 +5,10 @@ import {
 import { estimateSegmentationTime, formatEstimate } from 'dive-common/use/segmentation/segmentationTiming';
 import { framesBetween } from 'dive-common/use/segmentation/useSegmentInterpolated';
 
-/** Button, confirmation and progress for segmenting the interpolated frames of a track. */
+/**
+ * Confirmation and progress for segmenting the interpolated frames of a track.
+ * The run is offered from the SAM wand's hover menu, which calls show().
+ */
 export default defineComponent({
   name: 'SegmentInterpolated',
   props: {
@@ -47,8 +50,6 @@ export default defineComponent({
     });
     const remaining = computed(() => (props.progress && props.progress.remainingMs !== null
       ? `${formatEstimate(props.progress.remainingMs)} left` : 'estimating time'));
-    const title = computed(() => props.unavailable
-      || `Segment the ${props.range ? framesBetween(props.range).length : 0} interpolated frame(s) between keyframes ${props.range?.[0]} and ${props.range?.[1]}`);
 
     function show() {
       if (!props.range || props.unavailable) return;
@@ -67,7 +68,7 @@ export default defineComponent({
     watch(() => props.range?.join(), () => { open.value = false; });
 
     return {
-      open, step, target, gapLength, validStep, frameCount, stores, estimate, remaining, title, show, start,
+      open, step, target, gapLength, validStep, frameCount, stores, estimate, remaining, show, start,
     };
   },
 });
@@ -114,22 +115,6 @@ export default defineComponent({
         Cancel
       </v-btn>
     </template>
-    <!-- A disabled button shows no title of its own -->
-    <span v-else-if="range" :title="title">
-      <v-btn
-        variant="outlined"
-        size="small"
-        class="mx-1"
-        :disabled="!!unavailable"
-        data-testid="segment-interpolated-btn"
-        @click="show"
-      >
-        <v-icon start>
-          mdi-vector-selection
-        </v-icon>
-        Segment gap
-      </v-btn>
-    </span>
     <v-dialog v-model="open" max-width="480">
       <v-card v-if="target" data-testid="dialog-segment-interpolated">
         <v-card-title>Segment interpolated frames</v-card-title>

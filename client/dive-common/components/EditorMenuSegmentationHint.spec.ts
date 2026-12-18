@@ -98,7 +98,8 @@ it.each(['true', 'false'])('puts extra annotation tools right after the tool but
 });
 
 describe('segment ahead on the wand', () => {
-  function mountWand(segmentAhead: { ready: boolean; reason: string } | null) {
+  type Availability = { ready: boolean; reason: string } | null;
+  function mountWand(segmentAhead: Availability, segmentGap: Availability = null) {
     const recipe = new SegmentationPointClick();
     recipe.active.value = true;
     recipe.toggleable.value = true;
@@ -110,19 +111,24 @@ describe('segment ahead on the wand', () => {
         visibleModes: ['rectangle'],
         recipes: [markRaw(recipe)],
         segmentAhead,
+        segmentGap,
       },
       global: { directives: { mousetrap: () => {} } },
     });
   }
 
-  it('marks the wand only when segmenting ahead can run', () => {
-    [
-      [{ ready: true, reason: '' }, true],
-      [{ ready: false, reason: 'Busy' }, false],
-      [null, false],
-    ].forEach(([segmentAhead, marked]) => {
-      const wrapper = mountWand(segmentAhead as { ready: boolean; reason: string } | null);
-      expect(wrapper.find('.ahead-indicator').exists()).toBe(marked);
+  it('marks the wand only when segmenting ahead or a gap can run', () => {
+    const ready = { ready: true, reason: '' };
+    const busy = { ready: false, reason: 'Busy' };
+    ([
+      [ready, null, true],
+      [busy, null, false],
+      [null, null, false],
+      [null, ready, true],
+      [busy, busy, false],
+    ] as [Availability, Availability, boolean][]).forEach(([segmentAhead, segmentGap, marked]) => {
+      const wrapper = mountWand(segmentAhead, segmentGap);
+      expect(wrapper.find('[data-testid="segment-tools-badge"]').exists()).toBe(marked);
       wrapper.unmount();
     });
   });
