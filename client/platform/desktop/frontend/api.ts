@@ -983,14 +983,17 @@ function cloneRevision(datasetId: string, revision: number, name: string) {
 async function loadDetections(datasetId: string, revision?: number) {
   const previewFile = scoringAnnotationPreviewFile;
   scoringAnnotationPreviewFile = null;
-  let annotations: AnnotationSchema;
+  // The backend replies with JSON text rather than an object: see 'load-detections'
+  // in ipcService.ts for why.
+  let json: string;
   if (previewFile) {
-    annotations = await invoke<AnnotationSchema>('load-detections-from-file', { file: previewFile });
+    json = await invoke<string>('load-detections-from-file', { file: previewFile });
   } else if (revision !== undefined) {
-    annotations = await invoke<AnnotationSchema>('load-revision', { datasetId, revision });
+    json = await invoke<string>('load-revision', { datasetId, revision });
   } else {
-    annotations = await invoke<AnnotationSchema>('load-detections', { datasetId });
+    json = await invoke<string>('load-detections', { datasetId });
   }
+  const annotations: AnnotationSchema = JSON.parse(json);
   return {
     version: annotations.version,
     tracks: Object.values(annotations.tracks),

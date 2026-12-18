@@ -264,10 +264,13 @@ export default function register() {
     return ret;
   });
 
-  ipcMain.handle('load-detections', async (event, { datasetId }: { datasetId: string }) => {
-    const ret = await common.loadDetections(settings.get(), datasetId);
-    return ret;
-  });
+  // Annotation loads reply with a JSON string: the renderer receives IPC
+  // results through contextBridge, which copies an object value by value and
+  // takes tens of seconds for tens of thousands of tracks, while a string
+  // crosses at once and JSON.parse takes a fraction of a second.
+  ipcMain.handle('load-detections', async (event, { datasetId }: { datasetId: string }) => (
+    JSON.stringify(await common.loadDetections(settings.get(), datasetId))
+  ));
 
   ipcMain.handle('list-revisions', async (event, { datasetId }: { datasetId: string }) => (
     common.listRevisions(settings.get(), datasetId)
@@ -276,7 +279,7 @@ export default function register() {
   ipcMain.handle('load-revision', async (
     event,
     { datasetId, revision }: { datasetId: string; revision: number },
-  ) => common.loadRevision(settings.get(), datasetId, revision));
+  ) => JSON.stringify(await common.loadRevision(settings.get(), datasetId, revision)));
 
   ipcMain.handle('restore-revision', async (
     event,
@@ -288,10 +291,9 @@ export default function register() {
     { datasetId, revision, name }: { datasetId: string; revision: number; name: string },
   ) => common.cloneRevision(settings.get(), datasetId, revision, name));
 
-  ipcMain.handle('load-detections-from-file', async (event, { file }: { file: string }) => {
-    const ret = await common.loadAnnotationFile(file);
-    return ret;
-  });
+  ipcMain.handle('load-detections-from-file', async (event, { file }: { file: string }) => (
+    JSON.stringify(await common.loadAnnotationFile(file))
+  ));
 
   ipcMain.handle('load-frame-metadata', async (
     event,
