@@ -177,7 +177,7 @@ The data storage path is not at all related to "project folders" in VIAME.  It's
 
 A typical data storage directory has 3 subfolders plus an optional shared-styles file at the root:
 
-* `DIVE_Jobs` - Each job run has a working directory, kept here.
+* `DIVE_Jobs` - Each job run has a working directory, kept here. The **Jobs → Job History** page lists these across app restarts so you can reopen a working directory or delete finished runs (and free disk space). Deleting history removes the job folder only; imported pipeline outputs under `DIVE_Jobs_Output` and trained models under `DIVE_Pipelines` are not removed.
 * `DIVE_Projects` - Each dataset you import into desktop has metadata and annotation data (with revision history) kept here.
 * `DIVE_Pipelines` - Training runs produce models that get copied into here.
 * `global_style_settings.json` - Cross-dataset type and group color/style overrides used when [Type color scope](UI-Type-List.md#type-color-scope-and-saved-styles) is **Shared across all data**. Created when shared styles are first saved; absent on a fresh install.
@@ -266,6 +266,14 @@ See [Interactive Annotation troubleshooting](Interactive-Annotation.md#troublesh
 When started through the VIAME launch scripts (`DIVE_VIAME_INSTALL_PATH` is set),
 the native window title is **VIAME - DIVE Interface**. Standalone launches use
 **DIVE Desktop**.
+
+## Jobs (Desktop)
+
+Open **Jobs** from the top menu to follow pipelines, training, conversions, and indexing.
+
+* **Job History** lists this session's jobs and prior runs found under `DIVE_Jobs`. Closing and reopening DIVE keeps that history so you can open a working directory again or inspect logs.
+* Jobs interrupted by closing the app show as **interrupted**.
+* **Delete** on a finished job (or **Clear finished**) removes it from the list and deletes its working directory. Running jobs cannot be deleted this way. Imported results and trained models are not deleted with history.
 
 ## Desktop navigation
 

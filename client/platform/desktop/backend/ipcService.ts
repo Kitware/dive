@@ -31,6 +31,7 @@ import scanMultiCamBatch from './native/multiCollectImport';
 import scanStereoBatch from './native/stereoCollectImport';
 import settings from './state/settings';
 import { jobUpdater, listJobRecords, recordJobCancel } from './jobRegistry';
+import { deleteJobHistory, listJobHistory } from './jobHistory';
 import { cancelAddon, getAddons, installAddon } from './native/addons';
 import getViameVersion from './native/viameVersion';
 import type { AddonInstallRequest } from '../addons';
@@ -433,6 +434,10 @@ export default function register() {
   ipcMain.handle('list-resumable-training', async () => common.findResumableTrainingJobs(settings.get()));
   ipcMain.handle('discard-resumable-training', async (_event, workingDir: string) => {
     await common.discardResumableTraining(settings.get(), workingDir);
+  });
+  ipcMain.handle('list-job-history', async () => listJobHistory(settings.get()));
+  ipcMain.handle('delete-job-history', async (_event, jobs: Pick<DesktopJob, 'key' | 'workingDir'>[]) => {
+    await deleteJobHistory(settings.get(), jobs);
   });
   ipcMain.handle('read-job-log', async (_event, workingDir: string) => (
     common.readJobLog(settings.get(), workingDir)

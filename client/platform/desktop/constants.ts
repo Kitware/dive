@@ -319,6 +319,8 @@ export interface DesktopJob {
   endTime?: Date;
   // cancelledJob
   cancelledJob?: boolean;
+  // interrupted: read back from a previous session's manifest that never recorded an end
+  interrupted?: boolean;
 }
 
 export interface DesktopMediaImportResponse extends MediaImportResponse {

@@ -1,8 +1,9 @@
-import { DesktopJobUpdate, JobType } from 'platform/desktop/constants';
+import { DesktopJob, DesktopJobUpdate, JobType } from 'platform/desktop/constants';
 
 const prompt = vi.hoisted(() => vi.fn().mockResolvedValue(true));
 vi.mock('dive-common/vue-utilities/prompt-service', () => ({ usePrompt: () => ({ prompt }) }));
 vi.mock('./dataset', () => ({ setRecents: vi.fn() }));
+vi.mock('./settings', () => ({ initializedSettings: Promise.resolve(null) }));
 const Queue = vi.hoisted(() => class {
   jobSpecs = [];
 
@@ -32,6 +33,13 @@ function indexingJob(): DesktopJobUpdate {
     body: [],
   };
 }
+
+function mockInvoke(handlers: Record<string, unknown>) {
+  return vi.fn().mockImplementation((channel: string) => (
+    Promise.resolve(handlers[channel] ?? undefined)
+  ));
+}
+
 it('opens an indexing failure pop-up with the underlying error and retains the console log', async () => {
   const { updateHistory, jobHistory } = await import('./jobs');
   const job = indexingJob();
@@ -54,16 +62,20 @@ it('restores running and finished jobs from the main process after a reload', as
   const runningJob: Partial<DesktopJobUpdate> = indexingJob();
   delete runningJob.body;
   const finished = { ...runningJob, key: 'killed', endTime: new Date() };
-  const invoke = vi.fn().mockResolvedValue([
-    { job: runningJob, logs: ['still going'], totalLogLength: 900 },
-    { job: finished, logs: [], totalLogLength: 0 },
-  ]);
+  const invoke = mockInvoke({
+    'list-jobs': [
+      { job: runningJob, logs: ['still going'], totalLogLength: 900 },
+      { job: finished, logs: [], totalLogLength: 0 },
+    ],
+    'list-job-history': [],
+  });
   const trackStartedJob = vi.fn();
   (Queue.prototype as unknown as Record<string, unknown>).trackStartedJob = trackStartedJob;
   vi.stubGlobal('window', { navigator: { userAgent: '' }, diveDesktop: { on: vi.fn(), invoke } });
   const { jobHistory, restoreJobs, runningJobs } = await import('./jobs');
   await restoreJobs();
   expect(invoke).toHaveBeenCalledWith('list-jobs');
+  expect(invoke).toHaveBeenCalledWith('list-job-history');
   expect(jobHistory.value.index.truncatedLogs).toEqual(['still going']);
   expect(jobHistory.value.index.totalLogLength).toBe(900);
   expect(runningJobs.value.map((entry) => entry.job.key)).toEqual(['index']);
@@ -71,6 +83,49 @@ it('restores running and finished jobs from the main process after a reload', as
   // Killed by a signal: never left with a null exit code, and not re-announced.
   expect(jobHistory.value.killed.job.exitCode).toBe(139);
   expect(prompt).not.toHaveBeenCalled();
+});
+
+it('restores prior-session jobs from the jobs folder after settings init', async () => {
+  const prior: DesktopJob = {
+    key: 'prior',
+    command: '',
+    workingDir: '/data/DIVE_Jobs/prior',
+    jobType: 'indexing',
+    pid: 1,
+    title: 'prior job',
+    args: { type: JobType.BuildSearchIndex, datasetId: 'fish', method: 'detections' },
+    datasetIds: ['fish'],
+    exitCode: 0,
+    startTime: new Date('2026-01-01'),
+    endTime: new Date('2026-01-01'),
+  };
+  const invoke = mockInvoke({
+    'list-jobs': [],
+    'list-job-history': [prior],
+  });
+  vi.stubGlobal('window', { navigator: { userAgent: '' }, diveDesktop: { on: vi.fn(), invoke } });
+  const { jobHistory, restoreJobs } = await import('./jobs');
+  await restoreJobs();
+  expect(jobHistory.value.prior.job.workingDir).toBe('/data/DIVE_Jobs/prior');
+  expect(jobHistory.value.prior.errorNotified).toBe(true);
+  expect(prompt).not.toHaveBeenCalled();
+});
+
+it('deletes finished jobs from history after the main process removes them', async () => {
+  const invoke = mockInvoke({
+    'list-jobs': [],
+    'list-job-history': [],
+    'delete-job-history': undefined,
+  });
+  vi.stubGlobal('window', { navigator: { userAgent: '' }, diveDesktop: { on: vi.fn(), invoke } });
+  const { updateHistory, jobHistory, deleteJobs } = await import('./jobs');
+  const job = {
+    ...indexingJob(), exitCode: 0, endTime: new Date(), workingDir: '/jobs/a',
+  };
+  updateHistory(job);
+  await deleteJobs([jobHistory.value.index.job]);
+  expect(invoke).toHaveBeenCalledWith('delete-job-history', [{ key: 'index', workingDir: '/jobs/a' }]);
+  expect(jobHistory.value.index).toBeUndefined();
 });
 
 it('keeps a successful exit when an unterminated log line arrives later', async () => {
