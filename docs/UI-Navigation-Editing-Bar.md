@@ -65,6 +65,8 @@ While segmentation is active:
 * Green and red dots show foreground and background prompt points on the image.
 * A loading spinner appears while the model loads or a prediction is in progress.
 
+Hovering over the wand opens a **Segment across frames** menu with [Segment gap](Interactive-Annotation.md#segment-interpolated-frames) and [Segment ahead](Interactive-Annotation.md#segment-ahead) when a track is selected. A blue ==:material-fast-forward:== badge on the wand means one of them can run on the current frame.
+
 Segment mode is not available in the web annotator.
 
 ### Visibility Toggles

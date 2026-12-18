@@ -71,9 +71,21 @@ With [interactive stereo](#interactive-stereo) **Auto-compute location on other 
 
 ### Segment interpolated frames
 
-Auto-populate only segments the frame you draw on. To segment the [interpolated](Annotation-QuickStart.md#interpolation-mode) frames between two keyframes, select the track, move to a frame in the gap (or to the keyframe at either end) and click ==:material-vector-selection: Segment gap== beside the annotation tools in the [editing bar](UI-Navigation-Editing-Bar.md). On a keyframe with a gap on both sides, the gap before it is used. The button only appears where interpolation is on; ++i++ turns it on while you are between the two keyframes.
+Auto-populate only segments the frame you draw on. To segment the [interpolated](Annotation-QuickStart.md#interpolation-mode) frames between two keyframes:
 
-Before anything runs, DIVE shows how many frames will be segmented and, once it has timed a few segmentations in this session, about how long that takes. Raise **Segment every N frames** to cover a long gap faster; the frames left out keep their interpolated box.
+1. Select the track and move to a frame in the gap, or to the keyframe at either end. On a keyframe with a gap on both sides, the gap before it is used.
+2. Hover over the ==:material-auto-fix: wand== in the [editing bar](UI-Navigation-Editing-Bar.md). When a gap can be segmented, the wand shows a blue ==:material-fast-forward:== badge.
+3. Click **:material-vector-selection: Segment gap…** in the menu that opens. It names the keyframes either side and how many frames are between them.
+
+![Segment gap and Segment ahead on the wand's hover menu](images/SegmentAhead/WandMenu.png)
+
+Segment gap is only offered where interpolation is on; ++i++ turns it on while you are between the two keyframes. If it cannot run, for example while a [Segment ahead](#segment-ahead) run is in progress or on video in DIVE Web, the button is greyed out with the reason.
+
+Before anything runs, DIVE shows how many frames will be segmented and, once it has timed a few segmentations in this session, about how long that takes. Raise **Segment every N frames** to cover a long gap faster; the frames left out keep their interpolated box. Click ==Segment== to start.
+
+![Segment gap confirmation](images/SegmentGap/Dialog.png){ width=48% }
+
+The editing bar then shows the progress, the time left, ==Unlock view== and ==Cancel==.
 
 * **The segmented frames become keyframes.** Moving the keyframes at either end afterwards no longer moves them, so correct the track before segmenting it.
 * Frames get a mask and/or head/tail points according to the **Auto-populate** settings; with both off, a mask.
@@ -91,9 +103,13 @@ Segment ahead follows an annotation forward through the frames after it, segment
 
 #### Starting a run
 
-Select a track and go to a frame where it has an annotation; a mask from the wand works best. When Segment ahead can run, the ==:material-auto-fix: wand== tool shows a small amber ==:material-fast-forward:== badge. Hover over the wand and choose **Segment ahead…**. If something prevents it, such as a [Segment gap](#segment-interpolated-frames) run in progress, the item is greyed out with the reason.
+1. Select a track and go to a frame where it has an annotation; a mask from the wand works best.
+2. Hover over the ==:material-auto-fix: wand== in the editing bar. When Segment ahead can run, the wand shows a blue ==:material-fast-forward:== badge.
+3. Click **:material-fast-forward: Segment ahead…** in the menu that opens. The same menu offers [Segment gap](#segment-interpolated-frames) when the frame is between two keyframes.
 
-![Segment ahead on the wand's hover menu](images/SegmentAhead/WandMenu.png)
+If something prevents it, such as a Segment gap run in progress, the button is greyed out with the reason.
+
+![Segment gap and Segment ahead on the wand's hover menu](images/SegmentAhead/WandMenu.png)
 
 The settings dialog explains the seeding and offers:
 
