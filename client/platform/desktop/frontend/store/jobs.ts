@@ -24,6 +24,7 @@ import { invoke as ipcInvoke } from 'platform/desktop/frontend/ipc';
 import AsyncGpuJobQueue from './queues/asyncGpuJobQueue';
 import AsyncCpuJobQueue from './queues/asyncCpuJobQueue';
 import { setRecents } from './dataset';
+import { initializedSettings } from './settings';
 
 interface DesktopJobHistory {
   job: DesktopJob;
@@ -45,7 +46,12 @@ const cancelledJobExitCode = 143; // SIGTERM (128 + 15)
 // value. The renderer is not given the signal name, so one generic code is used.
 const abnormalTerminationExitCode = 139; // 128 + SIGSEGV (11)
 const jobHistory: Ref<Record<string, DesktopJobHistory>> = ref({});
-const recentHistory = computed(() => Object.values(jobHistory.value));
+/** Newest startTime first. Do not rely on object insertion order: restore from
+ * disk inserts prior jobs newest-first, which would reverse under a naive
+ * Object.values().reverse() display. */
+const recentHistory = computed(() => Object.values(jobHistory.value).sort(
+  (a, b) => new Date(b.job.startTime).getTime() - new Date(a.job.startTime).getTime(),
+));
 // A job is still running until it reports an endTime. Do NOT key this off
 // exitCode === null: a process killed by a signal (e.g. a segfault or OOM kill)
 // also reports a null exit code, which would otherwise pin the job as "running"
@@ -215,20 +221,26 @@ const queuedGpuJobs = computed(() => reactiveGpuQueue.jobSpecs);
 
 const GpuJobTypes: DesktopJob['jobType'][] = ['pipeline', 'training', 'indexing'];
 
+function normalizeRestoredJob(job: DesktopJob): DesktopJob {
+  const restored = { ...job };
+  if (restored.cancelledJob) {
+    restored.exitCode = cancelledJobExitCode;
+  } else if (restored.endTime !== undefined && restored.exitCode === null) {
+    restored.exitCode = abnormalTerminationExitCode;
+  }
+  return restored;
+}
+
 /**
- * Reload this session's jobs from the main process. After a window reload the
- * job processes are still running, and without their queue slots the next GPU
- * job would start alongside them.
+ * Reload this session's jobs from the main process, then prior sessions' jobs
+ * from the jobs folder. After a window reload the job processes are still
+ * running, and without their queue slots the next GPU job would start
+ * alongside them. After a full app restart only the folder remains.
  */
 export async function restoreJobs(): Promise<void> {
   const records = await window.diveDesktop.invoke('list-jobs') as JobRecord[];
   (records || []).forEach(({ job, logs, totalLogLength }) => {
-    const restored = { ...job };
-    if (restored.cancelledJob) {
-      restored.exitCode = cancelledJobExitCode;
-    } else if (restored.endTime !== undefined && restored.exitCode === null) {
-      restored.exitCode = abnormalTerminationExitCode;
-    }
+    const restored = normalizeRestoredJob(job);
     jobHistory.value[job.key] = {
       job: restored,
       truncatedLogs: logs,
@@ -243,6 +255,38 @@ export async function restoreJobs(): Promise<void> {
       setOrGetConversionJob(restored.datasetIds[0], true);
     }
     (GpuJobTypes.includes(restored.jobType) ? gpuJobQueue : cpuJobQueue).trackStartedJob(restored);
+  });
+
+  // Settings are handed to the main process from the renderer at startup; wait
+  // for that before reading the jobs folder.
+  await initializedSettings;
+  const prior = await window.diveDesktop.invoke('list-job-history') as DesktopJob[];
+  (prior || []).forEach((job) => {
+    if (jobHistory.value[job.key]) return;
+    const restored = normalizeRestoredJob(job);
+    jobHistory.value[job.key] = {
+      job: restored,
+      truncatedLogs: [],
+      totalLogLength: 0,
+      // Prior-session failures were already shown (or never will be for
+      // interrupted runs discovered only after restart).
+      errorNotified: true,
+    };
+  });
+}
+
+/**
+ * Remove finished jobs from history and delete their working directories.
+ * Running jobs are refused by the main process.
+ */
+export async function deleteJobs(jobs: DesktopJob[]): Promise<void> {
+  if (jobs.length === 0) return;
+  await window.diveDesktop.invoke(
+    'delete-job-history',
+    jobs.map(({ key, workingDir }) => ({ key, workingDir })),
+  );
+  jobs.forEach(({ key }) => {
+    delete jobHistory.value[key];
   });
 }
 

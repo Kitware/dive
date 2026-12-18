@@ -113,9 +113,15 @@ function clearJobRecords() {
   records.clear();
 }
 
+/** Drop a finished job the user deleted from history, so a reload doesn't restore it. */
+function forgetJobRecord(key: string) {
+  records.delete(key);
+}
+
 export {
   clearJobRecords,
   finalizeManifest,
+  forgetJobRecord,
   jobUpdater,
   listJobRecords,
   recordJobCancel,
