@@ -24,6 +24,7 @@ import {
   StyleManager, TrackFilterControls, GroupFilterControls,
 } from 'vue-media-annotator/index';
 import type { CustomStyle } from 'vue-media-annotator/StyleManager';
+import { createTimeSlicer } from 'vue-media-annotator/timeSlice';
 import { AnnotationHistory, annotationUndoShortcut } from 'dive-common/use/annotationUndo';
 import seedSharedStyles from 'dive-common/seedSharedStyles';
 import { resolveToReferenceTransforms, unresolvedCameras } from 'vue-media-annotator/alignedView/alignedView';
@@ -116,6 +117,9 @@ import SegmentInterpolated from './SegmentInterpolated.vue';
 import SegmentAhead, { FramePreview } from './SegmentAhead.vue';
 import UserSettingsDialog from './UserSettingsDialog.vue';
 import UnsavedChangesDialog from './UnsavedChangesDialog.vue';
+
+/** Longest stretch of annotation inserts before the load yields to the browser. */
+const LOAD_SLICE_MS = 50;
 
 // NativeVideoAnnotator talks to the desktop backend, so it is lazy-loaded and
 // only fetched when a dataset has a nativeVideoPath (desktop only).
@@ -2253,34 +2257,32 @@ export default defineComponent({
           const trackStore = cameraStore.camMap.value.get(camera)?.trackStore;
           const groupStore = cameraStore.camMap.value.get(camera)?.groupStore;
           if (trackStore && groupStore) {
-            // We can start sorting if our total tracks are less than 20000
-            // If greater we do one sort at the end instead to speed loading.
-            if (tracks.length < 20000) {
-              trackStore.setEnableSorting();
-            }
+            // Sorting stays off until every track is in (cameraStore.enableSorting
+            // below): with it on, each yield would re-sort and re-filter the
+            // partial list, which makes loading quadratic in the track count.
             let baseSet: string | undefined;
             if (props.comparisonSets.length) {
               baseSet = selectedSet.value;
             }
-
+            let inserted = 0;
+            const sliceIfDue = createTimeSlicer(LOAD_SLICE_MS, () => {
+              progress.progress = inserted;
+            });
             for (let j = 0; j < tracks.length; j += 1) {
-              if (j % 4000 === 0) {
-              /* Every N tracks, yeild some cycles for other scheduled tasks */
-                progress.progress = j;
-                // eslint-disable-next-line no-await-in-loop
-                await new Promise((resolve) => window.setTimeout(resolve, 500));
-              }
+              const pause = sliceIfDue();
+              // eslint-disable-next-line no-await-in-loop
+              if (pause) await pause;
               trackStore.insert(Track.fromJSON(tracks[j], baseSet), { imported: true });
+              inserted += 1;
             }
             for (let j = 0; j < groups.length; j += 1) {
-              if (j % 4000 === 0) {
-              /* Every N tracks, yeild some cycles for other scheduled tasks */
-                progress.progress = tracks.length + j;
-                // eslint-disable-next-line no-await-in-loop
-                await new Promise((resolve) => window.setTimeout(resolve, 500));
-              }
+              const pause = sliceIfDue();
+              // eslint-disable-next-line no-await-in-loop
+              if (pause) await pause;
               groupStore.insert(Group.fromJSON(groups[j]), { imported: true });
+              inserted += 1;
             }
+            progress.progress = inserted;
           }
           // Check if we load more data for comparions
           if (props.comparisonSets.length) {
@@ -2295,20 +2297,19 @@ export default defineComponent({
               } = await loadDetections(cameraId, props.revision, loadingSet);
               progress.total = setTracks.length + setGroups.length;
               if (trackStore && groupStore) {
-                // We can start sorting if our total tracks are less than 20000
-                // If greater we do one sort at the end instead to speed loading.
-                if (tracks.length < 20000) {
-                  trackStore.setEnableSorting();
-                }
+                const sliceIfDue = createTimeSlicer(LOAD_SLICE_MS);
+                // getNewId scans every ID, so take it once and count up from there.
+                let nextId = trackStore.getNewId();
                 for (let j = 0; j < setTracks.length; j += 1) {
-                  if (j % 4000 === 0) {
-                    /* Every N tracks, yeild some cycles for other scheduled tasks */
+                  const pause = sliceIfDue();
+                  if (pause) {
                     progress.progress = j;
                     // eslint-disable-next-line no-await-in-loop
-                    await new Promise((resolve) => window.setTimeout(resolve, 500));
+                    await pause;
                   }
                   // We need to increment the trackIds for the new comparison sets
-                  setTracks[j].id = trackStore.getNewId();
+                  setTracks[j].id = nextId;
+                  nextId += 1;
                   trackStore.insert(
                     Track.fromJSON(
                       setTracks[j],
@@ -3570,6 +3571,7 @@ export default defineComponent({
             v-else
             :indeterminate="progressValue === 0"
             :model-value="progressValue"
+            :transition="false"
             size="100"
             width="15"
             color="light-blue"
@@ -3714,6 +3716,7 @@ export default defineComponent({
             v-else
             :indeterminate="progressValue === 0"
             :model-value="progressValue"
+            :transition="false"
             size="100"
             width="15"
             color="light-blue"

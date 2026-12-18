@@ -7,6 +7,7 @@ import pymongo
 from pymongo.cursor import Cursor
 
 from dive_server import crud, crud_dataset
+from dive_server.annotation_response_cache import annotation_response_cache, encode_json_gzip
 from dive_utils import constants, fromMeta, models, types
 from dive_utils.base_model import DiveModel, LaxInt
 from dive_utils.serializers import viame
@@ -95,11 +96,24 @@ class RevisionLogItem(crud.PydanticModel):
         super().initialize("revisionLogItem", models.RevisionLog)
 
     def latest(self, dsFolder: types.GirderModel, set: Optional[str] = None) -> int:
-        query = {DATASET: dsFolder['_id']}
-        if set:
+        return (self.entry(dsFolder, set=set) or {}).get(
+            REVISION, 0
+        )  # Revision 0 is always the empty revision
+
+    def entry(
+        self,
+        dsFolder: types.GirderModel,
+        revision: Optional[int] = None,
+        set: Optional[str] = None,
+    ) -> Optional[dict]:
+        """The log entry of a revision (default latest), or None for the empty revision"""
+        query: dict = {DATASET: dsFolder['_id']}
+        if revision is not None:
+            # Revision numbers are unique per dataset across sets.
+            query[REVISION] = revision
+        elif set:
             query[SET] = set
-        result = self.findOne(query, sort=[[REVISION, pymongo.DESCENDING]]) or {}
-        return result.get(REVISION, 0)  # Revision 0 is always the empty revision
+        return self.findOne(query, sort=[[REVISION, pymongo.DESCENDING]])
 
     def list(
         self,
@@ -196,6 +210,30 @@ def track_authors(
         track['created'] = entry.get('created')
         track['description'] = entry.get('description')
     return tracks, total
+
+
+def annotation_list_gzip(
+    model: BaseItem,
+    dsFolder: types.GirderModel,
+    revision: Optional[int] = None,
+    set: Optional[str] = None,
+) -> bytes:
+    """
+    Every annotation of the model visible at a revision (default latest), as a
+    gzip-compressed JSON array, cached per revision log entry.
+    """
+    entry = RevisionLogItem().entry(dsFolder, revision=revision, set=set)
+    if entry is None:
+        # The empty revision, or one that does not exist: nothing to key a cache on.
+        head = 0 if revision is None else revision
+        return encode_json_gzip(model.list(dsFolder, revision=head, set=set))
+    head = entry[REVISION]
+    # The entry's ObjectId changes if a rollback removes this revision and a later
+    # save issues the number again, so a cached body can never outlive its data.
+    key = (model.name, str(dsFolder['_id']), set or '', head, str(entry['_id']))
+    return annotation_response_cache.get_or_create(
+        key, lambda: encode_json_gzip(model.list(dsFolder, revision=head, set=set))
+    )
 
 
 def rollback(dsFolder: types.GirderModel, revision: int):

@@ -106,13 +106,6 @@ export default defineComponent({
     const sortKey = ref<SortKey>('id');
     const sortDirection = ref<SortDirection>('asc');
 
-    const displayConfidence = (
-      track: TrackProjection,
-      contextIndex: number,
-    ) => {
-      const pairIndex = trackFilters.hierarchyActive.value ? contextIndex : 0;
-      return track.confidencePairs[pairIndex]?.[1] ?? 0;
-    };
     const suppressionResolutionRef = computed(() => suppressionTypeResolver(trackFilters));
 
     const filterDetectionsByFrame = ref(clientSettings.trackSettings.trackListSettings.filterDetectionsByFrame);
@@ -220,6 +213,45 @@ export default defineComponent({
       // Apply sorting
       const sorted = [...tracks];
       const direction = sortDirection.value === 'asc' ? 1 : -1;
+      const key = sortKey.value;
+
+      // The filtered entries already carry ID, range and classification. Only notes and
+      // attribute columns need a TrackProjection, which copies the whole feature history
+      // and so costs far more than the sort itself on a large dataset.
+      const sortedAnnotationConfidence = (
+        annotation: TrackWithContext['annotation'],
+        contextIndex: number,
+      ) => {
+        const pairIndex = trackFilters.hierarchyActive.value ? contextIndex : 0;
+        return annotation.confidencePairs[pairIndex]?.[1] ?? 0;
+      };
+      const simpleComparators: Record<string, (a: TrackWithContext, b: TrackWithContext) => number> = {
+        id: (a, b) => a.annotation.id - b.annotation.id,
+        start: (a, b) => a.annotation.begin - b.annotation.begin,
+        startTime: (a, b) => a.annotation.begin - b.annotation.begin,
+        end: (a, b) => a.annotation.end - b.annotation.end,
+        endTime: (a, b) => a.annotation.end - b.annotation.end,
+        confidence: (a, b) => (
+          sortedAnnotationConfidence(a.annotation, a.context.confidencePairIndex)
+          - sortedAnnotationConfidence(b.annotation, b.context.confidencePairIndex)
+        ),
+        type: (a, b) => {
+          const typeCompare = a.annotation.getType(a.context.confidencePairIndex)
+            .localeCompare(b.annotation.getType(b.context.confidencePairIndex));
+          if (typeCompare !== 0) return typeCompare;
+          // Secondary sort by confidence within same type
+          return sortedAnnotationConfidence(a.annotation, a.context.confidencePairIndex)
+            - sortedAnnotationConfidence(b.annotation, b.context.confidencePairIndex);
+        },
+      };
+      const simple = simpleComparators[key];
+      if (simple) {
+        sorted.sort((a, b) => simple(a, b) * direction);
+        return sorted;
+      }
+      if (!key.startsWith('track_') && !key.startsWith('detection_') && key !== 'notes') {
+        return sorted;
+      }
 
       // Projections copy the whole feature history, so build one per track rather than
       // one per comparison: the comparator runs O(n log n) times over the same n tracks.
@@ -239,8 +271,6 @@ export default defineComponent({
           return 0;
         }
 
-        const key = sortKey.value;
-
         // Check if sorting by an attribute column
         if (key.startsWith('track_') || key.startsWith('detection_')) {
           const valA = getTrackAttributeValue(trackA, key);
@@ -259,44 +289,16 @@ export default defineComponent({
           return String(valA).localeCompare(String(valB)) * direction;
         }
 
-        switch (key) {
-          case 'id':
-            return (trackA.trackId - trackB.trackId) * direction;
-          case 'start':
-          case 'startTime':
-            return (trackA.begin - trackB.begin) * direction;
-          case 'end':
-          case 'endTime':
-            return (trackA.end - trackB.end) * direction;
-          case 'confidence': {
-            const confA = displayConfidence(trackA, a.context.confidencePairIndex);
-            const confB = displayConfidence(trackB, b.context.confidencePairIndex);
-            return (confA - confB) * direction;
-          }
-          case 'type': {
-            const typeA = trackA.getType(a.context.confidencePairIndex)[0];
-            const typeB = trackB.getType(b.context.confidencePairIndex)[0];
-            const typeCompare = typeA.localeCompare(typeB);
-            if (typeCompare !== 0) return typeCompare * direction;
-            // Secondary sort by confidence within same type
-            const confA = displayConfidence(trackA, a.context.confidencePairIndex);
-            const confB = displayConfidence(trackB, b.context.confidencePairIndex);
-            return (confA - confB) * direction;
-          }
-          case 'notes': {
-            const notesA = getTrackNotes(trackA);
-            const notesB = getTrackNotes(trackB);
-            const emptyA = notesA === '';
-            const emptyB = notesB === '';
-            // Empty notes go last in ascending, first in descending
-            if (emptyA && !emptyB) return direction;
-            if (!emptyA && emptyB) return -direction;
-            if (emptyA && emptyB) return 0;
-            return notesA.localeCompare(notesB) * direction;
-          }
-          default:
-            return 0;
-        }
+        // notes
+        const notesA = getTrackNotes(trackA);
+        const notesB = getTrackNotes(trackB);
+        const emptyA = notesA === '';
+        const emptyB = notesB === '';
+        // Empty notes go last in ascending, first in descending
+        if (emptyA && !emptyB) return direction;
+        if (!emptyA && emptyB) return -direction;
+        if (emptyA && emptyB) return 0;
+        return notesA.localeCompare(notesB) * direction;
       });
       return sorted;
     });
@@ -304,7 +306,9 @@ export default defineComponent({
     const virtualListItems = computed(() => {
       const selectedTrackId = selectedTrackIdRef.value;
       const multiSelect = multiSelectList.value;
-      const checkedTrackIds = checkedTrackIdsRef.value;
+      // Rows look up their checkbox state here; includes() on the full ID list per row
+      // is a scan of every annotation.
+      const checkedTrackIds = new Set(checkedTrackIdsRef.value);
       const editingMode = editingModeRef.value;
       const allTypes = allTypesRef.value;
       return finalFilteredTracks.value.map((filtered) => ({
@@ -356,7 +360,7 @@ export default defineComponent({
       return {
         trackType,
         track,
-        inputValue: item.checkedTrackIds.includes(item.filteredTrack.annotation.id),
+        inputValue: item.checkedTrackIds.has(item.filteredTrack.annotation.id),
         selected,
         secondarySelected: item.multiSelect.includes(item.filteredTrack.annotation.id),
         editing: selected && item.editingTrack,
@@ -369,9 +373,10 @@ export default defineComponent({
     }
 
     function checkedDisplayedTracks() {
+      const checked = new Set(checkedTrackIdsRef.value);
       return virtualListItems.value
         .map((item) => item.filteredTrack.annotation.id)
-        .filter((id) => checkedTrackIdsRef.value.includes(id));
+        .filter((id) => checked.has(id));
     }
 
     /* 'above' is the listed tracks themselves; 'below' reaches the tracks of
@@ -405,7 +410,7 @@ export default defineComponent({
       let count = 0;
       const limit = 20;
       virtualListItems.value.forEach((item) => {
-        if (item.checkedTrackIds.includes(item.filteredTrack.annotation.id)) {
+        if (item.checkedTrackIds.has(item.filteredTrack.annotation.id)) {
           if (count < limit) {
             text.push(item.filteredTrack.annotation.id.toString());
           }
