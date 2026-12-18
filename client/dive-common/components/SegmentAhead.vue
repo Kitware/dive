@@ -82,7 +82,7 @@ export default defineComponent({
     watch(preview, async () => { await nextTick(); seekVideo(); });
 
     function show() {
-      if (props.startFrame === null || props.unavailable) return;
+      if (props.startFrame === null || props.unavailable || props.startFrame >= props.lastFrame) return;
       from.value = props.startFrame;
       // Keep the settings of the last run, but never an end before the new start.
       if (!(end.value > props.startFrame) || end.value > props.lastFrame) {
@@ -290,7 +290,7 @@ export default defineComponent({
               v-else-if="preview && preview.kind === 'video'"
               ref="videoEl"
               :src="preview.url"
-              preload="auto"
+              preload="metadata"
               muted
               @loadedmetadata="seekVideo"
             />

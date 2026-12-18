@@ -1,6 +1,7 @@
 import Track from 'vue-media-annotator/track';
 import useSegmentAhead, { annotationCentroid, framesAhead } from './useSegmentAhead';
 import type { SegmentFrameFunc } from './useSegmentInterpolated';
+import { estimateSegmentationTime, resetSegmentationTimes } from './segmentationTiming';
 
 type Point = [number, number];
 
@@ -107,6 +108,28 @@ describe('useSegmentAhead', () => {
     expect(track.features[3].keyframe).toBe(true);
     expect(track.features[1]).toBeUndefined();
     expect(track.getFeature(1)[0]?.bounds).toBeDefined();
+  });
+
+  it('turns interpolation back off on the start frame when a stepped frame fails', async () => {
+    const track = trackWithMask();
+    track.setFeature({ frame: 20, keyframe: true, bounds: [50, 0, 60, 10] });
+    const segmentFrame = vi.fn<SegmentFrameFunc>(async () => { throw new Error('no mask'); });
+    const { run } = useSegmentAhead();
+    await run(target(0, 6, 3), () => track, segmentFrame, options);
+    expect(segmentFrame).toHaveBeenCalledTimes(2);
+    expect(track.features[0].interpolate).toBeFalsy();
+    expect(track.getFeature(10)[0]).toBeFalsy();
+  });
+
+  it('times each frame, unless segmentFrame records its own times', async () => {
+    resetSegmentationTimes();
+    const own = trackWithMask();
+    await useSegmentAhead().run(target(0, 3), () => own, segmentAtPoint(own), { ...options, timesRecorded: true });
+    expect(estimateSegmentationTime(1)).toBeNull();
+    const timed = trackWithMask();
+    await useSegmentAhead().run(target(0, 3), () => timed, segmentAtPoint(timed), options);
+    expect(estimateSegmentationTime(1)).not.toBeNull();
+    resetSegmentationTimes();
   });
 
   it('removes the frame it started when segmentation fails, and gives up after several', async () => {

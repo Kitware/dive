@@ -187,7 +187,13 @@ export default function useSegmentAhead() {
     target: { camera: string; trackId: number } & SegmentAheadSettings,
     getTrack: () => Track | undefined,
     segmentFrame: SegmentFrameFunc,
-    options: Omit<SegmentFrameOptions, 'cancelled'>,
+    options: Omit<SegmentFrameOptions, 'cancelled'> & {
+      /**
+       * segmentFrame records its own segmentation times, because it also spends
+       * time on other things (putting a video frame on screen) that must not count.
+       */
+      timesRecorded?: boolean;
+    },
     onSegmented?: (frame: number) => void,
   ): Promise<SegmentAheadResult | null> {
     const frames = framesAhead(target.start, target.end, target.step);
@@ -203,7 +209,7 @@ export default function useSegmentAhead() {
     frame.value = null;
     paused.value = false;
     delayMs.value = Math.max(0, target.delayMs);
-    const { write } = options;
+    const { write, timesRecorded, ...frameOptions } = options;
 
     /** Waits out the delay, then for as long as the run is paused. */
     async function between() {
@@ -232,7 +238,7 @@ export default function useSegmentAhead() {
         if (track.getPolygonFeatures(frameNum).length || !options.mask || !existing.bounds) return 'kept';
         const status = await segmentFrame({
           camera: target.camera, trackId: target.trackId, frameNum, source: 'box', bounds: [...existing.bounds] as Box,
-        }, { ...options, cancelled });
+        }, { ...frameOptions, write, cancelled });
         return status === 'applied' ? 'applied' : 'kept';
       }
       // Geometry can only be stored on a keyframe: start one with the box the
@@ -241,8 +247,10 @@ export default function useSegmentAhead() {
         centroid[0], centroid[1], centroid[0] + 1, centroid[1] + 1,
       ])] as Box;
       const interpolate = target.step > 1 || !!previous.interpolate;
+      // With a step, the frames skipped between the two are interpolated.
+      const interpolateFrom = target.step > 1 && previous.keyframe && !previous.interpolate;
       write(() => {
-        if (target.step > 1 && previous.keyframe && !previous.interpolate) {
+        if (interpolateFrom) {
           track.setFeature({ frame: from, keyframe: true, interpolate: true });
         }
         track.setFeature({
@@ -258,16 +266,26 @@ export default function useSegmentAhead() {
         const started = performance.now();
         const status = await segmentFrame({
           camera: target.camera, trackId: target.trackId, frameNum, source: 'points', points: [centroid],
-        }, { ...options, cancelled });
+        }, { ...frameOptions, write, cancelled });
         if (status === 'applied') {
-          recordSegmentationTime(performance.now() - started);
+          if (!timesRecorded) recordSegmentationTime(performance.now() - started);
           return 'applied';
         }
         // Edited meanwhile: what the user left there is what to follow.
         if (isPlaceholder()) throw new Error('The frame changed while it was being segmented.');
         return 'kept';
       } catch (err) {
-        if (isPlaceholder()) write(() => getTrack()?.deleteFeature(frameNum));
+        if (isPlaceholder()) {
+          write(() => {
+            const current = getTrack();
+            current?.deleteFeature(frameNum);
+            // Nothing to interpolate towards any more: put the frame before back as it was.
+            const before = current?.getFeature(from)[0];
+            if (interpolateFrom && before?.keyframe && before.interpolate) {
+              current?.setFeature({ frame: from, keyframe: true, interpolate: false });
+            }
+          });
+        }
         throw err;
       }
     }

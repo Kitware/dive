@@ -69,6 +69,7 @@ import useSegmentInterpolated, {
   framesBetween, interpolatedRange, SegmentFrameFunc,
 } from 'dive-common/use/segmentation/useSegmentInterpolated';
 import useFollowFrames from 'dive-common/use/segmentation/useFollowFrames';
+import { recordSegmentationTime } from 'dive-common/use/segmentation/segmentationTiming';
 import useSegmentAhead, { SegmentAheadSettings } from 'dive-common/use/segmentation/useSegmentAhead';
 import { createAutoRegisterJobService, provideAutoRegisterJob } from 'dive-common/use/useAutoRegisterJob';
 import type {
@@ -1113,8 +1114,13 @@ export default defineComponent({
     });
     // Unlike "Segment gap", a run ahead goes one frame at a time with the view
     // following, so a video frame the browser cannot read off screen is shown first.
-    const segmentAheadUnavailable = computed(() => (segmentInterpolated.progress.value
-      ? 'Wait for "Segment gap" to finish, or cancel it.' : ''));
+    const segmentAheadUnavailable = computed(() => {
+      if (segmentInterpolated.progress.value) return 'Wait for "Segment gap" to finish, or cancel it.';
+      if (segmentAheadStart.value !== null && segmentAheadStart.value >= segmentAheadLastFrame.value) {
+        return 'This is the last frame: there are no frames ahead to segment.';
+      }
+      return '';
+    });
     const segmentAheadShowsFrames = computed(() => !props.segmentOffScreenVideo && segmentGapCameraType.value === 'video');
     const pauseFor = (ms: number) => new Promise((resolve) => { setTimeout(resolve, ms); });
     /** How long to wait for the player to land on a frame before segmenting it anyway. */
@@ -1129,9 +1135,15 @@ export default defineComponent({
         await pauseFor(50);
       }
       for (let attempt = 0; ; attempt += 1) {
+        // Cancelled while the frame was being shown: segmenting it would be wasted.
+        if (options.cancelled()) return 'changed';
         try {
+          // Only the segmentation counts towards the estimates, not showing the frame.
+          const started = performance.now();
           // eslint-disable-next-line no-await-in-loop
-          return await segmentFrame(params, options);
+          const status = await segmentFrame(params, options);
+          if (status === 'applied') recordSegmentationTime(performance.now() - started);
+          return status;
         } catch (err) {
           // The video is still decoding the frame it was moved to.
           const loading = /not ready/i.test(err instanceof Error ? err.message : String(err));
@@ -1185,7 +1197,11 @@ export default defineComponent({
         { camera, trackId, ...settings },
         () => cameraStore.getPossibleTrack(trackId, camera),
         segmentAheadShowsFrames.value ? segmentDisplayedFrame(props.segmentFrame) : props.segmentFrame,
-        { ...segmentGapStores.value, write: (apply) => annotationUndo.grouped(undoGroup, apply) },
+        {
+          ...segmentGapStores.value,
+          write: (apply) => annotationUndo.grouped(undoGroup, apply),
+          timesRecorded: segmentAheadShowsFrames.value,
+        },
         followSegmentAhead.show,
       );
       if (!segmentAheadRun.progress.value) {
