@@ -171,6 +171,10 @@ DIVE Desktop requires a local installation of the VIAME toolkit to run ML pipeli
 
 The data storage path is not at all related to "project folders" in VIAME.  It's just a place for DIVE Desktop to keep and structure all the data it needs to run.
 
+!!! warning "Windows path length"
+
+    Windows still enforces a ~260-character path limit for many tools VIAME uses. DIVE builds job and pipeline paths from the **Project Data Storage Path**, the dataset/video name, and a job suffix. If that combination is too long, pipelines and conversions fail. On Windows, Settings warns when the storage path leaves too little room, and job/import paths that would exceed the limit are rejected with a clear error. Prefer a short path near the drive root (for example `C:\VIAME_DATA`).
+
 A typical data storage directory has 3 subfolders plus an optional shared-styles file at the root:
 
 * `DIVE_Jobs` - Each job run has a working directory, kept here.
