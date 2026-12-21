@@ -78,6 +78,7 @@ import processTrackAttributes from './attributeProcessor';
 import { upgrade } from './migrations';
 // TODO:  Check to Refactor this
 import { getMultiCamUrls, transcodeMultiCam } from './multiCamUtils';
+import { resolveSequenceFrames } from './imageSequenceFrames';
 import {
   loadRegistrationFiles, referenceCameraName, saveRegistrationToDatasetDir,
 } from './cameraRegistration';
@@ -434,7 +435,8 @@ async function _loadAsJson(abspath: string) {
  */
 async function findImagesInFolder(path: string, glob?: string) {
   const filteredImagePaths: string[] = [];
-  let requiresTranscoding = false;
+  /* Only the images the browser can't show are converted; JPG/PNG frames stay as they are. */
+  const transcodePaths: string[] = [];
   let imagePaths: string[];
   const stat = await fs.stat(path);
   let source: 'directory' | 'image-list' = 'directory';
@@ -480,7 +482,7 @@ async function findImagesInFolder(path: string, glob?: string) {
       ) {
         filteredImagePaths.push(absPath);
         if (otherImageTypes.includes(mimetype)) {
-          requiresTranscoding = true;
+          transcodePaths.push(absPath);
         }
       } else if (source === 'image-list') {
         /* A non-image was found in an image list */
@@ -492,7 +494,7 @@ async function findImagesInFolder(path: string, glob?: string) {
   return {
     imagePaths: filteredImagePaths,
     imageNames: filteredImagePaths.map((absPath) => npath.basename(absPath)),
-    mediaConvertList: requiresTranscoding ? filteredImagePaths : [],
+    mediaConvertList: transcodePaths,
     source,
   };
 }
@@ -708,23 +710,16 @@ async function loadConfig(
       videoUrl = makeMediaUrl(video);
     }
   } else if (projectMetaData.type === 'image-sequence') {
-    if (projectMetaData.transcodedImageFiles && projectMetaData.transcodedImageFiles.length) {
-      imageData = projectMetaData.transcodedImageFiles.map((filename: string) => ({
-        url: makeMediaUrl(npath.join(projectDirData.basePath, filename)),
-        filename,
-        timestamp: parseFrameTimestamp(filename),
-      }));
-    } else {
-      imageData = projectMetaData.originalImageFiles.map((pathOrFilename: string) => {
-        const absPath = npath.join(projectMetaData.originalBasePath, pathOrFilename);
-        const filename = npath.basename(absPath);
-        return {
-          url: makeMediaUrl(absPath),
-          filename,
-          timestamp: parseFrameTimestamp(filename),
-        };
-      });
-    }
+    imageData = resolveSequenceFrames(
+      projectMetaData.originalImageFiles,
+      projectMetaData.transcodedImageFiles,
+      projectMetaData.originalBasePath,
+      projectDirData.basePath,
+    ).map(({ path, filename }) => ({
+      url: makeMediaUrl(path),
+      filename,
+      timestamp: parseFrameTimestamp(filename),
+    }));
   } else if (projectMetaData.type === 'large-image' && projectMetaData.originalLargeImageFile) {
     const tiffPath = npath.join(projectMetaData.originalBasePath, projectMetaData.originalLargeImageFile);
     imageData = [{

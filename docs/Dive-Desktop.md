@@ -132,6 +132,10 @@ DIVE Desktop is an [Electron](https://www.electronjs.org/) application built on 
 
 Transcoding is done with [ffmpeg](https://ffmpeg.org/), which comes bundled with the DIVE Desktop executable.
 
+### Image Transcoding
+
+An image sequence can mix formats. `.jpg`, `.png` and other web-safe images are shown from their source folder, and only the frames the viewer can't show directly (`.tif`, `.bmp`, `.pgm`, …) are converted to PNG in the project folder. Projects imported before this transcoded every frame when any one needed it; they still open as before.
+
 ## Running Training
 
 1. Click on ==:material-brain: Training== to open the training tab.
