@@ -460,28 +460,11 @@ class DatasetResource(Resource):
     @access.user
     @autoDescribeRoute(
         Description("Test whether or not a set of files are safe to upload").jsonParam(
-            "files",
-            (
-                "A list of filenames, or an object {files: [...], tiffs: {name: {kind, reason}},"
-                " tiffMode: 'auto' | 'frames' | 'tiled'} where tiffs is what the client read"
-                " from each TIFF's header."
-            ),
-            paramType="body",
+            "files", "", paramType="body", requireArray=True
         )
     )
     def validate_files(self, files):
-        if isinstance(files, list):
-            return crud_dataset.validate_files(files)
-        if not isinstance(files, dict) or not isinstance(files.get('files'), list):
-            raise RestException('Body must be a list of filenames or an object with "files"')
-        tiffs = files.get('tiffs') or {}
-        if not isinstance(tiffs, dict):
-            raise RestException('"tiffs" must be an object')
-        return crud_dataset.validate_files(
-            files['files'],
-            tiffs={str(k): v for k, v in tiffs.items() if isinstance(v, dict)},
-            tiff_mode=str(files.get('tiffMode') or 'auto'),
-        )
+        return crud_dataset.validate_files(files)
 
     @access.user
     @autoDescribeRoute(

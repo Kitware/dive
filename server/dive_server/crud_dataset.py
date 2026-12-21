@@ -28,7 +28,6 @@ from dive_utils import (
     fromMeta,
     models,
     multicam_camera_order,
-    tiff_kind,
     types,
 )
 from dive_utils.base_model import DiveModel
@@ -2066,11 +2065,7 @@ def schedule_finalize_multicam(
 UNSUPPORTED_SIDE_FILE_REASON = "Unsupported side file"
 
 
-def validate_files(
-    files: List[str],
-    tiffs: Optional[Dict[str, Dict[str, str]]] = None,
-    tiff_mode: str = 'auto',
-):
+def validate_files(files: List[str]):
     """
     Given a collection of filenames, classify each into a semantic upload role.
 
@@ -2083,10 +2078,9 @@ def validate_files(
 
     ``type`` is present only when ``ok``: a rejected selection has no single media type.
 
-    TIFFs are decided by ``tiff_kind.decide_tiff_batch``: ``tiffs`` maps a TIFF name to the
-    ``{kind, reason}`` the caller read from its header (the browser upload and the zip import
-    send it) and ``tiff_mode`` is the user's override. TIFFs that become image frames are
-    listed in ``tiffFrames``; post-process converts them to PNG for display.
+    TIFFs uploaded with regular images (png/jpg/...) are image frames, not large images: they
+    are listed in ``tiffFrames`` and post-process converts them to PNG for display. TIFFs on
+    their own, or beside other large-image formats, stay large images.
     """
     # Partition frame-metadata sidecars first so they never trip the
     # generic csv/txt classification below.
@@ -2100,22 +2094,12 @@ def validate_files(
     ]
     media = images + videos + large_images
 
-    tiff_info = tiffs or {}
-    tiff_names = [f for f in large_images if tiff_kind.is_tiff_name(f)]
-    other_large_images = [f for f in large_images if f not in set(tiff_names)]
-    tiff_decision = tiff_kind.decide_tiff_batch(
-        tiff_names,
-        has_regular_images=bool(images),
-        kinds={name: (info or {}).get('kind', '') for name, info in tiff_info.items()},
-        mode=tiff_mode if tiff_mode in tiff_kind.TIFF_MODES else 'auto',
-    )
-    if not other_large_images:
-        # Plain TIFFs join the image sequence. Beside nitf/vrt/... they all stay large images.
-        images = images + tiff_decision.frames
-        large_images = tiff_decision.tiled
-        tiff_frames = tiff_decision.frames
-    else:
-        tiff_frames = []
+    tiff_frames: List[str] = []
+    other_large_images = [f for f in large_images if not constants.tiffSequenceRegex.search(f)]
+    if images and large_images and not other_large_images:
+        tiff_frames = large_images
+        images = images + tiff_frames
+        large_images = []
 
     # Keep dataset config filename detection aligned with the client's JsonMetaRegEx.
     dataset_config = [
@@ -2160,20 +2144,6 @@ def validate_files(
     if len(videos) and (len(images) or len(large_images)):
         ok = False
         message = "Do not upload images and videos in the same batch."
-    elif tiff_decision.conflicts and not other_large_images and len(images):
-        ok = False
-        listed = ', '.join(
-            f"{name} ({tiff_kind.REASON_TEXT.get(reason, 'tiled')})"
-            for name, reason in (
-                (name, (tiff_info.get(name) or {}).get('reason', ''))
-                for name in tiff_decision.conflicts
-            )
-        )
-        message = (
-            "These TIFFs are georeferenced, tiled or multi-page and can't be mixed with regular"
-            f" images: {listed}. Upload them as a separate large-image dataset, or choose"
-            " \"Image frames\" for TIFF handling to convert them anyway."
-        )
     elif len(large_images) and len(images):
         ok = False
         message = "Do not upload images and tile images in the same batch."

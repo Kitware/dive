@@ -16,7 +16,6 @@ import { attachFrameTimestamps } from 'dive-common/frameTimestamp';
 import { parentDatasetId } from 'dive-common/compositeDatasetId';
 import { isStereoCalibrationFileName } from 'dive-common/stereoParentFolder';
 import type { GirderConfig, GirderConfigStatic } from 'platform/web-girder/constants';
-import type { TiffValidationArgs } from 'dive-common/tiff/tiffUploadArgs';
 import girderRest from 'platform/web-girder/plugins/girder';
 import { resolveDatasetFolderId } from './multicamResolve';
 import { postProcess } from './rpc.service';
@@ -393,8 +392,6 @@ interface ValidationBase {
   roles: ValidatedUploadRoleMap;
   /** Why a file landed in its role, keyed by filename. Populated for the `ignored` role. */
   reasons: Record<string, string>;
-  /** TIFFs that join the image sequence; post-process converts them to PNG and keeps them. */
-  tiffFrames?: string[];
 }
 
 /**
@@ -406,15 +403,8 @@ export type ValidationResponse =
   | (ValidationBase & { ok: true; type: DatasetType })
   | (ValidationBase & { ok: false; type?: undefined });
 
-/**
- * @param tiff what the browser read from each TIFF's header, and the user's TIFF handling
- *   override (see `dive-common/tiff`). Without it the server decides TIFFs by name only.
- */
-function validateUploadGroup(names: string[], tiff?: TiffValidationArgs) {
-  return girderRest.post<ValidationResponse>(
-    'dive_dataset/validate_files',
-    tiff ? { files: names, ...tiff } : names,
-  );
+function validateUploadGroup(names: string[]) {
+  return girderRest.post<ValidationResponse>('dive_dataset/validate_files', names);
 }
 
 export interface CreateMulticamDatasetArgs {

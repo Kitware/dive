@@ -63,8 +63,6 @@ import { clientSettings } from 'dive-common/store/settings';
 import type { StitchedSide } from 'vue-media-annotator/stitchedStereo';
 import girderRest from 'platform/web-girder/plugins/girder';
 import { isJobFinished, jobSucceeded, useJobs } from 'platform/web-girder/store/useJobs';
-import type { TiffMode } from 'dive-common/tiff/tiffKind';
-import { hasTiffFiles, tiffValidationArgs, TiffModeOptions } from 'dive-common/tiff/tiffUploadArgs';
 import UploadGirder from './UploadGirder.vue';
 
 export interface InteralFiles {
@@ -107,10 +105,6 @@ export interface PendingUpload {
   fps: number;
   uploading: boolean;
   skipTranscoding?: boolean;
-  /** How this row's TIFFs are treated; only shown when the row has TIFFs. */
-  tiffMode: TiffMode;
-  /** TIFFs the server will convert to PNG frames, from the last validation. */
-  tiffFrames: string[];
 }
 
 interface GirderUpload {
@@ -293,8 +287,6 @@ export default defineComponent({
         type: 'zip',
         fps,
         uploading: false,
-        tiffMode: 'auto',
-        tiffFrames: [],
       });
     };
 
@@ -370,15 +362,9 @@ export default defineComponent({
         fps: suggestedFps || clientSettings.annotationFPS || DefaultVideoFPS,
         uploading: false,
         skipTranscoding: true,
-        // The Tiled Image menu is an explicit choice of the large-image viewer.
-        tiffMode: expectedType === LargeImageType ? 'tiled' : 'auto',
-        tiffFrames: [],
       };
       const slotFiles = slotFileList(row);
-      const validation = (await validateUploadGroup(
-        slotFiles.map((f) => f.name),
-        await tiffValidationArgs(slotFiles, row.tiffMode),
-      )).data;
+      const validation = (await validateUploadGroup(slotFiles.map((f) => f.name))).data;
       // A rejected selection still gets a row: its slot editor is the only place the user
       // can correct the problem without reopening the OS file picker.
       if (!validation.ok) {
@@ -392,7 +378,6 @@ export default defineComponent({
       row.uploadFiles = acceptedUploadFiles(slotFiles, validation);
       row.ignored = rowIgnoredFiles(row, validation);
       row.type = expectedType === LargeImageType ? LargeImageType : validation.type;
-      row.tiffFrames = validation.tiffFrames ?? [];
       pendingUploads.value.push(row);
     };
     /**
@@ -559,11 +544,7 @@ export default defineComponent({
             source.metadataFile,
           );
           // eslint-disable-next-line no-await-in-loop -- validate then upload each camera sequentially
-          const validation = (await validateUploadGroup(
-            cameraFiles.map((f) => f.name),
-            // eslint-disable-next-line no-await-in-loop -- part of the sequential camera loop
-            await tiffValidationArgs(cameraFiles),
-          )).data;
+          const validation = (await validateUploadGroup(cameraFiles.map((f) => f.name))).data;
           if (!validation.ok) {
             throw new Error(validation.message || `Invalid files for camera "${cameraName}"`);
           }
@@ -858,57 +839,6 @@ export default defineComponent({
       pendingUpload.createSubFolders && pendingUpload.type !== 'zip' ? 'default' : pendingUpload.name
     );
     /**
-     * Revalidate one row against the server and apply the result. False when it is rejected,
-     * with the message on the row.
-     */
-    const validateRow = async (index: number): Promise<boolean> => {
-      const pendingUpload = pendingUploads.value[index];
-      const slotFiles = slotFileList(pendingUpload);
-      const validation = (await validateUploadGroup(
-        slotFiles.map((f) => f.name),
-        await tiffValidationArgs(slotFiles, pendingUpload.tiffMode),
-      )).data;
-      if (!validation.ok) {
-        pendingUpload.error = validation.message || 'Upload validation failed';
-        pendingUpload.tiffFrames = [];
-        return false;
-      }
-      pendingUpload.error = null;
-      // A row rejected on pick has no name yet; name it now that the user's
-      // correction validates, so it never uploads into an unnamed folder.
-      if (!pendingUpload.name) {
-        pendingUpload.name = defaultRowName(validation);
-      }
-      // Server confirms the media type here too: an error row's type was only the
-      // import menu until now, and the (unfiltered) slot editor may have changed
-      // media kinds. Preserve the large-image menu preference when the server
-      // still classifies the files as an image sequence, matching addPendingUpload,
-      // unless the user asked for TIFF frames.
-      pendingUpload.type = pendingUpload.type === LargeImageType
-        && validation.type === ImageSequenceType
-        && pendingUpload.tiffMode !== 'frames'
-        ? LargeImageType
-        : validation.type;
-      pendingUpload.createSubFolders = fansOutToSubFolders(validation);
-      pendingUpload.uploadFiles = acceptedUploadFiles(slotFiles, validation);
-      pendingUpload.ignored = rowIgnoredFiles(pendingUpload, validation);
-      pendingUpload.tiffFrames = validation.tiffFrames ?? [];
-      return true;
-    };
-    const setTiffMode = async (row: PendingUpload, mode: TiffMode) => {
-      const index = pendingUploads.value.indexOf(row);
-      if (index < 0) {
-        return;
-      }
-      const pendingUpload = pendingUploads.value[index];
-      pendingUpload.tiffMode = mode;
-      try {
-        await validateRow(index);
-      } catch (err) {
-        pendingUpload.error = getResponseError(err);
-      }
-    };
-    /**
      * Rebuild every non-zip row's validated media/annotation/config package from its
      * (possibly edited) slots, then start the shared Girder upload. The server stays the
      * authority for those roles; the metadata attachment is uploaded separately.
@@ -924,9 +854,31 @@ export default defineComponent({
       try {
         for (let i = 0; i < pendingUploads.value.length; i += 1) {
           const pendingUpload = pendingUploads.value[i];
-          // eslint-disable-next-line no-await-in-loop -- validate each row before upload
-          if (pendingUpload.type !== 'zip' && !(await validateRow(i))) {
-            return;
+          if (pendingUpload.type !== 'zip') {
+            const slotFiles = slotFileList(pendingUpload);
+            // eslint-disable-next-line no-await-in-loop -- validate each row before upload
+            const validation = (await validateUploadGroup(slotFiles.map((f) => f.name))).data;
+            if (!validation.ok) {
+              pendingUpload.error = validation.message || 'Upload validation failed';
+              return;
+            }
+            pendingUpload.error = null;
+            // A row rejected on pick has no name yet; name it now that the user's
+            // correction validates, so it never uploads into an unnamed folder.
+            if (!pendingUpload.name) {
+              pendingUpload.name = defaultRowName(validation);
+            }
+            // Server confirms the media type here too: an error row's type was only the
+            // import menu until now, and the (unfiltered) slot editor may have changed
+            // media kinds. Preserve the large-image menu preference when the server
+            // still classifies the files as an image sequence, matching addPendingUpload.
+            pendingUpload.type = pendingUpload.type === LargeImageType
+              && validation.type === ImageSequenceType
+              ? LargeImageType
+              : validation.type;
+            pendingUpload.createSubFolders = fansOutToSubFolders(validation);
+            pendingUpload.uploadFiles = acceptedUploadFiles(slotFiles, validation);
+            pendingUpload.ignored = rowIgnoredFiles(pendingUpload, validation);
           }
         }
         await uploadFn();
@@ -942,13 +894,6 @@ export default defineComponent({
     const mediaFilesRequiredRule = (val: File[] | null) => (
       (val || []).length > 0 || 'Media Files are required'
     );
-    const tiffModeHint = (pendingUpload: PendingUpload) => {
-      const count = pendingUpload.tiffFrames.length;
-      if (count) {
-        return `${count} TIFF${count === 1 ? '' : 's'} will be converted to PNG frames for display. The originals are kept.`;
-      }
-      return TiffModeOptions.find((option) => option.value === pendingUpload.tiffMode)?.subtitle ?? '';
-    };
     const remove = (pendingUpload: PendingUpload) => {
       // Identity, not index: a row retired twice must never take a different row with it.
       pendingUploads.value = pendingUploads.value.filter((row) => row !== pendingUpload);
@@ -998,10 +943,6 @@ export default defineComponent({
       FPSOptions,
       preUploadErrorMessage,
       pendingUploads,
-      hasTiffFiles,
-      TiffModeOptions,
-      setTiffMode,
-      tiffModeHint,
       stereo,
       multiCamOpenType,
       importMultiCamDialog,
@@ -1204,27 +1145,6 @@ export default defineComponent({
             >
               {{ pendingUpload.error }}
             </v-alert>
-            <v-row
-              v-if="pendingUpload.type !== 'zip' && hasTiffFiles(pendingUpload.mediaList)"
-              class="mt-3"
-              data-testid="upload-tiff-mode"
-            >
-              <v-col class="pt-0 pb-3 mx-2">
-                <v-select
-                  :model-value="pendingUpload.tiffMode"
-                  :items="TiffModeOptions"
-                  item-title="title"
-                  item-value="value"
-                  :disabled="pendingUpload.uploading"
-                  label="TIFF handling"
-                  density="compact"
-                  :hint="tiffModeHint(pendingUpload)"
-                  persistent-hint
-                  :item-props="(option: { subtitle: string }) => ({ subtitle: option.subtitle })"
-                  @update:model-value="setTiffMode(pendingUpload, $event)"
-                />
-              </v-col>
-            </v-row>
             <!--
               mt-3 states the gap outright instead of relying on Vuetify's `.row + .row` rule: the
               error alert and the ignored-file list sit between these rows, and when either renders

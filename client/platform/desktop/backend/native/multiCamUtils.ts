@@ -13,7 +13,6 @@ import { parseFrameTimestamp } from 'dive-common/frameTimestamp';
 import { orderedMultiCamCameraNames } from 'dive-common/multicamDisplay';
 import { getBinaryPath, spawnResult } from './utils';
 import { stitchedReaderSettings } from './stitchedMedia';
-import { resolveSequenceFrames } from './imageSequenceFrames';
 
 const ffmpegPath = getBinaryPath('ffmpeg-ffprobe-static/ffmpeg');
 
@@ -370,17 +369,18 @@ function getMultiCamUrls(
       let imageData = [] as FrameImage[];
       let videoUrl = '';
       if (value.type === 'image-sequence') {
-        if (value.transcodedImageFiles?.length && value.imageListPath) {
-          throw new Error('Impossible state: transcoding is not supported for image lists.');
+        let displayFilenames = value.originalImageFiles;
+        let { originalBasePath } = value;
+        // Filter transcoded images to use left/right files)
+        if (value.transcodedImageFiles && value.transcodedImageFiles.length) {
+          if (value.imageListPath) {
+            throw new Error('Impossible state: transcoding is not supported for image lists.');
+          }
+          displayFilenames = value.transcodedImageFiles;
+          originalBasePath = npath.join(projectBasePath, key);
         }
-        // Each camera's transcoded PNGs live in <project>/<camera>/
-        imageData = resolveSequenceFrames(
-          value.originalImageFiles,
-          value.transcodedImageFiles,
-          value.originalBasePath,
-          npath.join(projectBasePath, key),
-        ).map(({ path, filename }) => ({
-          url: makeMediaUrl(path),
+        imageData = displayFilenames.map((filename: string) => ({
+          url: makeMediaUrl(npath.join(originalBasePath, filename)),
           filename,
           timestamp: parseFrameTimestamp(filename),
         }));
