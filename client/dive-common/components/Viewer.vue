@@ -2333,7 +2333,7 @@ export default defineComponent({
         });
         if (multiCamList.value.length > 1 && props.comparisonSets.length === 0) {
           const divergenceWarning = formatDivergentClassificationWarning(
-            cameraStore.divergentClassificationTrackIds(),
+            cameraStore.divergentClassifications(),
           );
           if (divergenceWarning) {
             trackFilters.queueLoadWarning(divergenceWarning);
