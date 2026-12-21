@@ -89,6 +89,33 @@ describe('BottomBarTrackItemView hierarchy display', () => {
     expect(props.track.confidencePairs).toEqual([['root', 0.9], ['leaf', 0.7]]);
   });
 
+  it('opens the free-text type field empty, so the suggestion list offers every type', async () => {
+    const { wrapper, vm } = mountItem(1, {}, true);
+    vm.startEditType(new MouseEvent('click'));
+    await nextTick();
+    await nextTick();
+    const input = wrapper.find('input.compact-type-input');
+    expect((input.element as HTMLInputElement).value).toBe('');
+    expect(input.attributes('placeholder')).toBe('leaf');
+    expect(input.attributes('list')).toBe('allTypesOptions');
+    expect(document.activeElement).toBe(input.element);
+
+    // Leaving without choosing keeps the current type
+    await input.trigger('blur');
+    expect(providerState.assignTrackType).not.toHaveBeenCalled();
+    expect(wrapper.find('.track-type-compact').text()).toBe('leaf');
+    wrapper.unmount();
+  });
+
+  it('keeps the current type selected in the locked-types dropdown', async () => {
+    const { wrapper, vm } = mountItem(1, { lockTypes: true });
+    vm.startEditType(new MouseEvent('click'));
+    await nextTick();
+    const select = wrapper.find('select.compact-type-input');
+    expect((select.element as HTMLSelectElement).value).toBe('leaf');
+    expect(select.findAll('option').map((o) => o.text())).toEqual(['root', 'leaf']);
+  });
+
   it.each(['0.99', '1.00'])('routes confidence %s as a pair update', (value) => {
     const { vm } = mountItem(1);
     vm.setEditConfidenceValue(value);

@@ -140,13 +140,17 @@ export default defineComponent({
     function startEditType(event: MouseEvent) {
       if (readOnlyMode.value) return;
       event.stopPropagation();
-      editTypeValue.value = props.trackType;
+      /*
+       * The free-text field takes its suggestions from a datalist, and a browser
+       * only suggests the entries that match what is already typed.  Seeding it
+       * with the current type would hide every other type, so it starts empty
+       * (as TypePicker does) and shows the current type as its placeholder.
+       * Leaving it empty keeps the type: see saveType.
+       */
+      editTypeValue.value = props.lockTypes ? props.trackType : '';
       editingType.value = true;
       nextTick(() => {
         typeInputRef.value?.focus();
-        if (typeInputRef.value instanceof HTMLInputElement) {
-          typeInputRef.value.select();
-        }
       });
     }
 
@@ -388,6 +392,7 @@ export default defineComponent({
         :value="editTypeValue"
         type="text"
         list="allTypesOptions"
+        :placeholder="trackType"
         class="compact-type-input"
         @input="handleTypeTextInput"
         @blur="saveType"
