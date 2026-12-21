@@ -12,6 +12,10 @@ The track list allows for selecting and editing tracks.  A selected track will l
 * ==:material-delete:=={ .error } deletes the checked tracks in the track list. When every listed track is checked, DIVE asks whether to delete the tracks above the current confidence threshold (what the list shows), the ones below it (hidden from the list), or all of them.
 * ==:material-plus: Track/Detection== begins creation of a new annotation.
 
+In the bottom layout, click a track’s type to choose from the dataset types or type a new one. The field shows the current type as a placeholder. Press Escape to keep it.
+
+![Editing a type in the bottom track list](images/UIView/BottomTrackType.png)
+
 When [suppression](UI-Suppression.md) is enabled, detections covered by a suppression region on the current frame are omitted from this list (attribute-flagged detections remain listed).
 
 <div style="clear: both;"/>

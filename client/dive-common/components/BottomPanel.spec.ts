@@ -21,7 +21,6 @@ describe('BottomPanel track details classification editing', () => {
     const wrapper = shallowMount(BottomPanel, {
       props: {
         sidebarMode: 'bottom',
-        controlsRef: null,
         controlsCollapsed: false,
         lineChartData: [],
         eventChartData: {},
@@ -58,6 +57,7 @@ describe('BottomPanel track details classification editing', () => {
         saveThreshold: vi.fn(),
       },
     });
+    expect(wrapper.emitted('controls-mounted')?.[0][0]).toBeTruthy();
     wrapper.vm.acceptTrackType('leaf');
 
     expect(state.acceptTrackType).toHaveBeenCalledWith(1, 'leaf', undefined);
