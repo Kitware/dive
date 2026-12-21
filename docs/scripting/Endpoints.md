@@ -4,7 +4,7 @@ DIVE can be interacted with programatically utizing both Girder and DIVE endpoin
 
 ## Main DIVE Endpoints
 
-Going the the `{URL}/api/v1` like [viame.kitware.com/api/v1](viame.kitware.com/api/v1) will provie a Swagger description of the all of the Girder endpoints
+Open `/api/v1` on your DIVE server to browse the Swagger documentation for its Girder endpoints.
 
 ### dive_dataset/
 
