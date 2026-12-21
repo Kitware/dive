@@ -13,7 +13,6 @@ import RunPipelineMenu from 'dive-common/components/RunPipelineMenu.vue';
 import TrainingSplitMenu from 'dive-common/components/TrainingSplitMenu.vue';
 import type { SubType } from 'dive-common/apispec';
 import {
-  getMultiCamSubType,
   includesLargeImageTrainingMedia,
   includesMultiCamTrainingDataset,
 } from 'dive-common/multicamDisplay';
@@ -176,7 +175,7 @@ export default defineComponent({
       ) {
         return null;
       }
-      const cameraCount = getMultiCamSubType(loc.meta) ? getMultiCamCameraCount(loc.meta) : 1;
+      const cameraCount = getMultiCamCameraCount(loc.meta);
       return {
         route: { name: 'viewer', params: { id: loc._id } },
         allCameras: cameraCount > 1,
@@ -305,6 +304,7 @@ export default defineComponent({
                   <template #activator="{ props }">
                     <v-btn
                       v-bind="{ ...buttonOptions, ...props }"
+                      class="folder-launch"
                       :to="launchTarget.route"
                       data-testid="girder-home-launch-btn"
                     >
@@ -460,6 +460,19 @@ export default defineComponent({
   display: flex;
   flex-direction: column;
   gap: 16px;
+
+  .folder-launch {
+    height: auto;
+    min-height: 36px;
+    padding-block: 6px;
+    white-space: normal;
+    text-align: start;
+  }
+
+  .folder-launch .v-btn__content {
+    min-width: 0;
+    white-space: normal;
+  }
 
   /* v2 button content filled the button, so a v-spacer pushes the trailing icon right. */
   .v-btn__content {
