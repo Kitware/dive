@@ -19,9 +19,11 @@ import { RgbaImage } from './image';
  * lossless, as they are when an image-sequence frame is read.
  */
 export function framePixelUrl(url: string): string {
-  const [path] = url.split('?');
-  const tiled = path.match(/^(.*\/tiles)\/internal_metadata\/?$/);
-  return tiled ? `${tiled[1]}/region?encoding=PNG` : url;
+  const [path, query] = url.split(/\?(.*)/s);
+  if (!/\/tiles\/internal_metadata\/?$/.test(path)) return url;
+  const params = new URLSearchParams(query);
+  params.set('encoding', 'PNG');
+  return `${path.replace(/internal_metadata\/?$/, 'region')}?${params}`;
 }
 
 /** Draw an image element to an offscreen canvas and read back RGBA pixels. */

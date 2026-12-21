@@ -10,6 +10,8 @@ describe('framePixelUrl', () => {
   it('asks for a rendered frame instead of the tiled metadata endpoint', () => {
     expect(framePixelUrl('api/v1/item/abc/tiles/internal_metadata'))
       .toBe('api/v1/item/abc/tiles/region?encoding=PNG');
+    expect(framePixelUrl('api/v1/item/abc/tiles/internal_metadata?frame=1&encoding=JPEG'))
+      .toBe('api/v1/item/abc/tiles/region?frame=1&encoding=PNG');
     expect(framePixelUrl('https://host/api/v1/item/abc/tiles/internal_metadata/'))
       .toBe('https://host/api/v1/item/abc/tiles/region?encoding=PNG');
   });

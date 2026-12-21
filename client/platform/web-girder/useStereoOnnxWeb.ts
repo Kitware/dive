@@ -339,8 +339,10 @@ export default function useStereoOnnxWeb(opts: StereoOnnxWebOptions) {
     const imageData = fromViewer<any>(viewer?.imageData);
     const url = imageData?.[cameraName]?.[frameNum]?.url;
     if (url) {
-      const pixels = await urlToRgba(framePixelUrl(url));
-      if (pixels) return pixels;
+      const pixelUrl = framePixelUrl(url);
+      const pixels = await urlToRgba(pixelUrl);
+      // A displayed tile only covers part of the native camera coordinate system.
+      if (pixels || pixelUrl !== url) return pixels;
     }
     try {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
