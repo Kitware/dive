@@ -23,6 +23,7 @@ import {
   isValidCameraName,
   organizeSubfolderCameras,
   parentFolderLabelFromAbsolutePaths,
+  suggestedDatasetNameFromCameraPaths,
   pickDefaultMulticamCamera,
   rootLevelImageFiles,
   subfolderVideoDisplayLabel,
@@ -348,6 +349,17 @@ export function useImportMultiCamDialog(
       return true;
     }
     return false;
+  });
+
+  /** Why Begin Import is disabled, when the cause is something the user can fix here. */
+  const nextStepsBlocker = computed(() => {
+    if (nextSteps.value || errorMessage.value !== null) {
+      return '';
+    }
+    if (usesFolderList() && camerasReady.value && !datasetName.value.trim()) {
+      return 'Dataset name is required';
+    }
+    return '';
   });
 
   const showFinalizeStep = computed(() => {
@@ -887,11 +899,19 @@ export function useImportMultiCamDialog(
     if (importType.value !== 'multi') {
       return;
     }
-    const paths = Object.values(folderList.value)
+    if (datasetName.value.trim()) {
+      return;
+    }
+    const entries = Object.values(folderList.value);
+    const paths = entries
       .map((entry) => entry.sourcePath)
       .filter((path) => path);
-    const label = parentFolderLabelFromAbsolutePaths(paths);
-    if (label && !datasetName.value.trim()) {
+    // With a shared parent folder the name is known from the first camera. Without one
+    // (web folder picker) wait for every camera so the fallback names all of them.
+    const label = paths.length === entries.length
+      ? suggestedDatasetNameFromCameraPaths(paths)
+      : parentFolderLabelFromAbsolutePaths(paths);
+    if (label) {
       datasetName.value = label;
     }
   }
@@ -1024,6 +1044,7 @@ export function useImportMultiCamDialog(
     datasetNameRules,
     errorMessage,
     nextSteps,
+    nextStepsBlocker,
     showFinalizeStep,
     open,
     openParentFolder,

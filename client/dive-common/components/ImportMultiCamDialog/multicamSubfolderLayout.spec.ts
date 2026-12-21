@@ -15,6 +15,7 @@ import {
   organizeSubfolderCameras,
   orderSubfolderCameraNames,
   parentFolderLabelFromAbsolutePaths,
+  suggestedDatasetNameFromCameraPaths,
   rootLevelImageFiles,
   preferEoIrSubfolderOrder,
   preferEoSubfolderFirst,
@@ -74,6 +75,33 @@ describe('parentFolderLabelFromAbsolutePaths', () => {
   it('returns empty when no paths are provided', () => {
     expect(parentFolderLabelFromAbsolutePaths([])).toBe('');
     expect(parentFolderLabelFromAbsolutePaths(['', '   '])).toBe('');
+  });
+});
+
+describe('suggestedDatasetNameFromCameraPaths', () => {
+  it('prefers the shared parent folder name', () => {
+    expect(suggestedDatasetNameFromCameraPaths([
+      '/data/my_scene/left',
+      '/data/my_scene/right',
+    ])).toBe('my_scene');
+    expect(suggestedDatasetNameFromCameraPaths([
+      'C:\\datasets\\stereo\\left',
+      'C:\\datasets\\stereo\\right',
+    ])).toBe('stereo');
+  });
+
+  it('joins the camera folder names when the picker hides the parent (web)', () => {
+    expect(suggestedDatasetNameFromCameraPaths(['left', 'right'])).toBe('left_right');
+    expect(suggestedDatasetNameFromCameraPaths(['cam1', 'cam2', 'cam3'])).toBe('cam1_cam2_cam3');
+  });
+
+  it('does not repeat a folder name chosen for more than one camera', () => {
+    expect(suggestedDatasetNameFromCameraPaths(['images', 'images'])).toBe('images');
+  });
+
+  it('returns empty when no paths are provided', () => {
+    expect(suggestedDatasetNameFromCameraPaths([])).toBe('');
+    expect(suggestedDatasetNameFromCameraPaths(['', '   '])).toBe('');
   });
 });
 
