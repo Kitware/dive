@@ -61,6 +61,32 @@ export function getAttributeValue(
   return undefined;
 }
 
+/** Shown in place of a length that an edit to the head/tail line has cleared. */
+export const STALE_LENGTH_TEXT = 'line moved, re-run measurement';
+
+/**
+ * Moving a measured head/tail line clears the detection's length and flags the
+ * measurement stale (Track.setFeature). Say so where the length was drawn,
+ * instead of the label silently disappearing.
+ */
+export function getDisplayedAttributeValue(
+  annotation: FrameDataTrack,
+  attr: Attribute,
+  user: string,
+): string | number | boolean | undefined {
+  const value = getAttributeValue(annotation, attr, user);
+  if (value !== undefined && value !== null && value !== '') {
+    return value;
+  }
+  if (attr.belongs === 'detection' && attr.name === 'length') {
+    const stale = annotation.features?.attributes?.measurement_stale;
+    if (stale === true || stale === 'true') {
+      return STALE_LENGTH_TEXT;
+    }
+  }
+  return value;
+}
+
 export function isEmptyAttributeValue(value: string | number | boolean | undefined): boolean {
   return value === undefined || value === null || value === '';
 }
@@ -160,7 +186,7 @@ function defaultFormatter(
       if (!item.render) {
         return false;
       }
-      if ((item.render.hideEmpty ?? true) && isEmptyAttributeValue(getAttributeValue(annotation, item, user))) {
+      if ((item.render.hideEmpty ?? true) && isEmptyAttributeValue(getDisplayedAttributeValue(annotation, item, user))) {
         return false;
       }
       return true;
@@ -170,7 +196,7 @@ function defaultFormatter(
       const currentRender = visibleAttributes[i].render;
       if (currentRender !== undefined) {
         const { displayName } = currentRender;
-        let value = getAttributeValue(annotation, visibleAttributes[i], user);
+        let value = getDisplayedAttributeValue(annotation, visibleAttributes[i], user);
         if (value === undefined) {
           value = '';
         }
