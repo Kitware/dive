@@ -771,3 +771,41 @@ describe('CameraStore bulk removal', () => {
     expect(trackStore.getPossible(ids[0])).toBeDefined();
   });
 });
+
+describe('CameraStore single-frame removal', () => {
+  function keyframe(frame: number): Feature {
+    return { frame, keyframe: true, bounds: [0, 0, 1, 1] };
+  }
+
+  it('removes one keyframe of a multi-frame track and keeps the rest', () => {
+    const store = new CameraStore({ markChangesPending: vi.fn() });
+    const track = new Track(1, { begin: 0, end: 0, confidencePairs: [['fish', 1]] });
+    track.setFeature(keyframe(0));
+    track.setFeature(keyframe(4));
+    store.camMap.value.get('singleCam')?.trackStore.insert(track);
+    expect(store.canRemoveTrackFrame(1, 2, 'singleCam')).toBe(false);
+    expect(store.canRemoveTrackFrame(1, 4, 'singleCam')).toBe(true);
+    expect(store.removeTrackFrame(1, 4, 'singleCam')).toBe(true);
+    expect(track.featureIndex).toEqual([0]);
+    expect(track.end).toBe(0);
+    // The last keyframe is the whole annotation: that is Delete, not this.
+    expect(store.canRemoveTrackFrame(1, 0, 'singleCam')).toBe(false);
+    expect(store.removeTrackFrame(1, 0, 'singleCam')).toBe(false);
+    expect(store.getPossibleTrack(1, 'singleCam')).toBeDefined();
+  });
+
+  it('drops only the camera replica when that camera has a single keyframe', () => {
+    const store = new CameraStore({ markChangesPending: vi.fn() });
+    store.removeCamera('singleCam');
+    store.addCamera('left');
+    store.addCamera('right');
+    ['left', 'right'].forEach((camera, i) => {
+      const replica = new Track(1, { begin: i, end: i, confidencePairs: [['fish', 1]] });
+      replica.setFeature(keyframe(i));
+      store.camMap.value.get(camera)?.trackStore.insert(replica);
+    });
+    expect(store.removeTrackFrame(1, 1, 'right')).toBe(true);
+    expect(store.getPossibleTrack(1, 'right')).toBeUndefined();
+    expect(store.getPossibleTrack(1, 'left')?.featureIndex).toEqual([0]);
+  });
+});

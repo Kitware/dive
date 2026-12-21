@@ -28,7 +28,7 @@ A track that spans a single frame.
 
 !!! warning
 
-    The ==:material-delete:=={ .error } button will remove the whole track if it's longer than a single detection.  To remove individual keyframes, use ==:material-star:== (the keyframe toggle button).
+    The ==:material-delete:=={ .error } button will remove the whole track if it's longer than a single detection.  To remove only the annotation on the current frame, use ==:material-vector-square-remove:==.
 
 <div style="clear: both;"/>
 
@@ -39,6 +39,7 @@ A track that spans a single frame.
 A track that spans multiple frames and has more options
 
 * ==:material-delete:=={ .error } deletes the entire track
+* ==:material-vector-square-remove:== deletes only the current frame's annotation and keeps the rest of the track. In a multi-camera dataset it applies to the selected camera.
 * ==:material-call-split:== splits the track into 2 smaller tracks on the current frame.
 * ==:material-star:== is filled in if the current frame annotation is a keyfame.  Clicking this will either remove the keyframe if it exists or make the current interpolated annotation a keyframe.
 * ==:material-vector-selection:== turns interpolation on/off for the interval between keyframes.

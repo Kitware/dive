@@ -579,6 +579,35 @@ export default class CameraStore {
     this.getTrackForCameraEdit(id, cameraName)?.toggleKeyframe(frame);
   }
 
+  /**
+   * Whether the named camera's keyframe on this frame can be removed on its own, that is, without
+   * that being the same as deleting the whole annotation.
+   */
+  canRemoveTrackFrame(id: AnnotationId, frame: number, cameraName: string): boolean {
+    const track = this.getPossibleTrack(id, cameraName);
+    if (!track?.features[frame]?.keyframe) {
+      return false;
+    }
+    return track.featureIndex.length > 1 || this.getTrackAll(id).length > 1;
+  }
+
+  /**
+   * Remove only the named camera's keyframe on this frame, leaving the rest of the annotation.
+   * A camera whose only keyframe this is loses its replica of the track.
+   */
+  removeTrackFrame(id: AnnotationId, frame: number, cameraName: string): boolean {
+    if (!this.canRemoveTrackFrame(id, frame, cameraName)) {
+      return false;
+    }
+    const track = this.getTrack(id, cameraName);
+    if (track.featureIndex.length > 1) {
+      track.deleteFeature(frame);
+    } else {
+      this.remove(id, cameraName);
+    }
+    return true;
+  }
+
   toggleTrackInterpolation(id: AnnotationId, frame: number, cameraName: string): void {
     this.getTrackForCameraEdit(id, cameraName)?.toggleInterpolation(frame);
   }

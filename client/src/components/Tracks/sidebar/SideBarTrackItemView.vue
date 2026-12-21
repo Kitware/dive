@@ -33,6 +33,8 @@ export default defineComponent({
     frame: { type: Number, required: true },
     merging: { type: Boolean, default: false },
     toggleKeyframe: { type: Function as PropType<() => void>, required: true },
+    canRemoveFrame: { type: Boolean, default: false },
+    removeFrame: { type: Function as PropType<() => void>, default: () => undefined },
     clickToggleInterpolation: { type: Function as PropType<(event: MouseEvent) => void>, required: true },
     toggleInterpolation: { type: Function as PropType<() => void>, required: true },
     toggleAllInterpolation: { type: Function as PropType<() => void>, required: true },
@@ -230,6 +232,13 @@ export default defineComponent({
           :disabled="merging || readOnlyMode"
           :tooltip-text="`Delete ${isTrack ? 'Track' : 'Detection'}`"
           @click="handler.removeTrack([track.trackId])"
+        />
+        <tooltip-btn
+          v-if="(isTrack || canRemoveFrame) && !readOnlyMode"
+          icon="mdi-vector-square-remove"
+          :disabled="!canRemoveFrame || merging"
+          tooltip-text="Delete only this frame's annotation"
+          @click="removeFrame"
         />
         <span v-if="!multiCam">
           <tooltip-btn

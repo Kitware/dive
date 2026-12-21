@@ -1,5 +1,5 @@
 import {
-  computed, Ref, reactive, ref, onBeforeUnmount, toRef,
+  computed, Ref, reactive, ref, onBeforeUnmount, toRef, watch,
 } from 'vue';
 import {
   cloneDeep, uniq, flatMapDeep, flattenDeep,
@@ -612,6 +612,52 @@ export default function useModeManager({
     }
     throw Error(`Could not find trackStore for Camera: ${selectedCamera.value}`);
   }
+
+  /** A camera's own local frame; see selectedCameraFrame. */
+  function _cameraFrame(cameraName: string): number {
+    try {
+      return aggregateController.value.getController(cameraName).frame.value;
+    } catch {
+      return aggregateController.value.frame.value;
+    }
+  }
+
+  /**
+   * In Detection mode an annotation belongs to one frame. True when this is
+   * a detection drawn on a single frame other than the one now showing:
+   * editing it here would take the next shape drawn as a second keyframe and
+   * silently turn it into a track. Existing multi-frame tracks and a new
+   * detection with nothing drawn yet are not affected.
+   */
+  function _isDetectionOffFrame(trackId: AnnotationId): boolean {
+    if (trackSettings.value.newTrackSettings.mode !== 'Detection') {
+      return false;
+    }
+    let keyframes = 0;
+    let onCurrentFrame = false;
+    let multiFrame = false;
+    cameraStore.camMap.value.forEach((camera, cameraName) => {
+      const track = camera.trackStore.getPossible(trackId);
+      if (!track) return;
+      keyframes += track.featureIndex.length;
+      if (track.featureIndex.length > 1) multiFrame = true;
+      if (track.features[_cameraFrame(cameraName)]) onCurrentFrame = true;
+    });
+    return keyframes > 0 && !multiFrame && !onCurrentFrame;
+  }
+
+  // Stop editing a detection once the frame moves off it, so the next shape
+  // drawn needs a new detection instead of extending this one.
+  watch(() => selectedCameraFrame(), () => {
+    if (
+      editingTrack.value
+      && selectedTrackId.value !== null
+      && _isDetectionOffFrame(selectedTrackId.value)
+    ) {
+      creating = false;
+      editingTrack.value = false;
+    }
+  });
 
   function newTrackSettingsAfterLogic(addedTrack: Track) {
     // Default settings which are updated by the TrackSettings component
@@ -1390,7 +1436,9 @@ export default function useModeManager({
         return;
       }
       annotationModes.editing = editing;
-      if (selectedTrackId.value === null) {
+      // A tool picked while a detection from another frame is selected starts
+      // a new detection here rather than adding a frame to that one.
+      if (selectedTrackId.value === null || _isDetectionOffFrame(selectedTrackId.value)) {
         handleAddTrackOrDetection();
       }
       _selectKey(editing === 'Polygon' && !key ? existingPolygonKey() : key);
