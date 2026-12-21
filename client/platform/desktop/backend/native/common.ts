@@ -78,6 +78,8 @@ import processTrackAttributes from './attributeProcessor';
 import { upgrade } from './migrations';
 // TODO:  Check to Refactor this
 import { getMultiCamUrls, transcodeMultiCam } from './multiCamUtils';
+import { resolveSequenceFrames } from './imageSequenceFrames';
+import { assertTiffsCanMix } from './tiffMixCheck';
 import {
   loadRegistrationFiles, referenceCameraName, saveRegistrationToDatasetDir,
 } from './cameraRegistration';
@@ -434,7 +436,8 @@ async function _loadAsJson(abspath: string) {
  */
 async function findImagesInFolder(path: string, glob?: string) {
   const filteredImagePaths: string[] = [];
-  let requiresTranscoding = false;
+  /* Only the images the browser can't show are converted; JPG/PNG frames stay as they are. */
+  const transcodePaths: string[] = [];
   let imagePaths: string[];
   const stat = await fs.stat(path);
   let source: 'directory' | 'image-list' = 'directory';
@@ -480,7 +483,7 @@ async function findImagesInFolder(path: string, glob?: string) {
       ) {
         filteredImagePaths.push(absPath);
         if (otherImageTypes.includes(mimetype)) {
-          requiresTranscoding = true;
+          transcodePaths.push(absPath);
         }
       } else if (source === 'image-list') {
         /* A non-image was found in an image list */
@@ -492,7 +495,7 @@ async function findImagesInFolder(path: string, glob?: string) {
   return {
     imagePaths: filteredImagePaths,
     imageNames: filteredImagePaths.map((absPath) => npath.basename(absPath)),
-    mediaConvertList: requiresTranscoding ? filteredImagePaths : [],
+    mediaConvertList: transcodePaths,
     source,
   };
 }
@@ -708,23 +711,16 @@ async function loadConfig(
       videoUrl = makeMediaUrl(video);
     }
   } else if (projectMetaData.type === 'image-sequence') {
-    if (projectMetaData.transcodedImageFiles && projectMetaData.transcodedImageFiles.length) {
-      imageData = projectMetaData.transcodedImageFiles.map((filename: string) => ({
-        url: makeMediaUrl(npath.join(projectDirData.basePath, filename)),
-        filename,
-        timestamp: parseFrameTimestamp(filename),
-      }));
-    } else {
-      imageData = projectMetaData.originalImageFiles.map((pathOrFilename: string) => {
-        const absPath = npath.join(projectMetaData.originalBasePath, pathOrFilename);
-        const filename = npath.basename(absPath);
-        return {
-          url: makeMediaUrl(absPath),
-          filename,
-          timestamp: parseFrameTimestamp(filename),
-        };
-      });
-    }
+    imageData = resolveSequenceFrames(
+      projectMetaData.originalImageFiles,
+      projectMetaData.transcodedImageFiles,
+      projectMetaData.originalBasePath,
+      projectDirData.basePath,
+    ).map(({ path, filename }) => ({
+      url: makeMediaUrl(path),
+      filename,
+      timestamp: parseFrameTimestamp(filename),
+    }));
   } else if (projectMetaData.type === 'large-image' && projectMetaData.originalLargeImageFile) {
     const tiffPath = npath.join(projectMetaData.originalBasePath, projectMetaData.originalLargeImageFile);
     imageData = [{
@@ -3187,6 +3183,27 @@ export async function failConversion(settings: Settings, datasetId: string, meta
 }
 
 /**
+ * Apply the TIFF mixing rule (see tiffMixCheck.ts) to an image sequence and to every
+ * image-sequence camera of a multi-camera import.
+ */
+async function assertSequenceTiffsCanMix(jsonConfig: JsonConfig) {
+  const absolute = (basePath: string, files: string[]) => files.map(
+    (entry) => (npath.isAbsolute(entry) ? entry : npath.join(basePath, entry)),
+  );
+  if (jsonConfig.type === 'image-sequence') {
+    await assertTiffsCanMix(absolute(jsonConfig.originalBasePath, jsonConfig.originalImageFiles));
+  } else if (jsonConfig.type === MultiType && jsonConfig.multiCam?.cameras) {
+    const cameras = Object.entries(jsonConfig.multiCam.cameras)
+      .filter(([, camera]) => camera.type === 'image-sequence');
+    for (let i = 0; i < cameras.length; i += 1) {
+      const [cameraName, camera] = cameras[i];
+      // eslint-disable-next-line no-await-in-loop -- one camera's TIFFs at a time
+      await assertTiffsCanMix(absolute(camera.originalBasePath, camera.originalImageFiles), cameraName);
+    }
+  }
+}
+
+/**
  * Finalize a dataset import.
  */
 async function finalizeMediaImport(
@@ -3196,6 +3213,26 @@ async function finalizeMediaImport(
   const { jsonConfig, globPattern } = args;
   let { mediaConvertList } = args;
   const { type: datasetType } = jsonConfig;
+
+  // Filter all parts of the input based on glob pattern
+  if (globPattern && jsonConfig.type === 'image-sequence') {
+    const searchPath = jsonConfig.imageListPath || jsonConfig.originalBasePath;
+    const found = await findImagesInFolder(searchPath, globPattern);
+    if (found.imageNames.length === 0) {
+      throw new Error(`no images in ${searchPath} matched pattern ${globPattern}`);
+    }
+    if (found.source === 'directory') {
+      jsonConfig.originalImageFiles = found.imageNames;
+    } else if (found.source === 'image-list') {
+      jsonConfig.originalImageFiles = found.imagePaths;
+    }
+    mediaConvertList = found.mediaConvertList;
+  }
+
+  // Refuse a GeoTIFF/COG/multi-page TIFF mixed into a sequence of regular images before
+  // anything is written, so a rejected import leaves no project folder behind.
+  await assertSequenceTiffsCanMix(jsonConfig);
+
   jsonConfig.id = `${cleanString(jsonConfig.name).substr(0, 20)}_${makeid(10)}`;
   const projectDirAbsPath = await _initializeProjectDir(settings, jsonConfig);
 
@@ -3263,21 +3300,6 @@ async function finalizeMediaImport(
         camera.metadataOriginalName = originalName;
       }
     }
-  }
-
-  // Filter all parts of the input based on glob pattern
-  if (globPattern && jsonConfig.type === 'image-sequence') {
-    const searchPath = jsonConfig.imageListPath || jsonConfig.originalBasePath;
-    const found = await findImagesInFolder(searchPath, globPattern);
-    if (found.imageNames.length === 0) {
-      throw new Error(`no images in ${searchPath} matched pattern ${globPattern}`);
-    }
-    if (found.source === 'directory') {
-      jsonConfig.originalImageFiles = found.imageNames;
-    } else if (found.source === 'image-list') {
-      jsonConfig.originalImageFiles = found.imagePaths;
-    }
-    mediaConvertList = found.mediaConvertList;
   }
 
   if (jsonConfig.type === 'video') {
