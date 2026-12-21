@@ -11,6 +11,19 @@
 
 import { RgbaImage } from './image';
 
+/**
+ * The URL to read a frame's pixels from. Image-sequence frames carry a direct
+ * image URL. Large-image (tiled) frames instead carry the item's
+ * `tiles/internal_metadata` endpoint, which returns JSON, so for those ask
+ * large_image to render the whole frame at native size. PNG keeps the pixels
+ * lossless, as they are when an image-sequence frame is read.
+ */
+export function framePixelUrl(url: string): string {
+  const [path] = url.split('?');
+  const tiled = path.match(/^(.*\/tiles)\/internal_metadata\/?$/);
+  return tiled ? `${tiled[1]}/region?encoding=PNG` : url;
+}
+
 /** Draw an image element to an offscreen canvas and read back RGBA pixels. */
 export function imageElementToRgba(
   img: HTMLImageElement | HTMLCanvasElement | ImageBitmap,
