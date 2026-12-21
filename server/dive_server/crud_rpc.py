@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 import json
+import os
 from typing import Dict, List, Literal, NamedTuple, Optional, Set, Tuple, TypedDict, cast
 
 from girder.constants import AccessType
@@ -1908,20 +1909,58 @@ def _postprocess(
             },
         )
 
+        # In an image sequence, TIFFs are frames: each converts to a PNG of the same stem (the
+        # TIFF is kept), so one still needs converting while it has no such PNG.
+        is_image_sequence = fromMeta(dsFolder, constants.TypeMarker) == constants.ImageSequenceType
+        if is_image_sequence and not stitchedSide:
+            safe_stems = {
+                os.path.splitext(item['name'])[0]
+                for item in Item().find(
+                    {
+                        'folderId': dsFolder['_id'],
+                        'lowerName': {'$regex': constants.safeImageRegex},
+                    },
+                    fields=['name'],
+                )
+            }
+            tiffs_to_convert = any(
+                os.path.splitext(item['name'])[0] not in safe_stems
+                for item in Item().find(
+                    {
+                        'folderId': dsFolder['_id'],
+                        'lowerName': {'$regex': constants.tiffSequenceRegex},
+                    },
+                    fields=['name'],
+                )
+            )
+        else:
+            tiffs_to_convert = False
+
+        defer_annotation_import = False
         if stitchedSide:
             pass
-        elif imageItems.count() > safeImageItems.count():
+        elif imageItems.count() > safeImageItems.count() or tiffs_to_convert:
             convert_params = {
                 'user_id': str(user["_id"]),
                 'user_login': str(user["login"]),
                 'input_folder': str(dsFolder["_id"]),
             }
+            # Annotations name and order frames, and the converted frames don't exist yet
+            # (nor is the folder marked a dataset), so import them once conversion is done:
+            # leave them unprocessed and let the job re-enter postprocess.
+            defer_annotation_import = bool(configuration_plan['unprocessed_items'])
+            if defer_annotation_import:
+                configuration_plan['unprocessed_items'] = []
             newjob = tasks.convert_images.apply_async(
                 queue=_get_queue_name(user),
                 kwargs=dict(
                     folderId=dsFolder["_id"],
                     user_id=str(user["_id"]),
                     user_login=str(user["login"]),
+                    import_annotations=defer_annotation_import,
+                    additive=additive,
+                    additivePrepend=additivePrepend,
+                    set=annotation_set,
                     girder_client_token=str(token["_id"]),
                     girder_job_title=(f"Converting {dsFolder['name']} to a web friendly format"),
                     girder_job_type="private" if job_is_private else "convert",
@@ -1938,7 +1977,7 @@ def _postprocess(
             )
             created_job_ids.append(job['_id'])
 
-        elif untiledLargeImageItems.count() > 0:
+        elif not is_image_sequence and untiledLargeImageItems.count() > 0:
             # auto_set is off, so large images get their tiles here.
             tiles_params = {
                 'user_id': str(user["_id"]),
@@ -1985,9 +2024,11 @@ def _postprocess(
             ].items()
             if results.get('has_rle')
         }
-        if rle_item_ids and _has_competing_annotation_imports(
-            configuration_plan, rle_item_ids, dsFolder, user
+        if defer_annotation_import or (
+            rle_item_ids
+            and _has_competing_annotation_imports(configuration_plan, rle_item_ids, dsFolder, user)
         ):
+            # A deferred import (image conversion) handles the RLE files when it re-enters.
             rle_item_ids = set()
         if rle_item_ids:
             rle_names = [

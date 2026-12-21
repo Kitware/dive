@@ -79,6 +79,7 @@ import { upgrade } from './migrations';
 // TODO:  Check to Refactor this
 import { getMultiCamUrls, transcodeMultiCam } from './multiCamUtils';
 import { resolveSequenceFrames } from './imageSequenceFrames';
+import { assertTiffsCanMix } from './tiffMixCheck';
 import {
   loadRegistrationFiles, referenceCameraName, saveRegistrationToDatasetDir,
 } from './cameraRegistration';
@@ -3182,6 +3183,27 @@ export async function failConversion(settings: Settings, datasetId: string, meta
 }
 
 /**
+ * Apply the TIFF mixing rule (see tiffMixCheck.ts) to an image sequence and to every
+ * image-sequence camera of a multi-camera import.
+ */
+async function assertSequenceTiffsCanMix(jsonConfig: JsonConfig) {
+  const absolute = (basePath: string, files: string[]) => files.map(
+    (entry) => (npath.isAbsolute(entry) ? entry : npath.join(basePath, entry)),
+  );
+  if (jsonConfig.type === 'image-sequence') {
+    await assertTiffsCanMix(absolute(jsonConfig.originalBasePath, jsonConfig.originalImageFiles));
+  } else if (jsonConfig.type === MultiType && jsonConfig.multiCam?.cameras) {
+    const cameras = Object.entries(jsonConfig.multiCam.cameras)
+      .filter(([, camera]) => camera.type === 'image-sequence');
+    for (let i = 0; i < cameras.length; i += 1) {
+      const [cameraName, camera] = cameras[i];
+      // eslint-disable-next-line no-await-in-loop -- one camera's TIFFs at a time
+      await assertTiffsCanMix(absolute(camera.originalBasePath, camera.originalImageFiles), cameraName);
+    }
+  }
+}
+
+/**
  * Finalize a dataset import.
  */
 async function finalizeMediaImport(
@@ -3191,6 +3213,26 @@ async function finalizeMediaImport(
   const { jsonConfig, globPattern } = args;
   let { mediaConvertList } = args;
   const { type: datasetType } = jsonConfig;
+
+  // Filter all parts of the input based on glob pattern
+  if (globPattern && jsonConfig.type === 'image-sequence') {
+    const searchPath = jsonConfig.imageListPath || jsonConfig.originalBasePath;
+    const found = await findImagesInFolder(searchPath, globPattern);
+    if (found.imageNames.length === 0) {
+      throw new Error(`no images in ${searchPath} matched pattern ${globPattern}`);
+    }
+    if (found.source === 'directory') {
+      jsonConfig.originalImageFiles = found.imageNames;
+    } else if (found.source === 'image-list') {
+      jsonConfig.originalImageFiles = found.imagePaths;
+    }
+    mediaConvertList = found.mediaConvertList;
+  }
+
+  // Refuse a GeoTIFF/COG/multi-page TIFF mixed into a sequence of regular images before
+  // anything is written, so a rejected import leaves no project folder behind.
+  await assertSequenceTiffsCanMix(jsonConfig);
+
   jsonConfig.id = `${cleanString(jsonConfig.name).substr(0, 20)}_${makeid(10)}`;
   const projectDirAbsPath = await _initializeProjectDir(settings, jsonConfig);
 
@@ -3258,21 +3300,6 @@ async function finalizeMediaImport(
         camera.metadataOriginalName = originalName;
       }
     }
-  }
-
-  // Filter all parts of the input based on glob pattern
-  if (globPattern && jsonConfig.type === 'image-sequence') {
-    const searchPath = jsonConfig.imageListPath || jsonConfig.originalBasePath;
-    const found = await findImagesInFolder(searchPath, globPattern);
-    if (found.imageNames.length === 0) {
-      throw new Error(`no images in ${searchPath} matched pattern ${globPattern}`);
-    }
-    if (found.source === 'directory') {
-      jsonConfig.originalImageFiles = found.imageNames;
-    } else if (found.source === 'image-list') {
-      jsonConfig.originalImageFiles = found.imagePaths;
-    }
-    mediaConvertList = found.mediaConvertList;
   }
 
   if (jsonConfig.type === 'video') {
