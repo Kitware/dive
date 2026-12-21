@@ -2,7 +2,8 @@
 /**
  * Image-sequence imports that mix web-safe images with ones that need transcoding, on real temp
  * folders. Only the files the viewer can't show are transcoded; the rest load from the source.
- * Media type comes from the file extension, so the files hold placeholder bytes.
+ * Media type comes from the file extension, so most files hold placeholder bytes. TIFFs are a
+ * real plain TIFF, because the import reads TIFF headers before mixing them with JPG/PNG.
  */
 import os from 'os';
 import npath from 'path';
@@ -23,13 +24,21 @@ vi.mock('./mediaJobs', () => ({
 
 const urlMapper = (path: string) => `media:${path}`;
 
+const PLAIN_TIFF = npath.join(__dirname, '..', '..', '..', '..', '..', 'testutils', 'tiff', 'plain_8bit_rgb.tif');
+
 let tmpDir: string;
 let settings: Settings;
 
 function makeFolder(name: string, files: string[]) {
   const dir = npath.join(tmpDir, name);
   fs.ensureDirSync(dir);
-  files.forEach((file) => fs.writeFileSync(npath.join(dir, file), 'image bytes'));
+  files.forEach((file) => {
+    if (file.endsWith('.tif')) {
+      fs.copyFileSync(PLAIN_TIFF, npath.join(dir, file));
+    } else {
+      fs.writeFileSync(npath.join(dir, file), 'image bytes');
+    }
+  });
   return dir;
 }
 
