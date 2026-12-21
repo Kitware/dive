@@ -23,7 +23,7 @@ from girder_client import GirderClient, HttpError
 from girder_worker.task import Task
 from girder_worker.utils import JobManager, JobStatus
 
-from dive_utils import constants, models, multicam_camera_order
+from dive_utils import constants, models, multicam_camera_order, tiff_kind
 from dive_utils.type_hierarchy import (
     TypeHierarchyError,
     apply_hierarchy_write,
@@ -773,6 +773,16 @@ def download_source_media(
         raise Exception(f"unexpected metadata {str(dataset.model_dump())}")
 
 
+def classify_local_tiffs(directory: Path) -> dict:
+    """``{name: {kind, reason}}`` for every TIFF directly in ``directory``, for validate_files."""
+    out = {}
+    for name in os.listdir(directory):
+        if tiff_kind.is_tiff_name(name):
+            result = tiff_kind.classify_tiff(str(directory / name))
+            out[name] = {'kind': result.kind, 'reason': result.reason}
+    return out
+
+
 def upload_zipped_flat_media_files(
     gc: GirderClient,
     manager: JobManager,
@@ -789,13 +799,21 @@ def upload_zipped_flat_media_files(
     response gives the ``ignored`` role. Only the interactive browser upload drops those.
     """
     listOfFileNames = os.listdir(working_directory)
-    validation = gc.sendRestRequest('POST', '/dive_dataset/validate_files', json=listOfFileNames)
+    # The worker has the files, so it reads each TIFF's header for the type decision.
+    tiffs = classify_local_tiffs(Path(working_directory))
+    validation = gc.sendRestRequest(
+        'POST',
+        '/dive_dataset/validate_files',
+        json={'files': listOfFileNames, 'tiffs': tiffs} if tiffs else listOfFileNames,
+    )
     root_folderId = folderId
     folder_meta = gc.getFolder(root_folderId).get('meta') or {}
     default_fps = folder_meta.get(constants.FPSMarker, -1)
     if validation.get('ok', False):
         manager.write(f"Annotations: {validation['roles']['annotations']}\n")
         manager.write(f"Media: {validation['roles']['media']}\n")
+        if validation.get('tiffFrames'):
+            manager.write(f"TIFFs converted to PNG for display: {validation['tiffFrames']}\n")
         dataset_type = validation['type']
         manager.write(f"Type: {dataset_type}\n")
         if create_subfolder != '':
