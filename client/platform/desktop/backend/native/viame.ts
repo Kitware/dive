@@ -42,7 +42,7 @@ import { offsetCsvFrames } from './pipelineFrameRange';
 import {
   jobFileEchoMiddleware, createWorkingDirectory, createCustomWorkingDirectory, splitExt,
   buildTrainingExitManifest, finishJob, flushJobOutput, appendJobLog,
-  throwIfJobCancelled,
+  throwIfJobCancelled, writeJobManifest,
 } from './utils';
 import { buildRegistrationPipelineArgs, ingestPipelineRegistration } from './cameraRegistration';
 import {
@@ -570,7 +570,7 @@ async function launchPipeline(
     startTime: new Date(),
   };
 
-  fs.writeFile(npath.join(jobWorkDir, DiveJobManifestName), JSON.stringify(jobBase, null, 2));
+  writeJobManifest(jobWorkDir, jobBase);
 
   if (cameraLogLine) {
     appendJobLog(joblog, `${cameraLogLine}\n`);
@@ -861,7 +861,7 @@ async function exportTrainedPipeline(
     startTime: new Date(),
   };
 
-  fs.writeFile(npath.join(jobWorkDir, DiveJobManifestName), JSON.stringify(jobBase, null, 2));
+  writeJobManifest(jobWorkDir, jobBase);
 
   updater({
     ...jobBase,
@@ -1061,7 +1061,7 @@ async function train(
     startTime: new Date(),
   };
 
-  fs.writeFile(npath.join(jobWorkDir, DiveJobManifestName), JSON.stringify(jobBase, null, 2));
+  writeJobManifest(jobWorkDir, jobBase);
 
   updater({
     ...jobBase,
@@ -1098,7 +1098,7 @@ async function train(
     const endTime = new Date();
     const finalJob = buildTrainingExitManifest(jobBase, exitCode, endTime, existingManifest);
     // Record the final status so interrupted runs can be detected as resumable
-    fs.writeFile(manifestPath, JSON.stringify(finalJob, null, 2));
+    writeJobManifest(jobWorkDir, finalJob);
     updater({
       ...finalJob,
       body: bodyText,
@@ -1201,7 +1201,7 @@ async function runScoring(
     startTime: new Date(),
   };
   const manifestPath = npath.join(jobWorkDir, DiveJobManifestName);
-  fs.writeFile(manifestPath, JSON.stringify(jobBase, null, 2));
+  writeJobManifest(jobWorkDir, jobBase);
 
   updater({
     ...jobBase,
@@ -1256,7 +1256,7 @@ async function runScoring(
       }
     }
     const finalJob = buildTrainingExitManifest(jobBase, exitCode, new Date(), existingManifest);
-    fs.writeFile(manifestPath, JSON.stringify(finalJob, null, 2));
+    writeJobManifest(jobWorkDir, finalJob);
     updater({
       ...finalJob,
       body: bodyText,

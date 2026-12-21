@@ -86,7 +86,7 @@ import {
 import { prepareDatasetCalibration } from './calibrationConvert';
 import { realCalibrationName } from './datasetCalibration';
 import { isChildRunning } from './processManager';
-import { splitExt } from './utils';
+import { splitExt, writeFileAtomic } from './utils';
 
 const AuxFolderName = 'auxiliary';
 // Where an export archive stores each dataset scope's metadata attachment.
@@ -933,7 +933,7 @@ async function restoreRevision(settings: Settings, datasetId: string, revision: 
         // eslint-disable-next-line no-await-in-loop
         await fs.ensureDir(projectInfo.auxDirAbsPath);
         // eslint-disable-next-line no-await-in-loop
-        await _writeFileAtomic(tempPath, JSON.stringify(todo[i].data));
+        await writeFileAtomic(tempPath, JSON.stringify(todo[i].data));
         staged.push({
           tempPath,
           finalPath: npath.join(projectInfo.basePath, finalName),
@@ -1048,7 +1048,7 @@ async function cloneRevision(
     await Promise.all(written.map(async ({ id, data }) => {
       const dir = npath.join(dest.basePath, id.slice(datasetId.length));
       await fs.ensureDir(dir);
-      await _writeFileAtomic(npath.join(dir, `result_${time}.json`), JSON.stringify(data));
+      await writeFileAtomic(npath.join(dir, `result_${time}.json`), JSON.stringify(data));
     }));
     // Any path into the source project folder (calibration, transcoded media, ...) must
     // point at the copy, or the clone would still read from, and depend on, the original.
@@ -1617,36 +1617,6 @@ async function deleteTrainedPipeline(pipeline: Pipe): Promise<void> {
 }
 
 /**
- * Write a file so that the path either still holds its previous contents or
- * holds the complete new contents, never a partial write. The data goes to a
- * temporary name in the same directory first; a full disk or a crash leaves
- * at most a stray .tmp file, and the live file is untouched. The temporary
- * name ends in .tmp so no *.json discovery picks it up.
- */
-async function _writeFileAtomic(absPath: string, contents: string) {
-  const tempPath = npath.join(
-    npath.dirname(absPath),
-    `.${npath.basename(absPath)}.${process.pid}.tmp`,
-  );
-  try {
-    await fs.writeFile(tempPath, contents);
-    const fd = await fs.open(tempPath, 'r+');
-    try {
-      // Push the data to the device before the rename makes it the live file,
-      // so a power loss right after a save cannot leave an empty file behind.
-      // Some network filesystems reject fsync; the write itself still happened.
-      await fs.fsync(fd).catch(() => undefined);
-    } finally {
-      await fs.close(fd);
-    }
-    await fs.rename(tempPath, absPath);
-  } catch (err) {
-    await fs.remove(tempPath).catch(() => undefined);
-    throw err;
-  }
-}
-
-/**
  * Run fn while holding the project's track-file lock, releasing it however
  * fn ends. Saves hold the lock from the read of the current file through the
  * write of the new one, so two writers cannot interleave their merges.
@@ -1714,7 +1684,7 @@ async function _writeAnnotationFile(
   const time = moment().format('YYYY-MM-DD_HH-mm-ss.SSS');
   const newFileName = `result_${time}.json`;
   await fs.ensureDir(projectInfo.auxDirAbsPath);
-  await _writeFileAtomic(npath.join(projectInfo.basePath, newFileName), JSON.stringify(data));
+  await writeFileAtomic(npath.join(projectInfo.basePath, newFileName), JSON.stringify(data));
   const retired = (await fs.readdir(projectInfo.basePath))
     .filter((name) => name !== newFileName && JsonTrackFileName.test(name));
   for (let i = 0; i < retired.length; i += 1) {
@@ -1767,7 +1737,7 @@ async function saveDetections(settings: Settings, datasetId: string, args: SaveD
  */
 async function _saveAsJson(absPath: string, data: unknown) {
   const serialized = JSON.stringify(data, null, 2);
-  await _writeFileAtomic(absPath, serialized);
+  await writeFileAtomic(absPath, serialized);
 }
 
 /**

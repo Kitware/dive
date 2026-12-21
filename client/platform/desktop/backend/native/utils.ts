@@ -283,6 +283,48 @@ function splitExt(input: string): [string, string] {
 
 const DiveJobManifestName = 'dive_job_manifest.json';
 
+/** Tells apart two writes of the same file in flight at once. */
+let atomicWriteCount = 0;
+
+/**
+ * Write a file so that the path either still holds its previous contents or
+ * holds the complete new contents, never a partial write. The data goes to a
+ * temporary name in the same directory first; a full disk or a crash leaves
+ * at most a stray .tmp file, and the live file is untouched. The temporary
+ * name ends in .tmp so no *.json discovery picks it up.
+ */
+async function writeFileAtomic(absPath: string, contents: string) {
+  atomicWriteCount += 1;
+  const tempPath = path.join(
+    path.dirname(absPath),
+    `.${path.basename(absPath)}.${process.pid}.${atomicWriteCount}.tmp`,
+  );
+  try {
+    await fs.writeFile(tempPath, contents);
+    const fd = await fs.open(tempPath, 'r+');
+    try {
+      // Push the data to the device before the rename makes it the live file,
+      // so a power loss right after a save cannot leave an empty file behind.
+      // Some network filesystems reject fsync; the write itself still happened.
+      await fs.fsync(fd).catch(() => undefined);
+    } finally {
+      await fs.close(fd);
+    }
+    await fs.rename(tempPath, absPath);
+  } catch (err) {
+    await fs.remove(tempPath).catch(() => undefined);
+    throw err;
+  }
+}
+
+/**
+ * Write a job's manifest atomically, so job history and resume never read it half-written
+ * while the job starts, is cancelled or ends.
+ */
+function writeJobManifest(workingDir: string, job: DesktopJob): Promise<void> {
+  return writeFileAtomic(path.join(workingDir, DiveJobManifestName), JSON.stringify(job, null, 2));
+}
+
 async function updateJobManifestOnCancel(workingDir: string): Promise<void> {
   const manifestPath = path.join(workingDir, DiveJobManifestName);
   if (!fs.existsSync(manifestPath)) {
@@ -294,7 +336,7 @@ async function updateJobManifestOnCancel(workingDir: string): Promise<void> {
     manifestContent.cancelledJob = true;
     manifestContent.exitCode = -1;
     manifestContent.endTime = new Date();
-    await fs.writeJson(manifestPath, manifestContent, { spaces: 2 });
+    await writeJobManifest(workingDir, manifestContent);
   } catch (err) {
     console.error(`Failed to update job manifest at ${manifestPath}:`, err);
   }
@@ -359,4 +401,6 @@ export {
   buildTrainingExitManifest,
   createLineSplitter,
   DiveJobManifestName,
+  writeFileAtomic,
+  writeJobManifest,
 };
