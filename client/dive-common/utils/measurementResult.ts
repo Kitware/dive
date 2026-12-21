@@ -18,7 +18,8 @@ interface MeasuredTrack {
 
 /** Job titles look like "Running measure current annots default on <dataset>". */
 export function isMeasurementPipelineTitle(title: string | undefined): boolean {
-  return /\bmeasure/i.test(title ?? '');
+  const pipeline = (title ?? '').split(/\s+on\s+/i, 1)[0];
+  return /(?:^|[\s_-])measure(?:ment)?(?:$|[\s_-])/i.test(pipeline);
 }
 
 function hasLength(feature: MeasuredFeature | undefined): boolean {
@@ -27,7 +28,8 @@ function hasLength(feature: MeasuredFeature | undefined): boolean {
     return true;
   }
   const length = feature.attributes?.length;
-  return length !== undefined && length !== null && length !== '' && Number.isFinite(Number(length));
+  return (typeof length === 'string' || typeof length === 'number')
+    && Number.isFinite(Number(length)) && Number(length) > 0;
 }
 
 /** Number of detections that carry a length, across the given tracks. */
@@ -45,13 +47,13 @@ export function countMeasuredDetections(tracks: Iterable<MeasuredTrack>): number
  * Prompt text for a measurement pipeline whose loaded result has no lengths,
  * or null when there is nothing to say.
  */
-export function noLengthsNotice(title: string | undefined, measuredCount: number): string[] | null {
-  if (!isMeasurementPipelineTitle(title) || measuredCount > 0) {
+export function noLengthsNotice(title: string | undefined, measuredCount: () => number): string[] | null {
+  if (!isMeasurementPipelineTitle(title) || measuredCount() > 0) {
     return null;
   }
   return [
     `Pipeline: ${title}`,
-    'finished, but the loaded result has no length measurements.',
-    'Most measurement pipelines only measure detections that have a head/tail line; a box alone is skipped, and some pipelines need the line on both cameras. Check that too, that the dataset has a stereo calibration, and the pipeline\'s description for the input it expects.',
+    'The loaded result has no length measurements.',
+    'Check the pipeline description for the required inputs. Some pipelines need a head/tail line on one or both cameras. Also check that the dataset has the correct stereo calibration.',
   ];
 }
