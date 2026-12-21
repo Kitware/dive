@@ -34,12 +34,12 @@ A track that spans a single frame.
 
 ## Multi-frame track
 
-![Track List Selected Track](images/TrackListSelectedTrack.png){ width=260px align=right }
+![Selected track with the current-frame delete action](images/UIView/RemoveTrackFrame.png){ width=260px align=right }
 
 A track that spans multiple frames and has more options
 
 * ==:material-delete:=={ .error } deletes the entire track
-* ==:material-vector-square-remove:== deletes only the current frame's annotation and keeps the rest of the track. In a multi-camera dataset it applies to the selected camera.
+* ==:material-vector-square-remove:== removes the current keyframe and keeps the rest of the track. An interpolated box can still appear between the remaining keyframes. In a multi-camera dataset it applies to the selected camera.
 * ==:material-call-split:== splits the track into 2 smaller tracks on the current frame.
 * ==:material-star:== is filled in if the current frame annotation is a keyfame.  Clicking this will either remove the keyframe if it exists or make the current interpolated annotation a keyframe.
 * ==:material-vector-selection:== turns interpolation on/off for the interval between keyframes.

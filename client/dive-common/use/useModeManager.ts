@@ -202,9 +202,9 @@ export default function useModeManager({
    * directly. See LayerManager.vue and Viewer.vue's isCreatingNewDetection
    * for the identical pattern elsewhere.
    */
-  function selectedCameraFrame(): number {
+  function selectedCameraFrame(cameraName = selectedCamera.value): number {
     try {
-      return aggregateController.value.getController(selectedCamera.value).frame.value;
+      return aggregateController.value.getController(cameraName).frame.value;
     } catch {
       // No controller registered for the selected camera (e.g. its annotator
       // hasn't mounted yet during load/reload); fall back to the aggregate
@@ -613,15 +613,6 @@ export default function useModeManager({
     throw Error(`Could not find trackStore for Camera: ${selectedCamera.value}`);
   }
 
-  /** A camera's own local frame; see selectedCameraFrame. */
-  function _cameraFrame(cameraName: string): number {
-    try {
-      return aggregateController.value.getController(cameraName).frame.value;
-    } catch {
-      return aggregateController.value.frame.value;
-    }
-  }
-
   /**
    * In Detection mode an annotation belongs to one frame. True when this is
    * a detection drawn on a single frame other than the one now showing:
@@ -641,7 +632,7 @@ export default function useModeManager({
       if (!track) return;
       keyframes += track.featureIndex.length;
       if (track.featureIndex.length > 1) multiFrame = true;
-      if (track.features[_cameraFrame(cameraName)]) onCurrentFrame = true;
+      if (track.features[selectedCameraFrame(cameraName)]) onCurrentFrame = true;
     });
     return keyframes > 0 && !multiFrame && !onCurrentFrame;
   }

@@ -76,6 +76,19 @@ describe('BottomBarTrackItemView hierarchy display', () => {
     expect(wrapper.find('.track-confidence-compact').text()).toBe('0.90');
   });
 
+  it('offers frame deletion only on an eligible row and calls its frame action', async () => {
+    const removeFrame = vi.fn();
+    const { wrapper } = mountItem(0, { removeFrame });
+    const findButton = () => wrapper.findComponent('[icon="mdi-vector-square-remove"]');
+    expect(findButton().exists()).toBe(false);
+    await wrapper.setProps({ canRemoveFrame: true });
+    expect(findButton().exists()).toBe(true);
+    await findButton().trigger('click');
+    expect(removeFrame).toHaveBeenCalledOnce();
+    await wrapper.setProps({ merging: true });
+    expect(findButton().exists()).toBe(false);
+  });
+
   it('routes type assignment through the logical-track command', () => {
     const { vm, props } = mountItem(1);
     vm.setEditTypeValue('new leaf');

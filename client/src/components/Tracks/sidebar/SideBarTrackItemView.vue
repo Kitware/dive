@@ -234,9 +234,8 @@ export default defineComponent({
           @click="handler.removeTrack([track.trackId])"
         />
         <tooltip-btn
-          v-if="(isTrack || canRemoveFrame) && !readOnlyMode"
+          v-if="canRemoveFrame && !merging && !readOnlyMode"
           icon="mdi-vector-square-remove"
-          :disabled="!canRemoveFrame || merging"
           tooltip-text="Delete only this frame's annotation"
           @click="removeFrame"
         />
