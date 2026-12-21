@@ -229,6 +229,20 @@ describe('ImportAnnotations import target and provenance', () => {
     );
   });
 
+  it('keeps the original import target when the active camera changes during file selection', async () => {
+    const { vm, activeCamera, importAnnotationFile } = mountImportAnnotations({
+      fileName: 'left.csv', cameras: ['left', 'right'], selectedCamera: 'left',
+    });
+    const pending = vm.openUpload();
+    activeCamera.value = 'right';
+    await pending;
+    expect(importAnnotationFile.mock.calls[0]).toEqual([
+      'dataset-1/left', 'left.csv', expect.anything(), false, '', undefined,
+    ]);
+    expect(vm.importNotice).toContain('into camera "left"');
+    expect(vm.lastImport).toBeNull();
+  });
+
   it('keeps each camera\'s last import apart', async () => {
     const { vm, activeCamera } = mountImportAnnotations({
       fileName: 'left.csv',

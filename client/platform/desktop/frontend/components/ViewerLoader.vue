@@ -2233,23 +2233,24 @@ export default defineComponent({
      */
     async function handleStereoWarpImported(
       sourceCamera: string,
-      resolve?: () => void,
+      resolve?: (copied: boolean) => void,
     ) {
+      let transferred = 0;
       try {
         const viewer = viewerRef.value;
         if (!viewer) {
-          resolve?.();
+          resolve?.(transferred > 0);
           return;
         }
         const { cameraStore, multiCamList } = viewer;
         if (multiCamList.length < 2) {
-          resolve?.();
+          resolve?.(transferred > 0);
           return;
         }
         const otherCamera = multiCamList.find((c: string) => c !== sourceCamera);
         const store = cameraStore.camMap.value.get(sourceCamera)?.trackStore;
         if (!store || !otherCamera) {
-          resolve?.();
+          resolve?.(transferred > 0);
           return;
         }
         const jobs: StereoAnnotationCompleteParams[] = [];
@@ -2270,11 +2271,10 @@ export default defineComponent({
         });
 
         if (!jobs.length) {
-          resolve?.();
+          resolve?.(transferred > 0);
           return;
         }
 
-        let transferred = 0;
         let failed = 0;
         stereoLoadingError.value = '';
         stereoLoadingMessage.value = `Warping detections to other camera (0/${jobs.length})...`;
@@ -2305,7 +2305,7 @@ export default defineComponent({
         } else {
           stereoLoadingDialog.value = false;
         }
-        resolve?.();
+        resolve?.(transferred > 0);
       } catch (err) {
         console.warn('[Stereo] Import warp failed:', err);
         stereoErrorTitle.value = 'Stereo Transfer Error';
@@ -2316,7 +2316,7 @@ export default defineComponent({
         stereoLoadingDialog.value = true;
         // Resolve (don't reject) so Import doesn't treat a post-import warp
         // failure as an import failure; the stereo dialog reports it.
-        resolve?.();
+        resolve?.(transferred > 0);
       }
     }
 

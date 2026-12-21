@@ -293,14 +293,18 @@ export default defineComponent({
      * onto the other camera, then save. `resolve` keeps the import spinner up
      * until the warp finishes.
      */
-    async function handleStereoWarpImported(sourceCamera: string, resolve?: () => void) {
+    async function handleStereoWarpImported(sourceCamera: string, resolve?: (copied: boolean) => void) {
+      let copied = false;
       try {
         const counts = await warpAllFromCamera(sourceCamera);
-        if (counts?.transferred) await viewerRef.value?.save();
+        if (counts?.transferred) {
+          copied = true;
+          await viewerRef.value?.save();
+        }
       } catch (err) {
         stereoError.value = `Failed to warp imported detections. ${(err as Error).message}`;
       } finally {
-        resolve?.();
+        resolve?.(copied);
       }
     }
     const { brandData } = useBrand();

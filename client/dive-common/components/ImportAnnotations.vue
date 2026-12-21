@@ -213,8 +213,8 @@ export default defineComponent({
       const date = new Date(created);
       return Number.isNaN(date.getTime()) ? '' : date.toLocaleString();
     });
-    const refreshLastImport = async () => {
-      recordedImport.value = null;
+    let lookupSequence = 0;
+    const refreshLastImport = async (sequence: number) => {
       if (!api.getLastAnnotationImport || !props.datasetId) {
         return;
       }
@@ -223,7 +223,7 @@ export default defineComponent({
       try {
         const found = await api.getLastAnnotationImport(importDatasetId.value, set);
         // The camera or set may have changed while the request was in flight.
-        if (key === importTargetKey.value) {
+        if (sequence === lookupSequence && key === importTargetKey.value) {
           recordedImport.value = found;
         }
       } catch {
@@ -231,14 +231,23 @@ export default defineComponent({
       }
     };
     watch([menuOpen, importTargetKey], ([open]) => {
+      lookupSequence += 1;
+      recordedImport.value = null;
       if (open) {
-        refreshLastImport();
+        refreshLastImport(lookupSequence);
       }
     });
     const importNotice = ref('');
     const importNoticeOpen = ref(false);
     const openUpload = async () => {
       try {
+        const set = currentSet.value === 'default' ? undefined : currentSet.value;
+        // Capture the target now: the active camera can change while the
+        // import and any warp are running.
+        const targetKey = importTargetKey.value;
+        const targetCamera = activeCameraName.value;
+        const copyRequested = !!targetCamera && warpToAllCameras.value && canWarpToAllCameras.value;
+        const targetId = importDatasetId.value;
         const ret = await openFromDisk('annotation');
         if (!ret.canceled) {
           menuOpen.value = false;
@@ -261,31 +270,15 @@ export default defineComponent({
           }
           let importFile: boolean | string[] = false;
           processing.value = true;
-          const set = currentSet.value === 'default' ? undefined : currentSet.value;
-          // Capture the target now: the active camera can change while the
-          // import and any warp are running.
-          const targetKey = importTargetKey.value;
-          const targetCamera = activeCameraName.value;
-          let warped = false;
-          if (ret.fileList?.length) {
-            importFile = await importAnnotationFile(
-              importDatasetId.value,
-              path,
-              ret.fileList[0],
-              additive.value,
-              additivePrepend.value,
-              set,
-            );
-          } else {
-            importFile = await importAnnotationFile(
-              importDatasetId.value,
-              path,
-              undefined,
-              additive.value,
-              additivePrepend.value,
-              set,
-            );
-          }
+          let copied = false;
+          importFile = await importAnnotationFile(
+            targetId,
+            path,
+            ret.fileList?.[0],
+            additive.value,
+            additivePrepend.value,
+            set,
+          );
           if (Array.isArray(importFile) && importFile.length) {
             const text = ['There were warnings when importing. While the data imported properly please double check your annotations',
               'Below is a list of information that can help with debugging',
@@ -299,30 +292,25 @@ export default defineComponent({
 
           if (importFile) {
             await reloadAnnotations();
-            if (
-              warpToAllCameras.value
-              && canWarpToAllCameras.value
-              && activeCameraName.value
-            ) {
+            if (copyRequested && targetCamera) {
               if (isStereoDataset.value) {
                 // The platform (desktop) performs the warp through the
                 // interactive stereo service, one detection at a time.
                 // Await completion via resolve callback so processing stays
                 // true until warp + save finish (emit alone is fire-and-forget).
-                await new Promise<void>((resolve) => {
-                  emit('stereo-warp-imported', activeCameraName.value, resolve);
+                copied = await new Promise<boolean>((resolve) => {
+                  emit('stereo-warp-imported', targetCamera, resolve);
                 });
-                warped = true;
               } else if (alignedView.toReference.value) {
                 const warpResult = warpAnnotationsAcrossCameras(
                   cameraStore,
                   alignedView.toReference.value,
-                  activeCameraName.value,
+                  targetCamera,
                 );
                 if (warpResult.tracks > 0) {
                   await save();
+                  copied = true;
                 }
-                warped = true;
               }
             }
             const fileName = name.replace(/^.*[\\/]/, '');
@@ -331,9 +319,8 @@ export default defineComponent({
               [targetKey]: { fileName, created: new Date().toISOString() },
             };
             if (targetCamera) {
-              importNotice.value = warped
-                ? `Imported ${fileName} into camera "${targetCamera}" and copied its detections to the other cameras.`
-                : `Imported ${fileName} into camera "${targetCamera}". Other cameras were not changed.`;
+              const outcome = copied ? 'Copied annotations to other cameras.' : 'Other cameras were not changed.';
+              importNotice.value = `Imported ${fileName} into camera "${targetCamera}". ${outcome}`;
             } else {
               importNotice.value = `Imported ${fileName}.`;
             }
