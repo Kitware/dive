@@ -22,7 +22,6 @@ import {
   inferSubfolderImportType,
   isValidCameraName,
   organizeSubfolderCameras,
-  parentFolderLabelFromAbsolutePaths,
   suggestedDatasetNameFromCameraPaths,
   pickDefaultMulticamCamera,
   rootLevelImageFiles,
@@ -906,11 +905,10 @@ export function useImportMultiCamDialog(
     const paths = entries
       .map((entry) => entry.sourcePath)
       .filter((path) => path);
-    // With a shared parent folder the name is known from the first camera. Without one
-    // (web folder picker) wait for every camera so the fallback names all of them.
-    const label = paths.length === entries.length
-      ? suggestedDatasetNameFromCameraPaths(paths)
-      : parentFolderLabelFromAbsolutePaths(paths);
+    if (paths.length !== entries.length) {
+      return;
+    }
+    const label = suggestedDatasetNameFromCameraPaths(paths);
     if (label) {
       datasetName.value = label;
     }
