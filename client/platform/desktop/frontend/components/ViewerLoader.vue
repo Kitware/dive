@@ -193,10 +193,12 @@ export default defineComponent({
     }
 
     const selectedCamera = ref('');
-    watch(runningJobs, async (_previous, current) => {
-      // Check the current props.id so multicam files also trigger a reload
-      const currentJob = current.find((item) => item.job.datasetIds.reduce((prev, datasetId) => (datasetId.includes(props.id) ? datasetId : prev), ''));
-      if (currentJob && currentJob.job.jobType === 'pipeline') {
+    watch(runningJobs, async (_running, previous) => {
+      // The previous list still holds the updated record when a job finishes.
+      const currentJob = previous.find(({ job }) => job.endTime !== undefined
+        && job.jobType === 'pipeline'
+        && job.datasetIds.some((id) => id === props.id || id.startsWith(`${props.id}/`)));
+      if (currentJob) {
         if (currentJob.job.exitCode === 0) {
           const result = await prompt({
             title: 'Pipeline Finished',

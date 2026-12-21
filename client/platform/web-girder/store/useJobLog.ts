@@ -65,7 +65,7 @@ export function lastLogLines(text: string, lines: number): string[] {
 export async function fetchJobLogTail(jobId: string, lines = FailureTailLines): Promise<string[]> {
   try {
     const { data } = await girderRest.get<GirderJob>(`job/${jobId}`);
-    const entries = (data as GirderJob & { log?: string | string[] }).log;
+    const entries = data.log;
     const text = Array.isArray(entries) ? entries.join('') : (entries || '');
     return lastLogLines(text, lines);
   } catch {

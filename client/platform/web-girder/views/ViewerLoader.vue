@@ -527,7 +527,7 @@ export default defineComponent({
             });
             if (viewLog && jobId) {
               // A new tab keeps the viewer, and any unsaved annotations, open.
-              window.open(router.resolve({ name: 'job', params: { jobId } }).href, '_blank');
+              window.open(router.resolve({ name: 'job', params: { jobId } }).href, '_blank', 'noopener');
             }
           }
           jobs.removeCompleteJob({ datasetId: parentDatasetId(props.id) });
