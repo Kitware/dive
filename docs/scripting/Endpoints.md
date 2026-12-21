@@ -60,7 +60,7 @@ Operating on the Annotations for a specific DIVE Dataset Id.  These incloude get
 #### `dive_annotation`
 - **Method:** PATCH
 - **Usage:** This endpoint is used to modify existing annotations, such as updating track information or adding new attributes.
-- **Body:** Include optional `set` in the JSON body to target a named annotation set. Omit `set` for the default collection. See [Annotation Sets](Annotation-Sets.md).
+- **Body:** Include optional `set` in the JSON body to target a named annotation set. Omit `set` for the default collection. See [Annotation Sets](../Annotation-Sets.md).
 
 
 ####  `dive_annotation/export`
@@ -87,7 +87,7 @@ These are remote procedural calls to run jobs or perform actions that may be a b
 
 #### `dive_rpc/score`
 - **Method:** POST
-- **Usage:** Runs the VIAME scoring tool to compare computed annotations against ground truth. Body fields: `pairs` (array of `{ computed, truth }` sources with `datasetId` and optional `set`, `revision`, or `file`), `params` (IoU, confidence, match mode, tracking, sweep options), and optional `title`. Returns a Girder job. See [Scoring](Scoring.md).
+- **Usage:** Runs the VIAME scoring tool to compare computed annotations against ground truth. Body fields: `pairs` (array of `{ computed, truth }` sources with `datasetId` and optional `set`, `revision`, or `file`), `params` (IoU, confidence, match mode, tracking, sweep options), and optional `title`. Returns a Girder job. See [Scoring](../Scoring.md).
 
 ### dive_scoring/
 

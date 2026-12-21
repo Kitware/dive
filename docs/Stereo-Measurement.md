@@ -87,15 +87,12 @@ If a pipeline fails instead of finishing, open the ==Jobs== tab and read the job
 
 ### Which camera does an imported annotation file go to?
 
-The one that is selected when you import. Importing works on the [currently selected camera](Multicamera-data.md#importexport) regardless of the file's name, so select `left` before importing a left-camera file. The **Warp to All** option in the import menu additionally warps the imported detections onto the other camera; on a stereo dataset it is available when the dataset has a calibration and the interactive stereo settings are enabled.
+The one that is selected when you import. Importing works on the [currently selected camera](Multicamera-data.md#importexport) regardless of the file's name, so select `left` before importing a left-camera file. The import menu also offers to copy detections to the other camera; on a stereo dataset it is available when the dataset has a calibration and the interactive stereo settings are enabled.
 
 ### Detections and tracks
 
-The **Mode** in the ==:material-cog:== [creation settings](UI-Track-List.md#track-list-controls) chooses between **Detection** (one frame) and **Track** (many frames). In either mode, a detection you have just drawn stays selected for editing. If you then move to another frame and draw again while it is still selected, the new shape is added to the *same* annotation, which turns it into a track covering both frames. Press ++escape++ to deselect before moving on, or turn on **Continuous** in the detection settings so that every shape starts a new detection.
+The **Mode** in the ==:material-cog:== [creation settings](UI-Track-List.md#track-list-controls) chooses between **Detection** (one frame) and **Track** (many frames). To keep detections separate, press ++n++ for each new animal. With **Continuous** enabled in Detection mode, every shape starts a new detection.
 
-To undo this without losing the original:
-
-* Go to the unwanted frame, select the track, and press ++k++ (toggle keyframe). This removes that frame's box only. On stereo and multicamera datasets you can also use ==:material-star:== **Delete detection** for that camera in [MultiCamera Tools](Multicamera-data.md#multicamera-tools).
-* On single-camera datasets, ==:material-call-split:== in the [track list](UI-Track-List.md#multi-frame-track) splits a track in two at the current frame.
+To remove an unwanted keyframe, select the track on that frame and use the controls in the [track list](UI-Track-List.md#multi-frame-track). For stereo and multicamera data, select the camera first. [MultiCamera Tools](Multicamera-data.md#multicamera-tools) also provides a per-camera **Delete detection** action.
 
 The ==:material-delete:=={ .error } button in the track list removes the **whole** track, on every frame.
