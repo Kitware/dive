@@ -305,18 +305,54 @@ def test_mixed_jpg_and_plain_tif_is_an_image_sequence():
     assert result['tiffFrames'] == ['20240831.160453.00068_rect_color.tif']
 
 
-def test_mixed_jpg_and_tiff_variants_are_an_image_sequence():
-    files = ['a.jpg', 'b.TIFF', 'c.png', 'd.tif']
-    result = validate_files(files)
+def test_mixed_jpg_and_16bit_tif_is_an_image_sequence():
+    files = ['a.jpg', 'b.TIFF']
+    result = validate_files(files, tiffs={'b.TIFF': {'kind': 'deep-frame'}})
     assert result['ok'] is True
     assert result['type'] == constants.ImageSequenceType
-    # Regular images first, then the TIFFs that join them.
-    assert result['roles']['media'] == ['a.jpg', 'c.png', 'b.TIFF', 'd.tif']
-    assert result['tiffFrames'] == ['b.TIFF', 'd.tif']
+    assert result['tiffFrames'] == ['b.TIFF']
 
 
-def test_tiff_only_stays_large_image():
-    result = validate_files(['a.tif', 'b.tif'])
+def test_mixed_jpg_and_geotiff_is_rejected_with_the_reason():
+    files = ['a.jpg', 'b.tif', 'geo.tif']
+    result = validate_files(
+        files,
+        tiffs={'b.tif': {'kind': 'frame'}, 'geo.tif': {'kind': 'tiled', 'reason': 'georeferenced'}},
+    )
+    assert result['ok'] is False
+    assert 'geo.tif (georeferenced (GeoTIFF))' in result['message']
+    assert 'b.tif' not in result['message']
+    assert result['tiffFrames'] == []
+
+
+def test_frames_override_converts_a_geotiff_anyway():
+    result = validate_files(
+        ['a.jpg', 'geo.tif'],
+        tiffs={'geo.tif': {'kind': 'tiled', 'reason': 'georeferenced'}},
+        tiff_mode='frames',
+    )
+    assert result['ok'] is True
+    assert result['tiffFrames'] == ['geo.tif']
+
+
+def test_tiled_override_keeps_the_old_mixing_rule():
+    result = validate_files(['a.jpg', 'b.tif'], tiff_mode='tiled')
+    assert result['ok'] is False
+    assert result['message'] == 'Do not upload images and tile images in the same batch.'
+
+
+def test_tiff_only_plain_8bit_is_an_image_sequence():
+    files = ['a.tif', 'b.tif']
+    result = validate_files(files, tiffs={n: {'kind': 'frame'} for n in files})
+    assert result['type'] == constants.ImageSequenceType
+    assert result['tiffFrames'] == files
+
+
+@pytest.mark.parametrize('kind', ['deep-frame', 'tiled'])
+def test_tiff_only_with_a_deep_or_tiled_tiff_stays_large_image(kind):
+    result = validate_files(
+        ['a.tif', 'b.tif'], tiffs={'a.tif': {'kind': 'frame'}, 'b.tif': {'kind': kind}}
+    )
     assert result['type'] == constants.LargeImageType
     assert result['tiffFrames'] == []
 

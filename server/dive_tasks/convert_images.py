@@ -16,7 +16,7 @@ from dive_tasks import utils
 from dive_tasks.convert_video import resolve_annotation_fps
 from dive_tasks.manager import patch_manager
 from dive_tasks.viame_config import Config
-from dive_utils import asbool, calibration_format, constants, fromMeta
+from dive_utils import asbool, calibration_format, constants, fromMeta, tiff_kind
 from dive_utils.types import GirderModel
 
 
@@ -249,7 +249,7 @@ def _items_to_convert(folder: GirderModel, items: list) -> tuple:
         item
         for item in items
         if is_sequence
-        and constants.tiffSequenceRegex.search(item["name"])
+        and tiff_kind.is_tiff_name(item["name"])
         and os.path.splitext(item["name"])[0] not in safe_stems
     ]
     return others, tiffs
@@ -394,9 +394,32 @@ def create_large_image_tiles(self: Task, folderId, user_id: str, user_login: str
         manager.updateStatus(JobStatus.CANCELED)
         return
 
-    items = [
-        item for item in gc.listItem(folderId) if constants.largeImageRegEx.search(item["name"])
-    ]
+    folder = gc.getFolder(folderId)
+    all_items = list(gc.listItem(folderId))
+    items = [item for item in all_items if constants.largeImageRegEx.search(item["name"])]
+    if fromMeta(folder, constants.AssetstoreSourcePathMarker):
+        # Bucket/no-copy imports are typed by extension when each item arrives, without reading
+        # the file. Check a few TIFF headers here instead: plain 8-bit TIFFs become frames.
+        with tempfile.TemporaryDirectory() as _working_directory, suppress(utils.CanceledError):
+            working_directory_path = Path(_working_directory)
+            if _sampled_tiffs_are_frames(gc, manager, items, working_directory_path):
+                manager.write('The sampled TIFFs are plain 8-bit images: importing as frames\n')
+                gc.addMetadataToFolder(
+                    str(folderId), {constants.TypeMarker: constants.ImageSequenceType}
+                )
+                folder = gc.getFolder(folderId)
+                convert_folder_images(
+                    self, context, gc, manager, folder, all_items, working_directory_path
+                )
+                fps = fromMeta(folder, constants.FPSMarker, -1)
+                gc.addMetadataToFolder(
+                    str(folderId),
+                    {
+                        constants.DatasetMarker: True,
+                        constants.FPSMarker: 1 if fps in (-1, None) else fps,
+                    },
+                )
+                return
     for index, item in enumerate(items):
         if utils.check_canceled(self, context, force=False):
             manager.updateStatus(JobStatus.CANCELED)
@@ -406,6 +429,29 @@ def create_large_image_tiles(self: Task, folderId, user_id: str, user_login: str
         _ensure_large_image(gc, manager, item)
     manager.updateProgress(total=len(items), current=len(items), forceFlush=True)
     gc.addMetadataToFolder(str(folderId), {constants.DatasetMarker: True})
+
+
+TIFF_SAMPLE_SIZE = 3
+
+
+def _sampled_tiffs_are_frames(
+    gc: GirderClient, manager: JobManager, items: list, working_directory_path: Path
+) -> bool:
+    """True when every item is a TIFF and the first, middle and last are plain 8-bit frames."""
+    if not items or not all(tiff_kind.is_tiff_name(item["name"]) for item in items):
+        return False
+    ordered = sorted(items, key=lambda item: item["name"])
+    picks = {0, len(ordered) // 2, len(ordered) - 1}
+    sample_path = utils.make_directory(working_directory_path / 'tiff_sample')
+    for index in sorted(picks)[:TIFF_SAMPLE_SIZE]:
+        item = ordered[index]
+        gc.downloadItem(item["_id"], sample_path, item["name"])
+        result = tiff_kind.classify_tiff(str(sample_path / item["name"]))
+        (sample_path / item["name"]).unlink(missing_ok=True)
+        manager.write(f"{item['name']}: {tiff_kind.REASON_TEXT[result.reason]}\n")
+        if result.kind != 'frame':
+            return False
+    return True
 
 
 @app.task(bind=True, acks_late=True, ignore_result=True)
