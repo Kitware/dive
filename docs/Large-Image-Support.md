@@ -15,9 +15,10 @@ file first.
 Pre-scaling to 8-bit COG (below) is still useful when you want a fixed display range at
 import time or when preparing files for tools that do not support dynamic tile styling.
 
-On **Web**, an upload batch that contains only `.tif` / `.tiff` files is classified as a
-`large-image` dataset (not an image sequence). JPEG or PNG uploads remain image sequences, and
-TIFFs uploaded together with JPEG or PNG are converted into frames of that image sequence.
+On **Web**, DIVE reads each uploaded TIFF's header: an upload of only 16-bit, tiled,
+georeferenced or multi-page TIFFs is a `large-image` dataset, while plain 8-bit TIFFs, or TIFFs
+mixed with JPEG or PNG, become an image sequence. See [TIFF Files](TIFF-Files.md) for the rules
+and the **TIFF handling** override.
 
 ## Requirement: Internal Overviews
 
