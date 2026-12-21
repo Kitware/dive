@@ -1,6 +1,6 @@
 # Multicamera and Stereo Data
 
-DIVE supports **multicamera** and **stereo** datasets on both the [web version](Web-Version.md) and [DIVE Desktop](Dive-Desktop.md). A multicam dataset groups two or three synchronized camera views under one parent dataset. Stereo datasets are a special two-camera case that also require a calibration file (`.npz`).
+DIVE supports **multicamera** and **stereo** datasets on both the [web version](Web-Version.md) and [DIVE Desktop](Dive-Desktop.md). A multicam dataset groups two or three synchronized camera views under one parent dataset. Stereo datasets are a special two-camera case that also require a calibration file (`.npz`, `.json`, `.cam`, `.yml`, or `.zip`). For measuring lengths on a stereo dataset, see [Stereo Length Measurement](Stereo-Measurement.md).
 
 | Capability | Web | Desktop |
 |------------|-----|---------|
@@ -15,7 +15,7 @@ DIVE supports **multicamera** and **stereo** datasets on both the [web version](
 | Glob / keyword pattern import | ❌ | ✔️ |
 | Stitched stereo import | ✔️ (split on upload) | ✔️ (read in place) |
 | Export full multicam dataset as one `.zip` | ✔️ | ✔️ |
-| Interactive stereo (auto-warp, length recompute) | ❌ | ✔️ |
+| Interactive stereo (auto-warp, length recompute) | ✔️ (runs in the browser) | ✔️ |
 | Interactive point-click segmentation | ❌ | ✔️ |
 
 See [Loading MultiCamera data](#loading-multicamera-data) below for platform-specific import steps. The rest of this page describes behavior that is shared between web and desktop.
@@ -31,7 +31,7 @@ Multicam import is available from the standard upload dialog on [viame.kitware.c
 3. Click ==:material-file-upload: Upload== in the toolbar.
 4. Click the ==:material-chevron-down:== dropdown on either ==Add Image Sequence== or ==Add Video==.
 5. Choose one of:
-    * ==:material-binoculars: Stereoscopic== — exactly 2 cameras and a calibration `.npz` file.
+    * ==:material-binoculars: Stereoscopic== — exactly 2 cameras and a calibration file.
     * ==:material-camera-burst: MultiCam== — 2 or 3 cameras; no calibration file required.
     * ==:material-folder-multiple-image: MultiCam Batch== — import many multicam datasets at once from a folder of **collect** subfolders (image sequences only). See [Batch multicam import](#batch-multicam-import).
 6. In the import dialog, assign a source folder or video file to each camera. All cameras must use the same media type (all image sequences or all videos). By default, every camera must have the same number of frames (or matching video duration). For **image-sequence** imports with capture timestamps in filenames, enable **Infer frame index from filename** to allow unequal per-camera counts — see [Infer frame index from filename](#infer-frame-index-from-filename).
@@ -258,8 +258,11 @@ There are specific pipelines that can be used on multi-camera or stereo datasets
 
 | Pipeline | Category | Type | Cameras | Description |
 | -------- | -------- | ---- | ------- | ----------- |
-| <pre>gmm</pre> | measurement | stereoscopic | 2 | Stereo pipeline used to compute fish length measurement |
+| <pre>measure current annots …</pre> | stereo | stereoscopic | 2 | Compute lengths from annotations you have already drawn. |
+| <pre>detect and measure …</pre>, <pre>track and measure …</pre> | stereo | stereoscopic | 2 | Detect (and optionally track) fish on both cameras, then compute their lengths. |
 | <pre>X-cam</pre> | X-cam | multicamera | 2 or 3 | Multiple pipelines that can act on either 2 or 3 camera datasets. |
+
+Which stereo pipelines are listed depends on the VIAME add-ons installed. [Stereo Length Measurement](Stereo-Measurement.md#measurement-pipelines) describes what each one needs as input and what it produces.
 
 ## Track 3D Viewer
 
@@ -267,7 +270,7 @@ When a stereo dataset's detections carry 3D positions, in the numeric detection 
 
 ## Interactive Stereo (Desktop)
 
-[DIVE Desktop](Dive-Desktop.md) provides **interactive stereo** tools for real-time annotation assistance on calibrated stereo datasets. These are separate from batch VIAME pipelines like `gmm` above — they run inside the annotator while you work.
+[DIVE Desktop](Dive-Desktop.md) provides **interactive stereo** tools for real-time annotation assistance on calibrated stereo datasets. These are separate from the batch VIAME pipelines above — they run inside the annotator while you work. DIVE Web offers the same settings on stereo datasets, with the matching done in the browser instead of by a local VIAME service.
 
 Open the ==:material-cog:== creation settings menu in the [Track List](UI-Track-List.md) (or bottom panel) and scroll to **Stereo Settings**:
 

@@ -83,6 +83,7 @@ nav:
       - Command Line Tools: Command-Line-Tools.md
       - Large Image Support: Large-Image-Support.md
       - Multicamera and Stereo Data: Multicamera-data.md
+      - Stereo Length Measurement: Stereo-Measurement.md
       - Track 3D Viewer: UI-Track-3D-Viewer.md
       - Interactive Annotation (Desktop): Interactive-Annotation.md
     - Screenshots: Screenshots.md
