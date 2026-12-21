@@ -48,6 +48,31 @@ export function tailStart(text: string, lines: number): number {
   return index + 1;
 }
 
+/** Log lines quoted in the viewer when a pipeline fails. */
+export const FailureTailLines = 8;
+const FailureLineChars = 300;
+
+/** The last `lines` non-blank lines of `text`, each cut to a readable width. */
+export function lastLogLines(text: string, lines: number): string[] {
+  return text.split('\n')
+    .map((line) => line.trimEnd())
+    .filter((line) => line.trim().length > 0)
+    .slice(-lines)
+    .map((line) => (line.length > FailureLineChars ? `${line.slice(0, FailureLineChars)}…` : line));
+}
+
+/** The end of a finished job's log, or nothing when the log cannot be read. */
+export async function fetchJobLogTail(jobId: string, lines = FailureTailLines): Promise<string[]> {
+  try {
+    const { data } = await girderRest.get<GirderJob>(`job/${jobId}`);
+    const entries = (data as GirderJob & { log?: string | string[] }).log;
+    const text = Array.isArray(entries) ? entries.join('') : (entries || '');
+    return lastLogLines(text, lines);
+  } catch {
+    return [];
+  }
+}
+
 /**
  * A job's log kept current from live `job_log` notifications, with a full
  * re-fetch whenever those may have been missed: on load, when the job

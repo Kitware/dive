@@ -211,10 +211,14 @@ export default defineComponent({
             viewerRef.value.reloadAnnotations();
           }
         } else {
+          // A failure also raises its own dialog with the cause (store/jobs).
+          const cancelled = !!currentJob.job.cancelledJob;
           await prompt({
-            title: 'Pipeline Incomplete',
+            title: cancelled ? 'Pipeline Cancelled' : 'Pipeline Failed',
             text: [`Pipeline: ${currentJob.job.title}`,
-              'either failed or was cancelled by the user',
+              cancelled
+                ? 'was cancelled before it finished.'
+                : 'failed. Its full log is on the Jobs page.',
             ],
           });
         }

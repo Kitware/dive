@@ -16,6 +16,7 @@ import { useDataset } from 'platform/web-girder/store/useDataset';
 import { reportHandledPromiseRejection } from 'platform/web-girder/reportHandledPromiseRejection';
 import { useLocation } from 'platform/web-girder/store/useLocation';
 import { useJobs } from 'platform/web-girder/store/useJobs';
+import { fetchJobLogTail } from 'platform/web-girder/store/useJobLog';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 import type { DatasetCalibrationResult, DatasetType, SubType } from 'dive-common/apispec';
 import { useApi } from 'dive-common/apispec';
@@ -504,12 +505,31 @@ export default defineComponent({
             viewerRef.value.reloadAnnotations();
           }
         } else {
-          await prompt({
-            title: 'Pipeline Incomplete',
-            text: [`Pipeline: ${currentJob.value.title}`,
-              'either failed or was cancelled by the user',
-            ],
-          });
+          const { title, jobId, canceled } = currentJob.value;
+          if (canceled) {
+            await prompt({
+              title: 'Pipeline Cancelled',
+              text: [`Pipeline: ${title}`, 'was cancelled before it finished.'],
+            });
+          } else {
+            // The end of the log usually names the cause; the full log is one click away.
+            const logTail = jobId ? await fetchJobLogTail(jobId) : [];
+            const text = [`Pipeline: ${title}`, 'failed.'];
+            if (logTail.length) {
+              text.push('The job log ends with:', ...logTail);
+            }
+            const viewLog = await prompt({
+              title: 'Pipeline Failed',
+              text,
+              confirm: !!jobId,
+              positiveButton: jobId ? 'View log' : 'Confirm',
+              negativeButton: 'Close',
+            });
+            if (viewLog && jobId) {
+              // A new tab keeps the viewer, and any unsaved annotations, open.
+              window.open(router.resolve({ name: 'job', params: { jobId } }).href, '_blank');
+            }
+          }
           jobs.removeCompleteJob({ datasetId: parentDatasetId(props.id) });
         }
       }
