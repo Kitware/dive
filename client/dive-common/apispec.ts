@@ -190,6 +190,15 @@ interface TrainingConfigs {
 
 type Pipelines = Record<string, Category>;
 
+/** The annotation file a dataset (or one camera of it) last had imported. */
+interface LastAnnotationImport {
+  fileName: string;
+  /** ISO timestamp of the import, when known. */
+  created?: string;
+  /** Annotations were saved or regenerated after this file was imported. */
+  changedSince?: boolean;
+}
+
 interface SaveDetectionsArgs {
   tracks: {
     delete: AnnotationId[];
@@ -590,6 +599,12 @@ interface Api {
   }): Promise<unknown>;
   importAnnotationFile(id: string, path: string, file?: File,
     additive?: boolean, additivePrepend?: string, set?: string): Promise<boolean | string[]>;
+  /**
+   * The annotation file most recently imported into a dataset (for a composite
+   * multicam id, into that camera), when the platform keeps a record of it.
+   * Web reads its revision log; desktop keeps no such record.
+   */
+  getLastAnnotationImport?(id: string, set?: string): Promise<LastAnnotationImport | null>;
   // Desktop-only calibration persistence functions
   getLastCalibration?(): Promise<string | null>;
   saveCalibration?(path: string): Promise<{ savedPath: string; updatedDatasetIds: string[] }>;
@@ -953,6 +968,7 @@ export type {
   NewDatasetJobConfig,
   PipeMetadata,
   Pipelines,
+  LastAnnotationImport,
   SaveDetectionsArgs,
   SaveAttributeArgs,
   SaveAttributeTrackFilterArgs,

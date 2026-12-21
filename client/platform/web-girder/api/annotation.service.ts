@@ -1,6 +1,6 @@
 import type { TrackData } from 'vue-media-annotator/track';
 import type { GroupData } from 'vue-media-annotator/Group';
-import type { SaveDetectionsArgs } from 'dive-common/apispec';
+import type { LastAnnotationImport, SaveDetectionsArgs } from 'dive-common/apispec';
 
 import girderRest from 'platform/web-girder/plugins/girder';
 import { AnnotationsCurrentVersion } from 'platform/desktop/constants';
@@ -74,6 +74,42 @@ async function loadRevisions(
   });
 }
 
+/** The server labels every file import "Import <FORMAT> from <file name>". */
+const ImportRevisionPattern = /^Import \S+ from (.+)$/;
+/** Revisions searched for the newest import; older ones are not worth more requests. */
+const ImportRevisionSearchLimit = 50;
+
+/**
+ * Pick the newest annotation file import out of a revision log sorted newest
+ * first. changedSince says whether any later revision (a save, a pipeline
+ * run) altered the annotations after that file was loaded.
+ */
+function lastImportFromRevisions(revisions: readonly Revision[]): LastAnnotationImport | null {
+  const index = revisions.findIndex((revision) => ImportRevisionPattern.test(revision.description));
+  if (index < 0) {
+    return null;
+  }
+  const revision = revisions[index];
+  const match = ImportRevisionPattern.exec(revision.description);
+  return {
+    fileName: match ? match[1] : revision.description,
+    created: revision.created,
+    changedSince: index > 0,
+  };
+}
+
+/**
+ * The annotation file most recently imported into this dataset (for a
+ * composite multicam id, into that camera), read from the revision log.
+ */
+async function getLastAnnotationImport(
+  datasetId: string,
+  set?: string,
+): Promise<LastAnnotationImport | null> {
+  const { data } = await loadRevisions(datasetId, ImportRevisionSearchLimit, 0, undefined, set);
+  return lastImportFromRevisions(data);
+}
+
 async function saveDetections(datasetId: string, args: SaveDetectionsArgs) {
   const { folderId } = await resolveDatasetFolderId(datasetId);
   return girderRest.patch('dive_annotation', args, {
@@ -88,6 +124,8 @@ async function getLabels() {
 
 export {
   getLabels,
+  getLastAnnotationImport,
+  lastImportFromRevisions,
   loadDetections,
   loadReviewTracks,
   loadRevisions,

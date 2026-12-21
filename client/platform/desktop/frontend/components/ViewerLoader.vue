@@ -1667,7 +1667,7 @@ export default defineComponent({
      */
     /**
      * @param quiet When true, skip per-transfer dialog updates and return a
-     *   result status instead — used by bulk import "Warp to All" so failures
+     *   result status instead — used by bulk import "Copy to other cameras" so failures
      *   can be aggregated rather than cleared by the next job.
      */
     /**
@@ -1783,7 +1783,7 @@ export default defineComponent({
       //    detection for it yet (or its line is still machine-generated).
       const updateLengths = clientSettings.stereoSettings.updateLengthsOnModify;
       // forceAutoCompute bypasses the auto-compute preference for explicit
-      // requests (the Import menu's "Warp to All").
+      // requests (the Import menu's "Copy to other cameras").
       const autoCompute = forceAutoCompute
         || clientSettings.stereoSettings.autoComputeOtherCamera;
 
@@ -2219,7 +2219,7 @@ export default defineComponent({
     }
 
     /**
-     * Import menu "Warp to All" on a stereo dataset: warp every detection
+     * Import menu "Copy to other cameras" on a stereo dataset: warp every detection
      * loaded on the source camera to the other camera through the
      * interactive stereo service. Reuses the per-annotation transfer
      * (service-ready wait, frame preparation) with the auto-compute

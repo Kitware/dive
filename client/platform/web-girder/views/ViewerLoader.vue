@@ -289,7 +289,7 @@ export default defineComponent({
       },
     );
     /**
-     * Import menu "Warp to All": push every detection the imported camera holds
+     * Import menu "Copy to other cameras": push every detection the imported camera holds
      * onto the other camera, then save. `resolve` keeps the import spinner up
      * until the warp finishes.
      */

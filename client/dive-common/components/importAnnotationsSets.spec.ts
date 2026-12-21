@@ -22,15 +22,28 @@ function mountImportAnnotations({
   annotationSets = [],
   annotationSet = '',
   fileName,
+  cameras = [],
+  selectedCamera,
+  getLastAnnotationImport,
 }: {
   annotationSets?: string[];
   annotationSet?: string;
   /** File the OS picker returns for openUpload(); omit for tests that never open it. */
   fileName?: string;
+  /** Camera names of a multicam dataset; empty leaves the single default camera. */
+  cameras?: string[];
+  selectedCamera?: string;
+  /** Platform record of the last import (web); omit for platforms without one. */
+  getLastAnnotationImport?: ReturnType<typeof vi.fn>;
 } = {}) {
   const state = dummyState();
   state.annotationSets = ref(annotationSets);
   state.annotationSet = ref(annotationSet);
+  cameras.forEach((camera) => state.cameraStore.addCamera(camera));
+  const activeCamera = ref(selectedCamera ?? 'singleCam');
+  if (selectedCamera !== undefined) {
+    state.selectedCamera = activeCamera;
+  }
 
   const importAnnotationFile = vi.fn(async () => true);
   const openFromDisk = vi.fn(async () => ({
@@ -46,6 +59,7 @@ function mountImportAnnotations({
       provideApi({
         openFromDisk,
         importAnnotationFile,
+        getLastAnnotationImport,
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
       } as any);
       provideAnnotator(
@@ -55,7 +69,7 @@ function mountImportAnnotations({
         {} as any,
       );
       return () => h(ImportAnnotations, {
-        props: { datasetId: 'dataset-1' },
+        datasetId: cameras.length ? `dataset-1/${cameras[0]}` : 'dataset-1',
         ref: (instance) => {
           if (instance && !(instance instanceof Element)) {
             child = instance as InstanceType<typeof ImportAnnotations>;
@@ -73,6 +87,7 @@ function mountImportAnnotations({
         'v-card': true,
         'v-btn': true,
         'v-icon': true,
+        'v-snackbar': true,
       },
       mocks: { $vuetify: { breakpoint: { mdAndDown: false } } },
     },
@@ -80,7 +95,9 @@ function mountImportAnnotations({
   if (!child) {
     throw new Error('ImportAnnotations did not mount');
   }
-  return { vm: child, state, importAnnotationFile };
+  return {
+    vm: child, state, importAnnotationFile, activeCamera,
+  };
 }
 
 describe('ImportAnnotations annotation sets', () => {
@@ -167,5 +184,91 @@ describe('ImportAnnotations frame metadata reject', () => {
 
     expect(importAnnotationFile).toHaveBeenCalled();
     expect(promptMock).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * Testers could not tell which file a dataset's annotations came from, or which camera of a
+ * stereo pair an import had gone to: nothing was shown once the menu closed.
+ */
+describe('ImportAnnotations import target and provenance', () => {
+  beforeEach(() => {
+    promptMock.mockClear();
+  });
+
+  it('reports the imported file and remembers it for the menu', async () => {
+    const { vm } = mountImportAnnotations({ fileName: '/data/tracks.csv' });
+
+    await vm.openUpload();
+
+    expect(vm.importNoticeOpen).toBe(true);
+    expect(vm.importNotice).toBe('Imported tracks.csv.');
+    expect(vm.lastImport).toMatchObject({ fileName: 'tracks.csv' });
+  });
+
+  it('imports into the selected camera only and says so', async () => {
+    const { vm, importAnnotationFile } = mountImportAnnotations({
+      fileName: 'left.csv',
+      cameras: ['left', 'right'],
+      selectedCamera: 'right',
+    });
+
+    await vm.openUpload();
+
+    // The file name plays no part: the active camera is the target.
+    expect(importAnnotationFile).toHaveBeenCalledWith(
+      'dataset-1/right',
+      'left.csv',
+      expect.anything(),
+      false,
+      '',
+      undefined,
+    );
+    expect(vm.importNotice).toBe(
+      'Imported left.csv into camera "right". Other cameras were not changed.',
+    );
+  });
+
+  it('keeps each camera\'s last import apart', async () => {
+    const { vm, activeCamera } = mountImportAnnotations({
+      fileName: 'left.csv',
+      cameras: ['left', 'right'],
+      selectedCamera: 'left',
+    });
+
+    await vm.openUpload();
+    expect(vm.lastImport).toMatchObject({ fileName: 'left.csv' });
+
+    activeCamera.value = 'right';
+    expect(vm.lastImport).toBeNull();
+  });
+
+  it('shows the platform record of the last import when the menu opens', async () => {
+    const getLastAnnotationImport = vi.fn(async () => ({
+      fileName: 'earlier.csv',
+      created: '2026-11-13T16:20:15Z',
+      changedSince: true,
+    }));
+    const { vm } = mountImportAnnotations({
+      cameras: ['left', 'right'],
+      selectedCamera: 'left',
+      getLastAnnotationImport,
+    });
+
+    vm.menuOpen = true;
+    await vi.waitFor(() => expect(vm.lastImport).not.toBeNull());
+
+    expect(getLastAnnotationImport).toHaveBeenCalledWith('dataset-1/left', undefined);
+    expect(vm.lastImport).toMatchObject({ fileName: 'earlier.csv', changedSince: true });
+  });
+
+  it('does not fail the menu when the record cannot be read', async () => {
+    const getLastAnnotationImport = vi.fn(async () => { throw new Error('offline'); });
+    const { vm } = mountImportAnnotations({ getLastAnnotationImport });
+
+    vm.menuOpen = true;
+    await vi.waitFor(() => expect(getLastAnnotationImport).toHaveBeenCalled());
+
+    expect(vm.lastImport).toBeNull();
   });
 });
