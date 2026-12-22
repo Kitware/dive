@@ -82,6 +82,16 @@ def test_record_heartbeat_counts_starts():
     assert state == {'status': JobStatus.RUNNING, 'attempts': 2}
 
 
+@pytest.mark.parametrize('start', [True, False])
+def test_only_a_start_forgets_a_stop_request_made_to_a_lost_run(start):
+    model = MagicMock()
+    model.load.return_value = {'status': JobStatus.RUNNING}
+    server_liveness.record_heartbeat(model, {'_id': 'j1'}, start=start)
+    cleared = set(model.update.call_args.args[1].get('$unset', {}))
+    stop_fields = {constants.JOBCONST_STOP_TRAINING, constants.JOBCONST_STOP_SUPPORTED}
+    assert cleared == (stop_fields if start else set())
+
+
 def _task():
     task = MagicMock()
     task.job_manager.url = 'http://girder/api/v1/job/j1'
