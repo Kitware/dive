@@ -1,3 +1,4 @@
+import json
 from types import SimpleNamespace
 
 from girder.exceptions import AccessException
@@ -12,67 +13,70 @@ from dive_utils import constants
 API = 'http://girder/api/v1'
 
 
-class FakeClient:
-    def __init__(self, stop_requested=False):
-        self.stop_requested = stop_requested
-
-    def get(self, path):
-        assert path == 'dive_rpc/train/job1/stop'
-        return {'stopRequested': self.stop_requested}
-
-
 @pytest.fixture
-def puts(monkeypatch):
-    """Requests to report stop support, answered with ``puts.status``."""
-    sent = SimpleNamespace(calls=[], status=200)
+def server(monkeypatch):
+    """The two endpoints the relay calls, answering with ``server.status``."""
+    fake = SimpleNamespace(reports=[], status=200, stop_requested=False)
 
-    def put(url, headers, timeout):
-        sent.calls.append((url, headers))
+    def respond(body):
         response = requests.Response()
-        response.status_code = sent.status
+        response.status_code = fake.status
+        response._content = json.dumps(body).encode()
         return response
 
+    def put(url, headers, timeout):
+        fake.reports.append((url, headers))
+        return respond({})
+
+    def get(url, headers, timeout):
+        assert url == f'{API}/dive_rpc/train/job1/stop'
+        assert headers == {'Girder-Token': 'user-token'}
+        return respond({'stopRequested': fake.stop_requested})
+
     monkeypatch.setattr(run_training.requests, 'put', put)
-    return sent
+    monkeypatch.setattr(run_training.requests, 'get', get)
+    return fake
 
 
-def make_relay(tmp_path, client):
+def make_relay(tmp_path):
     manager = SimpleNamespace(url=f'{API}/job/job1', headers={'Girder-Token': 'job-token'})
-    return TrainingStopRelay(client, tmp_path, manager)
+    return TrainingStopRelay(SimpleNamespace(token='user-token'), tmp_path, manager)
 
 
-def test_nothing_happens_until_the_trainer_reports_support(tmp_path, puts):
-    relay = make_relay(tmp_path, FakeClient(stop_requested=True))
+def test_nothing_happens_until_the_trainer_reports_support(tmp_path, server):
+    server.stop_requested = True
+    relay = make_relay(tmp_path)
     assert relay.poll() is None
-    assert puts.calls == []
+    assert server.reports == []
     assert not (tmp_path / constants.TrainingStopFileName).exists()
 
 
-def test_support_is_reported_once_with_the_job_token(tmp_path, puts):
+def test_support_is_reported_once_with_the_job_token(tmp_path, server):
     (tmp_path / constants.TrainingStopSupportedFileName).touch()
-    relay = make_relay(tmp_path, FakeClient())
+    relay = make_relay(tmp_path)
     relay.poll()
     relay.poll()
-    assert puts.calls == [
+    assert server.reports == [
         (f'{API}/dive_rpc/train/job1/stop_supported', {'Girder-Token': 'job-token'})
     ]
     assert not (tmp_path / constants.TrainingStopFileName).exists()
 
 
-def test_a_refused_report_is_raised_and_sent_again(tmp_path, puts):
+def test_a_refused_report_is_raised_and_sent_again(tmp_path, server):
     (tmp_path / constants.TrainingStopSupportedFileName).touch()
-    relay = make_relay(tmp_path, FakeClient())
-    puts.status = 503
+    relay = make_relay(tmp_path)
+    server.status = 503
     with pytest.raises(requests.HTTPError):
         relay.poll()
-    puts.status = 200
+    server.status = 200
     relay.poll()
-    assert len(puts.calls) == 2
+    assert len(server.reports) == 2
 
 
-def test_stop_request_writes_the_stop_file(tmp_path, puts):
+def test_stop_request_writes_the_stop_file(tmp_path, server):
     (tmp_path / constants.TrainingStopSupportedFileName).touch()
-    relay = make_relay(tmp_path, FakeClient(stop_requested=True))
+    server.stop_requested = True
+    relay = make_relay(tmp_path)
     assert 'Stop requested' in relay.poll()
     assert (tmp_path / constants.TrainingStopFileName).exists()
     assert relay.poll() is None

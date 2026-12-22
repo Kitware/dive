@@ -47,7 +47,15 @@ class TrainingStopRelay:
                 timeout=30,
             ).raise_for_status()
             self.reported_supported = True
-        if self.gc.get(f'dive_rpc/train/{self.job_id}/stop').get('stopRequested'):
+        # Not gc.get, which has no timeout: a hung server would hold up the
+        # monitor thread, which also watches for cancels and a lost GPU lease.
+        response = requests.get(
+            f'{self.api_url}/dive_rpc/train/{self.job_id}/stop',
+            headers={'Girder-Token': self.gc.token},
+            timeout=30,
+        )
+        response.raise_for_status()
+        if response.json().get('stopRequested'):
             self.stop_file.touch()
             return (
                 "Stop requested: training will end after its current step "
