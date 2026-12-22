@@ -13,6 +13,7 @@ import {
 } from 'platform/web-girder/components/job/status';
 import moment from 'moment';
 import { isObject } from 'lodash';
+import stopTrainingPrompt from 'dive-common/stopTrainingPrompt';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 import { stopTraining } from 'platform/web-girder/api';
 import notificationBus from 'platform/web-girder/plugins/notifications';
@@ -224,14 +225,7 @@ export default defineComponent({
     };
 
     const stopTrainingJob = async (jobId: string, title: string) => {
-      const result = await prompt({
-        title: 'Stop Training and Keep Model',
-        text: [
-          'Stop this training job after its current step and keep the best model so far?',
-          title,
-        ],
-        confirm: true,
-      });
+      const result = await prompt(stopTrainingPrompt(title));
       if (!result) {
         return;
       }

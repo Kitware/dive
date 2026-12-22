@@ -2,6 +2,8 @@
 import {
   defineComponent, onBeforeUnmount, ref, watch,
 } from 'vue';
+import stopTrainingPrompt from 'dive-common/stopTrainingPrompt';
+import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
 import { GirderJobList } from 'platform/web-girder/components/job';
 import { setUsePrivateQueue, stopTraining } from 'platform/web-girder/api';
@@ -20,6 +22,7 @@ export default defineComponent({
     const restClient = useGirderRest();
     const { distributedWorkerEnabled } = useConfig();
     const { runningJobIds } = useJobs();
+    const { prompt } = usePrompt();
     const outstandingJobs = ref(0);
     const jobList = ref<{ refreshJobList:() => void } | null>(null);
 
@@ -45,7 +48,8 @@ export default defineComponent({
       return !!item.dive_stop_training || stopRequestedJobIds.value.includes(item._id);
     }
 
-    async function stopTrainingJob(jobId: string) {
+    async function stopTrainingJob(jobId: string, title: string) {
+      if (!await prompt(stopTrainingPrompt(title))) return;
       await stopTraining(jobId);
       stopRequestedJobIds.value = [...stopRequestedJobIds.value, jobId];
     }
@@ -152,7 +156,7 @@ export default defineComponent({
               color="warning"
               class="mr-2"
               v-bind="props"
-              @click="stopTrainingJob(item._id)"
+              @click="stopTrainingJob(item._id, item.title)"
             >
               <v-icon size="small">
                 mdi-content-save-check-outline
