@@ -4,16 +4,16 @@ import {
 } from 'vue';
 import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
 import { GirderJobList } from 'platform/web-girder/components/job';
+import StopTrainingButton from 'platform/web-girder/components/job/StopTrainingButton.vue';
 import { setUsePrivateQueue } from 'platform/web-girder/api';
 import eventBus from 'platform/web-girder/eventBus';
 import { useGirderRest } from 'platform/web-girder/plugins/girder';
-import useStopTraining from 'platform/web-girder/useStopTraining';
 import { useConfig } from '../store/useConfig';
 import { useJobs } from '../store/useJobs';
 
 export default defineComponent({
   name: 'Jobs',
-  components: { GirderJobList },
+  components: { GirderJobList, StopTrainingButton },
   setup() {
     const { mdAndDown } = useDiveDisplay();
     const privateQueueEnabled = ref(false);
@@ -34,17 +34,6 @@ export default defineComponent({
         outstandingJobs.value = data.outstanding;
       });
     });
-
-    const { stopTrainingJob } = useStopTraining(refreshJobList);
-
-    /** A running training job whose trainer can stop early and keep its model. */
-    function canStopTraining(item: { status: number; dive_stop_supported?: boolean }) {
-      return item.status === 2 && !!item.dive_stop_supported;
-    }
-
-    function isStopRequested(item: { dive_stop_training?: boolean }) {
-      return !!item.dive_stop_training;
-    }
 
     async function setPrivateQueueEnabled(value: boolean | null) {
       loading.value = true;
@@ -70,9 +59,7 @@ export default defineComponent({
       outstandingJobs,
       jobList,
       /* methods */
-      canStopTraining,
-      isStopRequested,
-      stopTrainingJob,
+      refreshJobList,
       setPrivateQueueEnabled,
     };
   },
@@ -136,30 +123,11 @@ export default defineComponent({
           <span>Navigate to exported file</span>
         </v-tooltip>
 
-        <v-tooltip
-          v-if="canStopTraining(item)"
-          location="bottom"
-        >
-          <template #activator="{ props }">
-            <v-btn
-              size="x-small"
-              variant="flat"
-              :disabled="isStopRequested(item)"
-              color="warning"
-              class="mr-2"
-              v-bind="props"
-              @click="stopTrainingJob(item._id, item.title)"
-            >
-              <v-icon size="small">
-                mdi-content-save-check-outline
-              </v-icon>
-            </v-btn>
-          </template>
-          <span v-if="isStopRequested(item)">
-            Stop requested; the model is saved once the current step ends
-          </span>
-          <span v-else>Stop training now and keep the best model so far</span>
-        </v-tooltip>
+        <StopTrainingButton
+          :job="item"
+          class="mr-2"
+          @changed="refreshJobList"
+        />
 
         <v-tooltip location="bottom">
           <template #activator="{ props }">

@@ -8,6 +8,7 @@ import {
 } from 'platform/web-girder/api/admin.service';
 import type { DataTableHeader } from 'vuetify';
 import JobProgress from 'platform/web-girder/components/job/JobProgress.vue';
+import StopTrainingButton from 'platform/web-girder/components/job/StopTrainingButton.vue';
 import {
   all, getByValue, type GirderJob, type Status,
 } from 'platform/web-girder/components/job/status';
@@ -16,7 +17,6 @@ import { isObject } from 'lodash';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 import notificationBus from 'platform/web-girder/plugins/notifications';
 import { useJobs } from 'platform/web-girder/store/useJobs';
-import useStopTraining from 'platform/web-girder/useStopTraining';
 
 const JobStatus = all();
 const JobStatusMap = {
@@ -58,6 +58,7 @@ export default defineComponent({
   name: 'AdminJobs',
   components: {
     JobProgress,
+    StopTrainingButton,
   },
   setup() {
     const limit = ref(50);
@@ -160,9 +161,7 @@ export default defineComponent({
           status: item.status,
           params,
           datasetId,
-          // Set by the server once the trainer can stop early and keep its model
-          stopSupported: !!(item as GirderJob & { dive_stop_supported?: boolean }).dive_stop_supported,
-          stopRequested: !!(item as GirderJob & { dive_stop_training?: boolean }).dive_stop_training,
+          job: item,
           actions: item._id,
         };
       },
@@ -223,8 +222,6 @@ export default defineComponent({
       await getData();
     };
 
-    const { stopTrainingJob } = useStopTraining(getData);
-
     const viewTrainingList = (inputList: [string, number][]) => {
       trainingInputList.value = inputList;
       trainingListDialog.value = true;
@@ -242,9 +239,7 @@ export default defineComponent({
       filterStatus,
       getJobStatusColor,
       modifyJob,
-      stopTrainingJob,
       isJobCancelable,
-      runningStatus: JobStatus.RUNNING.value,
       // View Training Datasets
       viewTrainingList,
       trainingInputList,
@@ -415,31 +410,11 @@ export default defineComponent({
               </template>
               <span>View job logs and manage job</span>
             </v-tooltip>
-            <v-tooltip
-              v-if="item.status === runningStatus && item.stopSupported"
-              location="bottom"
-            >
-              <template #activator="{ props }">
-                <v-btn
-
-                  size="x-small"
-                  variant="flat"
-                  :disabled="item.stopRequested"
-                  color="warning"
-                  class="ma-2"
-                  v-bind="props"
-                  @click="stopTrainingJob(item.actions, item.title)"
-                >
-                  <v-icon size="small">
-                    mdi-content-save-check-outline
-                  </v-icon>
-                </v-btn>
-              </template>
-              <span v-if="item.stopRequested">
-                Stop requested; the model is saved once the current step ends
-              </span>
-              <span v-else>Stop training now and keep the best model so far</span>
-            </v-tooltip>
+            <StopTrainingButton
+              :job="item.job"
+              class="ma-2"
+              @changed="getData"
+            />
             <v-tooltip
               v-if="isJobCancelable(item.status)"
               location="bottom"
