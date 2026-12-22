@@ -19,6 +19,7 @@ import {
 } from 'platform/desktop/constants';
 import { convertMedia } from 'platform/desktop/backend/native/mediaJobs';
 import { closeChildById } from 'platform/desktop/backend/native/processManager';
+import { requestTrainingStop, trainingStopState } from 'platform/desktop/backend/native/trainingStop';
 import { updateJobFilesOnCancel } from 'platform/desktop/backend/native/utils';
 
 import type { StereoMatchMethod } from 'dive-common/use/stereo/stereoMatcher';
@@ -184,25 +185,9 @@ export default function register() {
     return ret;
   });
 
-  // VIAME trainers watch their training directory for this file and, once it
-  // appears, stop after the current step and package the best model so far.
-  // The job then exits normally and is collected like any finished training.
-  ipcMain.handle('stop-training-job', async (_, job: DesktopJob) => {
-    if (job.jobType !== 'training' || !job.workingDir) {
-      return;
-    }
-    const trainDir = path.join(job.workingDir, 'deep_training');
-    await fs.promises.mkdir(trainDir, { recursive: true });
-    await fs.promises.writeFile(path.join(trainDir, 'stop_training'), 'stop\n');
-  });
+  ipcMain.handle('stop-training-job', (_, job: DesktopJob) => requestTrainingStop(job));
 
-  // Trainers that watch for the stop file leave this marker beside it
-  ipcMain.handle('training-stop-supported', async (_, job: DesktopJob) => {
-    if (job.jobType !== 'training' || !job.workingDir) {
-      return false;
-    }
-    return fs.existsSync(path.join(job.workingDir, 'deep_training', 'stop_training_supported'));
-  });
+  ipcMain.handle('training-stop-state', (_, job: DesktopJob) => trainingStopState(job));
 
   ipcMain.handle('cancel-job', async (event, job: DesktopJob) => {
     event.sender.send('cancel-job', {

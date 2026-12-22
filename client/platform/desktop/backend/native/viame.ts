@@ -38,6 +38,7 @@ import type { RawScoringMatches, ScoringResultFile } from 'dive-common/scoring/t
 import * as common from './common';
 import { prepareSingleCameraRun, finishSingleCameraRun } from './singleCameraPipeline';
 import { trainingDatasets, trainingMediaPath } from './trainingDatasets';
+import { clearTrainingStop, secondsTrained, trainingTimeout } from './trainingStop';
 import { offsetCsvFrames } from './pipelineFrameRange';
 import {
   jobFileEchoMiddleware, createWorkingDirectory, createCustomWorkingDirectory, splitExt,
@@ -1038,20 +1039,18 @@ async function train(
     command.push(labelsPath);
   }
 
+  // Read before this run's manifest replaces the last one's
+  const secondsTrainedBefore = resumeDir ? await secondsTrained(jobWorkDir) : undefined;
   // When the limit passes the trainer stops and packages its best model so
   // far, so the job still ends as a normal trained pipeline.
-  const limitHours = runTrainingArgs.timeLimitHours;
-  if (limitHours && Number.isFinite(limitHours) && limitHours > 0) {
+  const timeout = trainingTimeout(runTrainingArgs.timeLimitHours, secondsTrainedBefore);
+  if (timeout !== undefined) {
     command.push('--timeout');
-    command.push(`${Math.max(1, Math.round(limitHours * 3600))}`);
+    command.push(`${timeout}`);
   }
 
   if (resumeDir) {
-    // The interrupted run's marker would offer the stop button before this
-    // trainer is watching, and the trainer discards a request made that early
-    await Promise.all(['stop_training_supported', 'stop_training'].map(
-      (name) => fs.remove(npath.join(jobWorkDir, 'deep_training', name)),
-    ));
+    await clearTrainingStop(jobWorkDir);
   }
 
   const job = spawnJob(command.join(' '), [], {
@@ -1069,7 +1068,7 @@ async function train(
     command: command.join(' '),
     jobType: 'training',
     pid: job.pid,
-    args: runTrainingArgs,
+    args: resumeDir ? { ...runTrainingArgs, secondsTrainedBefore } : runTrainingArgs,
     title: cleanPipelineName,
     workingDir: jobWorkDir,
     datasetIds: runTrainingArgs.datasetIds,

@@ -8,10 +8,11 @@ import {
   onBeforeUnmount,
 } from 'vue';
 
-import { DesktopJob } from 'platform/desktop/constants';
+import { DesktopJob, TrainingStopState } from 'platform/desktop/constants';
 import {
-  cancelJob, readJobLog, stopTrainingJob, trainingStopSupported,
+  cancelJob, readJobLog, stopTrainingJob, trainingStopState,
 } from 'platform/desktop/frontend/api';
+import stopTrainingPrompt from 'dive-common/stopTrainingPrompt';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 
 import BrowserLink from './BrowserLink.vue';
@@ -107,28 +108,31 @@ export default defineComponent({
       loadFullLog();
     }
 
-    const stopRequestedKeys = ref<string[]>([]);
-    const stopSupportedKeys = ref<string[]>([]);
+    /* By job key. Read back from disk, so leaving this page forgets nothing. */
+    const stopStates = ref<Record<string, TrainingStopState>>({});
 
-    /* The button only appears once the job's trainer reports it can stop early */
-    async function refreshStopSupport() {
-      const pending = recentHistory.value.filter(({ job }) => job.jobType === 'training'
-        && job.exitCode === null && job.pid > 0 && !stopSupportedKeys.value.includes(job.key));
-      const supported = await Promise.all(pending.map(({ job }) => trainingStopSupported(job)));
-      const found = pending.filter((_, i) => supported[i]).map(({ job }) => job.key);
-      if (found.length) {
-        stopSupportedKeys.value = [...stopSupportedKeys.value, ...found];
-      }
+    function canStopTraining(job: DesktopJob) {
+      return job.jobType === 'training' && job.pid > 0 && job.exitCode === null && !job.cancelledJob;
     }
-    refreshStopSupport();
-    const stopSupportInterval = setInterval(refreshStopSupport, 5000);
-    onBeforeUnmount(() => clearInterval(stopSupportInterval));
+
+    async function refreshStopStates() {
+      const pending = recentHistory.value
+        .map(({ job }) => job)
+        .filter((job) => canStopTraining(job) && !stopStates.value[job.key]?.requested);
+      await Promise.all(pending.map(async (job) => {
+        stopStates.value[job.key] = await trainingStopState(job);
+      }));
+    }
+    refreshStopStates();
+    const stopStatesInterval = setInterval(refreshStopStates, 5000);
+    onBeforeUnmount(() => clearInterval(stopStatesInterval));
 
     async function stopAndKeepModel(job: DesktopJob): Promise<void> {
-      if (job.pid > 0 && job.exitCode === null && !job.cancelledJob) {
-        await stopTrainingJob(job);
-        stopRequestedKeys.value = [...stopRequestedKeys.value, job.key];
-      }
+      const confirmed = await prompt(stopTrainingPrompt(job.title));
+      // The job may have ended while the question was open
+      if (!confirmed || !canStopTraining(job)) return;
+      await stopTrainingJob(job);
+      await refreshStopStates();
     }
 
     async function cancelInProgressJob(job: DesktopJob): Promise<void> {
@@ -213,8 +217,7 @@ export default defineComponent({
       deleteJob,
       clearFinishedJobs,
       showMoreJobs,
-      stopRequestedKeys,
-      stopSupportedKeys,
+      stopStates,
       stopAndKeepModel,
     };
   },
@@ -395,12 +398,12 @@ export default defineComponent({
                     }}
                   </span>
                 </div>
-                <div v-if="job.job.exitCode === null && stopSupportedKeys.includes(job.job.key)">
+                <div v-if="job.job.exitCode === null && stopStates[job.job.key]?.supported">
                   <v-btn
                     variant="text"
                     size="small"
                     class="mb-2 text-warning-lighten-3 text-decoration-none"
-                    :disabled="job.job.pid <= 0 || stopRequestedKeys.includes(job.job.key)"
+                    :disabled="job.job.pid <= 0 || stopStates[job.job.key].requested"
                     @click="stopAndKeepModel(job.job)"
                   >
                     <v-icon
@@ -409,7 +412,7 @@ export default defineComponent({
                     >
                       mdi-content-save-check-outline
                     </v-icon>
-                    {{ stopRequestedKeys.includes(job.job.key)
+                    {{ stopStates[job.job.key].requested
                       ? 'Stopping, saving model...' : 'Stop and Keep Model' }}
                   </v-btn>
                 </div>
