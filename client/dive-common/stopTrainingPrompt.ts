@@ -5,6 +5,7 @@ export default function stopTrainingPrompt(jobTitle: string) {
     text: [
       'Stop this training job after its current step and keep the best model so far?',
       jobTitle,
+      'If training has not saved a checkpoint yet, there is no model to keep and the job fails.',
     ],
     positiveButton: 'Stop Training',
     negativeButton: 'Keep Training',
