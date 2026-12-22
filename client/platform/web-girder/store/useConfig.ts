@@ -11,6 +11,7 @@ export interface ConfigState {
   trainingEnabled: boolean;
   jobsDisabled: boolean;
   jobsDisabledMessage: string;
+  maxTrainingHours: number | null;
 }
 
 const distributedWorkerEnabled = ref(false);
@@ -18,6 +19,7 @@ const pipelinesEnabled = ref(false);
 const trainingEnabled = ref(false);
 const jobsDisabled = ref(false);
 const jobsDisabledMessage = ref(DEFAULT_JOBS_DISABLED_MESSAGE);
+const maxTrainingHours = ref<number | null>(null);
 
 export function useConfig() {
   function getDistributedWorkerEnabled(): boolean {
@@ -60,12 +62,17 @@ export function useConfig() {
     jobsDisabledMessage.value = value || DEFAULT_JOBS_DISABLED_MESSAGE;
   }
 
+  function setMaxTrainingHours(value: number | null): void {
+    maxTrainingHours.value = value;
+  }
+
   function setCapabilities(payload: Partial<ConfigState>): void {
     distributedWorkerEnabled.value = payload.distributedWorkerEnabled ?? false;
     pipelinesEnabled.value = payload.pipelinesEnabled ?? false;
     trainingEnabled.value = payload.trainingEnabled ?? false;
     jobsDisabled.value = payload.jobsDisabled ?? false;
     jobsDisabledMessage.value = payload.jobsDisabledMessage || DEFAULT_JOBS_DISABLED_MESSAGE;
+    maxTrainingHours.value = payload.maxTrainingHours ?? null;
   }
 
   async function loadConfig(): Promise<void> {
@@ -76,6 +83,7 @@ export function useConfig() {
       trainingEnabled: !!data.trainingEnabled,
       jobsDisabled: !!data.jobsDisabled,
       jobsDisabledMessage: data.jobsDisabledMessage || DEFAULT_JOBS_DISABLED_MESSAGE,
+      maxTrainingHours: data.maxTrainingHours ?? null,
     });
   }
 
@@ -85,6 +93,8 @@ export function useConfig() {
     trainingEnabled,
     jobsDisabled,
     jobsDisabledMessage,
+    maxTrainingHours,
+    setMaxTrainingHours,
     getDistributedWorkerEnabled,
     setDistributedWorkerEnabled,
     getPipelinesEnabled,

@@ -38,6 +38,11 @@ async function runPipeline(itemId: string, pipeline: Pipe, pipelineParams?: Pipe
   return girderRest.post('dive_rpc/pipeline', null, { params });
 }
 
+/** Ask a running training job to stop and keep the best model it has. */
+function stopTraining(jobId: string) {
+  return girderRest.put(`dive_rpc/train/${jobId}/stop`);
+}
+
 async function runTraining(
   folderIds: string[],
   pipelineName: string,
@@ -51,6 +56,7 @@ async function runTraining(
     folderId?: string;
   },
   trainingCameras?: TrainingCameras,
+  timeLimitHours?: number,
 ) {
   // A camera picked inside a multicamera dataset arrives as parentId/camera.
   const resolvedIds = await Promise.all(folderIds.map(
@@ -60,6 +66,7 @@ async function runTraining(
     folderIds: resolvedIds,
     labelText,
     fineTuneModel,
+    timeLimitHours,
     ...(trainingCameras ? { trainingCameras } : {}),
   };
   return girderRest.post('dive_rpc/train', body, {
@@ -108,6 +115,7 @@ export {
   postProcess,
   runPipeline,
   runTraining,
+  stopTraining,
   deleteTrainedPipeline,
   exportTrainedPipeline,
   importModelPack,

@@ -325,6 +325,15 @@ function writeJobManifest(workingDir: string, job: DesktopJob): Promise<void> {
   return writeFileAtomic(path.join(workingDir, DiveJobManifestName), JSON.stringify(job, null, 2));
 }
 
+/** When a job last wrote its log or manifest: about when it ended, if it recorded no end. */
+async function jobLastModified(workingDir: string): Promise<Date> {
+  const stats = await Promise.all(['runlog.txt', DiveJobManifestName].map(
+    (name) => fs.stat(path.join(workingDir, name)).catch(() => undefined),
+  ));
+  const times = stats.filter((s) => s !== undefined).map((s) => s.mtime.getTime());
+  return new Date(times.length ? Math.max(...times) : 0);
+}
+
 async function updateJobManifestOnCancel(workingDir: string): Promise<void> {
   const manifestPath = path.join(workingDir, DiveJobManifestName);
   if (!fs.existsSync(manifestPath)) {
@@ -401,6 +410,7 @@ export {
   buildTrainingExitManifest,
   createLineSplitter,
   DiveJobManifestName,
+  jobLastModified,
   writeFileAtomic,
   writeJobManifest,
 };

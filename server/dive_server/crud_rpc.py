@@ -10,6 +10,7 @@ from girder.models.folder import Folder
 from girder.models.item import Item
 from girder.models.setting import Setting
 from girder.models.token import Token
+from girder.models.user import User
 from girder.notification import Notification
 from girder_jobs.models.job import Job, JobStatus
 from girder_plugin_worker.status import CustomJobStatus
@@ -17,7 +18,7 @@ from pydantic import ConfigDict, Field
 import pymongo
 from typing_extensions import NotRequired
 
-from dive_server import crud, crud_annotation, crud_dataset
+from dive_server import crud, crud_annotation, crud_dataset, worker_capabilities
 from dive_server.job_liveness import renew_job_tokens
 from dive_tasks import tasks
 from dive_tasks.multicam_pipeline import (
@@ -57,6 +58,8 @@ class RunTrainingArgs(DiveModel):
     fineTuneModel: Optional[types.TrainingModelTuneArgs] = None
     # Cameras of stereo and multicamera datasets to train on
     trainingCameras: Literal['all', 'left', 'right'] = 'all'
+    # Training stops and keeps its best model after this many hours
+    timeLimitHours: Optional[models.TrainingHours] = None
 
 
 class ScoringSourceModel(DiveModel):
@@ -683,6 +686,23 @@ def training_output_folder(user: types.GirderUserModel) -> types.GirderModel:
     )
 
 
+def resolve_training_time_limit(
+    requested_hours: Optional[float], max_hours: Optional[float]
+) -> Optional[int]:
+    """
+    Seconds a training job may run once started, or None for no limit.
+
+    With a server maximum the job always gets a limit: the requested one,
+    which may not exceed the maximum, or the maximum itself.
+    """
+    if requested_hours is not None and max_hours is not None and requested_hours > max_hours:
+        raise RestException(
+            f'The training time limit cannot exceed {max_hours:g} hours on this server'
+        )
+    hours = requested_hours if requested_hours is not None else max_hours
+    return max(1, int(hours * 3600)) if hours is not None else None
+
+
 def run_training(
     user: types.GirderUserModel,
     token: types.GirderModel,
@@ -729,6 +749,10 @@ def run_training(
             'at least one must be available for training'
         )
 
+    timeout_seconds = resolve_training_time_limit(
+        bodyParams.timeLimitHours, worker_capabilities.get_max_training_hours()
+    )
+
     # Ensure the folder to upload results to exists
     results_folder = training_output_folder(user)
     if Folder().findOne({'parentId': results_folder['_id'], 'name': pipelineName}):
@@ -749,6 +773,7 @@ def run_training(
         'annotated_frames_only': annotatedFramesOnly,
         'label_txt': bodyParams.labelText,
         'model': fineTuneModel,
+        'timeout_seconds': timeout_seconds,
         'user_id': user.get('_id', 'unknown'),
         'user_login': user.get('login', 'unknown'),
         'force_transcoded': force_transcoded,
@@ -771,6 +796,43 @@ def run_training(
             constants.JOBCONST_CREATOR: str(user['_id']),
         },
     )
+
+
+def stop_training(job: types.GirderModel) -> dict:
+    """Ask a running training job to stop and keep the best model it has."""
+    if 'pipeline_name' not in (job.get(constants.JOBCONST_PARAMS) or {}):
+        raise RestException('Only training jobs can be stopped early')
+    if job.get('status') != JobStatus.RUNNING:
+        raise RestException('Only a running training job can be stopped early')
+    if not job.get(constants.JOBCONST_STOP_SUPPORTED):
+        raise RestException(
+            'This job cannot be stopped early: its trainer has not started or '
+            'does not support stopping and keeping its model'
+        )
+    # updateJob sets only this field, so a concurrent worker status update survives
+    Job().updateJob(job, otherFields={constants.JOBCONST_STOP_TRAINING: True}, notify=False)
+    return {'stopRequested': True}
+
+
+def set_training_stop_supported(job: types.GirderModel) -> dict:
+    """
+    Record that a training job's trainer honours a stop request, and return
+    whether there is one. The worker repeats this call to wait for a request.
+    """
+    if 'pipeline_name' not in (job.get(constants.JOBCONST_PARAMS) or {}):
+        raise RestException('Only training jobs can be stopped early')
+    if not job.get(constants.JOBCONST_STOP_SUPPORTED):
+        job = Job().updateJob(
+            job, otherFields={constants.JOBCONST_STOP_SUPPORTED: True}, notify=False
+        )
+        # Job lists reload on job_status only, and updateJob sends none for otherFields
+        owner = User().load(job['userId'], force=True) if job.get('userId') else None
+        if owner is not None:
+            filtered = Job().filter(job, owner)
+            filtered.pop('kwargs', None)
+            filtered.pop('log', None)
+            Notification(type='job_status', data=filtered, user=owner).flush()
+    return {'stopRequested': bool(job.get(constants.JOBCONST_STOP_TRAINING))}
 
 
 def _scoring_source_dict(source: ScoringSourceModel) -> types.ScoringSourceJob:

@@ -480,6 +480,8 @@ interface Api {
     },
     /** Cameras of stereo and multicamera datasets to train on; default all. */
     trainingCameras?: TrainingCameras,
+    /** Hours after which the run stops and keeps its best model so far. */
+    timeLimitHours?: number,
   ): Promise<unknown>;
 
   /**
