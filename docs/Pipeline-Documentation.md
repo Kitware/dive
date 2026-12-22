@@ -119,6 +119,27 @@ By default, all classes from all input datasets are preserved in the output mode
 
 By default, training runs include all frames from the chosen input datasets, and frames without annotations are considered negative examples.  If you choose to use annotated frames only, frames or images with zero annotations will be discarded.  This option is useful for trying to train on datasets that are only partially annotated.
 
+#### Time limit in hours
+
+**Optional**, on both web and desktop.  When the limit passes, training stops and keeps the best model it has so far, the same as [stopping early](#stopping-training-early).  The time counts from when training starts, not while the job waits in the queue.
+
+* VIAME's trainer enforces the limit.  Configurations whose trainer has no timeout setting, such as the SVM and Detectron2 ones, ignore it.  A configuration that runs several trainers in a row applies the limit to each of them.
+* A web server can set a maximum, shown in the field's label.  Larger values are refused, and jobs with an empty field get the maximum.
+* On desktop, [resuming](Dive-Desktop.md#resuming-training) an interrupted run gives it only the time its earlier runs left over.
+
+### Stopping training early
+
+A running training job can be stopped without losing its progress, on both web and desktop.  The trainer finishes its current step, keeps the best model so far, and the job then completes like any other training run.  Cancelling a job instead ends it without adding a model.
+
+* **Web**: click ==:material-content-save-check-outline:== beside the job on the Jobs page.  Administrators can do the same for any user's job on the admin Jobs page.  The button can take about 30 seconds to appear once training starts, and the trainer about as long to receive the request.
+* **Desktop**: click ==:material-content-save-check-outline: Stop and Keep Model== on the job in **Jobs → Job History**.
+
+![Stop button on the web Jobs page](images/StopTraining/web-jobs.png)
+
+![Stop and Keep Model in desktop Job History](images/StopTraining/desktop-job-history.png)
+
+DIVE asks for confirmation first.  Once confirmed, a stop can't be taken back.  The button only appears when the job's trainer reports that it supports stopping early, which requires a VIAME build from December 8, 2026 or later.  Stopping before the trainer has saved its first checkpoint can leave no model to keep, and the job then fails.
+
 ### Configurations
 
 | Configuration | Availability | Use Case |

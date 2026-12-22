@@ -145,6 +145,10 @@ An image sequence can mix formats. `.jpg`, `.png` and other web-safe images are 
 
 To hold datasets out of training, pick **Validation** or **Test** from a dataset's dropdown in the library's ==Split== column; with several datasets selected, choosing a split on any of them applies it to all of them. See [training splits](Pipeline-Documentation.md#train-validation-and-test-splits).
 
+### Resuming training
+
+Training runs that were cancelled, or interrupted by a crash or by closing DIVE, are listed on the training tab, where they can be resumed or discarded.  A resumed run keeps its original options.  If it had a [time limit](Pipeline-Documentation.md#time-limit-in-hours), it gets the time its earlier runs left over; with none left, it stops after its first step and keeps the best model so far.
+
 ## Add-Ons
 
 The **Add-Ons** tab, before **Settings** in the main desktop menu, manages model packs in the configured VIAME installation. It is omitted from the shorter annotation viewer menu.
@@ -277,6 +281,7 @@ Open **Jobs** from the top menu to follow pipelines, training, conversions, and 
 
 * **Job History** lists this session's jobs and prior runs found under `DIVE_Jobs`, newest first. Closing and reopening DIVE keeps that history so you can open a working directory again or inspect logs. Long lists show the newest runs first with **Show more** for older ones.
 * Jobs interrupted by closing the app show as **interrupted**.
+* **Stop and Keep Model** on a running training job ends it after its current step and keeps the best model so far. See [stopping training early](Pipeline-Documentation.md#stopping-training-early).
 * **Delete** on a finished job (or **Clear finished**) removes it from the list and deletes its working directory, including any interrupted training resume state in that folder. Running jobs cannot be deleted this way. Imported results and trained models under `DIVE_Pipelines` are not deleted with history.
 
 ## Desktop navigation
