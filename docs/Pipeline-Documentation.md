@@ -124,8 +124,12 @@ By default, training runs include all frames from the chosen input datasets, and
 **Optional**, on both web and desktop.  When the limit passes, training stops and keeps the best model it has so far, the same as [stopping early](#stopping-training-early).  The time counts from when training starts, not while the job waits in the queue.
 
 * VIAME's trainer enforces the limit.  Configurations whose trainer has no timeout setting, such as the SVM and Detectron2 ones, ignore it.  A configuration that runs several trainers in a row applies the limit to each of them.
-* A web server can set a maximum, shown in the field's label.  Larger values are refused, and jobs with an empty field get the maximum.
+* **Web** servers have a maximum, shown in the field's label: 120 hours (5 days) unless an administrator changes it.  Larger values are refused, and jobs with an empty field get the maximum.  Because VIAME's trainer enforces it, it isn't a hard cutoff.
+* Administrators set the maximum under **Admin → Jobs → Maximum Training Time**, or remove it by clearing the field.  A change applies to newly submitted jobs.
+* **Desktop** has no maximum: an empty field means no limit.
 * On desktop, [resuming](Dive-Desktop.md#resuming-training) an interrupted run gives it only the time its earlier runs left over.
+
+![Maximum Training Time on the Admin page](images/StopTraining/admin-maximum.png)
 
 ### Stopping training early
 

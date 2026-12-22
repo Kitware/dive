@@ -77,7 +77,7 @@ export default defineComponent({
       : `Time limit in hours (max ${maxTrainingHours.value})`));
     const timeLimitHint = computed(() => (maxTrainingHours.value === null
       ? 'Training stops after this long and keeps the best model so far'
-      : `Counted from when training starts, not time in the queue. Training stops after this long and keeps the best model so far; ${maxTrainingHours.value} hours if left empty`));
+      : `Stops and keeps the best model so far. Empty means ${maxTrainingHours.value} hours.`));
     const fineTuning = ref<boolean>(false);
     const selectedFineTune = ref<string>('');
     const trainingCameras = ref<TrainingCameras>(DEFAULT_TRAINING_CAMERAS);

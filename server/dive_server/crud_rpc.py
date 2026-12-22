@@ -693,17 +693,19 @@ def resolve_training_time_limit(
     """
     Seconds a training job may run once started, or None for no limit.
 
-    With a deployment maximum the job always gets a limit: the requested one,
+    With a server maximum the job always gets a limit: the requested one,
     which may not exceed the maximum, or the maximum itself.
     """
-    requested = requested_hours if requested_hours and requested_hours > 0 else None
-    if requested is not None and not math.isfinite(requested):
-        raise RestException('The training time limit must be a finite number of hours')
-    if max_hours is not None and requested is not None and requested > max_hours:
-        raise RestException(
-            f'The training time limit cannot exceed {max_hours:g} hours on this server'
-        )
-    hours = requested if requested is not None else max_hours
+    if requested_hours is not None:
+        if not math.isfinite(requested_hours) or requested_hours <= 0:
+            raise RestException('The training time limit must be a positive number of hours')
+        if requested_hours * 3600 > constants.MAX_TRAINING_TIMEOUT_SECONDS:
+            raise RestException('The training time limit is too large')
+        if max_hours is not None and requested_hours > max_hours:
+            raise RestException(
+                f'The training time limit cannot exceed {max_hours:g} hours on this server'
+            )
+    hours = requested_hours if requested_hours is not None else max_hours
     return max(1, int(hours * 3600)) if hours is not None else None
 
 

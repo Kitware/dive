@@ -427,6 +427,15 @@ class JobsDisabledConfig(DiveModel):
     model_config = ConfigDict(extra='forbid')
 
 
+class MaxTrainingHoursConfig(DiveModel):
+    # Required, so that no maximum (None) is always asked for explicitly
+    maxTrainingHours: Optional[float] = Field(
+        gt=0, le=constants.MAX_TRAINING_TIMEOUT_SECONDS / 3600, allow_inf_nan=False
+    )
+
+    model_config = ConfigDict(extra='forbid')
+
+
 # interpolate all features [a, b)
 def interpolate(a: Feature, b: Feature) -> List[Feature]:
     if a.interpolate is False:

@@ -84,10 +84,32 @@ These are remote procedural calls to run jobs or perform actions that may be a b
 ####  `dive_rpc/train`
 - **Method:** POST
 - **Usage:** This endpoint is used to train a machine learning model using the annotations and media in a dataset, allowing for the creation of custom models for specific tasks.
+- **Body:** `folderIds`, and optionally `labelText`, `fineTuneModel`, `trainingCameras` (`all`, `left` or `right`) and `timeLimitHours`. `timeLimitHours` must be a positive number, no larger than the server's maximum (`maxTrainingHours` from `GET dive_configuration`; `null` means no maximum). Leave it out to use the maximum. See [Time limit in hours](../Pipeline-Documentation.md#time-limit-in-hours).
+
+#### `dive_rpc/train/{id}/stop`
+- **Method:** PUT
+- **Usage:** Asks a running training job to stop after its current step and keep the best model so far. `id` is the job ID. Requires write access to the job. Returns a 400 error if the job isn't running or its trainer doesn't support stopping early.
+
+#### `dive_rpc/train/{id}/stop`
+- **Method:** GET
+- **Usage:** Returns `stopSupported` (the trainer can stop early) and `stopRequested` (it has been asked to). Requires read access to the job.
+
+#### `dive_rpc/train/{id}/stop_supported`
+- **Method:** PUT
+- **Usage:** Used by the training worker to report that the job's trainer can stop early. It accepts only the job's own token, so it can't be called with a user login or API key.
 
 #### `dive_rpc/score`
 - **Method:** POST
 - **Usage:** Runs the VIAME scoring tool to compare computed annotations against ground truth. Body fields: `pairs` (array of `{ computed, truth }` sources with `datasetId` and optional `set`, `revision`, or `file`), `params` (IoU, confidence, match mode, tracking, sweep options), and optional `title`. Returns a Girder job. See [Scoring](Scoring.md).
+
+### dive_configuration/
+
+Server-wide settings. Changing them requires an administrator.
+
+#### `dive_configuration/max_training_hours`
+- **Method:** PUT
+- **Usage:** Sets the maximum hours a training job may run, for jobs submitted from then on. The default is 120 (5 days).
+- **Body:** `{ "maxTrainingHours": 72 }`, or `null` for no maximum. Returns the new value.
 
 ### dive_scoring/
 

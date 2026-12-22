@@ -280,7 +280,6 @@ This image contains both the backend and client.
 | GIRDER_WORKER_BACKEND | `rpc://guest:guest@localhost/` | Celery result backend (RPC) |
 | GIRDER_SETTING_WORKER_API_URL | `http://girder:8080/api/v1` | Girder system setting `worker.api_url` stamped into jobs at schedule time. Default is correct for single-node and for `localworker` on the Compose network. See [Worker API URL settings](#worker-api-url-settings). |
 | GIRDER_NOTIFICATION_REDIS_URL | `redis://redis:6379` | Redis URL for notification fan-out |
-| DIVE_MAX_TRAINING_HOURS | unset | Maximum hours a training job may run once it starts. Jobs submitted without a time limit get this one, and larger limits are refused. VIAME's trainer enforces it, so it is not a hard cutoff: see [time limit](Pipeline-Documentation.md#time-limit-in-hours). |
 | GIRDER_STATIC_ROOT_DIR | `/opt/dive/clients/girder` | Built web client static files (set in image/Compose) |
 
 There is additional configuration for the RabbitMQ Management plugin. It only matters if you intend to allow individual users to configure private job runners in standalone mode, and can otherwise be ignored.

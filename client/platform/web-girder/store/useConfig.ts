@@ -62,6 +62,10 @@ export function useConfig() {
     jobsDisabledMessage.value = value || DEFAULT_JOBS_DISABLED_MESSAGE;
   }
 
+  function setMaxTrainingHours(value: number | null): void {
+    maxTrainingHours.value = value;
+  }
+
   function setCapabilities(payload: Partial<ConfigState>): void {
     distributedWorkerEnabled.value = payload.distributedWorkerEnabled ?? false;
     pipelinesEnabled.value = payload.pipelinesEnabled ?? false;
@@ -90,6 +94,7 @@ export function useConfig() {
     jobsDisabled,
     jobsDisabledMessage,
     maxTrainingHours,
+    setMaxTrainingHours,
     getDistributedWorkerEnabled,
     setDistributedWorkerEnabled,
     getPipelinesEnabled,

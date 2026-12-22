@@ -1,60 +1,99 @@
-from girder.exceptions import RestException
+from girder.exceptions import RestException, ValidationException
+from girder_jobs.constants import JobStatus
 import pytest
 
-from dive_server import crud_rpc, worker_capabilities
-from dive_utils import constants
+from dive_server import crud, crud_rpc, worker_capabilities
+from dive_utils import constants, models
 
 
 @pytest.mark.parametrize(
-    'raw,expected',
-    [
-        ('', None),
-        ('  ', None),
-        ('48', 48.0),
-        ('1.5', 1.5),
-        ('0', None),
-        ('-3', None),
-        ('x', None),
-        ('inf', None),
-        ('nan', None),
-    ],
+    'stored,expected',
+    [(None, 120), ({'maxTrainingHours': 72.0}, 72), ({'maxTrainingHours': None}, None)],
 )
-def test_max_training_hours_from_environment(monkeypatch, raw, expected):
-    monkeypatch.setenv(constants.MaxTrainingHoursEnv, raw)
+def test_maximum_is_five_days_until_an_admin_changes_it(monkeypatch, stored, expected):
+    settings = {constants.MAX_TRAINING_HOURS_CONFIG: stored}
+    monkeypatch.setattr(worker_capabilities, 'Setting', lambda: settings)
     assert worker_capabilities.get_max_training_hours() == expected
 
 
-def test_max_training_hours_unset(monkeypatch):
-    monkeypatch.delenv(constants.MaxTrainingHoursEnv, raising=False)
-    assert worker_capabilities.get_max_training_hours() is None
+@pytest.mark.parametrize('value', [72, 0.5, None])
+def test_valid_maximums(value):
+    config = crud.get_validated_model(models.MaxTrainingHoursConfig, maxTrainingHours=value)
+    assert config.maxTrainingHours == value
+
+
+@pytest.mark.parametrize(
+    'body',
+    [{}, *({'maxTrainingHours': v} for v in (0, -1, 'x', float('nan'), float('inf'), 1e16))],
+)
+def test_invalid_maximums_are_refused(body):
+    with pytest.raises(ValidationException):
+        crud.get_validated_model(models.MaxTrainingHoursConfig, **body)
 
 
 def test_no_maximum_keeps_the_limit_optional():
     assert crud_rpc.resolve_training_time_limit(None, None) is None
-    assert crud_rpc.resolve_training_time_limit(0, None) is None
     assert crud_rpc.resolve_training_time_limit(2, None) == 7200
 
 
 def test_maximum_is_applied_when_no_limit_is_requested():
-    assert crud_rpc.resolve_training_time_limit(None, 24) == 24 * 3600
-    assert crud_rpc.resolve_training_time_limit(0, 24) == 24 * 3600
+    assert crud_rpc.resolve_training_time_limit(None, 120) == 120 * 3600
 
 
 def test_requested_limit_up_to_the_maximum_is_kept():
-    assert crud_rpc.resolve_training_time_limit(0.0001, 24) == 1
-    assert crud_rpc.resolve_training_time_limit(6, 24) == 6 * 3600
-    assert crud_rpc.resolve_training_time_limit(24, 24) == 24 * 3600
+    assert crud_rpc.resolve_training_time_limit(0.0001, 120) == 1
+    assert crud_rpc.resolve_training_time_limit(6, 120) == 6 * 3600
+    assert crud_rpc.resolve_training_time_limit(120, 120) == 120 * 3600
 
 
 def test_requested_limit_over_the_maximum_is_refused():
-    with pytest.raises(RestException, match='cannot exceed 24 hours'):
-        crud_rpc.resolve_training_time_limit(24.5, 24)
+    with pytest.raises(RestException, match='cannot exceed 120 hours'):
+        crud_rpc.resolve_training_time_limit(120.5, 120)
 
 
-@pytest.mark.parametrize('max_hours', [None, 24])
-def test_infinite_requested_limit_is_refused(max_hours):
-    with pytest.raises(RestException, match='finite'):
-        crud_rpc.resolve_training_time_limit(float('inf'), max_hours)
+@pytest.mark.parametrize('max_hours', [None, 120])
+@pytest.mark.parametrize('requested', [0, -5, float('nan'), float('inf')])
+def test_a_limit_that_is_not_a_positive_number_is_refused(requested, max_hours):
+    with pytest.raises(RestException, match='positive number'):
+        crud_rpc.resolve_training_time_limit(requested, max_hours)
+
+
+def test_a_limit_too_large_to_store_is_refused():
+    with pytest.raises(RestException, match='too large'):
+        crud_rpc.resolve_training_time_limit(1e16, None)
+
+
+@pytest.mark.parametrize(
+    'change,message',
+    [
+        ({'params': {'pipeline': 'detect'}}, 'Only training jobs'),
+        ({'params': None}, 'Only training jobs'),
+        ({'status': JobStatus.SUCCESS}, 'Only a running training job'),
+        ({constants.JOBCONST_STOP_SUPPORTED: False}, 'cannot be stopped early'),
+        ({}, None),
+    ],
+)
+def test_which_jobs_can_be_stopped(monkeypatch, change, message):
+    updates = []
+
+    class FakeJob:
+        def updateJob(self, doc, otherFields=None, notify=True):
+            updates.append(otherFields)
+
+    monkeypatch.setattr(crud_rpc, 'Job', FakeJob)
+    job = {
+        'params': {'pipeline_name': 'fish'},
+        'status': JobStatus.RUNNING,
+        constants.JOBCONST_STOP_SUPPORTED: True,
+        **change,
+    }
+    if message is None:
+        assert crud_rpc.stop_training(job) == {'stopRequested': True}
+        assert updates == [{constants.JOBCONST_STOP_TRAINING: True}]
+    else:
+        with pytest.raises(RestException, match=message):
+            crud_rpc.stop_training(job)
+        assert updates == []
 
 
 def test_stop_support_tells_the_job_owner(monkeypatch):
