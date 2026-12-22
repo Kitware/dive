@@ -1,6 +1,6 @@
 import { enableAutoUnmount, shallowMount } from 'vue-media-annotator/testing/testUtils';
 import { useConfig } from 'platform/web-girder/store/useConfig';
-import AdminTrainingLimit, { parseMaxTrainingHours } from './AdminTrainingLimit.vue';
+import AdminTrainingLimit from './AdminTrainingLimit.vue';
 
 const mocks = vi.hoisted(() => ({ getConfig: vi.fn(), putMaxTrainingHours: vi.fn() }));
 vi.mock('platform/web-girder/api/configuration.service', () => ({
@@ -27,13 +27,6 @@ beforeEach(() => {
 });
 
 describe('AdminTrainingLimit', () => {
-  it('reads empty as no maximum and refuses anything not above zero', () => {
-    expect(parseMaxTrainingHours('')).toBeNull();
-    expect(parseMaxTrainingHours(null)).toBeNull();
-    expect(parseMaxTrainingHours('72')).toBe(72);
-    ['0', '-1', 'x'].forEach((value) => expect(parseMaxTrainingHours(value)).toBeUndefined());
-  });
-
   it('saves a new maximum for the training menu to use', async () => {
     const vm = await mountLimit();
     expect(vm.hours).toBe(120);

@@ -3,15 +3,9 @@ import {
   computed, defineComponent, onBeforeMount, ref,
 } from 'vue';
 import { isAxiosError } from 'axios';
+import parseHours from 'dive-common/parseHours';
 import { putMaxTrainingHours } from 'platform/web-girder/api/configuration.service';
 import { useConfig } from 'platform/web-girder/store/useConfig';
-
-/** Hours as a number, null for no maximum (empty), or undefined when invalid. */
-export function parseMaxTrainingHours(value: string | number | null): number | null | undefined {
-  if (value === null || value === '') return null;
-  const hours = Number(value);
-  return hours > 0 && Number.isFinite(hours) ? hours : undefined;
-}
 
 export default defineComponent({
   name: 'AdminTrainingLimit',
@@ -23,9 +17,9 @@ export default defineComponent({
     const saved = ref(false);
     const error = ref('');
 
-    const parsed = computed(() => parseMaxTrainingHours(hours.value));
+    const parsed = computed(() => parseHours(hours.value));
     const rules = [
-      (value: string | number | null) => parseMaxTrainingHours(value) !== undefined
+      (value: string | number | null) => parseHours(value) !== undefined
         || 'Enter a number of hours, or leave empty for no maximum',
     ];
 

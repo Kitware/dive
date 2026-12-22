@@ -4,6 +4,7 @@ import type { DataTableHeader } from 'vuetify';
 import {
   computed, defineComponent, onBeforeMount, reactive, ref, watch,
 } from 'vue';
+import parseHours from 'dive-common/parseHours';
 import {
   Pipelines, TrainingConfigs, useApi,
 } from 'dive-common/apispec';
@@ -205,8 +206,7 @@ export default defineComponent({
     ));
 
     function timeLimitError(val: string | null): string | null {
-      const hours = Number(val);
-      return !val || (hours > 0 && Number.isFinite(hours)) ? null : 'Enter a number of hours';
+      return parseHours(val) === undefined ? 'Enter a number of hours' : null;
     }
     const timeLimitRules = [(val: string | null) => timeLimitError(val) || true];
 
@@ -234,7 +234,7 @@ export default defineComponent({
           labelText.value || undefined,
           foundTrainingModel,
           includesMultiCamDataset.value ? data.trainingCameras : undefined,
-          data.timeLimitHours ? Number(data.timeLimitHours) : undefined,
+          parseHours(data.timeLimitHours) ?? undefined,
         );
         router.push({ name: 'jobs' });
       } catch (err) {

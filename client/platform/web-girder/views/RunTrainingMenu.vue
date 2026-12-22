@@ -12,6 +12,7 @@ import { summarizeTrainingSplits } from 'dive-common/trainingSplit';
 import {
   DEFAULT_TRAINING_CAMERAS, TRAINING_CAMERA_OPTIONS, TrainingCameras,
 } from 'dive-common/trainingCameras';
+import parseHours from 'dive-common/parseHours';
 import { useRequest } from 'dive-common/use';
 import { simplifyTrainingName } from 'dive-common/constants';
 import { useBrand } from 'platform/web-girder/store/useBrand';
@@ -59,13 +60,11 @@ export default defineComponent({
     const timeLimitHours = ref<string | null>('');
     // Empty is allowed: a server with a maximum then applies the maximum.
     function timeLimitError(val: string | null): string | null {
-      if (!val) {
-        return null;
-      }
-      if (!(Number(val) > 0) || !Number.isFinite(Number(val))) {
+      const hours = parseHours(val);
+      if (hours === undefined) {
         return 'Enter a number of hours';
       }
-      if (maxTrainingHours.value !== null && Number(val) > maxTrainingHours.value) {
+      if (hours !== null && maxTrainingHours.value !== null && hours > maxTrainingHours.value) {
         return `This server allows at most ${maxTrainingHours.value} hours`;
       }
       return null;
@@ -156,7 +155,7 @@ export default defineComponent({
           labelText.value || undefined,
           selectedFineTuneObject.value,
           props.includesMultiCamDataset ? trainingCameras.value : undefined,
-          Number(timeLimitHours.value) || undefined,
+          parseHours(timeLimitHours.value) ?? undefined,
         );
       });
       menuOpen.value = false;
