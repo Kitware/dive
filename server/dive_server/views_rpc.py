@@ -207,13 +207,16 @@ class RpcResource(Resource):
             'stopSupported': bool(job.get(JOBCONST_STOP_SUPPORTED, False)),
         }
 
-    @access.user
+    @access.token
     @autoDescribeRoute(
         Description(
             "Called by the worker once a training job's trainer can stop early and keep its model"
-        ).modelParam("id", "Training job ID", model=Job, level=AccessType.WRITE)
+        )
+        .notes('Requires the "jobs.job_<id>" token scope, which only the job\'s worker holds.')
+        .modelParam("id", "Training job ID", model=Job, force=True, includeLog=False)
     )
     def set_stop_supported(self, job):
+        Token().requireScope(self.getCurrentToken(), 'jobs.job_' + str(job['_id']))
         return crud_rpc.set_training_stop_supported(job)
 
     @access.user
