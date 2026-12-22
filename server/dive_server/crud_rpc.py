@@ -1,6 +1,5 @@
 from datetime import datetime, timezone
 import json
-import math
 import os
 from typing import Dict, List, Literal, NamedTuple, Optional, Set, Tuple, TypedDict, cast
 
@@ -60,7 +59,7 @@ class RunTrainingArgs(DiveModel):
     # Cameras of stereo and multicamera datasets to train on
     trainingCameras: Literal['all', 'left', 'right'] = 'all'
     # Training stops and keeps its best model after this many hours
-    timeLimitHours: Optional[float] = None
+    timeLimitHours: Optional[models.TrainingHours] = None
 
 
 class ScoringSourceModel(DiveModel):
@@ -696,15 +695,10 @@ def resolve_training_time_limit(
     With a server maximum the job always gets a limit: the requested one,
     which may not exceed the maximum, or the maximum itself.
     """
-    if requested_hours is not None:
-        if not math.isfinite(requested_hours) or requested_hours <= 0:
-            raise RestException('The training time limit must be a positive number of hours')
-        if requested_hours * 3600 > constants.MAX_TRAINING_TIMEOUT_SECONDS:
-            raise RestException('The training time limit is too large')
-        if max_hours is not None and requested_hours > max_hours:
-            raise RestException(
-                f'The training time limit cannot exceed {max_hours:g} hours on this server'
-            )
+    if requested_hours is not None and max_hours is not None and requested_hours > max_hours:
+        raise RestException(
+            f'The training time limit cannot exceed {max_hours:g} hours on this server'
+        )
     hours = requested_hours if requested_hours is not None else max_hours
     return max(1, int(hours * 3600)) if hours is not None else None
 
@@ -821,18 +815,24 @@ def stop_training(job: types.GirderModel) -> dict:
 
 
 def set_training_stop_supported(job: types.GirderModel) -> dict:
-    """Record that a training job's trainer honours a stop request."""
+    """
+    Record that a training job's trainer honours a stop request, and return
+    whether there is one. The worker repeats this call to wait for a request.
+    """
     if 'pipeline_name' not in (job.get(constants.JOBCONST_PARAMS) or {}):
         raise RestException('Only training jobs can be stopped early')
-    job = Job().updateJob(job, otherFields={constants.JOBCONST_STOP_SUPPORTED: True}, notify=False)
-    # Job lists reload on job_status only, and updateJob sends none for otherFields
-    owner = User().load(job['userId'], force=True) if job.get('userId') else None
-    if owner is not None:
-        filtered = Job().filter(job, owner)
-        filtered.pop('kwargs', None)
-        filtered.pop('log', None)
-        Notification(type='job_status', data=filtered, user=owner).flush()
-    return {'stopSupported': True}
+    if not job.get(constants.JOBCONST_STOP_SUPPORTED):
+        job = Job().updateJob(
+            job, otherFields={constants.JOBCONST_STOP_SUPPORTED: True}, notify=False
+        )
+        # Job lists reload on job_status only, and updateJob sends none for otherFields
+        owner = User().load(job['userId'], force=True) if job.get('userId') else None
+        if owner is not None:
+            filtered = Job().filter(job, owner)
+            filtered.pop('kwargs', None)
+            filtered.pop('log', None)
+            Notification(type='job_status', data=filtered, user=owner).flush()
+    return {'stopRequested': bool(job.get(constants.JOBCONST_STOP_TRAINING))}
 
 
 def _scoring_source_dict(source: ScoringSourceModel) -> types.ScoringSourceJob:

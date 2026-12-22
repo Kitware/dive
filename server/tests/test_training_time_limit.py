@@ -51,16 +51,10 @@ def test_requested_limit_over_the_maximum_is_refused():
         crud_rpc.resolve_training_time_limit(120.5, 120)
 
 
-@pytest.mark.parametrize('max_hours', [None, 120])
-@pytest.mark.parametrize('requested', [0, -5, float('nan'), float('inf')])
-def test_a_limit_that_is_not_a_positive_number_is_refused(requested, max_hours):
-    with pytest.raises(RestException, match='positive number'):
-        crud_rpc.resolve_training_time_limit(requested, max_hours)
-
-
-def test_a_limit_too_large_to_store_is_refused():
-    with pytest.raises(RestException, match='too large'):
-        crud_rpc.resolve_training_time_limit(1e16, None)
+@pytest.mark.parametrize('hours', [0, -5, float('nan'), float('inf'), 1e16])
+def test_a_limit_that_is_not_a_usable_number_is_refused(hours):
+    with pytest.raises(ValidationException):
+        crud.get_validated_model(crud_rpc.RunTrainingArgs, folderIds=['x'], timeLimitHours=hours)
 
 
 @pytest.mark.parametrize(
@@ -122,7 +116,12 @@ def test_stop_support_tells_the_job_owner(monkeypatch):
     monkeypatch.setattr(crud_rpc, 'Job', FakeJob)
     monkeypatch.setattr(crud_rpc, 'User', FakeUser)
     monkeypatch.setattr(crud_rpc, 'Notification', FakeNotification)
-    assert crud_rpc.set_training_stop_supported(job) == {'stopSupported': True}
+    assert crud_rpc.set_training_stop_supported(job) == {'stopRequested': False}
+    # Later calls only read the request
+    later = {**job, constants.JOBCONST_STOP_SUPPORTED: True}
+    assert crud_rpc.set_training_stop_supported(later) == {'stopRequested': False}
+    later[constants.JOBCONST_STOP_TRAINING] = True
+    assert crud_rpc.set_training_stop_supported(later) == {'stopRequested': True}
     assert len(sent) == 1
     assert sent[0]['type'] == 'job_status' and sent[0]['user'] is owner
     assert sent[0]['data'][constants.JOBCONST_STOP_SUPPORTED] is True

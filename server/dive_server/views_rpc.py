@@ -13,8 +13,6 @@ from girder_jobs.models.job import Job
 from dive_utils import asbool, fromMeta
 from dive_utils.constants import (
     JOB_TOKEN_LEASE_DAYS,
-    JOBCONST_STOP_SUPPORTED,
-    JOBCONST_STOP_TRAINING,
     DatasetMarker,
     FPSMarker,
     MarkForPostProcess,
@@ -37,7 +35,6 @@ class RpcResource(Resource):
         self.route("POST", ("model", "import"), self.import_model_pack)
         self.route("POST", ("train",), self.run_training)
         self.route("PUT", ("train", ":id", "stop"), self.stop_training)
-        self.route("GET", ("train", ":id", "stop"), self.get_stop_training)
         self.route("PUT", ("train", ":id", "stop_supported"), self.set_stop_supported)
         self.route("POST", ("score",), self.run_scoring)
         self.route("POST", ("postprocess", ":id"), self.postprocess)
@@ -202,22 +199,11 @@ class RpcResource(Resource):
     def stop_training(self, job):
         return crud_rpc.stop_training(job)
 
-    @access.user
-    @autoDescribeRoute(
-        Description("Whether a training job can stop early, and has been asked to")
-        .modelParam("id", "Training job ID", model=Job, level=AccessType.READ)
-        .errorResponse("Read access was denied for the job.", 403)
-    )
-    def get_stop_training(self, job):
-        return {
-            'stopRequested': bool(job.get(JOBCONST_STOP_TRAINING, False)),
-            'stopSupported': bool(job.get(JOBCONST_STOP_SUPPORTED, False)),
-        }
-
     @access.token
     @autoDescribeRoute(
         Description(
-            "Called by the worker once a training job's trainer can stop early and keep its model"
+            "Called by the worker while a training job's trainer can stop early and keep its"
+            " model. Returns whether a stop was requested"
         )
         .notes('Requires the "jobs.job_<id>" token scope, which only the job\'s worker holds.')
         .modelParam("id", "Training job ID", model=Job, force=True, includeLog=False)

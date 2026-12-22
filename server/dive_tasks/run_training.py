@@ -26,42 +26,30 @@ class TrainingStopRelay:
     writes the file when the server has a stop request for the job.
     """
 
-    def __init__(self, gc: GirderClient, train_dir: Path, manager: JobManager):
-        self.gc = gc
+    def __init__(self, train_dir: Path, manager: JobManager):
         # The job URL is <api root>/job/<job id>
-        self.api_url, _, self.job_id = str(manager.url).rstrip('/').rpartition('/job/')
+        api_url, _, job_id = str(manager.url).rstrip('/').rpartition('/job/')
+        self.url = f'{api_url}/dive_rpc/train/{job_id}/stop_supported'
+        # The job's own token: the server refuses this call from users
         self.headers = dict(manager.headers or {})
         self.stop_file = train_dir / constants.TrainingStopFileName
         self.supported_file = train_dir / constants.TrainingStopSupportedFileName
-        self.reported_supported = False
 
     def poll(self) -> Optional[str]:
         """Relay both ways, and return a message for the job log once a stop is relayed."""
         if not self.supported_file.exists() or self.stop_file.exists():
             return None
-        if not self.reported_supported:
-            # Only the job's own token may report this, not the user's
-            requests.put(
-                f'{self.api_url}/dive_rpc/train/{self.job_id}/stop_supported',
-                headers=self.headers,
-                timeout=30,
-            ).raise_for_status()
-            self.reported_supported = True
-        # Not gc.get, which has no timeout: a hung server would hold up the
-        # monitor thread, which also watches for cancels and a lost GPU lease.
-        response = requests.get(
-            f'{self.api_url}/dive_rpc/train/{self.job_id}/stop',
-            headers={'Girder-Token': self.gc.token},
-            timeout=30,
-        )
+        # A hung server must not hold up the monitor thread for long: it also
+        # watches for cancels and a lost GPU lease.
+        response = requests.put(self.url, headers=self.headers, timeout=30)
         response.raise_for_status()
-        if response.json().get('stopRequested'):
-            self.stop_file.touch()
-            return (
-                "Stop requested: training will end after its current step "
-                "and keep the best model so far.\n"
-            )
-        return None
+        if not response.json().get('stopRequested'):
+            return None
+        self.stop_file.touch()
+        return (
+            "Stop requested: training will end after its current step "
+            "and keep the best model so far.\n"
+        )
 
 
 @app.task(bind=True, acks_late=True, ignore_results=True)
@@ -274,7 +262,7 @@ def train_pipeline(self: Task, params: TrainingJob):
             command.append("--timeout")
             command.append(str(int(timeout_seconds)))
 
-        stop_relay = TrainingStopRelay(gc, output_path / constants.TrainingDirectoryName, manager)
+        stop_relay = TrainingStopRelay(output_path / constants.TrainingDirectoryName, manager)
 
         popen_kwargs = {
             'args': " ".join(command),

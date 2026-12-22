@@ -90,13 +90,9 @@ These are remote procedural calls to run jobs or perform actions that may be a b
 - **Method:** PUT
 - **Usage:** Asks a running training job to stop after its current step and keep the best model so far. `id` is the job ID. Requires write access to the job. Returns a 400 error if the job isn't running or its trainer doesn't support stopping early.
 
-#### `dive_rpc/train/{id}/stop`
-- **Method:** GET
-- **Usage:** Returns `stopSupported` (the trainer can stop early) and `stopRequested` (it has been asked to). Requires read access to the job.
-
 #### `dive_rpc/train/{id}/stop_supported`
 - **Method:** PUT
-- **Usage:** Used by the training worker to report that the job's trainer can stop early. It accepts only the job's own token, so it can't be called with a user login or API key.
+- **Usage:** Used by the training worker, while the job's trainer can stop early, to report that and to check for a stop request. Returns `stopRequested`. It accepts only the job's own token, so it can't be called with a user login or API key.
 
 #### `dive_rpc/score`
 - **Method:** POST
