@@ -512,7 +512,7 @@ def stream_subprocess(
     abort_event: Optional[threading.Event] = None,
     abort_message: str = 'Aborted during subprocess run.',
     log_stderr: bool = True,
-    poll_callback: Optional[Callable[[], None]] = None,
+    poll_callback: Optional[Callable[[], Optional[str]]] = None,
 ) -> Union[str, Tuple[str, str]]:
     """
     Stream live results from process to job manager
@@ -525,7 +525,10 @@ def stream_subprocess(
     :param abort_event: when set, kill the process group and raise RuntimeError
     :param abort_message: message written to the job log and raised on abort
     :param log_stderr: stream stderr into the job log alongside stdout
-    :param poll_callback: called on every cancel poll while the process runs
+    :param poll_callback: called on every cancel poll while the process runs, from
+        the monitor thread. It must not use ``manager``, which is not thread safe:
+        text it returns is written to the job log by the main thread. A failure is
+        logged once until a call succeeds again.
     """
     start_time = datetime.now()
     assert 'args' in popen_kwargs, "popen_kwargs must contain key 'args'"
@@ -541,8 +544,32 @@ def stream_subprocess(
     env.setdefault('PYTHONUNBUFFERED', '1')
     launch_kwargs['env'] = env
 
+    # Text from the monitor thread for the main thread to log
+    poll_messages: Deque[str] = deque()
+
+    def run_poll_callback(failing: bool) -> bool:
+        """Call ``poll_callback`` and return whether it failed."""
+        if poll_callback is None:
+            return False
+        try:
+            message = poll_callback()
+        except Exception as err:  # noqa: B902 - a failed poll must not end cancel monitoring
+            if not failing:
+                poll_messages.append(f'Could not check on this job, retrying: {err}\n')
+            return True
+        if failing:
+            poll_messages.append('Checks on this job are working again.\n')
+        if message:
+            poll_messages.append(message)
+        return False
+
+    def log_poll_messages() -> None:
+        while poll_messages:
+            manager.write(poll_messages.popleft(), forceFlush=True)
+
     def monitor_cancellation():
         """Thread that periodically checks for cancellation or external abort."""
+        poll_failing = False
         while not stop_event.is_set():
             if abort_event is not None and abort_event.is_set():
                 abort_requested.set()
@@ -560,11 +587,7 @@ def stream_subprocess(
                 cancel_requested.set()
                 _kill_process_group(process)
                 return
-            if poll_callback is not None:
-                try:
-                    poll_callback()
-                except Exception:  # noqa: B902 - a failed poll must not end cancel monitoring
-                    pass
+            poll_failing = run_poll_callback(poll_failing)
             if abort_event is None:
                 if stop_event.wait(CANCEL_MONITOR_INTERVAL):
                     return
@@ -620,6 +643,7 @@ def stream_subprocess(
                             _kill_leftover_group(process.pid)
                         break
                 ready = selector.select(IDLE_LOG_FLUSH_SECONDS)
+                log_poll_messages()
                 if not ready:
                     for name in list(held_progress):
                         log_line(name, held_progress.pop(name))
@@ -647,6 +671,7 @@ def stream_subprocess(
 
         stop_event.set()
         cancel_thread.join(timeout=CANCEL_TERM_GRACE_SECONDS + 5)
+        log_poll_messages()
 
         if abort_requested.is_set():
             manager.write(f'\n{abort_message}\n', forceFlush=True)
