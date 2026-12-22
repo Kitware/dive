@@ -2,13 +2,12 @@
 import {
   defineComponent, onBeforeUnmount, ref, watch,
 } from 'vue';
-import stopTrainingPrompt from 'dive-common/stopTrainingPrompt';
-import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
 import { GirderJobList } from 'platform/web-girder/components/job';
-import { setUsePrivateQueue, stopTraining } from 'platform/web-girder/api';
+import { setUsePrivateQueue } from 'platform/web-girder/api';
 import eventBus from 'platform/web-girder/eventBus';
 import { useGirderRest } from 'platform/web-girder/plugins/girder';
+import useStopTraining from 'platform/web-girder/useStopTraining';
 import { useConfig } from '../store/useConfig';
 import { useJobs } from '../store/useJobs';
 
@@ -22,7 +21,6 @@ export default defineComponent({
     const restClient = useGirderRest();
     const { distributedWorkerEnabled } = useConfig();
     const { runningJobIds } = useJobs();
-    const { prompt } = usePrompt();
     const outstandingJobs = ref(0);
     const jobList = ref<{ refreshJobList:() => void } | null>(null);
 
@@ -37,21 +35,15 @@ export default defineComponent({
       });
     });
 
-    const stopRequestedJobIds = ref<string[]>([]);
+    const { stopTrainingJob } = useStopTraining(refreshJobList);
 
     /** A running training job whose trainer can stop early and keep its model. */
     function canStopTraining(item: { status: number; dive_stop_supported?: boolean }) {
       return item.status === 2 && !!item.dive_stop_supported;
     }
 
-    function isStopRequested(item: { _id: string; dive_stop_training?: boolean }) {
-      return !!item.dive_stop_training || stopRequestedJobIds.value.includes(item._id);
-    }
-
-    async function stopTrainingJob(jobId: string, title: string) {
-      if (!await prompt(stopTrainingPrompt(title))) return;
-      await stopTraining(jobId);
-      stopRequestedJobIds.value = [...stopRequestedJobIds.value, jobId];
+    function isStopRequested(item: { dive_stop_training?: boolean }) {
+      return !!item.dive_stop_training;
     }
 
     async function setPrivateQueueEnabled(value: boolean | null) {
