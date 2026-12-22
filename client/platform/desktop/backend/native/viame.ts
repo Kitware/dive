@@ -12,6 +12,7 @@ import {
   RunScoring,
 } from 'platform/desktop/constants';
 import { cleanString } from 'platform/desktop/sharedUtils';
+import { assertWindowsPathLength } from 'platform/desktop/pathLength';
 import { serialize } from 'platform/desktop/backend/serializers/viame';
 import { spawnJob, TrainingCloseGraceMs, whenProcessEnds } from 'platform/desktop/backend/native/processManager';
 import { convertMedia } from 'platform/desktop/backend/native/mediaJobs';
@@ -23,7 +24,7 @@ import {
   multiCamPipelineMarkers,
 } from 'dive-common/constants';
 import { parseCompositeDatasetId } from 'dive-common/compositeDatasetId';
-import { isTrainingSplit, TrainingSplit } from 'dive-common/trainingSplit';
+import type { TrainingSplit } from 'dive-common/trainingSplit';
 import { orderedMultiCamCameraNames } from 'dive-common/multicamDisplay';
 import {
   isDisparityImagePipeline,
@@ -36,11 +37,12 @@ import { SCORING_RESULT_VERSION } from 'dive-common/scoring/types';
 import type { RawScoringMatches, ScoringResultFile } from 'dive-common/scoring/types';
 import * as common from './common';
 import { prepareSingleCameraRun, finishSingleCameraRun } from './singleCameraPipeline';
+import { trainingDatasets, trainingMediaPath } from './trainingDatasets';
 import { offsetCsvFrames } from './pipelineFrameRange';
 import {
   jobFileEchoMiddleware, createWorkingDirectory, createCustomWorkingDirectory, splitExt,
   buildTrainingExitManifest, finishJob, flushJobOutput, appendJobLog,
-  throwIfJobCancelled,
+  throwIfJobCancelled, writeJobManifest,
 } from './utils';
 import { buildRegistrationPipelineArgs, ingestPipelineRegistration } from './cameraRegistration';
 import {
@@ -275,6 +277,12 @@ async function launchPipeline(
   const timestamp = (new Date()).toISOString().replace(/[:.]/g, '-');
   const outputDirName = `${runPipelineArgs.pipeline.name}_${runPipelineArgs.datasetId}_${timestamp}`;
   const outputDir = `${npath.join(settings.dataPath, JobsOutputFolderName, outputDirName)}`;
+  // Jobs-output paths embed pipeline name + dataset id + timestamp twice for
+  // transcode outputs; fail before mkdir when that would exceed Windows MAX_PATH.
+  assertWindowsPathLength(
+    npath.join(outputDir, `${outputDirName}.mp4`),
+    'Pipeline output directory',
+  );
   if (createsNewDataset) {
     if (outputDir !== jobWorkDir) {
       await fs.mkdir(outputDir, { recursive: true });
@@ -562,7 +570,7 @@ async function launchPipeline(
     startTime: new Date(),
   };
 
-  fs.writeFile(npath.join(jobWorkDir, DiveJobManifestName), JSON.stringify(jobBase, null, 2));
+  writeJobManifest(jobWorkDir, jobBase);
 
   if (cameraLogLine) {
     appendJobLog(joblog, `${cameraLogLine}\n`);
@@ -853,7 +861,7 @@ async function exportTrainedPipeline(
     startTime: new Date(),
   };
 
-  fs.writeFile(npath.join(jobWorkDir, DiveJobManifestName), JSON.stringify(jobBase, null, 2));
+  writeJobManifest(jobWorkDir, jobBase);
 
   updater({
     ...jobBase,
@@ -915,41 +923,38 @@ async function train(
     }
     jobWorkDir = resumeDir;
   } else {
-    /* Zip together project info and meta */
-    const infoAndMeta = await Promise.all(
-      runTrainingArgs.datasetIds.map(async (id) => {
-        const projectInfo = await common.getValidatedProjectDir(settings, id);
-        const meta = await common.loadJsonConfig(projectInfo.datasetFileAbsPath);
-        return { projectInfo, meta };
-      }),
-    );
+    /* Zip together project info and meta. A stereo or multicamera dataset
+     * trains as its selected cameras, each a dataset of its own. */
+    const infoAndMeta = (await Promise.all(
+      runTrainingArgs.datasetIds.map((id) => trainingDatasets(
+        settings,
+        id,
+        runTrainingArgs.trainingCameras,
+      )),
+    )).flat();
     const jsonConfigList = infoAndMeta.map(({ meta }) => meta);
 
     // Working dir for training
     jobWorkDir = await createWorkingDirectory(settings, jsonConfigList, runTrainingArgs.pipelineName);
 
     const entries = await Promise.all(
-      infoAndMeta.map(async ({ meta, projectInfo }) => {
-        // Organize data for training
-        const groundTruthFileName = `groundtruth_${meta.id}.csv`;
+      infoAndMeta.map(async ({ meta, projectInfo, split: datasetSplit }) => {
+        // Organize data for training; a camera's id is parentId/camera
+        const fileStem = meta.id.replace(/[\\/]/g, '_');
+        const groundTruthFileName = `groundtruth_${fileStem}.csv`;
         const groundTruthFileStream = fs.createWriteStream(
           npath.join(jobWorkDir, groundTruthFileName),
         );
         const inputData = await common.loadAnnotationFile(projectInfo.trackFileAbsPath);
         await serialize(groundTruthFileStream, inputData, meta);
         groundTruthFileStream.end();
-        let mediaPath = '';
-        if (meta.type === 'video') {
-          /* If the video has been transcoded, use that video */
-          if ((meta.transcodedVideoFile && forceTranscoding) || meta.transcodedMisalign) {
-            mediaPath = npath.join(projectInfo.basePath, meta.transcodedVideoFile);
-          } else {
-            mediaPath = npath.join(meta.originalBasePath, meta.originalVideoFile);
-          }
-        } else if (meta.type === 'image-sequence') {
-          mediaPath = npath.join(meta.originalBasePath);
-        }
-        const split: TrainingSplit = isTrainingSplit(meta.trainingSplit) ? meta.trainingSplit : 'train';
+        const mediaPath = await trainingMediaPath(
+          meta,
+          projectInfo.basePath,
+          npath.join(jobWorkDir, `images_${fileStem}`),
+          forceTranscoding,
+        );
+        const split: TrainingSplit = datasetSplit;
         return { mediaPath, groundTruthFileName, split };
       }),
     );
@@ -964,7 +969,7 @@ async function train(
       if (selected.length === 0) return;
       fs.writeFileSync(
         npath.join(jobWorkDir, `${prefix}_folder_list.txt`),
-        selected.filter((entry) => entry.mediaPath).map((entry) => `${entry.mediaPath}\n`).join(''),
+        selected.map((entry) => `${entry.mediaPath}\n`).join(''),
       );
       fs.writeFileSync(
         npath.join(jobWorkDir, `${prefix}_truth_list.txt`),
@@ -1072,7 +1077,7 @@ async function train(
     startTime: new Date(),
   };
 
-  fs.writeFile(npath.join(jobWorkDir, DiveJobManifestName), JSON.stringify(jobBase, null, 2));
+  writeJobManifest(jobWorkDir, jobBase);
 
   updater({
     ...jobBase,
@@ -1109,7 +1114,7 @@ async function train(
     const endTime = new Date();
     const finalJob = buildTrainingExitManifest(jobBase, exitCode, endTime, existingManifest);
     // Record the final status so interrupted runs can be detected as resumable
-    fs.writeFile(manifestPath, JSON.stringify(finalJob, null, 2));
+    writeJobManifest(jobWorkDir, finalJob);
     updater({
       ...finalJob,
       body: bodyText,
@@ -1212,7 +1217,7 @@ async function runScoring(
     startTime: new Date(),
   };
   const manifestPath = npath.join(jobWorkDir, DiveJobManifestName);
-  fs.writeFile(manifestPath, JSON.stringify(jobBase, null, 2));
+  writeJobManifest(jobWorkDir, jobBase);
 
   updater({
     ...jobBase,
@@ -1267,7 +1272,7 @@ async function runScoring(
       }
     }
     const finalJob = buildTrainingExitManifest(jobBase, exitCode, new Date(), existingManifest);
-    fs.writeFile(manifestPath, JSON.stringify(finalJob, null, 2));
+    writeJobManifest(jobWorkDir, finalJob);
     updater({
       ...finalJob,
       body: bodyText,

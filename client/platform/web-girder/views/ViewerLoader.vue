@@ -204,7 +204,7 @@ export default defineComponent({
     const {
       status: segmentationStatus, progress: segmentationProgress,
       busy: autoPopulateBusy, cancel: cancelAutoPopulate,
-      handleNewAnnotationGeometry, handleStereoAnnotationComplete,
+      handleNewAnnotationGeometry, segmentInterpolatedFrame, handleStereoAnnotationComplete,
       handleStereoAnnotationReset, handleStereoSegmentationFinalize,
     } = useWebSegmentation(() => viewerRef.value, stereo, (message) => { stereoError.value = String(message); });
 
@@ -604,8 +604,11 @@ export default defineComponent({
       router.replace({ name: 'viewer', params: { id: props.id } });
     }
 
+    const currentUserId = computed(() => girderRest.user?._id ?? '');
+
     return {
       canWrite,
+      currentUserId,
       readOnlyReason,
       buttonOptions,
       brandData,
@@ -649,6 +652,7 @@ export default defineComponent({
       segmentationOnCpu,
       autoPopulateBusy,
       cancelAutoPopulate,
+      segmentInterpolatedFrame,
       handleNewAnnotationGeometry,
       handleStereoAnnotationReset,
       handleStereoSegmentationFinalize,
@@ -686,6 +690,8 @@ export default defineComponent({
       :initial-frame="viewerFocus.frame"
       :initial-track-id="viewerFocus.trackId"
       :stereo-view-link="stereoViewLink"
+      :segment-frame="segmentInterpolatedFrame"
+      :segment-off-screen-video="false"
       :auto-populate-busy="autoPopulateBusy"
       :auto-populate-status="segmentationStatus"
       @return-to-current-annotations="returnToCurrentAnnotations"
@@ -744,6 +750,7 @@ export default defineComponent({
           :read-only-mode="revisionNum !== undefined || !canWrite"
           :time-filter="timeFilter"
           :exclude-pipeline-terms="webExcludedPipelineTerms"
+          :current-user-id="currentUserId"
           :jobs-disabled="jobsDisabled"
           :jobs-disabled-message="jobsDisabledMessage"
         />

@@ -24,6 +24,7 @@ import {
   StyleManager, TrackFilterControls, GroupFilterControls,
 } from 'vue-media-annotator/index';
 import type { CustomStyle } from 'vue-media-annotator/StyleManager';
+import { createTimeSlicer } from 'vue-media-annotator/timeSlice';
 import { AnnotationHistory, annotationUndoShortcut } from 'dive-common/use/annotationUndo';
 import seedSharedStyles from 'dive-common/seedSharedStyles';
 import { resolveToReferenceTransforms, unresolvedCameras } from 'vue-media-annotator/alignedView/alignedView';
@@ -65,6 +66,12 @@ import ControlsContainer from 'dive-common/components/ControlsContainer.vue';
 import Sidebar from 'dive-common/components/Sidebar.vue';
 import BottomPanel from 'dive-common/components/BottomPanel.vue';
 import { useModeManager, useSave, useLassoMode } from 'dive-common/use';
+import useSegmentInterpolated, {
+  framesBetween, interpolatedRange, SegmentFrameFunc,
+} from 'dive-common/use/segmentation/useSegmentInterpolated';
+import useFollowFrames from 'dive-common/use/segmentation/useFollowFrames';
+import { recordSegmentationTime } from 'dive-common/use/segmentation/segmentationTiming';
+import useSegmentAhead, { SegmentAheadSettings } from 'dive-common/use/segmentation/useSegmentAhead';
 import { createAutoRegisterJobService, provideAutoRegisterJob } from 'dive-common/use/useAutoRegisterJob';
 import type {
   StereoAnnotationCompleteParams,
@@ -74,8 +81,9 @@ import type {
 } from 'dive-common/use/useModeManager';
 import clientSettingsSetup, { clientSettings, isStereoInteractiveModeEnabled } from 'dive-common/store/settings';
 import {
-  useApi, FrameImage, DatasetType, GlobalStyleSettings,
+  useApi, FrameImage, DatasetType, GlobalStyleSettings, DatasetStereoCalibration,
 } from 'dive-common/apispec';
+import { parentDatasetId } from 'dive-common/compositeDatasetId';
 import { orderedMultiCamCameraNames } from 'dive-common/multicamDisplay';
 import {
   buildAlignedTimeline, buildInverseAlignedIndex, computeGapSlots, TimelineResult,
@@ -95,14 +103,23 @@ import {
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 import context from 'dive-common/store/context';
 import { MarkChangesPendingFilter } from 'vue-media-annotator/BaseFilterControls';
+import TrackViewer from 'vue-media-annotator/components/track_3d_viewer/TrackViewer.vue';
+import TrackViewerSettings from 'vue-media-annotator/components/track_3d_viewer/TrackViewerSettings.vue';
+import TrackViewerSettingsStore from 'vue-media-annotator/components/track_3d_viewer/TrackViewerSettingsStore';
+import { isStereo3dReady, hasStereo3dValues } from 'vue-media-annotator/components/track_3d_viewer/misc';
 import GroupSidebarVue from './GroupSidebar.vue';
 import MultiCamToolsVue from './MultiCamTools.vue';
 import RegistrationToolsVue from './CameraRegistration/RegistrationTools.vue';
 import MultiCamToolbar from './MultiCamToolbar.vue';
 import AlignedViewToggle from './AlignedViewToggle.vue';
 import PrimaryAttributeTrackFilter from './PrimaryAttributeTrackFilter.vue';
+import SegmentInterpolated from './SegmentInterpolated.vue';
+import SegmentAhead, { FramePreview } from './SegmentAhead.vue';
 import UserSettingsDialog from './UserSettingsDialog.vue';
 import UnsavedChangesDialog from './UnsavedChangesDialog.vue';
+
+/** Longest stretch of annotation inserts before the load yields to the browser. */
+const LOAD_SLICE_MS = 50;
 
 // NativeVideoAnnotator talks to the desktop backend, so it is lazy-loaded and
 // only fetched when a dataset has a nativeVideoPath (desktop only).
@@ -126,6 +143,8 @@ const SIDEBAR_MODE_STORAGE_KEY = 'dive.viewer.sidebarMode';
 
 export default defineComponent({
   components: {
+    SegmentInterpolated,
+    SegmentAhead,
     ControlsContainer,
     BottomPanel,
     DeleteControls,
@@ -142,6 +161,7 @@ export default defineComponent({
     EditorMenu,
     MultiCamToolbar,
     AlignedViewToggle,
+    TrackViewer,
     PrimaryAttributeTrackFilter,
     TrackList,
     FilterList,
@@ -220,6 +240,16 @@ export default defineComponent({
       type: Function as PropType<StereoViewLinkFunc | undefined>,
       default: undefined,
     },
+    /** Segments one interpolated frame; without it, gaps cannot be segmented. */
+    segmentFrame: {
+      type: Function as PropType<SegmentFrameFunc | undefined>,
+      default: undefined,
+    },
+    /** Whether segmentFrame can read video frames that are not displayed. */
+    segmentOffScreenVideo: {
+      type: Boolean,
+      default: true,
+    },
     /** True while browser auto-populate (mask/points) is embedding or predicting. */
     autoPopulateBusy: {
       type: Boolean,
@@ -278,7 +308,7 @@ export default defineComponent({
     const {
       loadDetections, loadConfig, saveConfig, getTiles, getTileURL, getTileHistogram,
       loadGlobalStyleSettings, saveGlobalStyleSettings,
-      getPipelineList, runPipeline, watchPipelineJob,
+      getPipelineList, runPipeline, watchPipelineJob, getDatasetCalibration,
     } = useApi();
     const progress = reactive({
       // Loaded flag prevents annotator window from populating
@@ -483,8 +513,21 @@ export default defineComponent({
     } = useSave(datasetId, readonlyState);
 
     let annotationHistory: AnnotationHistory | undefined;
+    /** Bumped on every annotation edit; tracks themselves are not reactive. */
+    const annotationRevision = ref(0);
+    /**
+     * Whether any detection carries a 3D position the Track 3D Viewer can plot.
+     * Scanned in full once per load, then only the edited track is checked, so
+     * a stereo measurement made in the annotator offers the viewer at once.
+     */
+    const tracksHaveStereo3dValues = ref(false);
     const markChangesPending: typeof markSaveChangesPending = (change) => {
       markSaveChangesPending(change);
+      annotationRevision.value += 1;
+      if (!tracksHaveStereo3dValues.value && change?.track
+        && hasStereo3dValues([change.track])) {
+        tracksHaveStereo3dValues.value = true;
+      }
       if (change && change.action !== 'meta' && (change.track || change.group)) {
         annotationHistory?.record({
           ...change, action: change.action, cameraName: change.cameraName ?? 'singleCam',
@@ -636,6 +679,7 @@ export default defineComponent({
     groupStyleManager.onStyleEdit = (change) => onStyleEdit(change, 'group');
 
     const cameraStore = new CameraStore({ markChangesPending });
+    const trackViewerSettingsStore = new TrackViewerSettingsStore();
     const annotationUndo = new AnnotationHistory(cameraStore);
     annotationHistory = annotationUndo;
     function runAnnotationOperation<T>(operation: () => Promise<T>) {
@@ -961,12 +1005,238 @@ export default defineComponent({
       },
     });
 
+    // Segmenting the frames interpolated between two keyframes: only ever on
+    // request, since it can take long and turns those frames into keyframes.
+    const segmentInterpolated = useSegmentInterpolated();
+    function dependOnAnnotations() {
+      return annotationRevision.value;
+    }
+    /** A camera's own frame; it can differ from the global one on an aligned timeline. */
+    function cameraFrame(camera: string) {
+      try {
+        return aggregateController.value.getController(camera).frame.value;
+      } catch {
+        return time.frame.value; // that camera has not mounted yet
+      }
+    }
+    const segmentGapCamera = ref('');
+    const followSegmentGap = useFollowFrames(
+      () => cameraFrame(segmentGapCamera.value || selectedCamera.value),
+      (frame) => aggregateController.value.seekCameraFrame(segmentGapCamera.value, frame),
+    );
+    // Working on another track means the view is needed elsewhere.
+    watch(selectedTrackId, followSegmentGap.stop);
+    const segmentGapCameraType = computed(() => (
+      cameraTypesByCamera.value[selectedCamera.value] ?? datasetType.value));
+    const segmentGap = computed((previous?: [number, number] | null): [number, number] | null => {
+      dependOnAnnotations();
+      if (!props.segmentFrame || !progress.loaded || readonlyState.value || linkingState.value
+        || multiSelectActive.value || editingGroupId.value !== null || selectedTrackId.value === null
+        || segmentGapCameraType.value === 'large-image') return null;
+      const range = interpolatedRange(
+        cameraStore.getPossibleTrack(selectedTrackId.value, selectedCamera.value),
+        cameraFrame(selectedCamera.value),
+      );
+      // The same array while the gap is the same, so scrubbing through it renders nothing.
+      return range && previous && range.join() === previous.join() ? previous : range;
+    });
+    const offScreenVideoUnavailable = computed(() => (!props.segmentOffScreenVideo && segmentGapCameraType.value === 'video'
+      ? 'Video frames that are not displayed cannot be segmented in the browser. Use DIVE Desktop, or an image sequence.' : ''));
+    // Assigned once "Segment ahead" is set up below; the two runs never overlap.
+    const segmentAheadRunning = ref(false);
+    const segmentGapUnavailable = computed(() => offScreenVideoUnavailable.value
+      || (segmentAheadRunning.value ? 'Wait for "Segment ahead" to finish, or cancel it.' : ''));
+    /** What a run stores follows the auto-populate settings; with both off, a mask. */
+    const segmentGapStores = computed(() => {
+      const { autoPopulateMask, autoPopulatePoints } = clientSettings.trackSettings.newTrackSettings;
+      return { mask: autoPopulateMask || !autoPopulatePoints, points: autoPopulatePoints };
+    });
+    async function startSegmentGap({ range, step }: { range: [number, number]; step: number }) {
+      if (!props.segmentFrame || selectedTrackId.value === null) return;
+      const camera = selectedCamera.value;
+      const trackId = selectedTrackId.value;
+      const undoGroup = {};
+      segmentGapCamera.value = camera;
+      followSegmentGap.start();
+      const result = await segmentInterpolated.run(
+        { camera, trackId, frames: framesBetween(range, step) },
+        () => cameraStore.getPossibleTrack(trackId, camera),
+        props.segmentFrame,
+        { ...segmentGapStores.value, write: (apply) => annotationUndo.grouped(undoGroup, apply) },
+        followSegmentGap.show,
+      );
+      if (!segmentInterpolated.progress.value) {
+        followSegmentGap.stop();
+        segmentGapCamera.value = '';
+      }
+      if (!result?.failed) return;
+      await prompt({
+        title: 'Segment interpolated frames',
+        text: [
+          `Segmented ${result.segmented} of ${result.total} frames on track ${trackId}; ${result.failed} failed.`,
+          ...(result.gaveUp ? ['Stopped because several frames in a row failed.'] : []),
+          `Last error: ${result.lastError}`,
+        ],
+        positiveButton: 'OK',
+      });
+    }
+    // Nothing may be written to annotations being replaced, or made read-only.
+    watch([() => progress.loaded, readonlyState], () => segmentInterpolated.cancel());
+    onBeforeUnmount(segmentInterpolated.cancel);
+
+    // Following a track's annotation forward, each frame prompted from the
+    // centroid of the annotation on the frame before.
+    const segmentAheadRun = useSegmentAhead();
+    watch(() => !!segmentAheadRun.progress.value, (running) => { segmentAheadRunning.value = running; });
+    const segmentAheadCamera = ref('');
+    const followSegmentAhead = useFollowFrames(
+      () => cameraFrame(segmentAheadCamera.value || selectedCamera.value),
+      (frame) => aggregateController.value.seekCameraFrame(segmentAheadCamera.value, frame),
+    );
+    watch(selectedTrackId, followSegmentAhead.stop);
+    /** Whether the tool shows at all: a track is selected and segmentation is possible. */
+    const segmentAheadShown = computed(() => !!props.segmentFrame && progress.loaded && !readonlyState.value
+      && !linkingState.value && !multiSelectActive.value && editingGroupId.value === null
+      && selectedTrackId.value !== null && segmentGapCameraType.value !== 'large-image');
+    /** The frame to start from, when the selected track has an annotation on it. */
+    const segmentAheadStart = computed((): number | null => {
+      dependOnAnnotations();
+      if (!segmentAheadShown.value || selectedTrackId.value === null) return null;
+      const frame = cameraFrame(selectedCamera.value);
+      const track = cameraStore.getPossibleTrack(selectedTrackId.value, selectedCamera.value);
+      return track?.getFeature(frame)[0] ? frame : null;
+    });
+    const segmentAheadLastFrame = computed(() => {
+      const camera = selectedCamera.value;
+      const images = imageData.value[camera];
+      if (images?.length) return images.length - 1;
+      try {
+        return aggregateController.value.getController(camera).maxFrame.value;
+      } catch {
+        return aggregateController.value.maxFrame.value;
+      }
+    });
+    // Unlike "Segment gap", a run ahead goes one frame at a time with the view
+    // following, so a video frame the browser cannot read off screen is shown first.
+    const segmentAheadUnavailable = computed(() => {
+      if (segmentInterpolated.progress.value) return 'Wait for "Segment gap" to finish, or cancel it.';
+      if (segmentAheadStart.value !== null && segmentAheadStart.value >= segmentAheadLastFrame.value) {
+        return 'This is the last frame: there are no frames ahead to segment.';
+      }
+      return '';
+    });
+    const segmentAheadShowsFrames = computed(() => !props.segmentOffScreenVideo && segmentGapCameraType.value === 'video');
+    const pauseFor = (ms: number) => new Promise((resolve) => { setTimeout(resolve, ms); });
+    /** How long to wait for the player to land on a frame before segmenting it anyway. */
+    const SHOW_FRAME_TIMEOUT_MS = 5000;
+    /** Puts the frame on screen, where the browser can read it, and waits for it to load. */
+    const segmentDisplayedFrame = (segmentFrame: SegmentFrameFunc): SegmentFrameFunc => async (params, options) => {
+      if (!followSegmentAhead.following.value) followSegmentAhead.start();
+      followSegmentAhead.show(params.frameNum);
+      const waitUntil = Date.now() + SHOW_FRAME_TIMEOUT_MS;
+      while (cameraFrame(params.camera) !== params.frameNum && Date.now() < waitUntil && !options.cancelled()) {
+        // eslint-disable-next-line no-await-in-loop
+        await pauseFor(50);
+      }
+      for (let attempt = 0; ; attempt += 1) {
+        // Cancelled while the frame was being shown: segmenting it would be wasted.
+        if (options.cancelled()) return 'changed';
+        try {
+          // Only the segmentation counts towards the estimates, not showing the frame.
+          const started = performance.now();
+          // eslint-disable-next-line no-await-in-loop
+          const status = await segmentFrame(params, options);
+          if (status === 'applied') recordSegmentationTime(performance.now() - started);
+          return status;
+        } catch (err) {
+          // The video is still decoding the frame it was moved to.
+          const loading = /not ready/i.test(err instanceof Error ? err.message : String(err));
+          if (!loading || options.cancelled() || attempt >= 20) throw err;
+          // eslint-disable-next-line no-await-in-loop
+          await pauseFor(150);
+        }
+      }
+    };
+    function segmentAheadPreview(frame: number): FramePreview | null {
+      const camera = selectedCamera.value;
+      const image = imageData.value[camera]?.[frame];
+      if (image?.url) return { kind: 'image', url: image.url };
+      const url = videoUrl.value[camera];
+      const fps = time.frameRate.value;
+      if (url && Number.isFinite(fps) && fps > 0) return { kind: 'video', url, time: (frame + 0.5) / fps };
+      return null;
+    }
+    /** What the wand's hover menu offers: nothing while running or without an annotation here. */
+    const segmentAheadMenu = computed(() => (segmentAheadStart.value === null || segmentAheadRun.progress.value
+      ? null : { ready: !segmentAheadUnavailable.value, reason: segmentAheadUnavailable.value }));
+    /** "Segment gap" on the wand's hover menu, while the current frame is in a gap. */
+    const segmentGapMenu = computed(() => {
+      if (!segmentGap.value || segmentInterpolated.progress.value) return null;
+      const [start, end] = segmentGap.value;
+      return {
+        ready: !segmentGapUnavailable.value,
+        reason: segmentGapUnavailable.value,
+        description: `Segment the ${framesBetween(segmentGap.value).length} interpolated frame(s) between keyframes ${start} and ${end}`,
+      };
+    });
+    const segmentGapControls = ref<InstanceType<typeof SegmentInterpolated> | null>(null);
+    function openSegmentGap() {
+      segmentGapControls.value?.show();
+    }
+    const segmentAheadControls = ref<InstanceType<typeof SegmentAhead> | null>(null);
+    function openSegmentAhead() {
+      segmentAheadControls.value?.show();
+    }
+    function seekSegmentAhead(frame: number) {
+      aggregateController.value.seekCameraFrame(selectedCamera.value, frame);
+    }
+    async function startSegmentAhead(settings: SegmentAheadSettings) {
+      if (!props.segmentFrame || selectedTrackId.value === null || segmentInterpolated.progress.value) return;
+      const camera = selectedCamera.value;
+      const trackId = selectedTrackId.value;
+      const undoGroup = {};
+      segmentAheadCamera.value = camera;
+      followSegmentAhead.start();
+      const result = await segmentAheadRun.run(
+        { camera, trackId, ...settings },
+        () => cameraStore.getPossibleTrack(trackId, camera),
+        segmentAheadShowsFrames.value ? segmentDisplayedFrame(props.segmentFrame) : props.segmentFrame,
+        {
+          ...segmentGapStores.value,
+          write: (apply) => annotationUndo.grouped(undoGroup, apply),
+          timesRecorded: segmentAheadShowsFrames.value,
+        },
+        followSegmentAhead.show,
+      );
+      if (!segmentAheadRun.progress.value) {
+        followSegmentAhead.stop();
+        segmentAheadCamera.value = '';
+      }
+      if (!result?.failed) return;
+      await prompt({
+        title: 'Segment ahead',
+        text: [
+          `Segmented ${result.segmented} of ${result.total} frames on track ${trackId}`
+            + `${result.kept ? `, kept ${result.kept} already annotated` : ''}; ${result.failed} failed.`,
+          ...(result.stoppedEarly ? [`Stopped early: ${result.stoppedEarly}`] : []),
+          `Last error: ${result.lastError}`,
+        ],
+        positiveButton: 'OK',
+      });
+    }
+    watch([() => progress.loaded, readonlyState], () => segmentAheadRun.cancel());
+    onBeforeUnmount(segmentAheadRun.cancel);
+
     const canUndoAnnotation = computed(() => annotationUndo.canUndo.value
       && progress.loaded && !readonlyState.value && !saveInProgress.value
       && !segmentationRecipe.predicting.value && !segmentationRecipe.loading.value
       && !registrationActive.value);
     function undoAnnotation() {
-      if (canUndoAnnotation.value) annotationUndo.undo(handler.prepareAnnotationUndo);
+      if (!canUndoAnnotation.value) return;
+      // A run still going would put back what is being undone.
+      segmentInterpolated.cancel();
+      segmentAheadRun.cancel();
+      annotationUndo.undo(handler.prepareAnnotationUndo);
     }
     const onUndoKeydown = (event: KeyboardEvent) => annotationUndoShortcut(event, undoAnnotation, canUndoAnnotation.value);
     window.addEventListener('keydown', onUndoKeydown);
@@ -1987,34 +2257,32 @@ export default defineComponent({
           const trackStore = cameraStore.camMap.value.get(camera)?.trackStore;
           const groupStore = cameraStore.camMap.value.get(camera)?.groupStore;
           if (trackStore && groupStore) {
-            // We can start sorting if our total tracks are less than 20000
-            // If greater we do one sort at the end instead to speed loading.
-            if (tracks.length < 20000) {
-              trackStore.setEnableSorting();
-            }
+            // Sorting stays off until every track is in (cameraStore.enableSorting
+            // below): with it on, each yield would re-sort and re-filter the
+            // partial list, which makes loading quadratic in the track count.
             let baseSet: string | undefined;
             if (props.comparisonSets.length) {
               baseSet = selectedSet.value;
             }
-
+            let inserted = 0;
+            const sliceIfDue = createTimeSlicer(LOAD_SLICE_MS, () => {
+              progress.progress = inserted;
+            });
             for (let j = 0; j < tracks.length; j += 1) {
-              if (j % 4000 === 0) {
-              /* Every N tracks, yeild some cycles for other scheduled tasks */
-                progress.progress = j;
-                // eslint-disable-next-line no-await-in-loop
-                await new Promise((resolve) => window.setTimeout(resolve, 500));
-              }
+              const pause = sliceIfDue();
+              // eslint-disable-next-line no-await-in-loop
+              if (pause) await pause;
               trackStore.insert(Track.fromJSON(tracks[j], baseSet), { imported: true });
+              inserted += 1;
             }
             for (let j = 0; j < groups.length; j += 1) {
-              if (j % 4000 === 0) {
-              /* Every N tracks, yeild some cycles for other scheduled tasks */
-                progress.progress = tracks.length + j;
-                // eslint-disable-next-line no-await-in-loop
-                await new Promise((resolve) => window.setTimeout(resolve, 500));
-              }
+              const pause = sliceIfDue();
+              // eslint-disable-next-line no-await-in-loop
+              if (pause) await pause;
               groupStore.insert(Group.fromJSON(groups[j]), { imported: true });
+              inserted += 1;
             }
+            progress.progress = inserted;
           }
           // Check if we load more data for comparions
           if (props.comparisonSets.length) {
@@ -2029,20 +2297,19 @@ export default defineComponent({
               } = await loadDetections(cameraId, props.revision, loadingSet);
               progress.total = setTracks.length + setGroups.length;
               if (trackStore && groupStore) {
-                // We can start sorting if our total tracks are less than 20000
-                // If greater we do one sort at the end instead to speed loading.
-                if (tracks.length < 20000) {
-                  trackStore.setEnableSorting();
-                }
+                const sliceIfDue = createTimeSlicer(LOAD_SLICE_MS);
+                // getNewId scans every ID, so take it once and count up from there.
+                let nextId = trackStore.getNewId();
                 for (let j = 0; j < setTracks.length; j += 1) {
-                  if (j % 4000 === 0) {
-                    /* Every N tracks, yeild some cycles for other scheduled tasks */
+                  const pause = sliceIfDue();
+                  if (pause) {
                     progress.progress = j;
                     // eslint-disable-next-line no-await-in-loop
-                    await new Promise((resolve) => window.setTimeout(resolve, 500));
+                    await pause;
                   }
                   // We need to increment the trackIds for the new comparison sets
-                  setTracks[j].id = trackStore.getNewId();
+                  setTracks[j].id = nextId;
+                  nextId += 1;
                   trackStore.insert(
                     Track.fromJSON(
                       setTracks[j],
@@ -2256,6 +2523,56 @@ export default defineComponent({
       segmentationRecipe.handleFrameChange(newFrame);
     });
 
+    /*
+     * Track 3D Viewer: plots detection positions in 3D, read from stereo3d_x/y/z,
+     * or the midpoint_x/y/z (or head/tail) stereo measurement writes.
+     */
+    const showTrack3dViewer = ref(false);
+    // Positions may arrive without definitions (stereo measurement, a pipeline
+    // or an annotation upload), so the loaded tracks are checked too, and each
+    // edited track afterwards (see markChangesPending). The flag keeps its
+    // value while annotations reload, so an open viewer is not closed by it.
+    watch(() => progress.loaded, (loaded) => {
+      if (!loaded) return;
+      tracksHaveStereo3dValues.value = hasStereo3dValues(
+        Array.from(cameraStore.camMap.value.values())
+          .flatMap(({ trackStore }) => Array.from(trackStore.annotationMap.values())),
+      );
+    }, { immediate: true });
+    const hasStereo3dAttributes = computed(
+      () => isStereo3dReady(attributes.value) || tracksHaveStereo3dValues.value,
+    );
+    const showTrack3dViewerToggle = computed(() => progress.loaded && hasStereo3dAttributes.value);
+    watch(hasStereo3dAttributes, (ready) => {
+      const item = { description: 'Track Viewer Settings', component: TrackViewerSettings };
+      if (ready) {
+        context.register(item);
+      } else {
+        context.unregister(item);
+        showTrack3dViewer.value = false;
+      }
+    }, { immediate: true });
+    // The stereo rig, so the viewer can draw its cameras
+    const rigCalibration = ref(null as DatasetStereoCalibration | null);
+    let rigCalibrationRequest = 0;
+    watch([showTrack3dViewer, datasetId], async ([show]) => {
+      rigCalibrationRequest += 1;
+      const request = rigCalibrationRequest;
+      rigCalibration.value = null;
+      if (!show || subType.value !== 'stereo') return;
+      let calibration: DatasetStereoCalibration | null = null;
+      try {
+        calibration = (await getDatasetCalibration(parentDatasetId(datasetId.value)))
+          ?.calibration ?? null;
+      } catch {
+        calibration = null;
+      }
+      if (request === rigCalibrationRequest) rigCalibration.value = calibration;
+    });
+    onBeforeUnmount(() => {
+      context.unregister({ description: 'Track Viewer Settings', component: TrackViewerSettings });
+    });
+
     function handleResize() {
       if (controlsRef.value) {
         controlsHeight.value = controlsRef.value.$el.clientHeight;
@@ -2284,7 +2601,7 @@ export default defineComponent({
     // width when the panes resize. Trigger a resize explicitly so the panes'
     // GeoJS size() stays in sync (an unnoticed shrink leaves content anchored
     // in a corner).
-    watch([controlsCollapsed, sidebarMode, () => context.state.active], async () => {
+    watch([controlsCollapsed, sidebarMode, () => context.state.active, showTrack3dViewer], async () => {
       await nextTick();
       handleResize();
     });
@@ -2332,6 +2649,7 @@ export default defineComponent({
         cameraStore,
         cameraRegistration,
         alignedView,
+        trackViewerSettingsStore,
         datasetId,
         editingMode,
         groupFilters,
@@ -2564,6 +2882,9 @@ export default defineComponent({
       controlsRef,
       cameraPanesRef,
       controlsHeight,
+      showTrack3dViewer,
+      showTrack3dViewerToggle,
+      rigCalibration,
       controlsCollapsed,
       sideBarCollapsed,
       editorMenuRef,
@@ -2598,6 +2919,35 @@ export default defineComponent({
       progress,
       progressValue,
       saveInProgress,
+      segmentGap,
+      segmentGapUnavailable,
+      segmentGapStores,
+      segmentGapProgress: segmentInterpolated.progress,
+      startSegmentGap,
+      segmentGapFollowing: followSegmentGap.following,
+      toggleSegmentGapFollow: followSegmentGap.toggle,
+      // Moving on would discard a click or drag the user just started on the image.
+      stopSegmentGapFollow: () => { followSegmentGap.stop(); followSegmentAhead.stop(); },
+      cancelSegmentGap: segmentInterpolated.cancel,
+      segmentAheadShown,
+      segmentAheadStart,
+      segmentAheadLastFrame,
+      segmentAheadMenu,
+      segmentGapMenu,
+      segmentGapControls,
+      openSegmentGap,
+      segmentAheadShowsFrames,
+      segmentAheadControls,
+      openSegmentAhead,
+      segmentAheadUnavailable,
+      segmentAheadProgress: segmentAheadRun.progress,
+      segmentAheadPreview,
+      seekSegmentAhead,
+      startSegmentAhead,
+      segmentAheadFollowing: followSegmentAhead.following,
+      toggleSegmentAheadFollow: followSegmentAhead.toggle,
+      toggleSegmentAheadPause: segmentAheadRun.togglePause,
+      cancelSegmentAhead: segmentAheadRun.cancel,
       canUndoAnnotation,
       undoAnnotation,
       runAnnotationOperation,
@@ -2877,6 +3227,8 @@ export default defineComponent({
             checkTextQueryAvailable,
             autoPopulateBusy,
             autoPopulateStatus,
+            segmentAhead: segmentAheadMenu,
+            segmentGap: segmentGapMenu,
           }"
           v-model:tail-settings="clientSettings.annotatorPreferences.trackTails"
           v-model:show-user-created-icon="clientSettings.annotatorPreferences.showUserCreatedIcon"
@@ -2887,12 +3239,49 @@ export default defineComponent({
           @set-annotation-state="handler.setAnnotationState"
           @exit-edit="handler.trackAbort"
           @confirm-segmentation="handler.segmentationConfirmAndExit"
+          @segment-gap="openSegmentGap"
+          @segment-ahead="openSegmentAhead"
           @cancel-auto-populate="$emit('cancel-auto-populate')"
           @text-query-init="$emit('text-query-init')"
           @text-query="onTextQuerySubmit"
           @text-query-all-frames="$emit('text-query-all-frames', $event)"
           @open-external-link="$emit('open-external-link', $event)"
         >
+          <template #annotation-tools>
+            <SegmentInterpolated
+              v-if="segmentGap || segmentGapProgress"
+              ref="segmentGapControls"
+              :range="segmentGap"
+              :progress="segmentGapProgress"
+              :mask="segmentGapStores.mask"
+              :points="segmentGapStores.points"
+              :unavailable="segmentGapUnavailable"
+              :camera="multiCamList.length > 1 ? selectedCamera : ''"
+              :following="segmentGapFollowing"
+              @toggle-follow="toggleSegmentGapFollow"
+              @start="startSegmentGap"
+              @cancel="cancelSegmentGap"
+            />
+            <SegmentAhead
+              v-if="segmentAheadShown || segmentAheadProgress"
+              ref="segmentAheadControls"
+              :start-frame="segmentAheadStart"
+              :last-frame="segmentAheadLastFrame"
+              :progress="segmentAheadProgress"
+              :mask="segmentGapStores.mask"
+              :points="segmentGapStores.points"
+              :unavailable="segmentAheadUnavailable"
+              :camera="multiCamList.length > 1 ? selectedCamera : ''"
+              :following="segmentAheadFollowing"
+              :shows-frames="segmentAheadShowsFrames"
+              :frame-preview="segmentAheadPreview"
+              @toggle-follow="toggleSegmentAheadFollow"
+              @toggle-pause="toggleSegmentAheadPause"
+              @seek="seekSegmentAhead"
+              @start="startSegmentAhead"
+              @cancel="cancelSegmentAhead"
+            />
+          </template>
           <template #delete-controls>
             <delete-controls
               v-bind="{ editingMode, selectedFeatureHandle }"
@@ -2930,6 +3319,27 @@ export default defineComponent({
           </template>
         </v-select>
         <aligned-view-toggle v-if="multiCamList.length > 1 && subType !== 'stereo'" />
+        <v-tooltip
+          v-if="showTrack3dViewerToggle"
+          location="bottom"
+          :z-index="20"
+        >
+          <template #activator="{ props }">
+            <v-btn
+              v-bind="props"
+              data-testid="annotator-track-3d-viewer-toggle"
+              class="mx-1"
+              :color="showTrack3dViewer ? 'primary' : undefined"
+              :variant="showTrack3dViewer ? 'flat' : 'text'"
+              size="small"
+              prepend-icon="mdi-axis-arrow"
+              @click="showTrack3dViewer = !showTrack3dViewer"
+            >
+              3D
+            </v-btn>
+          </template>
+          <span>Toggle the Track 3D Viewer</span>
+        </v-tooltip>
 
         <slot name="extension-right" />
 
@@ -3075,7 +3485,20 @@ export default defineComponent({
           ]"
           class="d-flex flex-column flex-grow-1 flex-shrink-0"
         >
-          <div ref="cameraPanesRef" data-testid="annotator-camera-panes" class="d-flex flex-grow-1 flex-shrink-0">
+          <div
+            v-if="showTrack3dViewer"
+            data-testid="annotator-track-3d-viewer"
+            class="track-3d-viewer-pane"
+          >
+            <TrackViewer :calibration="rigCalibration" />
+          </div>
+          <div
+            ref="cameraPanesRef"
+            data-testid="annotator-camera-panes"
+            class="d-flex flex-grow-1 flex-shrink-0"
+            :style="showTrack3dViewer ? { minHeight: 0, flexBasis: 0 } : undefined"
+            @pointerdown.capture="stopSegmentGapFollow"
+          >
             <!--
               Hidden panes swap to Vuetify's d-none instead of using v-show:
               d-flex is `display: flex !important`, which defeats v-show's
@@ -3148,6 +3571,7 @@ export default defineComponent({
             v-else
             :indeterminate="progressValue === 0"
             :model-value="progressValue"
+            :transition="false"
             size="100"
             width="15"
             color="light-blue"
@@ -3187,7 +3611,20 @@ export default defineComponent({
           style="min-height: 0; min-width: 0;"
         >
           <!-- Video/annotator area -->
-          <div ref="cameraPanesRef" data-testid="annotator-camera-panes" class="d-flex flex-grow-1 flex-shrink-0" style="min-height: 0;">
+          <div
+            v-if="showTrack3dViewer"
+            data-testid="annotator-track-3d-viewer"
+            class="track-3d-viewer-pane"
+          >
+            <TrackViewer :calibration="rigCalibration" />
+          </div>
+          <div
+            ref="cameraPanesRef"
+            data-testid="annotator-camera-panes"
+            class="d-flex flex-grow-1 flex-shrink-0"
+            style="min-height: 0;"
+            @pointerdown.capture="stopSegmentGapFollow"
+          >
             <div
               v-for="camera in multiCamList"
               :key="camera"
@@ -3279,6 +3716,7 @@ export default defineComponent({
             v-else
             :indeterminate="progressValue === 0"
             :model-value="progressValue"
+            :transition="false"
             size="100"
             width="15"
             color="light-blue"
@@ -3315,6 +3753,12 @@ export default defineComponent({
 </template>
 
 <style lang="scss">
+.track-3d-viewer-pane {
+  position: relative;
+  flex: 0 0 40%;
+  min-height: 0;
+  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
 html {
   overflow-y: auto;
  scrollbar-face-color: #646464;

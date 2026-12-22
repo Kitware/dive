@@ -12,7 +12,9 @@ import npath from 'path';
 import {
   DesktopJob, DesktopJobUpdate, DesktopJobUpdater, JobLogLineLimit, JobRecord,
 } from 'platform/desktop/constants';
-import { buildTrainingExitManifest, DiveJobManifestName, markJobCancelled } from './native/utils';
+import {
+  buildTrainingExitManifest, DiveJobManifestName, markJobCancelled, writeJobManifest,
+} from './native/utils';
 
 /** Job types that already write their own final manifest. */
 const SelfFinalizingJobTypes = ['training', 'scoring'];
@@ -80,7 +82,7 @@ function finalizeManifest(update: DesktopJobUpdate): Promise<void> {
       // ends under the pipeline's key but reports its own command and arguments.
       const finalJob = buildTrainingExitManifest({ ...update, ...existing }, update.exitCode, update.endTime as Date, existing);
       delete (finalJob as Partial<DesktopJobUpdate>).body;
-      await fs.writeFile(manifestPath, JSON.stringify(finalJob, null, 2));
+      await writeJobManifest(update.workingDir, finalJob);
     })
     .catch((err) => console.error(`Could not finalize ${manifestPath}`, err));
   manifestWrites.set(manifestPath, write);
@@ -113,9 +115,15 @@ function clearJobRecords() {
   records.clear();
 }
 
+/** Drop a finished job the user deleted from history, so a reload doesn't restore it. */
+function forgetJobRecord(key: string) {
+  records.delete(key);
+}
+
 export {
   clearJobRecords,
   finalizeManifest,
+  forgetJobRecord,
   jobUpdater,
   listJobRecords,
   recordJobCancel,

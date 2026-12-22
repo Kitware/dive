@@ -32,6 +32,8 @@ Import recognizes three media kinds from file extensions:
 | **Image sequence** | `.png`, `.jpg`, `.jpeg`, … | Frames stay in the folder that contains them; that folder becomes the dataset |
 | **Large image** | `.tif`, `.tiff`, `.nitf`, … | Same as image sequence (folder becomes the dataset) |
 
+A `.tif` beside `.jpg` / `.png` in the same folder is an image-sequence frame and is converted to PNG. A TIFF-only folder becomes an image sequence when the first, middle and last TIFF are plain 8-bit images; otherwise it stays a large image. See [TIFF Files](TIFF-Files.md).
+
 Nested directory trees are fine. Each video or image-sequence folder becomes its own dataset under the mount point.
 
 ### Video

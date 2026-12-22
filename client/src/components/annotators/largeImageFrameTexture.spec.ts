@@ -10,7 +10,9 @@ function stubCanvas2d() {
     fillStyle: '',
     fillRect: vi.fn(),
     drawImage: vi.fn(),
-  }) as unknown as CanvasRenderingContext2D);
+    // `never`: getContext is overloaded (2d, webgl, webgpu, ...) and spyOn types
+    // the mock against the last overload, not the 2d one stubbed here.
+  }) as never);
 }
 
 describe('pickOverviewLevel', () => {

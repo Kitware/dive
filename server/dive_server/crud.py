@@ -4,6 +4,7 @@ from enum import Enum
 import functools
 import os
 from pathlib import Path
+import re
 from typing import List, Optional, Type
 
 from girder.constants import AccessType
@@ -14,7 +15,7 @@ from girder.models.model_base import AccessControlledModel, Model
 import pydantic
 from pydantic import BaseModel
 
-from dive_utils import asbool, constants, fromMeta, models, strNumericCompare
+from dive_utils import asbool, constants, fromMeta, models, multicam_camera_order, strNumericCompare
 from dive_utils.type_hierarchy import TypeHierarchyError
 from dive_utils.types import GirderModel, GirderUserModel
 
@@ -228,21 +229,56 @@ def verify_dataset(folder: GirderModel):
     return True
 
 
-def assert_training_allowed_folder(user: GirderUserModel, folder: GirderModel):
-    """Reject training on multicamera parents and their per-camera child folders."""
-    if fromMeta(folder, constants.TypeMarker) == constants.MultiType:
-        raise RestException(
-            'Training is not supported on stereoscopic or multicamera datasets',
-            code=400,
+def _is_named_for_side(name: str, side: str) -> bool:
+    words = re.split(r'[^a-z]+', re.sub(r'([a-z])([A-Z])', r'\1 \2', name).lower())
+    return any(re.fullmatch(rf'(cam(era)?)?{side}(cam(era)?)?', word) for word in words)
+
+
+def select_training_cameras(ordered_camera_names: List[str], selection: str = 'all') -> List[str]:
+    """The cameras of a stereo or multicamera dataset to train on.
+
+    ``selection`` is ``all``, ``left`` or ``right``. Left and right are the
+    cameras named so (``left``, ``leftCam``, ``cam-right``, ``right1``), the
+    first such for left and the last for right, else the first and last cameras
+    in display order that are not named for the other side. Empty when every
+    camera is named for the side that was not selected. Mirrors
+    client/dive-common/trainingCameras.ts.
+    """
+    if selection == 'all':
+        return list(ordered_camera_names)
+    other_side = 'right' if selection == 'left' else 'left'
+    candidates = [name for name in ordered_camera_names if _is_named_for_side(name, selection)] or [
+        name for name in ordered_camera_names if not _is_named_for_side(name, other_side)
+    ]
+    return candidates[:1] if selection == 'left' else candidates[-1:]
+
+
+def training_camera_folders(
+    user: GirderUserModel, folder: GirderModel, selection: str = 'all'
+) -> List[GirderModel]:
+    """The dataset folders that training on ``folder`` uses.
+
+    A stereo or multicamera dataset trains as its selected cameras, each a
+    complete dataset in a child folder; any other dataset, including a single
+    camera folder of such a dataset, trains as itself.
+    """
+    if fromMeta(folder, constants.TypeMarker) != constants.MultiType:
+        return [folder]
+    multi_cam = fromMeta(folder, constants.MultiCamMarker, default={}) or {}
+    cameras = multi_cam.get('cameras') or {}
+    selected = select_training_cameras(multicam_camera_order(multi_cam), selection)
+    if not selected:
+        wanted = 'cameras' if selection == 'all' else f'{selection} camera'
+        raise RestException(f'Dataset {folder["name"]} has no {wanted} to train on')
+    folders = []
+    for name in selected:
+        camera_folder = Folder().load(
+            cameras[name].get('folderId'), level=AccessType.READ, user=user
         )
-    parent_id = folder.get('parentId')
-    if parent_id:
-        parent = Folder().load(parent_id, level=AccessType.READ, user=user)
-        if parent is not None and fromMeta(parent, constants.TypeMarker) == constants.MultiType:
-            raise RestException(
-                'Training is not supported on cameras within a multicamera dataset',
-                code=400,
-            )
+        if camera_folder is None:
+            raise RestException(f'Cannot access camera "{name}" of dataset {folder["name"]}')
+        folders.append(camera_folder)
+    return folders
 
 
 def getCloneRoot(owner: GirderModel, source_folder: GirderModel):

@@ -8,6 +8,7 @@ import { AttributeTrackFilter } from 'vue-media-annotator/AttributeTrackFilterCo
 import { ImageEnhancements } from 'vue-media-annotator/use/useImageEnhancements';
 import type { ScoringJobArgs } from 'dive-common/scoring/types';
 import type { StitchedSide } from 'vue-media-annotator/stitchedStereo';
+import type { TrainingCameras } from 'dive-common/trainingCameras';
 
 export const JsonConfigCurrentVersion = 1;
 export const SettingsCurrentVersion = 1;
@@ -252,6 +253,8 @@ export interface RunTraining extends JobArgs {
     path?: string;
     folderId?: string;
   };
+  // cameras of stereo and multicamera datasets to train on (default all)
+  trainingCameras?: TrainingCameras;
   // working directory of a prior interrupted run to continue from
   resumeWorkingDir?: string;
   // hours after which the run stops and keeps its best model so far
@@ -318,6 +321,8 @@ export interface DesktopJob {
   endTime?: Date;
   // cancelledJob
   cancelledJob?: boolean;
+  // interrupted: read back from a previous session's manifest that never recorded an end
+  interrupted?: boolean;
 }
 
 export interface DesktopMediaImportResponse extends MediaImportResponse {

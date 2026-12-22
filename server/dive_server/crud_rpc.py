@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 import json
 import math
+import os
 from typing import Dict, List, Literal, NamedTuple, Optional, Set, Tuple, TypedDict, cast
 
 from girder.constants import AccessType
@@ -56,6 +57,8 @@ class RunTrainingArgs(DiveModel):
     folderIds: List[str]
     labelText: Optional[str] = None
     fineTuneModel: Optional[types.TrainingModelTuneArgs] = None
+    # Cameras of stereo and multicamera datasets to train on
+    trainingCameras: Literal['all', 'left', 'right'] = 'all'
     # Training stops and keeps its best model after this many hours
     timeLimitHours: Optional[float] = None
 
@@ -722,12 +725,25 @@ def run_training(
         folder = Folder().load(folderId, level=AccessType.READ, user=user)
         if folder is None:
             raise RestException(f"Cannot access folder {folderId}")
-        crud.assert_training_allowed_folder(user, folder)
-        crud.getCloneRoot(user, folder)
-        dataset_input_list.append((folderId, crud_annotation.RevisionLogItem().latest(folder)))
-        split = fromMeta(folder, 'trainingSplit')
-        if split in constants.TrainingSplits:
-            dataset_splits[folderId] = split
+        # A stereo or multicamera dataset trains as its selected cameras, each
+        # a dataset of its own; a camera takes the split labeled on its dataset.
+        dataset_split = fromMeta(folder, 'trainingSplit')
+        multicam_owner = crud.get_multicam_owner_folder(folder)
+        if dataset_split not in constants.TrainingSplits and multicam_owner is not None:
+            dataset_split = fromMeta(multicam_owner, 'trainingSplit')
+        for dataset in crud.training_camera_folders(user, folder, bodyParams.trainingCameras):
+            dataset_id = str(dataset['_id'])
+            crud.getCloneRoot(user, dataset)
+            dataset_input_list.append(
+                (dataset_id, crud_annotation.RevisionLogItem().latest(dataset))
+            )
+            split = (
+                dataset_split
+                if dataset_split in constants.TrainingSplits
+                else fromMeta(dataset, 'trainingSplit')
+            )
+            if split in constants.TrainingSplits:
+                dataset_splits[dataset_id] = split
 
     if dataset_input_list and all(
         dataset_splits.get(folderId, 'train') != 'train' for folderId, _ in dataset_input_list
@@ -1953,20 +1969,58 @@ def _postprocess(
             },
         )
 
+        # In an image sequence, TIFFs are frames: each converts to a PNG of the same stem (the
+        # TIFF is kept), so one still needs converting while it has no such PNG.
+        is_image_sequence = fromMeta(dsFolder, constants.TypeMarker) == constants.ImageSequenceType
+        if is_image_sequence and not stitchedSide:
+            safe_stems = {
+                os.path.splitext(item['name'])[0]
+                for item in Item().find(
+                    {
+                        'folderId': dsFolder['_id'],
+                        'lowerName': {'$regex': constants.safeImageRegex},
+                    },
+                    fields=['name'],
+                )
+            }
+            tiffs_to_convert = any(
+                os.path.splitext(item['name'])[0] not in safe_stems
+                for item in Item().find(
+                    {
+                        'folderId': dsFolder['_id'],
+                        'lowerName': {'$regex': constants.tiffSequenceRegex},
+                    },
+                    fields=['name'],
+                )
+            )
+        else:
+            tiffs_to_convert = False
+
+        defer_annotation_import = False
         if stitchedSide:
             pass
-        elif imageItems.count() > safeImageItems.count():
+        elif imageItems.count() > safeImageItems.count() or tiffs_to_convert:
             convert_params = {
                 'user_id': str(user["_id"]),
                 'user_login': str(user["login"]),
                 'input_folder': str(dsFolder["_id"]),
             }
+            # Annotations name and order frames, and the converted frames don't exist yet
+            # (nor is the folder marked a dataset), so import them once conversion is done:
+            # leave them unprocessed and let the job re-enter postprocess.
+            defer_annotation_import = bool(configuration_plan['unprocessed_items'])
+            if defer_annotation_import:
+                configuration_plan['unprocessed_items'] = []
             newjob = tasks.convert_images.apply_async(
                 queue=_get_queue_name(user),
                 kwargs=dict(
                     folderId=dsFolder["_id"],
                     user_id=str(user["_id"]),
                     user_login=str(user["login"]),
+                    import_annotations=defer_annotation_import,
+                    additive=additive,
+                    additivePrepend=additivePrepend,
+                    set=annotation_set,
                     girder_client_token=str(token["_id"]),
                     girder_job_title=(f"Converting {dsFolder['name']} to a web friendly format"),
                     girder_job_type="private" if job_is_private else "convert",
@@ -1983,7 +2037,7 @@ def _postprocess(
             )
             created_job_ids.append(job['_id'])
 
-        elif untiledLargeImageItems.count() > 0:
+        elif not is_image_sequence and untiledLargeImageItems.count() > 0:
             # auto_set is off, so large images get their tiles here.
             tiles_params = {
                 'user_id': str(user["_id"]),
@@ -2030,9 +2084,11 @@ def _postprocess(
             ].items()
             if results.get('has_rle')
         }
-        if rle_item_ids and _has_competing_annotation_imports(
-            configuration_plan, rle_item_ids, dsFolder, user
+        if defer_annotation_import or (
+            rle_item_ids
+            and _has_competing_annotation_imports(configuration_plan, rle_item_ids, dsFolder, user)
         ):
+            # A deferred import (image conversion) handles the RLE files when it re-enters.
             rle_item_ids = set()
         if rle_item_ids:
             rle_names = [
