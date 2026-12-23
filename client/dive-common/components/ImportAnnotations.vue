@@ -647,13 +647,10 @@ export default defineComponent({
               </template>
             </v-combobox>
           </v-row>
-          <v-row
-            class="flex-nowrap align-center"
-          >
+          <div class="mt-2">
             <v-checkbox
               :model-value="!additive"
               label="Overwrite"
-              class="mt-2"
               density="compact"
               hide-details
               @update:model-value="additive = !$event"
@@ -670,7 +667,6 @@ export default defineComponent({
                     v-model="warpToAllCameras"
                     :disabled="!canWarpToAllCameras"
                     label="Copy to other cameras"
-                    class="mt-2 ml-2"
                     density="compact"
                     hide-details
                   />
@@ -678,7 +674,7 @@ export default defineComponent({
               </template>
               <span>{{ warpToAllCamerasHint }}</span>
             </v-tooltip>
-          </v-row>
+          </div>
           <div v-if="additive">
             <div
               v-if="additive"
