@@ -1,55 +1,98 @@
+import json
+from types import SimpleNamespace
+
+from girder.exceptions import AccessException
+import pytest
+import requests
+
+from dive_server import views_rpc
+from dive_tasks import run_training
 from dive_tasks.run_training import TrainingStopRelay
 from dive_utils import constants
 
-
-class FakeClient:
-    def __init__(self, stop_requested=False):
-        self.stop_requested = stop_requested
-        self.puts = []
-
-    def put(self, path):
-        self.puts.append(path)
-
-    def get(self, path):
-        return {'stopRequested': self.stop_requested}
+API = 'http://girder/api/v1'
 
 
-class FakeManager:
-    def __init__(self):
-        self.lines = []
+@pytest.fixture
+def server(monkeypatch):
+    """The endpoint the relay calls, answering with ``server.status``."""
+    fake = SimpleNamespace(calls=[], status=200, stop_requested=False)
 
-    def write(self, text, forceFlush=False):
-        self.lines.append(text)
+    def put(url, headers, timeout):
+        fake.calls.append((url, headers))
+        response = requests.Response()
+        response.status_code = fake.status
+        response._content = json.dumps({'stopRequested': fake.stop_requested}).encode()
+        return response
+
+    monkeypatch.setattr(run_training.requests, 'put', put)
+    return fake
 
 
-def make_relay(tmp_path, client):
-    return TrainingStopRelay(client, 'job1', tmp_path, FakeManager())
+def make_relay(tmp_path):
+    manager = SimpleNamespace(url=f'{API}/job/job1', headers={'Girder-Token': 'job-token'})
+    return TrainingStopRelay(tmp_path, manager)
 
 
-def test_nothing_happens_until_the_trainer_reports_support(tmp_path):
-    client = FakeClient(stop_requested=True)
-    relay = make_relay(tmp_path, client)
-    relay.poll()
-    assert client.puts == []
+def test_nothing_happens_until_the_trainer_reports_support(tmp_path, server):
+    server.stop_requested = True
+    relay = make_relay(tmp_path)
+    assert relay.poll() is None
+    assert server.calls == []
     assert not (tmp_path / constants.TrainingStopFileName).exists()
 
 
-def test_support_is_reported_once(tmp_path):
+def test_support_is_reported_with_the_job_token(tmp_path, server):
     (tmp_path / constants.TrainingStopSupportedFileName).touch()
-    client = FakeClient()
-    relay = make_relay(tmp_path, client)
+    relay = make_relay(tmp_path)
     relay.poll()
-    relay.poll()
-    assert client.puts == ['dive_rpc/train/job1/stop_supported']
+    assert server.calls == [
+        (f'{API}/dive_rpc/train/job1/stop_supported', {'Girder-Token': 'job-token'})
+    ]
     assert not (tmp_path / constants.TrainingStopFileName).exists()
 
 
-def test_stop_request_writes_the_stop_file(tmp_path):
+def test_a_refused_report_is_raised_and_sent_again(tmp_path, server):
     (tmp_path / constants.TrainingStopSupportedFileName).touch()
-    client = FakeClient(stop_requested=True)
-    relay = make_relay(tmp_path, client)
+    relay = make_relay(tmp_path)
+    server.status = 503
+    with pytest.raises(requests.HTTPError):
+        relay.poll()
+    server.status = 200
     relay.poll()
+    assert len(server.calls) == 2
+
+
+def test_stop_request_writes_the_stop_file(tmp_path, server):
+    (tmp_path / constants.TrainingStopSupportedFileName).touch()
+    server.stop_requested = True
+    relay = make_relay(tmp_path)
+    assert 'Stop requested' in relay.poll()
     assert (tmp_path / constants.TrainingStopFileName).exists()
-    assert len(relay.manager.lines) == 1
-    relay.poll()
-    assert len(relay.manager.lines) == 1
+    assert relay.poll() is None
+
+
+@pytest.mark.parametrize(
+    'scope,allowed',
+    [('jobs.job_job1', True), ('jobs.job_other', False), ('core.user_auth', False)],
+)
+def test_only_the_jobs_own_token_can_report_support(monkeypatch, scope, allowed):
+    class FakeToken:
+        def requireScope(self, token, required):
+            if required not in token['scope']:
+                raise AccessException('Invalid token scope')
+
+    reported = []
+    monkeypatch.setattr(views_rpc, 'Token', FakeToken)
+    monkeypatch.setattr(views_rpc.crud_rpc, 'set_training_stop_supported', reported.append)
+    resource = SimpleNamespace(getCurrentToken=lambda: {'scope': [scope]})
+    handler = views_rpc.RpcResource.set_stop_supported
+    while hasattr(handler, '__wrapped__'):
+        handler = handler.__wrapped__
+    if allowed:
+        handler(resource, {'_id': 'job1'})
+        assert reported == [{'_id': 'job1'}]
+    else:
+        with pytest.raises(AccessException):
+            handler(resource, {'_id': 'job1'})
+        assert reported == []

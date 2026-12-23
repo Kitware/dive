@@ -9,6 +9,7 @@ import {
 import type {
   SegmentationPolygon, SegmentationPredictRequest, SegmentationPredictResponse, SegmentationPolygonKeypointsResponse,
 } from 'dive-common/apispec';
+import { recordSegmentationTime } from 'dive-common/use/segmentation/segmentationTiming';
 
 interface AutoPopulateServices {
   getTrack(): Track | undefined;
@@ -16,6 +17,8 @@ interface AutoPopulateServices {
   ensureReady(): Promise<void>;
   predict(request: SegmentationPredictRequest): Promise<SegmentationPredictResponse>;
   keypoints(polygon: [number, number][], polygons?: SegmentationPolygon[]): Promise<SegmentationPolygonKeypointsResponse>;
+  /** Makes each change to the annotation; by default it is simply applied. */
+  write?(apply: () => void): void;
 }
 
 export interface AutoPopulateOptions {
@@ -122,6 +125,11 @@ async function predictMask(
  */
 const INTERPOLATED_BOX_TOLERANCE = 1;
 
+/** The same interpolated box, allowing for the rounding of the keyframes around it. */
+export function sameInterpolatedBox(a: ArrayLike<number>, b: ArrayLike<number>): boolean {
+  return Array.from(a).every((value, axis) => Math.abs(value - b[axis]) <= INTERPOLATED_BOX_TOLERANCE);
+}
+
 /** Apply independent mask/point results without losing a valid mask if points fail. */
 export default async function populateAnnotation(
   params: NewAnnotationGeometryParams,
@@ -133,12 +141,13 @@ export default async function populateAnnotation(
   if (!initial) return 'changed';
   const { bounds } = initial.feature;
   if (params.interpolated && params.source === 'box'
-    && (initial.feature.keyframe || !bounds
-      || params.bounds.some((value, axis) => Math.abs(value - bounds[axis]) > INTERPOLATED_BOX_TOLERANCE))) {
+    && (initial.feature.keyframe || !bounds || !sameInterpolatedBox(params.bounds, bounds))) {
     return 'changed';
   }
   await services.ensureReady();
   if (!currentTarget()) return 'changed';
+  const write = services.write ?? ((apply: () => void) => apply());
+  const started = performance.now();
   const polygons = (params.source === 'mask' ? params.polygons : options.knownMask ?? await predictMask(params, services))
     .filter((polygon) => polygon.exterior.length >= 3);
   if (!polygons.length) {
@@ -178,21 +187,21 @@ export default async function populateAnnotation(
   };
   const addedMask = options.mask && !hasPolygon;
   if (addedMask) {
-    track.setFeature(keyframe(), polygons.map((polygon, index) => ({
+    write(() => track.setFeature(keyframe(), polygons.map((polygon, index) => ({
       type: 'Feature',
       geometry: {
         type: 'Polygon',
         coordinates: [closedRing(polygon.exterior), ...polygon.holes.map(closedRing)],
       },
       properties: { key: index === 0 ? SegmentationPolygonKey : `${SegmentationPolygonKey}-${index}` },
-    })));
+    }))));
   }
   const maskBounds = polygonBounds(polygons.flatMap((polygon) => polygon.exterior));
   if ((options.points && params.source === 'line') || params.source === 'points') {
-    track.setFeature({ ...keyframe(), bounds: maskBounds });
+    write(() => track.setFeature({ ...keyframe(), bounds: maskBounds }));
   } else if (options.fitBoxToMask && params.source === 'box'
     && boundsIoU(params.bounds, maskBounds) < MAPPED_BOX_MIN_IOU) {
-    track.setFeature({ ...keyframe(), bounds: maskBounds });
+    write(() => track.setFeature({ ...keyframe(), bounds: maskBounds }));
   }
   if (options.points && params.source !== 'line' && !hasLine) {
     // Snapshot again after our own mask write, before awaiting the next service call.
@@ -205,12 +214,12 @@ export default async function populateAnnotation(
       if (!pointsTarget()) return 'changed';
       // A replaced line keeps the head on the end it was already on.
       const line = orientLineLike([keypoints.head, keypoints.tail], options.orientLike ?? (replaces && currentLine) ?? []);
-      track.setFeature({
+      write(() => track.setFeature({
         ...keyframe(),
         // The box was grown around the line being replaced; fit it to the new one.
         ...(params.source === 'mask' && params.maskBounds
           ? { bounds: boundsEnclosing(params.maskBounds, line) } : {}),
-      }, headTailFeatures(line));
+      }, headTailFeatures(line)));
       options.onLine?.(line);
       if (replaces && currentLine && !sameLine(currentLine, line)) options.onLineReplaced?.();
     } catch (err) {
@@ -218,5 +227,6 @@ export default async function populateAnnotation(
       throw new Error(`${addedMask ? 'Mask added, but head/tail extraction failed' : 'Head/tail extraction failed'}: ${message}`);
     }
   }
+  if (params.source === 'box' && !options.knownMask) recordSegmentationTime(performance.now() - started);
   return 'applied';
 }

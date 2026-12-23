@@ -149,34 +149,40 @@ export default class TrackFilterControls extends BaseFilterControls<Track> {
       const confidenceFiltersVal = cloneDeep(this.confidenceFilters.value);
       const resultsArr: AnnotationWithContext<Track>[] = [];
       const resultsIds: Set<AnnotationId> = new Set();
+      // Read reactive state once per pass, not once per annotation: each read of a
+      // reactive property goes through a proxy and dependency tracking.
+      const hierarchyActive = this.hierarchyActive.value;
+      const flatOptions = {
+        checkedSet,
+        confidenceFilters: confidenceFiltersVal,
+        filtersDisabled: this.disableAnnotationFilters.value,
+        preventCascade: clientSettings.typeSettings.preventCascadeTypes ?? false,
+      };
+      const timeAndGroupFilter = this.timeAndGroupFilter(enabledGroupIds);
+      const attributeFilter = this.attributeFilter();
       this.sorted.value.forEach((annotation) => {
-        if (!this.passesTimeAndGroupFilters(annotation, enabledGroupIds)) {
+        if (!timeAndGroupFilter(annotation)) {
           return;
         }
         let confidencePairIndex: number;
-        if (this.hierarchyActive.value) {
+        if (hierarchyActive) {
           confidencePairIndex = this.displayPairIndex(
             annotation as unknown as Readonly<Track>,
             -1,
           );
         } else {
-          confidencePairIndex = selectFlatPairIndex(annotation.confidencePairs, {
-            checkedSet,
-            confidenceFilters: confidenceFiltersVal,
-            filtersDisabled: this.disableAnnotationFilters.value,
-            preventCascade: clientSettings.typeSettings.preventCascadeTypes ?? false,
-          });
+          confidencePairIndex = selectFlatPairIndex(annotation.confidencePairs, flatOptions);
         }
         /* include annotations where at least 1 confidence pair is above
          * the threshold and part of the checked type set */
         if (
           (confidencePairIndex >= 0
-            || (!this.hierarchyActive.value && annotation.confidencePairs.length === 0))
+            || (!hierarchyActive && annotation.confidencePairs.length === 0))
           && !resultsIds.has(annotation.id)
-          && this.passesAttributeFilters(
+          && (attributeFilter === null || attributeFilter(
             annotation.id,
             annotation.confidencePairs[confidencePairIndex]?.[0],
-          )
+          ))
         ) {
           resultsIds.add(annotation.id);
           resultsArr.push({
@@ -194,6 +200,39 @@ export default class TrackFilterControls extends BaseFilterControls<Track> {
   private enabledGroupIds(): Set<AnnotationId> {
     return new Set(this.groupFilterControls.enabledAnnotations.value
       .map((v) => v.annotation.id));
+  }
+
+  /**
+   * passesTimeAndGroupFilters with the reactive state read up front, for a pass over
+   * every annotation.
+   */
+  private timeAndGroupFilter(enabledGroupIds: Set<AnnotationId>) {
+    const timeFilters = this.disableAnnotationFilters.value ? null : this.timeFilters.value;
+    return (annotation: { id: AnnotationId; begin: number; end: number }) => {
+      if (timeFilters !== null) {
+        const [startTime, endTime] = timeFilters;
+        if (annotation.begin > endTime || annotation.end < startTime) {
+          return false;
+        }
+      }
+      const groups = this.lookupGroups(annotation.id);
+      if (groups.length) {
+        return groups.some((group) => enabledGroupIds.has(group.id));
+      }
+      return true;
+    };
+  }
+
+  /**
+   * passesAttributeFilters with the reactive state read up front, or null when no
+   * attribute filter applies.
+   */
+  private attributeFilter(): ((annotationId: AnnotationId, displayType: string | undefined) => boolean) | null {
+    if (this.disableAnnotationFilters.value || this.attributeFilters.value.length === 0
+      || this.enabledFilters.value.length === 0) {
+      return null;
+    }
+    return (annotationId, displayType) => this.passesAttributeFilters(annotationId, displayType);
   }
 
   /** Time range and group-membership checks shared by the list and below-threshold delete. */

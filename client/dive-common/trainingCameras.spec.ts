@@ -23,6 +23,20 @@ describe('selectTrainingCameras', () => {
     expect(selectTrainingCameras(['bright', 'leftover'], 'left')).toEqual(['bright']);
   });
 
+  it('recognises camel case, numbered and joined camera names', () => {
+    const cameras = ['center', 'leftCam', 'RightCamera'];
+    expect(selectTrainingCameras(cameras, 'left')).toEqual(['leftCam']);
+    expect(selectTrainingCameras([...cameras].reverse(), 'right')).toEqual(['RightCamera']);
+    expect(selectTrainingCameras(['center', 'left1', 'rightcam', 'aft'], 'left')).toEqual(['left1']);
+    expect(selectTrainingCameras(['center', 'left1', 'rightcam', 'aft'], 'right')).toEqual(['rightcam']);
+  });
+
+  it('never falls back to a camera named for the other side', () => {
+    expect(selectTrainingCameras(['center', 'left'], 'right')).toEqual(['center']);
+    expect(selectTrainingCameras(['right', 'center'], 'left')).toEqual(['center']);
+    expect(selectTrainingCameras(['left'], 'right')).toEqual([]);
+  });
+
   it('falls back to the first and last camera in display order', () => {
     expect(selectTrainingCameras(['cam1', 'cam2'], 'left')).toEqual(['cam1']);
     expect(selectTrainingCameras(['cam1', 'cam2'], 'right')).toEqual(['cam2']);

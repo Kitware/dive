@@ -1,45 +1,11 @@
 /**
- * 3D positions of a detection, read from the attributes stereo measurement
- * writes: the head-tail midpoint, and optionally the head and tail themselves.
+ * Extent of the 3D positions, ignoring outliers: a few mismatched detections
+ * triangulated far away must not shrink everything else to a dot.
  */
 export type Vec3 = [number, number, number];
 export type Bounds3 = [number, number, number, number, number, number];
 
-export interface Position {
-  x: number;
-  y: number;
-  z: number;
-  head?: Vec3;
-  tail?: Vec3;
-}
-
 const AXES = ['x', 'y', 'z'] as const;
-
-function readPoint(attributes: Record<string, unknown>, prefix: string): Vec3 | null {
-  const point = AXES.map((axis) => {
-    const value = attributes[`${prefix}_${axis}`];
-    return value === undefined || value === null || value === '' ? NaN : Number(value);
-  });
-  return point.every(Number.isFinite) ? point as Vec3 : null;
-}
-
-export function featurePosition(attributes?: Record<string, unknown>): Position | null {
-  if (!attributes) {
-    return null;
-  }
-  const head = readPoint(attributes, 'head');
-  const tail = readPoint(attributes, 'tail');
-  const ends = head && tail ? { head, tail } : {};
-  const midpoint = readPoint(attributes, 'midpoint')
-    ?? (head && tail ? head.map((value, axis) => (value + tail[axis]) / 2) as Vec3 : null);
-  if (!midpoint) {
-    return null;
-  }
-  const [x, y, z] = midpoint;
-  return {
-    x, y, z, ...ends,
-  };
-}
 
 function quantile(sorted: number[], q: number) {
   const index = (sorted.length - 1) * q;

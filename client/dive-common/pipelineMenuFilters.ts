@@ -4,6 +4,7 @@ import {
   multiCamPipelineMarkers,
   stereoPipelineMarker,
 } from 'dive-common/constants';
+import { pipelineDisplayName, sortPipes } from 'dive-common/pipelineNames';
 
 type MultiCamMetaShape = {
   cameras?: Record<string, unknown>;
@@ -68,7 +69,7 @@ function shouldShowMultiCamPipelineCategory(
 }
 
 function pipelineMatchesExcludedTerm(pipe: Pipe, terms: string[]): boolean {
-  const hay = `${pipe.name} ${pipe.type} ${pipe.pipe}`.toLowerCase();
+  const hay = `${pipe.name} ${pipelineDisplayName(pipe)} ${pipe.type} ${pipe.pipe}`.toLowerCase();
   return terms.some((term) => hay.includes(term.toLowerCase()));
 }
 
@@ -110,14 +111,8 @@ export function filterPipelinesForDatasets(
   const sortedPipelines = {} as Pipelines;
   const allStereo = subTypeList.length > 0 && subTypeList.every((item) => item === 'stereo');
 
-  Object.entries(pipelines).forEach(([name, category]) => {
-    category.pipes.sort((a, b) => {
-      const aName = a.name.toLowerCase();
-      const bName = b.name.toLowerCase();
-      if (aName > bName) return 1;
-      if (aName < bName) return -1;
-      return 0;
-    });
+  Object.entries(pipelines).forEach(([name, unsortedCategory]) => {
+    const category = { ...unsortedCategory, pipes: sortPipes(unsortedCategory.pipes) };
 
     if (allStereo && name === stereoPipelineMarker) {
       sortedPipelines[name] = category;
@@ -152,4 +147,55 @@ export function orderPipelineCategories(pipelines: Pipelines): Pipelines {
     .sort((a, b) => rank(a.name) - rank(b.name) || a.index - b.index)
     .forEach(({ name }) => { ordered[name] = pipelines[name]; });
   return ordered;
+}
+
+/**
+ * Pipes whose title, name, description or owner login contains the search text,
+ * case-insensitively.
+ */
+export function searchPipes(pipes: Pipe[], text: string): Pipe[] {
+  const needle = text.trim().toLowerCase();
+  if (!needle) {
+    return pipes;
+  }
+  return pipes.filter((pipe) => (
+    pipelineDisplayName(pipe).toLowerCase().includes(needle)
+    || pipe.name.toLowerCase().includes(needle)
+    || (pipe.metadata?.description ?? '').toLowerCase().includes(needle)
+    || (pipe.ownerLogin ?? '').toLowerCase().includes(needle)
+  ));
+}
+
+export interface PipeGroup {
+  key: 'all' | 'mine' | 'shared';
+  /** Subheader text; null when the list is not split. */
+  title: string | null;
+  pipes: Pipe[];
+}
+
+/**
+ * Split pipes into the current user's and everyone else's, own first. Pipes
+ * with no owner (desktop, built-in pipelines) count as the user's. The list
+ * stays whole when there is no user or nothing belongs to someone else.
+ */
+export function groupPipesByOwner(pipes: Pipe[], currentUserId: string): PipeGroup[] {
+  const isShared = (pipe: Pipe) => (
+    !!currentUserId && !!pipe.ownerId && pipe.ownerId !== currentUserId
+  );
+  const shared = pipes.filter(isShared);
+  if (!shared.length) {
+    return [{ key: 'all', title: null, pipes }];
+  }
+  const mine = pipes.filter((pipe) => !isShared(pipe));
+  const byOwner = shared
+    .map((pipe, index) => ({ pipe, index }))
+    .sort((a, b) => (a.pipe.ownerLogin ?? '').localeCompare(b.pipe.ownerLogin ?? '')
+      || a.index - b.index)
+    .map(({ pipe }) => pipe);
+  const groups: PipeGroup[] = [];
+  if (mine.length) {
+    groups.push({ key: 'mine', title: 'My models', pipes: mine });
+  }
+  groups.push({ key: 'shared', title: 'Shared with me', pipes: byOwner });
+  return groups;
 }

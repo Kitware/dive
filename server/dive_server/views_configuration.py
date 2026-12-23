@@ -63,6 +63,13 @@ def validateJobsDisabledConfig(doc):
         crud.get_validated_model(models.JobsDisabledConfig, **val)
 
 
+@setting_utilities.validator({constants.MAX_TRAINING_HOURS_CONFIG})
+def validateMaxTrainingHoursConfig(doc):
+    val = doc['value']
+    if val is not None:
+        crud.get_validated_model(models.MaxTrainingHoursConfig, **val)
+
+
 class ConfigurationResource(Resource):
     """Configuration resource handles get/set of global configuration"""
 
@@ -84,6 +91,7 @@ class ConfigurationResource(Resource):
         self.route("PUT", ("static_pipeline_configs",), self.update_static_pipeline_configs)
         self.route("PUT", ("installed_addons",), self.update_installed_addons)
         self.route("PUT", ("jobs_disabled",), self.update_jobs_disabled)
+        self.route("PUT", ("max_training_hours",), self.update_max_training_hours)
         self.route("POST", ("upgrade_pipelines",), self.upgrade_pipelines)
         self.route("POST", ("update_containers",), self.update_containers)
         self.route("GET", ("stats",), self.get_dataset_stats)
@@ -243,6 +251,24 @@ class ConfigurationResource(Resource):
             payload['message'] = constants.DEFAULT_JOBS_DISABLED_MESSAGE
         Setting().set(constants.JOBS_DISABLED_CONFIG, payload)
         return worker_capabilities.get_jobs_disabled_config()
+
+    @access.admin
+    @autoDescribeRoute(
+        Description("Set the maximum hours a training job may run")
+        .jsonParam(
+            "data",
+            'JSON object with maxTrainingHours: a positive number, or null for no maximum',
+            paramType='body',
+            requireObject=True,
+            required=True,
+        )
+        .errorResponse("maxTrainingHours is missing or is not a positive number.")
+        .errorResponse("The user is not an administrator.", 403)
+    )
+    def update_max_training_hours(self, data):
+        validated = crud.get_validated_model(models.MaxTrainingHoursConfig, **data)
+        Setting().set(constants.MAX_TRAINING_HOURS_CONFIG, validated.model_dump())
+        return {'maxTrainingHours': worker_capabilities.get_max_training_hours()}
 
     # https://github.com/VIAME/VIAME/raw/main/cmake/download_viame_addons.csv - CSV URL
     @access.admin

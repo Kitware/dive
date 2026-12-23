@@ -9,8 +9,10 @@ import type {
   ChartHover, ChartMarker, ChartPoint, ChartSeries,
 } from './chartTypes';
 
-/** Markers can sit close together, so each label drops a line below the last. */
+/** Row height for marker labels that would overlap and drop a line. */
 const MARKER_LABEL_STEP = 11;
+/** Rough width of a 10px label character, to tell when two labels collide. */
+const MARKER_CHAR_WIDTH = 6;
 
 const MARGIN = {
   top: 12, right: 16, bottom: 34, left: 46,
@@ -146,6 +148,30 @@ export default defineComponent({
       return props.markers.filter((m) => m.x >= lo && m.x <= hi);
     });
 
+    // A label drops to the first row where it clears the label before it. Rows
+    // stop at the plot's height; past that, a label shares the row that frees
+    // up first rather than running onto the x-axis.
+    const markerLabelYs = computed(() => {
+      const maxRows = Math.max(1, Math.floor((innerHeight.value - 10) / MARKER_LABEL_STEP) + 1);
+      const rowEnds: number[] = [];
+      const ys = new Map<ChartMarker, number>();
+      [...visibleMarkers.value]
+        .sort((a, b) => a.x - b.x)
+        .forEach((m) => {
+          const start = sx(m.x) + 3;
+          let row = rowEnds.findIndex((end) => end <= start);
+          if (row === -1 && rowEnds.length < maxRows) {
+            row = rowEnds.length;
+            rowEnds.push(0);
+          } else if (row === -1) {
+            row = rowEnds.indexOf(Math.min(...rowEnds));
+          }
+          rowEnds[row] = start + m.label.length * MARKER_CHAR_WIDTH + 4;
+          ys.set(m, 10 + row * MARKER_LABEL_STEP);
+        });
+      return ys;
+    });
+
     const selectedPx = computed(() => (props.selectedX !== null && Number.isFinite(props.selectedX)
       ? sx(props.selectedX) : null));
 
@@ -257,7 +283,7 @@ export default defineComponent({
       onLeave,
       onClick,
       MARGIN,
-      MARKER_LABEL_STEP,
+      markerLabelYs,
     };
   },
 });
@@ -357,7 +383,7 @@ export default defineComponent({
             :style="{ stroke: r.series.color, strokeDasharray: r.series.dashed ? '4,3' : undefined }"
           />
           <g
-            v-for="(m, mi) in visibleMarkers"
+            v-for="m in visibleMarkers"
             :key="`m${m.label}${m.x}`"
           >
             <line
@@ -371,7 +397,7 @@ export default defineComponent({
             <text
               class="marker-label"
               :x="sx(m.x) + 3"
-              :y="10 + mi * MARKER_LABEL_STEP"
+              :y="markerLabelYs.get(m)"
               :style="{ fill: m.color || '#aaa' }"
             >{{ m.label }}</text>
           </g>

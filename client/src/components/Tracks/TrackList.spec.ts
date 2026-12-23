@@ -166,6 +166,48 @@ describe('TrackList hierarchy display', () => {
   });
 });
 
+describe('TrackList sorting', () => {
+  function tracksFor() {
+    const make = (id: number, begin: number, pairs: [string, number][], notes?: string[]) => Track.fromJSON({
+      id,
+      begin,
+      end: begin,
+      meta: {},
+      attributes: {},
+      confidencePairs: pairs,
+      features: [{
+        frame: begin, bounds: [0, 0, 1, 1], keyframe: true, notes,
+      }],
+    });
+    return [
+      make(1, 5, [['root', 0.5]], ['b']),
+      make(2, 1, [['child', 0.9]], ['a']),
+      make(3, 3, [['root', 0.2]]),
+    ];
+  }
+
+  // A new key sorts descending; 'id' is already the key, so selecting it flips it to descending.
+  it.each([
+    ['id', [3, 2, 1]],
+    ['start', [1, 3, 2]],
+    ['confidence', [2, 1, 3]],
+    ['type', [1, 3, 2]],
+  ])('sorts by %s from the filtered entries without building projections', (key, expected) => {
+    const { vm } = mountList(tracksFor(), [0, 0, 0], false);
+    const projection = vi.spyOn(state.cameraStore, 'getTrackProjection');
+    vm.handleSort(key as Parameters<typeof vm.handleSort>[0]);
+    expect(vm.filteredTracks.map(({ annotation }) => annotation.id)).toEqual(expected);
+    expect(projection).not.toHaveBeenCalled();
+  });
+
+  it('reads notes from the projections', () => {
+    const { vm } = mountList(tracksFor(), [0, 0, 0], false);
+    vm.handleSort('notes');
+    // Descending: tracks without notes first, then 'b', then 'a'.
+    expect(vm.filteredTracks.map(({ annotation }) => annotation.id)).toEqual([3, 1, 2]);
+  });
+});
+
 describe('TrackList delete of every listed track', () => {
   function mountTwo() {
     const tracks = [1, 2].map((id) => new Track(id, {

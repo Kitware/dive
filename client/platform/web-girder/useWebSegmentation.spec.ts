@@ -165,6 +165,89 @@ describe('re-segmenting a detection both cameras already have', () => {
     expect(other.getFeature(0)[0]?.attributes?.length).toBeUndefined();
   });
 
+  it('keeps a mask the user changes while the transfer runs, and clears its length', async () => {
+    const { other, resegment, stereo } = pair();
+    mocks.predict.mockImplementation(async () => {
+      other.setFeature({ frame: 0 }, segmentationPolygonFeatures([shape(2)], 'loaded'));
+      return result();
+    });
+    await resegment();
+    expect(other.getPolygonFeatures(0)[0].geometry.coordinates[0][0]).toEqual([2, 0]);
+    expect(stereo.refreshMeasurement).not.toHaveBeenCalled();
+    expect(other.getFeature(0)[0]?.attributes?.length).toBeUndefined();
+  });
+
+  it('puts the length back on reset without measuring again', async () => {
+    clientSettings.stereoSettings.autoComputeOtherCamera = false;
+    const {
+      other, resegment, service, stereo,
+    } = pair();
+    stereo.refreshMeasurement.mockImplementation(async () => {}); // "Update lengths" is off
+    await resegment();
+    expect(other.getFeature(0)[0]?.attributes?.length).toBeUndefined();
+    service.handleStereoAnnotationReset({ trackId: 1, frameNum: 0, sourceCamera: 'left' });
+    expect(other.getFeature(0)[0]?.attributes?.length).toBe(7);
+  });
+
+  it('does not measure after a reset that keeps an earlier committed mask', async () => {
+    clientSettings.stereoSettings.autoComputeOtherCamera = false;
+    const {
+      other, resegment, service, stereo,
+    } = pair();
+    await resegment();
+    service.handleStereoSegmentationFinalize({ trackId: 1, frameNums: [0] });
+    await resegment();
+    service.handleStereoAnnotationReset({ trackId: 1, frameNum: 0, sourceCamera: 'left' });
+    expect(stereo.refreshMeasurement).not.toHaveBeenCalled();
+    expect(other.getFeature(0)[0]?.attributes?.length).toBeUndefined();
+  });
+
+  it('keeps a mask that was committed before its head/tail followed', async () => {
+    clientSettings.stereoSettings.autoComputeOtherCamera = false;
+    const {
+      other, resegment, service, stereo,
+    } = pair();
+    const pending = resegment();
+    service.handleStereoSegmentationFinalize({ trackId: 1, frameNums: [0] });
+    await pending;
+    await resegment();
+    service.handleStereoAnnotationReset({ trackId: 1, frameNum: 0, sourceCamera: 'left' });
+    expect(stereo.refreshMeasurement).not.toHaveBeenCalled();
+    expect(other.getFeature(0)[0]?.attributes?.length).toBeUndefined();
+  });
+
+  // A point can reshape the mask without moving the ends the line is drawn between.
+  const refine = ({ source, service }: ReturnType<typeof pair>) => {
+    source.setFeature({ frame: 0 }, segmentationPolygonFeatures([shape(20)], 'SegmentationPolygon'));
+    service.handleNewAnnotationGeometry({
+      ...event, source: 'mask', polygons: [shape(20)], replaces: [shape(20)],
+    });
+    return service.handleStereoAnnotationComplete(event);
+  };
+
+  it('refreshes the counterpart on every click, also when the line stays put', async () => {
+    const h = pair();
+    await refine(h);
+    expect(h.other.getPolygonFeatures(0)[0].geometry.coordinates[0][0]).toEqual([10, 0]);
+    mocks.predict.mockResolvedValue(result([shape(12)]));
+    await refine(h);
+    expect(h.other.getPolygonFeatures(0)[0].geometry.coordinates[0][0]).toEqual([12, 0]);
+  });
+
+  it('leaves a counterpart with a line of the user\'s alone when the line stays put', async () => {
+    const h = pair([[15, 2], [8, 3]]);
+    await refine(h);
+    expect(mocks.predict).not.toHaveBeenCalled();
+    expect(h.stereo.refreshMeasurement).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the length when the line stays put and the transfer fails', async () => {
+    const h = pair();
+    mocks.predict.mockResolvedValue({ success: false, error: 'no' });
+    await refine(h);
+    expect(h.other.getFeature(0)[0]?.attributes?.length).toBe(7);
+  });
+
   it('measures against a line the user authored, without touching it', async () => {
     const { other, resegment, stereo } = pair();
     other.setFeatureAttribute(0, 'stereo_user_line', true);
@@ -172,6 +255,21 @@ describe('re-segmenting a detection both cameras already have', () => {
     expect(lineOf(other)).toMatchObject({ coordinates: ends(5) });
     expect(stereo.refreshMeasurement).toHaveBeenCalledTimes(1);
   });
+});
+
+it('keeps refreshing a counterpart without head/tail after a confirm and a reset', async () => {
+  clientSettings.trackSettings.newTrackSettings.autoPopulatePoints = false;
+  const { service, tracks } = harness();
+  const corner = () => tracks.get('right')!.getPolygonFeatures(0)[0].geometry.coordinates[0][0];
+  await service.handleStereoAnnotationComplete(event);
+  service.handleStereoSegmentationFinalize({ trackId: 1, frameNums: [0] });
+  mocks.predict.mockResolvedValue(result([shape(12)]));
+  await service.handleStereoAnnotationComplete(event);
+  expect(corner()).toEqual([12, 0]);
+  service.handleStereoAnnotationReset({ trackId: 1, frameNum: 0, sourceCamera: 'left' });
+  expect(corner()).toEqual([10, 0]);
+  await service.handleStereoAnnotationComplete(event);
+  expect(corner()).toEqual([12, 0]);
 });
 
 it('stops replacing its generated counterpart once the user authors its line', async () => {
@@ -307,37 +405,36 @@ it('exposes busy while auto-populate runs and cancel drops the in-flight job', a
   expect(error).not.toHaveBeenCalled();
 });
 
-it('holds one undo operation open across a whole interpolated run', async () => {
-  const { service, tracks, viewer } = harness();
+it('segments an off-screen interpolated frame on request, unless the run was cancelled', async () => {
+  const { service, tracks, stereo } = harness();
+  clientSettings.trackSettings.newTrackSettings.autoPopulateMask = false;
+  clientSettings.trackSettings.newTrackSettings.autoPopulatePoints = false;
   const track = new Track(1, { begin: 0, end: 3 });
   track.setFeature({
     frame: 0, keyframe: true, interpolate: true, bounds: [0, 0, 10, 4],
   });
   track.setFeature({
-    frame: 3, keyframe: true, interpolate: true, bounds: [10, 0, 20, 4],
+    frame: 3, keyframe: true, interpolate: true, bounds: [30, 0, 40, 4],
   });
   tracks.set('left', track);
-  let open = 0;
-  const openAtWrite: number[] = [];
-  track.setNotifier(() => openAtWrite.push(open));
-  viewer.runAnnotationOperation = vi.fn(async (operation: () => Promise<unknown>) => {
-    open += 1;
-    try { return await operation(); } finally { open -= 1; }
-  });
-  service.handleNewAnnotationGeometry({
-    camera: 'left', trackId: 1, frameNum: 3, source: 'box', bounds: [10, 0, 20, 4],
-  });
-  [1, 2].forEach((frameNum) => service.handleNewAnnotationGeometry({
+  const params = (frameNum: number) => ({
     camera: 'left',
     trackId: 1,
     frameNum,
     interpolated: true,
-    source: 'box',
-    bounds: [...track.getFeature(frameNum)[0]!.bounds!] as [number, number, number, number],
-  }));
-  expect(viewer.runAnnotationOperation).toHaveBeenCalledTimes(2);
-  expect(open).toBe(2);
-  await vi.waitFor(() => expect(open).toBe(0));
-  expect([1, 2].map((frameNum) => track.getPolygonFeatures(frameNum).length)).toEqual([1, 1]);
-  expect(Math.min(...openAtWrite)).toBeGreaterThan(0);
+    source: 'box' as const,
+    bounds: [10 * frameNum, 0, 10 + 10 * frameNum, 4] as [number, number, number, number],
+  });
+  const write = vi.fn((apply: () => void) => apply());
+  let cancelled = false;
+  const options = {
+    mask: true, points: false, write, cancelled: () => cancelled,
+  };
+  expect(await service.segmentInterpolatedFrame(params(1), options)).toBe('applied');
+  expect(stereo.getFrame).toHaveBeenCalledWith('left', 1);
+  expect(track.getPolygonFeatures(1)).toHaveLength(1);
+  expect(write).toHaveBeenCalledTimes(1);
+  mocks.predict.mockImplementation(async () => { cancelled = true; return result(); });
+  expect(await service.segmentInterpolatedFrame(params(2), options)).toBe('changed');
+  expect(track.getFeature(2)[0]?.keyframe).toBe(false);
 });

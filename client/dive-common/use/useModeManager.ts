@@ -572,6 +572,7 @@ export default function useModeManager({
     );
     if (hasSegPrediction) {
       preSegmentationFeatures.clear();
+      onStereoSegmentationFinalize?.();
     }
     // Finalize any in-progress shape (e.g., incomplete polygon) before
     // escaping and creating a new track. This commits the shape if valid
@@ -869,26 +870,6 @@ export default function useModeManager({
             source: 'box',
             bounds: bounds as [number, number, number, number],
           });
-          // The new keyframe may now interpolate across a gap to the keyframe
-          // beside it. Those frames get a box too, so they get the same pass.
-          const neighbor = features[1] ?? features[2];
-          if (neighbor) {
-            const first = Math.min(neighbor.frame, frameNum) + 1;
-            const last = Math.max(neighbor.frame, frameNum) - 1;
-            for (let between = first; between <= last; between += 1) {
-              const [feature] = track.getFeature(between);
-              if (feature?.bounds && !feature.keyframe) {
-                onNewAnnotationGeometry({
-                  camera: selectedCamera.value,
-                  trackId: completedTrackId,
-                  frameNum: between,
-                  interpolated: true,
-                  source: 'box',
-                  bounds: [...feature.bounds] as [number, number, number, number],
-                });
-              }
-            }
-          }
         }
 
         // Stereo: emit box annotation complete
@@ -1720,7 +1701,12 @@ export default function useModeManager({
         track.removeFeatureGeometry(frameNum, { key: existing.key, type: 'Polygon' });
       }
     });
-    const { interpolate } = track.canInterpolate(frameNum);
+    const { interpolate: canInterpolate } = track.canInterpolate(frameNum);
+    // A keyframe added to a new track follows the new-track setting, as when its
+    // box is drawn. A pending mask is applied again on every visit to its frame,
+    // so one that exists keeps whatever the user toggled it to since.
+    const interpolate = creating && !track.features[frameNum]
+      ? _shouldInterpolate(canInterpolate) : canInterpolate;
     const maskBounds = bounds || componentsBounds(components);
     // The box holds everything on the detection: a head/tail point the mask
     // does not reach (one the user placed, say) still belongs inside it.
@@ -1830,6 +1816,7 @@ export default function useModeManager({
         && trackSettings.value.newTrackSettings.modeSettings.Detection.continuous
         && recipes.some((r) => r instanceof SegmentationPointClick && r.active.value)) {
         preSegmentationFeatures.clear();
+        onStereoSegmentationFinalize?.();
         handleAddTrackOrDetection();
       }
     }

@@ -1,4 +1,4 @@
-import { computed, Ref } from 'vue';
+import { computed, Ref, toRaw } from 'vue';
 import type { AnnotationWithContext } from '../BaseFilterControls';
 import type { TypeStyling } from '../StyleManager';
 import BaseAnnotation, { AnnotationId } from '../BaseAnnotation';
@@ -29,14 +29,27 @@ export default function useEventChart<T extends BaseAnnotation>({
   const eventChartData = computed(() => {
     const values = [] as EventChartData[];
     const mapfunc = typeStyling.value.color;
+    // The style lookup reads reactive state on every call; there are only a few
+    // types but possibly tens of thousands of tracks, so look each type up once.
+    const colorByType = new Map<string, string>();
+    const colorFor = (type: string) => {
+      let color = colorByType.get(type);
+      if (color === undefined) {
+        color = mapfunc(type);
+        colorByType.set(type, color);
+      }
+      return color;
+    };
     const selectedTrackIdsValue = selectedTrackIds.value;
+    const selectedSet = new Set(toRaw(selectedTrackIdsValue));
     /* use forEach rather than filter().map() to save an interation */
     enabledTracks.value.forEach((filtered) => {
       const { annotation: track } = filtered;
       const { confidencePairs } = track;
+      const selected = selectedSet.has(track.id);
       let markers: [number, boolean][] = [];
-      if (selectedTrackIds.value.includes(filtered.annotation.id)) {
-        const projection = getTrackProjection(filtered.annotation.id);
+      if (selected) {
+        const projection = getTrackProjection(track.id);
         markers = projection.featureIndex.map((i) => (
           [i, projection.features[i]?.interpolate || false]));
       }
@@ -46,8 +59,8 @@ export default function useEventChart<T extends BaseAnnotation>({
           id: track.id,
           name: `Track ${track.id}`,
           type: trackType,
-          color: mapfunc(trackType),
-          selected: selectedTrackIdsValue.includes(track.id),
+          color: colorFor(trackType),
+          selected,
           range: [track.begin, track.end],
           markers,
         });

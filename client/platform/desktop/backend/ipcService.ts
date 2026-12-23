@@ -23,6 +23,7 @@ import {
 } from 'platform/desktop/constants';
 import { convertMedia } from 'platform/desktop/backend/native/mediaJobs';
 import { closeChildById } from 'platform/desktop/backend/native/processManager';
+import { requestTrainingStop, trainingStopState } from 'platform/desktop/backend/native/trainingStop';
 import { updateJobFilesOnCancel } from 'platform/desktop/backend/native/utils';
 
 import type { StereoMatchMethod } from 'dive-common/use/stereo/stereoMatcher';
@@ -36,6 +37,7 @@ import scanMultiCamBatch from './native/multiCollectImport';
 import scanStereoBatch from './native/stereoCollectImport';
 import settings from './state/settings';
 import { jobUpdater, listJobRecords, recordJobCancel } from './jobRegistry';
+import { deleteJobHistory, listJobHistory } from './jobHistory';
 import { cancelAddon, getAddons, installAddon } from './native/addons';
 import getViameVersion from './native/viameVersion';
 import type { AddonInstallRequest } from '../addons';
@@ -196,25 +198,9 @@ export default function register() {
     return ret;
   });
 
-  // VIAME trainers watch their training directory for this file and, once it
-  // appears, stop after the current step and package the best model so far.
-  // The job then exits normally and is collected like any finished training.
-  ipcMain.handle('stop-training-job', async (_, job: DesktopJob) => {
-    if (job.jobType !== 'training' || !job.workingDir) {
-      return;
-    }
-    const trainDir = path.join(job.workingDir, 'deep_training');
-    await fs.promises.mkdir(trainDir, { recursive: true });
-    await fs.promises.writeFile(path.join(trainDir, 'stop_training'), 'stop\n');
-  });
+  ipcMain.handle('stop-training-job', (_, job: DesktopJob) => requestTrainingStop(job));
 
-  // Trainers that watch for the stop file leave this marker beside it
-  ipcMain.handle('training-stop-supported', async (_, job: DesktopJob) => {
-    if (job.jobType !== 'training' || !job.workingDir) {
-      return false;
-    }
-    return fs.existsSync(path.join(job.workingDir, 'deep_training', 'stop_training_supported'));
-  });
+  ipcMain.handle('training-stop-state', (_, job: DesktopJob) => trainingStopState(job));
 
   ipcMain.handle('cancel-job', async (event, job: DesktopJob) => {
     event.sender.send('cancel-job', {
@@ -297,10 +283,13 @@ export default function register() {
     return ret;
   });
 
-  ipcMain.handle('load-detections', async (event, { datasetId }: { datasetId: string }) => {
-    const ret = await common.loadDetections(settings.get(), datasetId);
-    return ret;
-  });
+  // Annotation loads reply with a JSON string: the renderer receives IPC
+  // results through contextBridge, which copies an object value by value and
+  // takes tens of seconds for tens of thousands of tracks, while a string
+  // crosses at once and JSON.parse takes a fraction of a second.
+  ipcMain.handle('load-detections', async (event, { datasetId }: { datasetId: string }) => (
+    JSON.stringify(await common.loadDetections(settings.get(), datasetId))
+  ));
 
   ipcMain.handle('list-revisions', async (event, { datasetId }: { datasetId: string }) => (
     common.listRevisions(settings.get(), datasetId)
@@ -309,7 +298,7 @@ export default function register() {
   ipcMain.handle('load-revision', async (
     event,
     { datasetId, revision }: { datasetId: string; revision: number },
-  ) => common.loadRevision(settings.get(), datasetId, revision));
+  ) => JSON.stringify(await common.loadRevision(settings.get(), datasetId, revision)));
 
   ipcMain.handle('restore-revision', async (
     event,
@@ -321,10 +310,9 @@ export default function register() {
     { datasetId, revision, name }: { datasetId: string; revision: number; name: string },
   ) => common.cloneRevision(settings.get(), datasetId, revision, name));
 
-  ipcMain.handle('load-detections-from-file', async (event, { file }: { file: string }) => {
-    const ret = await common.loadAnnotationFile(file);
-    return ret;
-  });
+  ipcMain.handle('load-detections-from-file', async (event, { file }: { file: string }) => (
+    JSON.stringify(await common.loadAnnotationFile(file))
+  ));
 
   ipcMain.handle('load-frame-metadata', async (
     event,
@@ -464,6 +452,10 @@ export default function register() {
   ipcMain.handle('list-resumable-training', async () => common.findResumableTrainingJobs(settings.get()));
   ipcMain.handle('discard-resumable-training', async (_event, workingDir: string) => {
     await common.discardResumableTraining(settings.get(), workingDir);
+  });
+  ipcMain.handle('list-job-history', async () => listJobHistory(settings.get()));
+  ipcMain.handle('delete-job-history', async (_event, jobs: Pick<DesktopJob, 'key' | 'workingDir'>[]) => {
+    await deleteJobHistory(settings.get(), jobs);
   });
   ipcMain.handle('read-job-log', async (_event, workingDir: string) => (
     common.readJobLog(settings.get(), workingDir)

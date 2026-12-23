@@ -1,5 +1,6 @@
 <script lang="ts">
 import { Pipe, PipelineParamType } from 'dive-common/apispec';
+import { pipelineDisplayName } from 'dive-common/pipelineNames';
 import {
   defineComponent,
   PropType,
@@ -80,6 +81,7 @@ export default defineComponent({
     const isFormValid = ref(false);
 
     return {
+      pipelineDisplayName,
       localParams,
       getIcon,
       close,
@@ -115,7 +117,7 @@ export default defineComponent({
       <v-card-text class="pa-4">
         <div class="mb-6">
           <div class="text-headline-small font-weight-bold mb-1">
-            {{ pipeline.name }}
+            {{ pipelineDisplayName(pipeline) }}
           </div>
           <div v-if="pipeline.metadata?.description" class="text-body-medium text-medium-emphasis">
             {{ pipeline.metadata.description }}

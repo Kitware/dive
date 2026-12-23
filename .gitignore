@@ -111,3 +111,8 @@ notebooks
 
 # Synced at runtime in development containers
 server/dive_server/dive_client/
+
+# Claude Code local files
+.claude/worktrees/
+.claude/settings.local.json
+CLAUDE.local.md

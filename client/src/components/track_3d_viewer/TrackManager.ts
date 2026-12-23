@@ -4,10 +4,16 @@ import { RGBColor } from './lookupTable';
 
 export type FrameNumber = number;
 
+export type Position = [number, number, number];
+
+/** Head and tail of a detection, drawn as a body segment with a cone at the head. */
+export type DetectionEnds = { head: Position; tail: Position };
+
 export type TrackTracker = {
   trackActor: vtkActor;
   hidden: boolean; // true if the track should remain hidden whatever happens
-  detectionsMap: Map<FrameNumber, vtkActor>;
+  detectionsMap: Map<FrameNumber, Position>;
+  endsMap: Map<FrameNumber, DetectionEnds>;
   trackColor: RGBColor;
   trackType: string;
 };
@@ -16,42 +22,53 @@ export type TracksMap = Map<AnnotationId, TrackTracker>;
 
 export type FramesMap = Map<FrameNumber, {
   trackIds: AnnotationId[];
-  detectionActors: vtkActor[];
+  positions: Position[];
 }>;
+
+/** A detection drawn on the current frame. */
+export type ShownDetection = {
+  trackId: AnnotationId;
+  position: Position;
+  ends?: DetectionEnds;
+};
 
 export default class TrackManager {
   tracksMap: TracksMap;
 
   framesMap: FramesMap;
 
+  /** Detections drawn for the current frame, used to place their labels. */
+  shownDetections: ShownDetection[];
+
   constructor() {
     this.tracksMap = new Map();
     this.framesMap = new Map();
+    this.shownDetections = [];
   }
 
   registerTrack(
     trackId: AnnotationId,
     trackActor: vtkActor,
-    frameDetections: Array<[FrameNumber, vtkActor]>,
+    frameDetections: Array<[FrameNumber, Position, DetectionEnds?]>,
     trackColor: RGBColor,
     trackType: string,
   ) {
-    const detectionsMap = new Map<FrameNumber, vtkActor>();
+    const detectionsMap = new Map<FrameNumber, Position>();
+    const endsMap = new Map<FrameNumber, DetectionEnds>();
 
-    frameDetections.forEach(([frameNumber, actor]) => {
-      actor.getProperty().setDiffuse(0.6);
-      actor.getProperty().setAmbient(0.6);
-      detectionsMap.set(frameNumber, actor);
+    frameDetections.forEach(([frameNumber, position, ends]) => {
+      detectionsMap.set(frameNumber, position);
+      if (ends) endsMap.set(frameNumber, ends);
 
       const frameTracker = this.framesMap.get(frameNumber);
 
       if (frameTracker) {
         frameTracker.trackIds.push(trackId);
-        frameTracker.detectionActors.push(actor);
+        frameTracker.positions.push(position);
       } else {
         this.framesMap.set(frameNumber, {
           trackIds: [trackId],
-          detectionActors: [actor],
+          positions: [position],
         });
       }
     });
@@ -59,26 +76,26 @@ export default class TrackManager {
     this.tracksMap.set(trackId, {
       trackActor,
       detectionsMap,
+      endsMap,
       hidden: false, // track should not be hidden by default
       trackColor,
       trackType,
     });
   }
 
-  unregisterTrack(trackId: AnnotationId) {
+  /** Forget a track and its detections; returns it so its actor can be deleted. */
+  removeTrack(trackId: AnnotationId) {
     const trackTracker = this.tracksMap.get(trackId);
     if (!trackTracker) {
       return undefined;
     }
-    trackTracker.detectionsMap.forEach((actor, frameNumber) => {
+    trackTracker.detectionsMap.forEach((_, frameNumber) => {
       const frameTracker = this.framesMap.get(frameNumber);
-      if (!frameTracker) {
-        return;
-      }
-      const index = frameTracker.detectionActors.indexOf(actor);
-      if (index !== -1) {
-        frameTracker.trackIds.splice(index, 1);
-        frameTracker.detectionActors.splice(index, 1);
+      if (!frameTracker) return;
+      const idx = frameTracker.trackIds.indexOf(trackId);
+      if (idx >= 0) {
+        frameTracker.trackIds.splice(idx, 1);
+        frameTracker.positions.splice(idx, 1);
       }
       if (frameTracker.trackIds.length === 0) {
         this.framesMap.delete(frameNumber);
@@ -92,43 +109,11 @@ export default class TrackManager {
     return this.framesMap.get(frameNumber);
   }
 
-  getTrackFrameDetection(trackId: AnnotationId, frameNumber: FrameNumber) {
-    return this.tracksMap.get(trackId)?.detectionsMap.get(frameNumber);
-  }
-
   forEachTrack(cb: (track: TrackTracker, trackId: AnnotationId) => void) {
     this.tracksMap.forEach(cb);
   }
 
   getTrack(trackId: AnnotationId) {
     return this.tracksMap.get(trackId);
-  }
-
-  getAllTracks() {
-    return this.tracksMap;
-  }
-
-  hasTrack(trackId: AnnotationId) {
-    return this.tracksMap.has(trackId);
-  }
-
-  getTrackActorsInFrameRange(frameStart: number, frameCount: number) {
-    const trackActors: Set<vtkActor> = new Set();
-
-    // eslint-disable-next-line no-plusplus
-    for (let frame = frameStart; frame < frameStart + frameCount; frame++) {
-      const frameTracker = this.framesMap.get(frame);
-
-      if (frameTracker && frameTracker.trackIds.length > 0) {
-        frameTracker.trackIds.forEach((trackId) => {
-          trackActors.add(
-
-            this.tracksMap.get(trackId)!.trackActor,
-          );
-        });
-      }
-    }
-
-    return trackActors;
   }
 }

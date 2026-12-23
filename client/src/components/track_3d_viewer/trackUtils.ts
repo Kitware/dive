@@ -1,7 +1,9 @@
 import { TrackWithContext } from 'vue-media-annotator/BaseFilterControls';
 import StyleManager from 'vue-media-annotator/StyleManager';
 import * as vtkMath from '@kitware/vtk.js/Common/Core/Math';
-import { Bounds3, Position } from './positions';
+import type { Bounds3 } from './positions';
+
+export type { Feature3d as Feature } from './misc';
 
 export interface ViewUtils {
   rerender: (resetCamera?: boolean) => void;
@@ -9,17 +11,17 @@ export interface ViewUtils {
   sceneBounds: () => Bounds3 | null;
 }
 
-export interface Feature extends Position {
-  frameNumber: number;
-}
-
 export type TrackType = string;
 
-export function getTrackType(trackWithContext: TrackWithContext) {
+/**
+ * The filtered annotations are sorted projections whose getType() returns the
+ * type name, while a Track's returns a [type, confidence] pair; indexing the
+ * name with [0] would give its first letter and the wrong color.
+ */
+export function getTrackType(trackWithContext: TrackWithContext): TrackType {
   const track = trackWithContext.annotation;
-  return track.getType(
-    trackWithContext.context.confidencePairIndex,
-  );
+  const type: unknown = track.getType(trackWithContext.context.confidencePairIndex);
+  return Array.isArray(type) ? String(type[0]) : String(type);
 }
 
 export function getTrackTypeColor(trackType: TrackType, styleManager: StyleManager) {
@@ -29,6 +31,5 @@ export function getTrackTypeColor(trackType: TrackType, styleManager: StyleManag
 }
 
 export function getTrackColor(trackWithContext: TrackWithContext, styleManager: StyleManager) {
-  const trackType = getTrackType(trackWithContext);
-  return getTrackTypeColor(trackType, styleManager);
+  return getTrackTypeColor(getTrackType(trackWithContext), styleManager);
 }

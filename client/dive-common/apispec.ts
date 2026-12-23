@@ -68,6 +68,8 @@ interface DiveParam {
 }
 
 interface PipeMetadata {
+  /** Title shown in pipeline lists, from a `# Name:` header. */
+  name?: string;
   description?: string;
   inputType?: string;
   outputType?: string;
@@ -172,6 +174,8 @@ interface Category {
 
 interface TrainingConfig {
   name: string;
+  /** Title shown in config lists, from a `# Name:` header. */
+  displayName?: string;
   description?: string;
 }
 
@@ -480,10 +484,10 @@ interface Api {
     },
     /** Address that receives progress and completion reports from the run. */
     monitorEmail?: string,
-    /** Hours after which the run stops and keeps its best model so far. */
-    timeLimitHours?: number,
     /** Cameras of stereo and multicamera datasets to train on; default all. */
     trainingCameras?: TrainingCameras,
+    /** Hours after which the run stops and keeps its best model so far. */
+    timeLimitHours?: number,
   ): Promise<unknown>;
 
   /**

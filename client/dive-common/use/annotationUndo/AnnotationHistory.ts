@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue';
+import { computed, ref, toRaw } from 'vue';
 import { cloneDeep, isEqual } from 'lodash';
 import type CameraStore from 'vue-media-annotator/CameraStore';
 import type { MarkChangesPending } from 'vue-media-annotator/BaseAnnotationStore';
@@ -16,6 +16,24 @@ type Snapshot = { index: number } & (
   | { kind: 'group'; data: GroupData }
 );
 type Change = { location: Location; before?: Snapshot };
+/** `group` marks a step built up from several background writes. */
+type Step = { changes: Change[]; group?: object };
+
+/**
+ * Deep copy of serialized annotation data. structuredClone is several times faster than
+ * lodash's cloneDeep, which matters when the baseline copies every annotation at load;
+ * data that cannot be structured-cloned (a reactive proxy, say) falls back to cloneDeep.
+ */
+function deepCopy<T>(value: T): T {
+  if (typeof structuredClone === 'function') {
+    try {
+      return structuredClone(value);
+    } catch {
+      // fall through
+    }
+  }
+  return cloneDeep(value);
+}
 
 function locationKey(location: Location) {
   return JSON.stringify([location.camera, location.kind, location.id]);
@@ -27,7 +45,7 @@ export default class AnnotationHistory {
 
   private pending = new Map<string, Location>();
 
-  private steps: Change[][] = [];
+  private steps: Step[] = [];
 
   private active = false;
 
@@ -48,25 +66,29 @@ export default class AnnotationHistory {
     if (limit < 1) throw new Error('Undo history must retain at least one edit');
   }
 
-  private capture(location: Location): Snapshot | undefined {
+  /**
+   * Copy an annotation's current state. `knownIndex` skips the position lookup, which
+   * scans the whole ID list and so made capturing every annotation quadratic.
+   */
+  private capture(location: Location, knownIndex?: number): Snapshot | undefined {
     const camera = this.cameras.camMap.value.get(location.camera);
     if (location.kind === 'track') {
       const track = camera?.trackStore.getPossible(location.id);
       // Starting a tool creates an empty track; the first real shape is the edit.
       if (!track || !track.featureIndex.length) return undefined;
-      return cloneDeep({
+      return {
         kind: 'track',
-        data: track.serialize(),
+        data: deepCopy(track.serialize()),
         set: track.set,
-        index: camera!.trackStore.annotationIds.value.indexOf(location.id),
-      });
+        index: knownIndex ?? camera!.trackStore.annotationIds.value.indexOf(location.id),
+      };
     }
     const group = camera?.groupStore.getPossible(location.id);
-    return group ? cloneDeep({
+    return group ? {
       kind: 'group',
-      data: group.serialize(),
-      index: camera!.groupStore.annotationIds.value.indexOf(location.id),
-    }) : undefined;
+      data: deepCopy(group.serialize()),
+      index: knownIndex ?? camera!.groupStore.annotationIds.value.indexOf(location.id),
+    } : undefined;
   }
 
   private refreshPositions(locations: Location[]) {
@@ -92,9 +114,10 @@ export default class AnnotationHistory {
     this.cameras.camMap.value.forEach((camera, name) => {
       (['track', 'group'] as const).forEach((kind) => {
         const store = kind === 'track' ? camera.trackStore : camera.groupStore;
-        store.annotationIds.value.forEach((id) => {
+        // Read the raw list: the reactive one tracks every element read.
+        toRaw(store.annotationIds.value).forEach((id, index) => {
           const location = { camera: name, kind, id };
-          const snapshot = this.capture(location);
+          const snapshot = this.capture(location, index);
           if (snapshot) this.baseline.set(locationKey(location), snapshot);
         });
       });
@@ -130,7 +153,7 @@ export default class AnnotationHistory {
     });
   }
 
-  flush() {
+  flush(group?: object) {
     if (this.busy.value || !this.active || this.restoring) return;
     const step: Change[] = [];
     this.pending.forEach((location, key) => {
@@ -143,10 +166,27 @@ export default class AnnotationHistory {
     this.refreshPositions([...this.pending.values()]);
     this.pending.clear();
     if (step.length) {
-      this.steps.push(step);
+      const last = this.steps[this.steps.length - 1];
+      if (group && last?.group === group) {
+        // Keep the oldest snapshot: that is what undoing the whole step restores.
+        const known = new Set(last.changes.map(({ location }) => locationKey(location)));
+        last.changes.push(...step.filter(({ location }) => !known.has(locationKey(location))));
+      } else this.steps.push({ changes: step, group });
       if (this.steps.length > this.limit) this.steps.shift();
     }
     this.count.value = this.steps.length;
+  }
+
+  /**
+   * Apply one write of a long background task. Its writes share an undo step,
+   * apart from edits the user makes meanwhile: an edit in between starts a new
+   * step, so steps always undo in the order they happened. Unlike run(), undo
+   * stays available between writes.
+   */
+  grouped(group: object, write: () => void) {
+    this.flush();
+    write();
+    this.flush(group);
   }
 
   /** Keep asynchronous stereo results with the gesture that requested them. */
@@ -166,7 +206,7 @@ export default class AnnotationHistory {
   undo(prepare?: () => void): boolean {
     this.flush();
     if (!this.canUndo.value) return false;
-    const step = this.steps.pop()!;
+    const step = this.steps.pop()!.changes;
     this.restoring = true;
     try {
       prepare?.();

@@ -211,3 +211,31 @@ it('releases the async undo lock on failure and can undo any partial changes', a
   h.history.undo();
   expect(h.store.get(1).getType()[0]).toBe('fish');
 });
+
+it('groups background writes into one step, apart from edits made in between', async () => {
+  const h = harness();
+  const track = h.add();
+  const other = h.add(2);
+  h.history.start();
+  const group = {};
+  const write = (frame: number) => h.history.grouped(group, () => h.store.get(1).setFeature({
+    frame, keyframe: true, bounds: [frame, 0, 10, 10],
+  }));
+  write(1);
+  write(2);
+  expect(h.history.canUndo.value).toBe(true);
+  other.setFeature({ frame: 0, bounds: [5, 5, 6, 6] });
+  // Not flushed yet when the next background write lands: still the user's own step.
+  write(3);
+  write(4);
+  expect(track.featureIndex).toEqual([0, 1, 2, 3, 4]);
+  h.history.undo();
+  expect(h.store.get(1).featureIndex).toEqual([0, 1, 2]);
+  expect(h.store.get(2).features[0].bounds).toEqual([5, 5, 6, 6]);
+  h.history.undo();
+  expect(h.store.get(2).features[0].bounds).toEqual([0, 0, 10, 10]);
+  expect(h.store.get(1).featureIndex).toEqual([0, 1, 2]);
+  h.history.undo();
+  expect(h.store.get(1).featureIndex).toEqual([0]);
+  expect(h.history.canUndo.value).toBe(false);
+});

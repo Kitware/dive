@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import {
   computed,
-  mergeProps,
   onBeforeMount,
   ref,
   Ref,
@@ -17,6 +16,7 @@ import {
   MultiType,
 } from 'dive-common/constants';
 import { pipelineCreatesNewDataset } from 'dive-common/pipelineCreatesDataset';
+import { pipelineDisplayName, sortPipes } from 'dive-common/pipelineNames';
 import pipelineTypeDisplay from 'dive-common/pipelineTypeDisplay';
 import {
   pipelineDisabledForMissingCalibration,
@@ -24,6 +24,7 @@ import {
 } from 'dive-common/pipelineCalibration';
 import PipelineCalibrationWarningIcon from 'dive-common/components/PipelineCalibrationWarningIcon.vue';
 import DatasetPicker from 'dive-common/components/DatasetPicker.vue';
+import DescribedSelectItem from 'dive-common/components/DescribedSelectItem.vue';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 import { clientSettings } from 'dive-common/store/settings';
 import { datasets, JsonConfigCache } from '../store/dataset';
@@ -56,7 +57,7 @@ const pipesForSelectedType = computed(() => {
   if (!selectedPipelineType.value) {
     return [];
   }
-  return unsortedPipelines.value[selectedPipelineType.value].pipes;
+  return sortPipes(unsortedPipelines.value[selectedPipelineType.value].pipes);
 });
 watch(selectedPipelineType, () => {
   selectedPipeline.value = null;
@@ -279,7 +280,7 @@ onBeforeMount(async () => {
               :items="pipesForSelectedType"
               :disabled="!selectedPipelineType"
               return-object
-              item-title="name"
+              :item-title="pipelineDisplayName"
               variant="outlined"
               persistent-hint
               density="compact"
@@ -287,30 +288,18 @@ onBeforeMount(async () => {
               hint="Select the pipeline to run"
             >
               <template #item="{ item, props: itemProps }">
-                <v-tooltip
-                  location="left"
-                  :open-delay="250"
-                  :disabled="!item.metadata?.description"
-                  max-width="300"
-                  content-class="pipeline-description-tooltip"
+                <DescribedSelectItem
+                  v-bind="itemProps"
+                  :description="item.metadata?.description"
                 >
-                  <template #activator="{ props: tooltipProps }">
-                    <v-list-item
-                      v-bind="mergeProps(itemProps, tooltipProps)"
-                    >
-                      <template #title>
-                        {{ item.name }}
-                        <span
-                          v-if="isPipelineItemDisabledForCalibration(item)"
-                          class="ml-2"
-                        >
-                          <PipelineCalibrationWarningIcon small />
-                        </span>
-                      </template>
-                    </v-list-item>
-                  </template>
-                  <span>{{ item.metadata?.description }}</span>
-                </v-tooltip>
+                  {{ pipelineDisplayName(item) }}
+                  <span
+                    v-if="isPipelineItemDisabledForCalibration(item)"
+                    class="ml-2"
+                  >
+                    <PipelineCalibrationWarningIcon small />
+                  </span>
+                </DescribedSelectItem>
               </template>
             </v-select>
           </v-col>

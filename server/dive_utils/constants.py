@@ -7,6 +7,11 @@ JOBS_DISABLED_CONFIG = 'jobs_disabled_config'
 DEFAULT_JOBS_DISABLED_MESSAGE = (
     'Updates will be happening soon, we are disabling jobs until after the updates'
 )
+# Admin setting: maximum hours a training job may run once it starts
+MAX_TRAINING_HOURS_CONFIG = 'max_training_hours_config'
+DEFAULT_MAX_TRAINING_HOURS = 120.0  # 5 days
+# Largest training time limit that fits a 32-bit integer in the trainer, about 68 years
+MAX_TRAINING_TIMEOUT_SECONDS = 2**31 - 1
 
 ImageSequenceType = "image-sequence"
 VideoType = "video"
@@ -188,8 +193,6 @@ JOBCONST_PARAMS = 'params'
 JOBCONST_STOP_TRAINING = 'dive_stop_training'
 # Set by the worker once the job's trainer reports that it honours a stop request
 JOBCONST_STOP_SUPPORTED = 'dive_stop_supported'
-# Web server environment variable: maximum hours a training job may run once started
-MaxTrainingHoursEnv = 'DIVE_MAX_TRAINING_HOURS'
 # Where `viame train` works, relative to its cwd, and the file that stops it
 TrainingDirectoryName = 'deep_training'
 TrainingStopFileName = 'stop_training'

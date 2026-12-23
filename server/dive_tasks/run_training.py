@@ -5,12 +5,13 @@ from pathlib import Path
 import shlex
 import tempfile
 import time
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from girder_client import GirderClient
 from girder_worker.app import app
 from girder_worker.task import Task
 from girder_worker.utils import JobManager, JobStatus
+import requests
 
 from dive_tasks import utils
 from dive_tasks.gpu_slots import LEASE_LOST_MESSAGE, gpu_memory_slot
@@ -28,27 +29,30 @@ class TrainingStopRelay:
     writes the file when the server has a stop request for the job.
     """
 
-    def __init__(self, gc: GirderClient, job_id: str, train_dir: Path, manager: JobManager):
-        self.gc = gc
-        self.job_id = job_id
+    def __init__(self, train_dir: Path, manager: JobManager):
+        # The job URL is <api root>/job/<job id>
+        api_url, _, job_id = str(manager.url).rstrip('/').rpartition('/job/')
+        self.url = f'{api_url}/dive_rpc/train/{job_id}/stop_supported'
+        # The job's own token: the server refuses this call from users
+        self.headers = dict(manager.headers or {})
         self.stop_file = train_dir / constants.TrainingStopFileName
         self.supported_file = train_dir / constants.TrainingStopSupportedFileName
-        self.manager = manager
-        self.reported_supported = False
 
-    def poll(self):
+    def poll(self) -> Optional[str]:
+        """Relay both ways, and return a message for the job log once a stop is relayed."""
         if not self.supported_file.exists() or self.stop_file.exists():
-            return
-        if not self.reported_supported:
-            self.gc.put(f'dive_rpc/train/{self.job_id}/stop_supported')
-            self.reported_supported = True
-        if self.gc.get(f'dive_rpc/train/{self.job_id}/stop').get('stopRequested'):
-            self.stop_file.touch()
-            self.manager.write(
-                "Stop requested: training will end after its current step "
-                "and keep the best model so far.\n",
-                forceFlush=True,
-            )
+            return None
+        # A hung server must not hold up the monitor thread for long: it also
+        # watches for cancels and a lost GPU lease.
+        response = requests.put(self.url, headers=self.headers, timeout=30)
+        response.raise_for_status()
+        if not response.json().get('stopRequested'):
+            return None
+        self.stop_file.touch()
+        return (
+            "Stop requested: training will end after its current step "
+            "and keep the best model so far.\n"
+        )
 
 
 @app.task(bind=True, acks_late=True, ignore_results=True)
@@ -308,11 +312,7 @@ def train_pipeline(self: Task, params: TrainingJob):
             command.append("--timeout")
             command.append(str(int(timeout_seconds)))
 
-        # The job URL ends in the job id
-        job_id = str(manager.url).rstrip('/').rsplit('/', 1)[-1]
-        stop_relay = TrainingStopRelay(
-            gc, job_id, output_path / constants.TrainingDirectoryName, manager
-        )
+        stop_relay = TrainingStopRelay(output_path / constants.TrainingDirectoryName, manager)
 
         popen_kwargs = {
             'args': " ".join(command),

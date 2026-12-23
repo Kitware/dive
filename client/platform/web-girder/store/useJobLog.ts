@@ -2,6 +2,7 @@ import {
   computed, onBeforeUnmount, ref, Ref, watch,
 } from 'vue';
 import type { GirderJob } from 'platform/web-girder/components/job/status';
+import type { JobFields } from 'platform/web-girder/components/job/jobDetails';
 
 import girderRest from 'platform/web-girder/plugins/girder';
 import notificationBus from 'platform/web-girder/plugins/notifications';
@@ -18,13 +19,17 @@ const MaxRetryMs = 60_000;
 // Reconcile even a busy stream: Girder does not replay events after a disconnect.
 const MaxSnapshotAgeMs = 60_000;
 
-export type JobSummary = Omit<GirderJob, 'log'> & {
-  title?: string;
-  type?: string;
-  dataset_id?: string;
-};
+/** `Omit` drops the named fields of an indexed type, so `JobFields` restores them. */
+export type JobSummary = Omit<GirderJob, 'log'> & JobFields;
 
 interface JobLogEvent { _id: string; text: string; overwrite: boolean }
+/** Girder sends job progress as `progress` notifications, with the job as `resource`. */
+interface JobProgressEvent {
+  total?: number;
+  current?: number;
+  message?: string;
+  resource?: { _id?: string } | null;
+}
 
 /** Index where the last `lines` lines of `text` begin. */
 export function tailStart(text: string, lines: number): number {
@@ -140,6 +145,14 @@ export function useJobLog(jobId: Ref<string>) {
     duringFetch?.push(data);
   }
 
+  function onProgress({ data }: { data: JobProgressEvent }) {
+    if (!job.value || data.resource?._id !== jobId.value) {
+      return;
+    }
+    const { total, current, message } = data;
+    job.value = { ...job.value, progress: { total, current, message } };
+  }
+
   function onStatus({ data }: { data: JobSummary }) {
     if (data._id !== jobId.value) {
       return;
@@ -176,12 +189,14 @@ export function useJobLog(jobId: Ref<string>) {
 
   notificationBus.on('message:job_log', onLog);
   notificationBus.on('message:job_status', onStatus);
+  notificationBus.on('message:progress', onProgress);
   notificationBus.on('start', onVisible);
   document.addEventListener('visibilitychange', onVisible);
   onBeforeUnmount(() => {
     window.clearInterval(poll);
     notificationBus.off('message:job_log', onLog);
     notificationBus.off('message:job_status', onStatus);
+    notificationBus.off('message:progress', onProgress);
     notificationBus.off('start', onVisible);
     document.removeEventListener('visibilitychange', onVisible);
   });

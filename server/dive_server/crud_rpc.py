@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 import json
-import math
+import os
 from typing import Dict, List, Literal, NamedTuple, Optional, Set, Tuple, TypedDict, cast
 
 from girder.constants import AccessType
@@ -58,10 +58,10 @@ class RunTrainingArgs(DiveModel):
     labelText: Optional[str] = None
     fineTuneModel: Optional[types.TrainingModelTuneArgs] = None
     monitorEmail: Optional[str] = None
-    # Training stops and keeps its best model after this many hours
-    timeLimitHours: Optional[float] = None
     # Cameras of stereo and multicamera datasets to train on
     trainingCameras: Literal['all', 'left', 'right'] = 'all'
+    # Training stops and keeps its best model after this many hours
+    timeLimitHours: Optional[models.TrainingHours] = None
 
 
 class ScoringSourceModel(DiveModel):
@@ -694,17 +694,14 @@ def resolve_training_time_limit(
     """
     Seconds a training job may run once started, or None for no limit.
 
-    With a deployment maximum the job always gets a limit: the requested one,
+    With a server maximum the job always gets a limit: the requested one,
     which may not exceed the maximum, or the maximum itself.
     """
-    requested = requested_hours if requested_hours and requested_hours > 0 else None
-    if requested is not None and not math.isfinite(requested):
-        raise RestException('The training time limit must be a finite number of hours')
-    if max_hours is not None and requested is not None and requested > max_hours:
+    if requested_hours is not None and max_hours is not None and requested_hours > max_hours:
         raise RestException(
             f'The training time limit cannot exceed {max_hours:g} hours on this server'
         )
-    hours = requested if requested is not None else max_hours
+    hours = requested_hours if requested_hours is not None else max_hours
     return max(1, int(hours * 3600)) if hours is not None else None
 
 
@@ -824,18 +821,24 @@ def stop_training(job: types.GirderModel) -> dict:
 
 
 def set_training_stop_supported(job: types.GirderModel) -> dict:
-    """Record that a training job's trainer honours a stop request."""
+    """
+    Record that a training job's trainer honours a stop request, and return
+    whether there is one. The worker repeats this call to wait for a request.
+    """
     if 'pipeline_name' not in (job.get(constants.JOBCONST_PARAMS) or {}):
         raise RestException('Only training jobs can be stopped early')
-    job = Job().updateJob(job, otherFields={constants.JOBCONST_STOP_SUPPORTED: True}, notify=False)
-    # Job lists reload on job_status only, and updateJob sends none for otherFields
-    owner = User().load(job['userId'], force=True) if job.get('userId') else None
-    if owner is not None:
-        filtered = Job().filter(job, owner)
-        filtered.pop('kwargs', None)
-        filtered.pop('log', None)
-        Notification(type='job_status', data=filtered, user=owner).flush()
-    return {'stopSupported': True}
+    if not job.get(constants.JOBCONST_STOP_SUPPORTED):
+        job = Job().updateJob(
+            job, otherFields={constants.JOBCONST_STOP_SUPPORTED: True}, notify=False
+        )
+        # Job lists reload on job_status only, and updateJob sends none for otherFields
+        owner = User().load(job['userId'], force=True) if job.get('userId') else None
+        if owner is not None:
+            filtered = Job().filter(job, owner)
+            filtered.pop('kwargs', None)
+            filtered.pop('log', None)
+            Notification(type='job_status', data=filtered, user=owner).flush()
+    return {'stopRequested': bool(job.get(constants.JOBCONST_STOP_TRAINING))}
 
 
 def _scoring_source_dict(source: ScoringSourceModel) -> types.ScoringSourceJob:
@@ -1974,20 +1977,58 @@ def _postprocess(
             },
         )
 
+        # In an image sequence, TIFFs are frames: each converts to a PNG of the same stem (the
+        # TIFF is kept), so one still needs converting while it has no such PNG.
+        is_image_sequence = fromMeta(dsFolder, constants.TypeMarker) == constants.ImageSequenceType
+        if is_image_sequence and not stitchedSide:
+            safe_stems = {
+                os.path.splitext(item['name'])[0]
+                for item in Item().find(
+                    {
+                        'folderId': dsFolder['_id'],
+                        'lowerName': {'$regex': constants.safeImageRegex},
+                    },
+                    fields=['name'],
+                )
+            }
+            tiffs_to_convert = any(
+                os.path.splitext(item['name'])[0] not in safe_stems
+                for item in Item().find(
+                    {
+                        'folderId': dsFolder['_id'],
+                        'lowerName': {'$regex': constants.tiffSequenceRegex},
+                    },
+                    fields=['name'],
+                )
+            )
+        else:
+            tiffs_to_convert = False
+
+        defer_annotation_import = False
         if stitchedSide:
             pass
-        elif imageItems.count() > safeImageItems.count():
+        elif imageItems.count() > safeImageItems.count() or tiffs_to_convert:
             convert_params = {
                 'user_id': str(user["_id"]),
                 'user_login': str(user["login"]),
                 'input_folder': str(dsFolder["_id"]),
             }
+            # Annotations name and order frames, and the converted frames don't exist yet
+            # (nor is the folder marked a dataset), so import them once conversion is done:
+            # leave them unprocessed and let the job re-enter postprocess.
+            defer_annotation_import = bool(configuration_plan['unprocessed_items'])
+            if defer_annotation_import:
+                configuration_plan['unprocessed_items'] = []
             newjob = tasks.convert_images.apply_async(
                 queue=_get_queue_name(user),
                 kwargs=dict(
                     folderId=dsFolder["_id"],
                     user_id=str(user["_id"]),
                     user_login=str(user["login"]),
+                    import_annotations=defer_annotation_import,
+                    additive=additive,
+                    additivePrepend=additivePrepend,
+                    set=annotation_set,
                     girder_client_token=str(token["_id"]),
                     girder_job_title=(f"Converting {dsFolder['name']} to a web friendly format"),
                     girder_job_type="private" if job_is_private else "convert",
@@ -2004,7 +2045,7 @@ def _postprocess(
             )
             created_job_ids.append(job['_id'])
 
-        elif untiledLargeImageItems.count() > 0:
+        elif not is_image_sequence and untiledLargeImageItems.count() > 0:
             # auto_set is off, so large images get their tiles here.
             tiles_params = {
                 'user_id': str(user["_id"]),
@@ -2051,9 +2092,11 @@ def _postprocess(
             ].items()
             if results.get('has_rle')
         }
-        if rle_item_ids and _has_competing_annotation_imports(
-            configuration_plan, rle_item_ids, dsFolder, user
+        if defer_annotation_import or (
+            rle_item_ids
+            and _has_competing_annotation_imports(configuration_plan, rle_item_ids, dsFolder, user)
         ):
+            # A deferred import (image conversion) handles the RLE files when it re-enters.
             rle_item_ids = set()
         if rle_item_ids:
             rle_names = [

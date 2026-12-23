@@ -4,22 +4,25 @@ import {
 } from 'vue';
 import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
 
-import { useApi, TrainingConfigs } from 'dive-common/apispec';
+import { useApi, TrainingConfig, TrainingConfigs } from 'dive-common/apispec';
+import DescribedSelectItem from 'dive-common/components/DescribedSelectItem.vue';
 import JobLaunchDialog from 'dive-common/components/JobLaunchDialog.vue';
 import ImportButton from 'dive-common/components/ImportButton.vue';
 import { summarizeTrainingSplits } from 'dive-common/trainingSplit';
 import {
   DEFAULT_TRAINING_CAMERAS, TRAINING_CAMERA_OPTIONS, TrainingCameras,
 } from 'dive-common/trainingCameras';
+import parseHours from 'dive-common/parseHours';
 import { useRequest } from 'dive-common/use';
-import { simplifyTrainingName, isValidEmail } from 'dive-common/constants';
+import { isValidEmail } from 'dive-common/constants';
+import { sortTrainingConfigs, trainingConfigDisplayName } from 'dive-common/pipelineNames';
 import { useBrand } from 'platform/web-girder/store/useBrand';
 import { useConfig } from 'platform/web-girder/store/useConfig';
 
 export default defineComponent({
   name: 'RunTrainingMenu',
 
-  components: { JobLaunchDialog, ImportButton },
+  components: { DescribedSelectItem, JobLaunchDialog, ImportButton },
 
   props: {
     selectedDatasetIds: {
@@ -65,13 +68,11 @@ export default defineComponent({
     const timeLimitHours = ref<string | null>('');
     // Empty is allowed: a server with a maximum then applies the maximum.
     function timeLimitError(val: string | null): string | null {
-      if (!val) {
-        return null;
-      }
-      if (!(Number(val) > 0) || !Number.isFinite(Number(val))) {
+      const hours = parseHours(val);
+      if (hours === undefined) {
         return 'Enter a number of hours';
       }
-      if (maxTrainingHours.value !== null && Number(val) > maxTrainingHours.value) {
+      if (hours !== null && maxTrainingHours.value !== null && hours > maxTrainingHours.value) {
         return `This server allows at most ${maxTrainingHours.value} hours`;
       }
       return null;
@@ -83,7 +84,7 @@ export default defineComponent({
       : `Time limit in hours (max ${maxTrainingHours.value})`));
     const timeLimitHint = computed(() => (maxTrainingHours.value === null
       ? 'Training stops after this long and keeps the best model so far'
-      : `Counted from when training starts, not time in the queue. Training stops after this long and keeps the best model so far; ${maxTrainingHours.value} hours if left empty`));
+      : `Stops and keeps the best model so far. Empty means ${maxTrainingHours.value} hours.`));
     const fineTuning = ref<boolean>(false);
     const selectedFineTune = ref<string>('');
     const trainingCameras = ref<TrainingCameras>(DEFAULT_TRAINING_CAMERAS);
@@ -121,10 +122,14 @@ export default defineComponent({
     onBeforeMount(async () => {
       const resp = await getTrainingConfigurations();
       // Normalize incomplete API payloads (e.g. empty/partial jobs settings).
+      const defaultConfig = resp?.training?.default ?? '';
+      // Servers that have not rescanned their pipelines still list bare filenames.
+      const configs = ((resp?.training?.configs ?? []) as (TrainingConfig | string)[])
+        .map((config) => (typeof config === 'string' ? { name: config } : config));
       trainingConfigurations.value = {
         training: {
-          configs: resp?.training?.configs ?? [],
-          default: resp?.training?.default ?? '',
+          configs: sortTrainingConfigs(configs, defaultConfig),
+          default: defaultConfig,
         },
         models: resp?.models ?? {},
       };
@@ -162,8 +167,8 @@ export default defineComponent({
           labelText.value || undefined,
           selectedFineTuneObject.value,
           (monitorEmail.value || '').trim() || undefined,
-          Number(timeLimitHours.value) || undefined,
           props.includesMultiCamDataset ? trainingCameras.value : undefined,
+          parseHours(timeLimitHours.value) ?? undefined,
         );
       });
       menuOpen.value = false;
@@ -212,7 +217,7 @@ export default defineComponent({
       runTrainingOnFolder,
       labelFile,
       clearLabelText,
-      simplifyTrainingName,
+      trainingConfigDisplayName,
       // Fine-Tuning
       fineTuning,
       fineTuneModelList,
@@ -321,25 +326,15 @@ export default defineComponent({
               persistent-hint
             >
               <template #item="{ item, props: itemProps }">
-                <v-tooltip
-                  location="left"
-                  :open-delay="250"
-                  :disabled="!item.description"
-                  max-width="300"
-                  content-class="pipeline-description-tooltip"
+                <DescribedSelectItem
+                  v-bind="itemProps"
+                  :description="item.description"
                 >
-                  <template #activator="{ props: tooltipProps }">
-                    <v-list-item
-                      v-bind="mergeProps(itemProps, tooltipProps)"
-                    >
-                      <v-list-item-title>{{ simplifyTrainingName(item.name || String(item)) }}</v-list-item-title>
-                    </v-list-item>
-                  </template>
-                  <span>{{ item.description }}</span>
-                </v-tooltip>
+                  {{ trainingConfigDisplayName(item) }}
+                </DescribedSelectItem>
               </template>
               <template #selection="{ item }">
-                {{ simplifyTrainingName(item.name || String(item)) }}
+                {{ trainingConfigDisplayName(item) }}
               </template>
             </v-select>
             <v-row density="compact">

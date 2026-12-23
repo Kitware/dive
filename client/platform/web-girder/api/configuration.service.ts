@@ -151,7 +151,7 @@ export interface DiveConfiguration {
   trainingEnabled?: boolean;
   jobsDisabled?: boolean;
   jobsDisabledMessage?: string;
-  /** Deployment cap on a training job's time limit, in hours; null when unset. */
+  /** Admin-set maximum for a training job's time limit, in hours; null for no maximum. */
   maxTrainingHours?: number | null;
 }
 
@@ -176,6 +176,14 @@ function putBrandData(brandData: BrandData) {
 
 function putJobsDisabled(config: JobsDisabledConfig) {
   return girderRest.put<JobsDisabledConfig>('dive_configuration/jobs_disabled', config);
+}
+
+/** Set the maximum hours a training job may run; null removes the maximum. */
+function putMaxTrainingHours(maxTrainingHours: number | null) {
+  return girderRest.put<{ maxTrainingHours: number | null }>(
+    'dive_configuration/max_training_hours',
+    { maxTrainingHours },
+  );
 }
 
 function getPipelineList() {
@@ -253,6 +261,7 @@ export {
   getConfig,
   putBrandData,
   putJobsDisabled,
+  putMaxTrainingHours,
   getPipelineList,
   getTrainingConfigurations,
   getAddons,

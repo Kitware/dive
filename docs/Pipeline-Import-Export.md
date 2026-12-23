@@ -72,6 +72,7 @@ Example:
 
 | Header | Meaning |
 | ------ | ------- |
+| `# Name:` | Title shown in the pipeline and training configuration lists in place of the name derived from the filename. Trained and imported models keep their own name. |
 | `# Description:` | Human-readable summary shown in the Run Pipeline UI. May continue on following `#` comment lines until the next named header. |
 | `# Input:` / `# Output:` | Declared media/annotation kinds for the pipe (used when discovering and categorizing static pipelines). |
 | `# Requires Calibration: True` | Restricts the pipe to stereo datasets that have a calibration file attached. Values `true`, `yes`, and `1` are accepted. |

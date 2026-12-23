@@ -12,13 +12,13 @@ import { spawnJob } from 'platform/desktop/backend/native/processManager';
 
 import {
   jobFileEchoMiddleware, spawnResult, createWorkingDirectory, getBinaryPath, finishJob, throwIfJobCancelled,
+  writeJobManifest,
 } from './utils';
 // TODO:  Check to Refactor this
 import {
   getTranscodedMultiCamType,
 } from './multiCamUtils';
 
-const DiveJobManifestName = 'dive_job_manifest.json';
 const VideoArgs = [
   '-c:v', 'libx264',
   '-preset', 'slow',
@@ -247,7 +247,7 @@ async function convertMedia(
   }
   // A conversion continuing another job shares that job's folder and manifest.
   if (!key) {
-    fs.writeFile(npath.join(jobWorkDir, DiveJobManifestName), JSON.stringify(jobBase, null, 2));
+    writeJobManifest(jobWorkDir, jobBase);
   }
   // Emit an initial update immediately so UI reflects "converting" before ffmpeg writes logs.
   updater({

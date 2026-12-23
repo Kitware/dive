@@ -53,8 +53,9 @@ import {
 import { boundsEnclosing } from 'dive-common/use/autoPopulate';
 import { StitchedSide, tagStitchedPath } from 'vue-media-annotator/stitchedStereo';
 import { invoke as ipcInvoke, send as ipcSend } from 'platform/desktop/frontend/ipc';
+import type { SegmentFrameFunc } from 'dive-common/use/segmentation/useSegmentInterpolated';
 import populateAnnotation, { hasAutomaticLine } from '../autoPopulate';
-import shouldTransferStereoSegmentation from '../stereoSegmentation';
+import shouldTransferStereoSegmentation, { stereoTargetState } from '../stereoSegmentation';
 import Export from './Export.vue';
 import JobTab from './JobTab.vue';
 import AnnotationOtherMenu from './AnnotationOtherMenu.vue';
@@ -857,6 +858,8 @@ export default defineComponent({
     const stereoEnabled = ref(false);
     // Transient notification reporting the latest computed stereo length
     const stereoLengthSnackbar = ref(false);
+    /** Set while telling the user that a re-segmentation cleared a length. */
+    const stereoLengthCleared = ref('');
     const stereoLengthWarning = ref('');
     const stereoLengthMessage = ref('');
 
@@ -1323,6 +1326,8 @@ export default defineComponent({
     const pendingAutoPopulate = new Map<string, Promise<AutoPopulateOutcome>>();
     /** Head/tail lines auto-populate derived, so a later pass knows which ones are still its own. */
     const derivedLines = new Map<string, [number, number][]>();
+    /** The other camera's masks as a transfer left them: still automatic while unchanged. */
+    const carriedMasks = new Map<string, string>();
     /** Pairs where a re-segmentation moved one camera's existing line only. */
     const resegmented = resegmentedLines();
     const autoPopulateKey = (camera: string, trackId: number, frameNum: number) => `${camera}:${trackId}:${frameNum}`;
@@ -1558,6 +1563,7 @@ export default defineComponent({
       stereoLengthMessage.value = parts.join('  •  ');
       stereoLengthWarning.value = typeof measurement.warning === 'string' ? measurement.warning : '';
       stereoLengthSnackbar.value = true;
+      stereoLengthCleared.value = '';
     }
 
     /**
@@ -1792,6 +1798,20 @@ export default defineComponent({
         sourceTrack?.setFeatureAttribute(params.frameNum, STEREO_USER_LINE_ATTR, true);
       }
 
+      // Read before any waiting below, so that a reset or another click during
+      // it is noticed: that click brings its own transfer.
+      const currentSourceMask = () => trackMaskPolygons(
+        viewerRef.value?.cameraStore?.getPossibleTrack(params.trackId, params.camera),
+        params.frameNum,
+      );
+      const sourceMask = params.type === 'segmentation' ? currentSourceMask() : [];
+      const superseded = () => params.type === 'segmentation'
+        && JSON.stringify(currentSourceMask()) !== JSON.stringify(sourceMask);
+      if (params.type === 'segmentation') {
+        const other = viewerRef.value?.multiCamList.find((c: string) => c !== params.camera);
+        resegmented.begin(params.trackId, params.frameNum, viewerRef.value?.cameraStore.getPossibleTrack(params.trackId, other));
+      }
+
       // The service may still be starting (the load-time auto-enable spawns
       // the backend service, which can take a while on a fresh launch). Wait
       // for it rather than dropping the annotation's stereo work -- the
@@ -1814,6 +1834,7 @@ export default defineComponent({
       const otherTrack = cameraStore.getPossibleTrack(params.trackId, otherCamera);
       const [otherFeature] = otherTrack ? otherTrack.getFeature(params.frameNum) : [null];
       const otherHasFeature = otherFeature !== null;
+      const otherBefore = stereoTargetState(otherTrack, params.frameNum);
 
       // Two independent stereo behaviors gate this handler:
       //  - updateLengths: recompute the stereo measurement when both cameras
@@ -1829,6 +1850,8 @@ export default defineComponent({
       // The automatic mask a pre-existing counterpart had, when it is to follow
       // the source camera's re-segmentation.
       let followedMask: SegmentationPolygon[] | undefined;
+      // Whether the source's line no longer matches the counterpart's.
+      let sourceMoved = false;
 
       if (params.type === 'line') {
         const otherIsHuman = otherHasFeature
@@ -1883,14 +1906,23 @@ export default defineComponent({
           // move its head/tail and invalidate the previous measurement.
           if (!otherHasFeature) return 'skipped';
           await sourceAutoPopulate;
-          const [other] = otherTrack?.getFeature(params.frameNum) ?? [null];
-          if (resegmented.measurable(
+          if (superseded()) return 'skipped';
+          sourceMoved = !resegmented.measurable(
             params.trackId,
             params.frameNum,
             params.camera,
             otherCamera,
-            other?.attributes?.[STEREO_USER_LINE_ATTR] === true,
-          )) {
+            otherTrack,
+          );
+          const otherKey = autoPopulateKey(otherCamera, params.trackId, params.frameNum);
+          // Whether or not the source's line moved, its mask did.
+          const follows = autoCompute
+            && otherTrack?.getFeature(params.frameNum)[0]?.attributes?.[STEREO_USER_LINE_ATTR] !== true
+            && (carriedMasks.get(otherKey) === stereoTargetState(otherTrack, params.frameNum)
+              || (!resegmented.hasMoved(params.trackId, params.frameNum, otherCamera)
+                && await hasAutomaticLine(otherTrack, params.frameNum, derivedLines.get(otherKey), segmentationPolygonKeypoints)));
+          if (superseded()) return 'skipped';
+          if (!follows && !sourceMoved) {
             if (updateLengths) {
               try {
                 await autoUpdateStereoLength(cameraStore, params.trackId, params.frameNum);
@@ -1900,17 +1932,17 @@ export default defineComponent({
             }
             return 'skipped';
           }
-          if (!autoCompute || !await hasAutomaticLine(
-            otherTrack,
-            params.frameNum,
-            derivedLines.get(autoPopulateKey(otherCamera, params.trackId, params.frameNum)),
-            segmentationPolygonKeypoints,
-          )) {
+          if (!follows) {
             // Only this camera's line follows the new mask: measuring it
             // against the other's old one would store a wrong length.
+            const storedLength = () => {
+              const [feature] = otherTrack?.getFeature(params.frameNum) ?? [null];
+              return feature?.attributes?.length ?? feature?.fishLength;
+            };
+            const lengthBefore = storedLength();
             otherTrack?.invalidateMeasurement(params.frameNum);
-            if (updateLengths) {
-              autoPopulateMessage.value = `Stereo length cleared for track ${params.trackId}: segment it on ${otherCamera} too, or edit a head/tail line, to measure it again.`;
+            if (updateLengths && storedLength() !== lengthBefore) {
+              stereoLengthCleared.value = `Stereo length cleared for track ${params.trackId}: segment it on ${otherCamera} too, or edit a head/tail line, to measure it again.`;
             }
             return 'skipped';
           }
@@ -2136,13 +2168,17 @@ export default defineComponent({
             }, polyGeometry);
           }
         } else if (params.type === 'segmentation') {
-          savePreStereoSegmentationState(
-            params.trackId,
-            params.frameNum,
-            params.camera,
-            otherCamera,
-            cameraStore,
-          );
+          if (superseded()) return 'skipped';
+          // Once committed there is nothing left for a reset to undo.
+          if (resegmented.pending(params.trackId, params.frameNum)) {
+            savePreStereoSegmentationState(
+              params.trackId,
+              params.frameNum,
+              params.camera,
+              otherCamera,
+              cameraStore,
+            );
+          }
           // Single round-trip to the segmentation service: it warps seeds to
           // the other camera, segments there, and optionally derives head/tail
           // lines on both cameras plus the measurement.
@@ -2151,9 +2187,24 @@ export default defineComponent({
             params.camera,
             otherCamera,
             params.frameNum,
-            trackMaskPolygons(sourceTrack, params.frameNum),
+            sourceMask,
             { points: params.points, labels: params.labels },
           );
+          if (superseded()) return 'skipped';
+          const currentOther = cameraStore.getPossibleTrack(params.trackId, otherCamera);
+          if (stereoTargetState(currentOther, params.frameNum) !== otherBefore) {
+            // The user annotated the other camera meanwhile. That is theirs to
+            // keep, also from a later reset.
+            preStereoSegmentationState.delete(`${params.trackId}:${params.frameNum}`);
+            if (!resegmented.measurable(
+              params.trackId,
+              params.frameNum,
+              params.camera,
+              otherCamera,
+              currentOther,
+            )) currentOther?.invalidateMeasurement(params.frameNum);
+            return 'skipped';
+          }
 
           // Draw the segmented mask on the other camera.
           const track = getOrCreateStereoTrack(cameraStore, params.trackId, params.camera, otherCamera, params.frameNum);
@@ -2177,6 +2228,10 @@ export default defineComponent({
               keyframe: true,
               interpolate: false,
             }, segGeometry);
+            carriedMasks.set(
+              autoPopulateKey(otherCamera, params.trackId, params.frameNum),
+              stereoTargetState(track, params.frameNum),
+            );
           }
 
           // Optionally add a head/tail line to each camera and store the
@@ -2200,9 +2255,10 @@ export default defineComponent({
         }
         return 'transferred';
       } catch (err) {
+        if (superseded()) return 'skipped';
         const message = err instanceof Error ? err.message : String(err);
         // The counterpart could not follow; its length no longer holds.
-        if (followedMask) otherTrack?.invalidateMeasurement(params.frameNum);
+        if (sourceMoved) otherTrack?.invalidateMeasurement(params.frameNum);
         if (quiet) {
           console.warn('[Stereo] Transfer failed:', err);
           return 'failed';
@@ -2349,6 +2405,41 @@ export default defineComponent({
       await autoPopulateInitialization;
     }
 
+    /** Where a camera's frame can be read from, whichever frame is displayed. */
+    async function autoPopulateFrame(camera: string, frameNum: number) {
+      const datasetId = camera === 'singleCam' ? props.id : `${props.id}/${camera}`;
+      let loading = autoPopulateMedia.get(datasetId);
+      if (!loading) {
+        loading = loadConfig(datasetId).catch((err) => {
+          autoPopulateMedia.delete(datasetId);
+          throw err;
+        });
+        autoPopulateMedia.set(datasetId, loading);
+      }
+      const meta = await loading;
+      return {
+        imagePath: buildImagePathGetter(meta)(frameNum),
+        frameTime: meta.type === 'video' ? frameNum / meta.fps : undefined,
+      };
+    }
+
+    /** One frame of a "Segment gap" run, which reports progress and errors itself. */
+    const segmentInterpolatedFrame: SegmentFrameFunc = (params, options) => {
+      const cameraStore = viewerRef.value?.cameraStore;
+      return populateAnnotation(params, {
+        mask: options.mask,
+        points: options.points,
+        onLine: (line) => derivedLines.set(autoPopulateKey(params.camera, params.trackId, params.frameNum), line),
+      }, {
+        getTrack: () => (options.cancelled() ? undefined : cameraStore?.getPossibleTrack(params.trackId, params.camera)),
+        getMedia: () => autoPopulateFrame(params.camera, params.frameNum),
+        ensureReady: ensureAutoPopulateReady,
+        predict: segmentationPredict,
+        keypoints: segmentationPolygonKeypoints,
+        write: options.write,
+      });
+    };
+
     async function autoPopulateGeometry(
       params: NewAnnotationGeometryParams,
       stereo?: { orientLike: [number, number][] | null; fitBoxToMask: boolean; knownMask?: SegmentationPolygon[] },
@@ -2357,9 +2448,6 @@ export default defineComponent({
       const cameraStore = viewerRef.value?.cameraStore;
       if ((!autoPopulateMask && !autoPopulatePoints) || !cameraStore) return { status: 'skipped', polygons: [] };
       let polygons: SegmentationPolygon[] = [];
-      // Resolve the requested camera independently of recipe initialization and
-      // whichever camera is selected when asynchronous work finishes.
-      const datasetId = params.camera === 'singleCam' ? props.id : `${props.id}/${params.camera}`;
       const key = autoPopulateKey(params.camera, params.trackId, params.frameNum);
       autoPopulateActive.value += 1;
       try {
@@ -2373,21 +2461,7 @@ export default defineComponent({
           ...stereo,
         }, {
           getTrack: () => cameraStore.getPossibleTrack(params.trackId, params.camera),
-          getMedia: async () => {
-            let loading = autoPopulateMedia.get(datasetId);
-            if (!loading) {
-              loading = loadConfig(datasetId).catch((err) => {
-                autoPopulateMedia.delete(datasetId);
-                throw err;
-              });
-              autoPopulateMedia.set(datasetId, loading);
-            }
-            const meta = await loading;
-            return {
-              imagePath: buildImagePathGetter(meta)(params.frameNum),
-              frameTime: meta.type === 'video' ? params.frameNum / meta.fps : undefined,
-            };
-          },
+          getMedia: () => autoPopulateFrame(params.camera, params.frameNum),
           ensureReady: ensureAutoPopulateReady,
           predict: segmentationPredict,
           keypoints: segmentationPolygonKeypoints,
@@ -2538,33 +2612,24 @@ export default defineComponent({
       const outcome = await autoPopulateOtherCamera(Promise.resolve(), params.camera, {
         camera: otherCamera, trackId: params.trackId, frameNum: params.frameNum, source: 'points', points: seeds,
       }, components);
+      if (outcome.status === 'applied') {
+        carriedMasks.set(
+          autoPopulateKey(otherCamera, params.trackId, params.frameNum),
+          stereoTargetState(track, params.frameNum),
+        );
+      }
       if (outcome.status === 'applied' || outcome.status === 'changed') return 'mapped';
       track.deleteFeature(params.frameNum);
       return 'refused';
     }
 
     /** A brand-new box or line just got drawn, or a brand-new mask point-segmented. */
-    let interpolatedAutoPopulate: Promise<unknown> = Promise.resolve();
-
     function handleNewAnnotationGeometry(params: NewAnnotationGeometryParams) {
       const { autoPopulateMask, autoPopulatePoints } = clientSettings.trackSettings.newTrackSettings;
       if (!autoPopulateMask && !autoPopulatePoints) return;
       if (params.source === 'mask' && !autoPopulatePoints) return;
       const key = autoPopulateKey(params.camera, params.trackId, params.frameNum);
-      // A keyframe can bring a long run of interpolated frames with it. Those
-      // go to the service one at a time, so none waits out its request timeout
-      // behind the rest.
-      const run = () => autoPopulateGeometry(params);
-      let started: Promise<AutoPopulateOutcome>;
-      if (params.interpolated) {
-        const queued = interpolatedAutoPopulate.then(run, run);
-        interpolatedAutoPopulate = queued;
-        // Entered while queueing, so the whole run lands as one undo step.
-        started = viewerRef.value?.runAnnotationOperation(() => queued) ?? queued;
-      } else {
-        started = run();
-      }
-      const job: Promise<AutoPopulateOutcome> = started.finally(() => {
+      const job: Promise<AutoPopulateOutcome> = autoPopulateGeometry(params).finally(() => {
         if (pendingAutoPopulate.get(key) === job) pendingAutoPopulate.delete(key);
       });
       pendingAutoPopulate.set(key, job);
@@ -2580,18 +2645,12 @@ export default defineComponent({
       const saved = preStereoSegmentationState.get(key);
       const viewer = viewerRef.value;
       if (!viewer) return;
-      // The line is back where the other camera's still matches it.
-      if (resegmented.unmark(params.trackId, params.frameNum, params.sourceCamera)
-        && clientSettings.stereoSettings.updateLengthsOnModify) {
-        await refreshStereoLength(viewer.cameraStore, params.trackId, params.frameNum, true);
-      }
-      if (!saved) return;
-
       const { cameraStore, multiCamList } = viewer;
       if (multiCamList.length < 2) return;
 
+      stereoLengthCleared.value = '';
       const otherCamera = multiCamList.find((c: string) => c !== params.sourceCamera);
-      if (otherCamera && saved[otherCamera]) {
+      if (otherCamera && saved?.[otherCamera]) {
         restoreStereoCameraState(
           cameraStore,
           params.trackId,
@@ -2599,11 +2658,21 @@ export default defineComponent({
           params.frameNum,
           saved[otherCamera],
         );
+        // It was only replaced because it was automatic, and it still is.
+        carriedMasks.set(
+          autoPopulateKey(otherCamera, params.trackId, params.frameNum),
+          stereoTargetState(cameraStore.getPossibleTrack(params.trackId, otherCamera), params.frameNum),
+        );
       }
 
       preStereoSegmentationState.delete(key);
 
-      if (clientSettings.stereoSettings.updateLengthsOnModify) {
+      // Once both lines are back, so that they are measured as they were.
+      const otherTrack = cameraStore.getPossibleTrack(params.trackId, otherCamera);
+      const remeasure = resegmented.reset(params.trackId, params.frameNum, otherTrack);
+      if (!clientSettings.stereoSettings.updateLengthsOnModify) return;
+      if (remeasure) await refreshStereoLength(cameraStore, params.trackId, params.frameNum, true);
+      if (saved) {
         try {
           await updateStereoTrackAverages(cameraStore, params.trackId);
         } catch (err) {
@@ -2613,12 +2682,12 @@ export default defineComponent({
     }
 
     function handleStereoSegmentationFinalize(params?: StereoSegmentationFinalizeParams) {
+      resegmented.settle();
       if (!params) {
         clearPreStereoSegmentationState();
         return;
       }
       params.frameNums.forEach((frameNum) => {
-        resegmented.settle(params.trackId, frameNum);
         preStereoSegmentationState.delete(`${params.trackId}:${frameNum}`);
       });
     }
@@ -2754,6 +2823,7 @@ export default defineComponent({
       stereoErrorTitle,
       stereoErrorSeverity,
       stereoLengthSnackbar,
+      stereoLengthCleared,
       stereoLengthWarning,
       stereoLengthMessage,
       closeStereoLoadingDialog,
@@ -2762,6 +2832,7 @@ export default defineComponent({
       handleStereoWarpImported,
       handleStereoAnnotationReset,
       handleNewAnnotationGeometry,
+      segmentInterpolatedFrame,
       autoPopulateActive,
       autoPopulateMessage,
       handleStereoSegmentationFinalize,
@@ -2795,6 +2866,7 @@ export default defineComponent({
       :text-query-available="textQueryAvailable"
       :load-text-query-models="loadTextQueryModels"
       :stereo-view-link="stereoViewLink"
+      :segment-frame="segmentInterpolatedFrame"
       @return-to-current-annotations="returnToCurrentAnnotations"
       @change-camera="changeCamera"
       @large-image-warning="largeImageWarning()"
@@ -2961,6 +3033,14 @@ export default defineComponent({
           Close
         </v-btn>
       </template>
+    </v-snackbar>
+    <v-snackbar
+      :model-value="!!stereoLengthCleared"
+      :timeout="10000"
+      location="bottom right"
+      @update:model-value="!$event && (stereoLengthCleared = '')"
+    >
+      {{ stereoLengthCleared }}
     </v-snackbar>
     <v-snackbar
       v-model="stereoLengthSnackbar"

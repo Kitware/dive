@@ -55,10 +55,27 @@ it('undoes a segmentation refinement without the tool reset deleting the restore
   expect(cameraStore.getTrack(id, 'left').serialize()).toEqual(before);
 });
 
+it('commits a pending mask for stereo too when a new detection is started', () => {
+  const recipe = new SegmentationPointClick();
+  const finalize = vi.fn();
+  const { cameraStore, modeManager } = makeHarness(undefined, [recipe], undefined, finalize);
+  const id = modeManager.handler.trackAdd();
+  recipe.bus.$emit('prediction-ready', {
+    frameNum: 0, polygon: [[0, 0], [10, 0], [10, 10]], bounds: null, controlPoints: { points: [[5, 5]], labels: [1] },
+  });
+  recipe.active.value = true;
+  vi.spyOn(recipe, 'hasPendingPrediction').mockReturnValue(true);
+  finalize.mockClear();
+  modeManager.handler.trackAdd();
+  expect(finalize).toHaveBeenCalled();
+  expect(cameraStore.getTrack(id, 'left').getPolygonFeatures(0)).toHaveLength(1);
+});
+
 function makeHarness(
   markChangesPending: MarkChangesPending = () => undefined,
   recipes: Recipe[] = [],
   onStereoAnnotationComplete: ((params: StereoAnnotationCompleteParams) => void) | undefined = undefined,
+  onStereoSegmentationFinalize: (() => void) | undefined = undefined,
 ) {
   const cameraStore = new CameraStore({ markChangesPending });
   cameraStore.removeCamera('singleCam');
@@ -120,6 +137,7 @@ function makeHarness(
     recipes,
     alignedView,
     onStereoAnnotationComplete,
+    onStereoSegmentationFinalize,
   });
   modeManager.selectedCamera.value = 'left';
   return {
@@ -1030,7 +1048,7 @@ it.each(['Detection', 'Track'] as const)('toolbar creation uses the configured %
   }
 });
 
-it('offers the frames a new keyframe interpolates across for auto-populate, with their interpolated boxes', () => {
+it('auto-populates only the drawn keyframe, never the frames it interpolates across', () => {
   const previous = JSON.parse(JSON.stringify(clientSettings.trackSettings.newTrackSettings));
   try {
     const settings = clientSettings.trackSettings.newTrackSettings;
@@ -1044,18 +1062,9 @@ it('offers the frames a new keyframe interpolates across for auto-populate, with
     expect(newGeometryEvents[0].interpolated).toBeUndefined();
     newGeometryEvents.length = 0;
     modeManager.handler.updateRectBounds(4, 0, [40, 0, 50, 10]);
-    expect(newGeometryEvents).toEqual([
-      {
-        camera: 'left', trackId, frameNum: 4, source: 'box', bounds: [40, 0, 50, 10],
-      },
-      ...[1, 2, 3].map((frameNum) => ({
-        camera: 'left', trackId, frameNum, interpolated: true, source: 'box', bounds: [10 * frameNum, 0, 10 + 10 * frameNum, 10],
-      })),
-    ]);
-    // Adjusting a keyframe, or drawing with interpolation off, adds none.
-    newGeometryEvents.length = 0;
-    modeManager.handler.updateRectBounds(4, 0, [44, 0, 54, 10]);
-    expect(newGeometryEvents).toEqual([]);
+    expect(newGeometryEvents).toEqual([{
+      camera: 'left', trackId, frameNum: 4, source: 'box', bounds: [40, 0, 50, 10],
+    }]);
   } finally {
     clientSettings.trackSettings.newTrackSettings = previous;
   }
@@ -1097,4 +1106,48 @@ it('cancels async segmentation activation if lasso starts before init finishes',
   expect(modeManager.selectedTrackId.value).toBeNull();
   expect(modeManager.editingMode.value).toBe(false);
   expect(recipe.active.value).toBe(false);
+});
+
+it.each([true, false])('a new track made by point segmentation follows the new-track Interpolate setting (%s)', (interpolate) => {
+  const previous = JSON.parse(JSON.stringify(clientSettings.trackSettings.newTrackSettings));
+  try {
+    const settings = clientSettings.trackSettings.newTrackSettings;
+    settings.mode = 'Track';
+    settings.modeSettings.Track.interpolate = interpolate;
+    const recipe = new SegmentationPointClick();
+    const { modeManager, cameraStore } = makeHarness(undefined, [recipe]);
+    const trackId = modeManager.handler.trackAdd();
+    [0, 4].forEach((frameNum) => recipe.bus.$emit('prediction-ready', {
+      polygon: [[0, 0], [10, 0], [10, 10]], bounds: [0, 0, 10, 10], frameNum,
+    }));
+    const track = cameraStore.getPossibleTrack(trackId, 'left')!;
+    expect(track.features[0].interpolate).toBe(interpolate);
+    expect(track.getFeature(2)[0] !== null).toBe(interpolate);
+  } finally {
+    clientSettings.trackSettings.newTrackSettings = previous;
+  }
+});
+
+it.each([true, false])('keeps an interpolation toggle when a pending mask is applied again (setting %s)', (setting) => {
+  const previous = JSON.parse(JSON.stringify(clientSettings.trackSettings.newTrackSettings));
+  try {
+    const settings = clientSettings.trackSettings.newTrackSettings;
+    settings.mode = 'Track';
+    settings.modeSettings.Track.interpolate = setting;
+    const recipe = new SegmentationPointClick();
+    const { modeManager, cameraStore } = makeHarness(undefined, [recipe]);
+    const trackId = modeManager.handler.trackAdd();
+    const show = (frameNum: number) => recipe.bus.$emit('prediction-ready', {
+      polygon: [[0, 0], [10, 0], [10, 10]], bounds: [0, 0, 10, 10], frameNum,
+    });
+    show(0);
+    show(10);
+    const track = cameraStore.getPossibleTrack(trackId, 'left')!;
+    track.toggleInterpolation(5);
+    // Going back to the frame re-emits its unconfirmed mask.
+    show(0);
+    expect(track.features[0].interpolate).toBe(!setting);
+  } finally {
+    clientSettings.trackSettings.newTrackSettings = previous;
+  }
 });

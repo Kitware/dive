@@ -2,15 +2,18 @@
 import type { DataTableHeader } from 'vuetify';
 
 import {
-  computed, defineComponent, onBeforeMount, reactive, ref, watch, mergeProps,
+  computed, defineComponent, onBeforeMount, reactive, ref, watch,
 } from 'vue';
+import parseHours from 'dive-common/parseHours';
 import {
   Pipelines, TrainingConfigs, useApi,
 } from 'dive-common/apispec';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 import { itemsPerPageOptions, simplifyTrainingName, isValidEmail } from 'dive-common/constants';
+import { sortTrainingConfigs, trainingConfigDisplayName } from 'dive-common/pipelineNames';
 import { clientSettings } from 'dive-common/store/settings';
 import DatasetPicker from 'dive-common/components/DatasetPicker.vue';
+import DescribedSelectItem from 'dive-common/components/DescribedSelectItem.vue';
 import TrainingSplitChip from 'dive-common/components/TrainingSplitChip.vue';
 import { summarizeTrainingSplits } from 'dive-common/trainingSplit';
 import {
@@ -25,7 +28,7 @@ import {
 import { datasets, JsonConfigCache } from '../store/dataset';
 
 export default defineComponent({
-  components: { DatasetPicker, TrainingSplitChip },
+  components: { DatasetPicker, DescribedSelectItem, TrainingSplitChip },
   setup() {
     const {
       runTraining, getPipelineList, getTrainingConfigurations,
@@ -133,8 +136,8 @@ export default defineComponent({
       } as TrainingConfigs,
       annotatedFramesOnly: false,
       monitorEmail: '' as string | null,
-      timeLimitHours: '' as string | null,
       trainingCameras: DEFAULT_TRAINING_CAMERAS as TrainingCameras,
+      timeLimitHours: '' as string | null,
     });
 
     const headersTmpl: DataTableHeader[] = [
@@ -159,7 +162,13 @@ export default defineComponent({
 
     onBeforeMount(async () => {
       const configs = await getTrainingConfigurations();
-      data.trainingConfigurations = configs;
+      data.trainingConfigurations = {
+        ...configs,
+        training: {
+          ...configs.training,
+          configs: sortTrainingConfigs(configs.training.configs, configs.training.default),
+        },
+      };
       data.selectedTrainingConfig = configs.training.default;
     });
 
@@ -208,8 +217,7 @@ export default defineComponent({
     ));
 
     function timeLimitError(val: string | null): string | null {
-      const hours = Number(val);
-      return !val || (hours > 0 && Number.isFinite(hours)) ? null : 'Enter a number of hours';
+      return parseHours(val) === undefined ? 'Enter a number of hours' : null;
     }
     const timeLimitRules = [(val: string | null) => timeLimitError(val) || true];
 
@@ -238,8 +246,8 @@ export default defineComponent({
           labelText.value || undefined,
           foundTrainingModel,
           (data.monitorEmail || '').trim() || undefined,
-          data.timeLimitHours ? Number(data.timeLimitHours) : undefined,
           includesMultiCamDataset.value ? data.trainingCameras : undefined,
+          parseHours(data.timeLimitHours) ?? undefined,
         );
         router.push({ name: 'jobs' });
       } catch (err) {
@@ -294,7 +302,6 @@ export default defineComponent({
     ];
 
     return {
-      mergeProps,
       data,
       labelFile,
       clearLabelText,
@@ -303,6 +310,7 @@ export default defineComponent({
       stageIds,
       unstageIds,
       simplifyTrainingName,
+      trainingConfigDisplayName,
       isReadyToTrain,
       includesMultiCamDataset,
       trainingCameraOptions: TRAINING_CAMERA_OPTIONS,
@@ -379,27 +387,15 @@ export default defineComponent({
             persistent-hint
           >
             <template #item="{ item, props: itemProps }">
-              <v-tooltip
-                location="left"
-                :open-delay="250"
-                :disabled="!item.description"
-                max-width="300"
-                content-class="pipeline-description-tooltip"
+              <DescribedSelectItem
+                v-bind="itemProps"
+                :description="item.description"
               >
-                <template #activator="{ props: tooltipProps }">
-                  <v-list-item
-                    v-bind="mergeProps(itemProps, tooltipProps)"
-                  >
-                    <template #title>
-                      {{ simplifyTrainingName(item.name) }}
-                    </template>
-                  </v-list-item>
-                </template>
-                <span>{{ item.description }}</span>
-              </v-tooltip>
+                {{ trainingConfigDisplayName(item) }}
+              </DescribedSelectItem>
             </template>
-            <template #selection="{ internalItem }">
-              {{ simplifyTrainingName(internalItem.title) }}
+            <template #selection="{ item }">
+              {{ trainingConfigDisplayName(item) }}
             </template>
           </v-select>
         </v-col>

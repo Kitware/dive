@@ -56,8 +56,8 @@ async function runTraining(
     folderId?: string;
   },
   monitorEmail?: string,
-  timeLimitHours?: number,
   trainingCameras?: TrainingCameras,
+  timeLimitHours?: number,
 ) {
   // A camera picked inside a multicamera dataset arrives as parentId/camera.
   const resolvedIds = await Promise.all(folderIds.map(

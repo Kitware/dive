@@ -6,25 +6,24 @@ import {
 import '@kitware/vtk.js/Rendering/Profiles/Glyph';
 import '@kitware/vtk.js/Rendering/Profiles/Geometry';
 
-// @ts-expect-error no declaration file
 import vtkCubeAxesActor from '@kitware/vtk.js/Rendering/Core/CubeAxesActor';
 import vtkOpenGLRenderWindow from '@kitware/vtk.js/Rendering/OpenGL/RenderWindow';
 import vtkRenderer from '@kitware/vtk.js/Rendering/Core/Renderer';
 import vtkRenderWindow from '@kitware/vtk.js/Rendering/Core/RenderWindow';
 import vtkRenderWindowInteractor from '@kitware/vtk.js/Rendering/Core/RenderWindowInteractor';
-// @ts-expect-error no declaration file
 import vtkInteractorStyleTrackballCamera from '@kitware/vtk.js/Interaction/Style/InteractorStyleTrackballCamera';
 import { debounce } from '@kitware/vtk.js/macros';
 import {
   useHandler,
-  useTrackViewerSettingsStore,
   useSelectedTrackId,
   useTrackStyleManager,
+  useTrackViewerSettingsStore,
 } from 'vue-media-annotator/provides';
 import { ViewUtils } from './trackUtils';
 import TrackManager from './TrackManager';
 import useTrackDrawer from './useTrackDrawer';
-import { noOp, smoothBounds } from './utils';
+import { boundsAreValid, smoothBounds } from './utils';
+import { noOp } from './misc';
 import { useOrientationMarkerWidget } from './useOrientationMarkerWidget';
 import { useLabelDrawer } from './useLabelDrawer';
 import useSceneGuides from './useSceneGuides';
@@ -47,10 +46,6 @@ export default defineComponent({
   name: 'TrackViewer',
 
   props: {
-    controlsHeight: {
-      type: Number,
-      required: true,
-    },
     /** The stereo rig, to draw its cameras; the left one alone shows without it. */
     calibration: {
       type: Object as PropType<RigCalibration | null>,
@@ -69,7 +64,14 @@ export default defineComponent({
       cubeAxesBounds,
       adjustCubeAxesBoundsManually,
       showAxesBox,
+      lockToSelectedTrack,
     } = trackViewerSettingsStore;
+    const selectedTrackIdRef = useSelectedTrackId();
+    const mediaController = injectAggregateController();
+    // The aggregate controller is replaced when cameras or alignment change
+    const frameRef = computed(() => mediaController.value.frame.value);
+    const trackStyleManager = useTrackStyleManager();
+    const handler = useHandler();
 
     const renderer = ref<vtkRenderer>();
     const viewportDimensions = ref({
@@ -90,38 +92,66 @@ export default defineComponent({
       sceneBounds: () => null,
     };
     const sceneGuides = useSceneGuides(renderer);
-    let frameView = noOp;
+    let frameView: () => void = noOp;
+    // True until the user turns, pans or zooms the view: a framed view is
+    // framed again when the pane changes size, since the pane only reaches
+    // its final size after the viewer mounts.
+    let viewIsFramed = false;
+    /**
+     * While locked, the view turns around the selected track: the camera's
+     * focal point, which the mouse rotates about, follows the track's
+     * detection on the current frame. The camera moves with it, keeping its
+     * direction and distance. On frames without a detection the view stays put.
+     */
+    const followSelectedTrack = function followSelectedTrack() {
+      const selectedId = selectedTrackIdRef.value;
+      if (!lockToSelectedTrack.value || selectedId === null || !renderer.value) return false;
+      const target = trackManager.getTrack(selectedId)?.detectionsMap.get(frameRef.value);
+      if (!target) return false;
+      const camera = renderer.value.getActiveCamera();
+      const focal = camera.getFocalPoint();
+      const position = camera.getPosition();
+      camera.setFocalPoint(...target);
+      camera.setPosition(
+        position[0] + target[0] - focal[0],
+        position[1] + target[1] - focal[1],
+        position[2] + target[2] - focal[2],
+      );
+      // Framing looks at the scene's middle; centered on the track it is off
+      camera.setWindowCenter(0, 0);
+      renderer.value.resetCameraClippingRange();
+      return true;
+    };
+
     const resetView = () => {
       frameView();
+      followSelectedTrack();
       viewUtils.rerender();
     };
+
+    const toggleLock = () => {
+      lockToSelectedTrack.value = !lockToSelectedTrack.value;
+    };
+    watch([lockToSelectedTrack, selectedTrackIdRef, frameRef], () => {
+      if (followSelectedTrack()) viewUtils.rerender();
+    });
     /**
      * Turns the scene about the vertical through what the view looks at:
      * -1 counter-clockwise as seen from above, 1 clockwise.
      */
     const rotateView = (direction: number) => {
-      if (!renderer.value) {
-        return;
-      }
+      if (!renderer.value) return;
       const camera = renderer.value.getActiveCamera();
-      // The scene turning one way is the viewer circling it the other way
+      viewIsFramed = false;
       camera.azimuth(direction * ROTATE_STEP);
       camera.orthogonalizeViewUp();
       renderer.value.resetCameraClippingRange();
       viewUtils.rerender();
     };
 
-    const mediaController = injectAggregateController();
-
-    const selectedTrackIdRef = useSelectedTrackId();
-    const trackStyleManager = useTrackStyleManager();
-    const handler = useHandler();
-    // The aggregate controller is replaced when cameras or alignment change
-    const frameRef = computed(() => mediaController.value.frame.value);
-
     let vtkContainerResizeObserver: ResizeObserver | null = null;
 
-    const { initialize: initializeTrackDrawer, visibleBalls } = useTrackDrawer({
+    const { initialize: initializeTrackDrawer, visibleBalls, glyphRadius } = useTrackDrawer({
       trackManager,
       onlyShowSelectedTrack,
       detectionGlyphSize,
@@ -135,40 +165,9 @@ export default defineComponent({
       openglRenderWindow,
     });
 
-    const drawCurrentFrameDetectionLabels = function drawCurrentFrameDetectionLabels() {
-      clearLabelContext();
-      sceneGuides.labels().forEach(({ position, text, color }) => {
-        drawLabels(new Map([[position, text]]), { color, font: GUIDE_FONT });
-      });
-
-      const selectedId = selectedTrackIdRef.value;
-      const positionToLabel = new Map<Vec3, string>();
-      if (!onlyShowSelectedTrack.value) {
-        const frameTracker = trackManager.getFrameTracker(frameRef.value);
-        frameTracker?.detectionActors.forEach((actor, idx) => {
-          if (frameTracker.trackIds[idx] !== selectedId) {
-            positionToLabel.set(actor.getPosition() as Vec3, String(frameTracker.trackIds[idx]));
-          }
-        });
-      }
-      drawLabels(positionToLabel, { color: 'white', font: TRACK_FONT });
-
-      // Drawn last so the selected track's label is never covered
-      const selectedActor = selectedId === null
-        ? undefined : trackManager.getTrack(selectedId)?.detectionsMap.get(frameRef.value);
-      if (selectedActor) {
-        drawLabels(new Map([[selectedActor.getPosition() as Vec3, String(selectedId)]]), {
-          color: trackStyleManager.stateStyles.selected.color,
-          font: SELECTED_FONT,
-        });
-      }
-    };
-
     /** Where a point is drawn in the pane, or null when it is behind the viewer. */
     const toScreen = function toScreen(position: Vec3): Point2 | null {
-      if (!renderer.value || !openglRenderWindow.value) {
-        return null;
-      }
+      if (!renderer.value || !openglRenderWindow.value) return null;
       const camera = renderer.value.getActiveCamera();
       const eye = camera.getPosition();
       const direction = camera.getDirectionOfProjection();
@@ -176,28 +175,58 @@ export default defineComponent({
         (sum, value, axis) => sum + (value - eye[axis]) * direction[axis],
         0,
       );
-      if (ahead <= 0) {
-        return null;
-      }
+      if (ahead <= 0) return null;
       const display = openglRenderWindow.value.worldToDisplay(...position, renderer.value);
       return [display[0], viewportDimensions.value.height - display[1]];
     };
 
+    /** How big a sphere of this world radius at this point is drawn, in pixels. */
+    const screenRadius = function screenRadius(center: Vec3, radius: number) {
+      const up = renderer.value?.getActiveCamera().getViewUp() ?? [0, 1, 0];
+      const middle = toScreen(center);
+      const edge = toScreen(center.map((value, axis) => value + radius * up[axis]) as Vec3);
+      return middle && edge ? Math.hypot(edge[0] - middle[0], edge[1] - middle[1]) : null;
+    };
+
+    // Half a label's height, plus a gap, above the top of the sphere
+    const LABEL_GAP = 9;
+    const labelLift = (position: Vec3) => (
+      screenRadius(position, glyphRadius()) ?? 0) + LABEL_GAP;
+
+    const drawCurrentFrameDetectionLabels = function drawCurrentFrameDetectionLabels() {
+      clearLabelContext();
+      sceneGuides.labels().forEach(({ position, text, color }) => {
+        drawLabels(new Map([[position, text]]), { color, font: GUIDE_FONT });
+      });
+      const selectedId = selectedTrackIdRef.value;
+      const positionToLabel = new Map<Vec3, string>();
+      let selectedPosition: Vec3 | undefined;
+      trackManager.shownDetections.forEach(({ trackId, position }) => {
+        if (trackId === selectedId) {
+          selectedPosition = position;
+        } else {
+          positionToLabel.set(position, String(trackId));
+        }
+      });
+      drawLabels(positionToLabel, { color: 'white', font: TRACK_FONT, lift: labelLift });
+      // Drawn last so the selected track's label is never covered
+      if (selectedPosition) {
+        drawLabels(new Map([[selectedPosition, String(selectedId)]]), {
+          color: trackStyleManager.stateStyles.selected.color,
+          font: SELECTED_FONT,
+          lift: (position) => labelLift(position) + 2,
+        });
+      }
+    };
+
+    /** The track whose sphere is under the pointer, or null. */
     const trackAt = function trackAt(event: MouseEvent) {
       const bounds = vtkContainer.value?.getBoundingClientRect();
-      if (!bounds) {
-        return null;
-      }
-      // A ball's size on screen is how far its edge lands from its center
-      const up = renderer.value?.getActiveCamera().getViewUp() ?? [0, 1, 0];
+      if (!bounds) return null;
       const balls = visibleBalls().flatMap(({ trackId, center, radius }) => {
         const middle = toScreen(center);
-        const edge = toScreen(center.map((value, axis) => value + radius * up[axis]) as Vec3);
-        return middle && edge ? [{
-          id: trackId,
-          center: middle,
-          radius: Math.hypot(edge[0] - middle[0], edge[1] - middle[1]),
-        }] : [];
+        const size = screenRadius(center, radius);
+        return middle && size !== null ? [{ id: trackId, center: middle, radius: size }] : [];
       });
       return ballAt(
         balls,
@@ -208,14 +237,17 @@ export default defineComponent({
 
     let pressed: Point2 | null = null;
     const onPointerDown = function onPointerDown(event: PointerEvent) {
-      pressed = event.button === 0 ? [event.clientX, event.clientY] : null;
+      pressed = [event.clientX, event.clientY];
+    };
+    const onWheel = function onWheel() {
+      viewIsFramed = false;
     };
     // A press that does not move selects the track under it, or clears the
     // selection over empty space; one that moves turns the view
     const onPointerUp = function onPointerUp(event: PointerEvent) {
       const start = pressed;
       pressed = null;
-      if (!start
+      if (!start || event.button !== 0
         || Math.hypot(event.clientX - start[0], event.clientY - start[1]) > CLICK_TRAVEL) {
         return;
       }
@@ -225,6 +257,10 @@ export default defineComponent({
       }
     };
     const onPointerMove = function onPointerMove(event: PointerEvent) {
+      if (pressed
+        && Math.hypot(event.clientX - pressed[0], event.clientY - pressed[1]) > CLICK_TRAVEL) {
+        viewIsFramed = false;
+      }
       if (vtkContainer.value && event.buttons === 0) {
         vtkContainer.value.style.cursor = trackAt(event) === null ? '' : 'pointer';
       }
@@ -251,6 +287,7 @@ export default defineComponent({
       vtkContainer.value!.addEventListener('pointerdown', onPointerDown);
       vtkContainer.value!.addEventListener('pointerup', onPointerUp);
       vtkContainer.value!.addEventListener('pointermove', onPointerMove);
+      vtkContainer.value!.addEventListener('wheel', onWheel, { passive: true });
       renderWindowInteractor.setInteractorStyle(vtkInteractorStyleTrackballCamera.newInstance());
 
       renderWindowInteractor.onAnimation(drawCurrentFrameDetectionLabels);
@@ -271,9 +308,7 @@ export default defineComponent({
        * behind and above the rig so the rig itself stays in sight.
        */
       frameView = () => {
-        if (!renderer.value) {
-          return;
-        }
+        if (!renderer.value) return;
         camera.setFocalPoint(0, 0, 0);
         camera.setPosition(0, -0.35, -1);
         camera.setViewUp(0, -1, 0);
@@ -286,6 +321,7 @@ export default defineComponent({
         camera.dolly(1.9 * Math.min(1, aspect / 1.6));
         camera.setWindowCenter(0, -0.2);
         renderer.value.resetCameraClippingRange();
+        viewIsFramed = true;
       };
 
       watch(cameraParallelProjection, (parProjection) => {
@@ -310,18 +346,21 @@ export default defineComponent({
       cubeAxes.setCamera(camera);
       cubeAxes.setVisibility(showAxesBox.value);
 
-      const dataBounds = () => smoothBounds(viewUtils.sceneBounds() ?? [1, -1, 1, -1, 1, -1]);
+      // The axes box spans the plotted positions, ignoring outliers
+      const dataBounds = () => {
+        const bounds = viewUtils.sceneBounds();
+        return smoothBounds(bounds && boundsAreValid(bounds) ? bounds : [-1, 1, -1, 1, -1, 1]);
+      };
 
       let guidesKey = '';
       let framedRig = '';
       let framedData = false;
+      /** Rebuild the grid, axes and rig when the data's extent or the rig changes. */
       const updateGuides = function updateGuides() {
         const sceneBounds = viewUtils.sceneBounds();
         const rigKey = JSON.stringify(props.calibration);
         const key = JSON.stringify(sceneBounds) + rigKey;
-        if (key === guidesKey) {
-          return;
-        }
+        if (key === guidesKey) return;
         // The first positions to appear, or a new rig, change what there is to frame
         const reframe = guidesKey === '' || rigKey !== framedRig
           || (sceneBounds !== null) !== framedData;
@@ -331,6 +370,7 @@ export default defineComponent({
         sceneGuides.build(sceneBounds, props.calibration);
         if (reframe) {
           frameView();
+          followSelectedTrack();
         }
       };
 
@@ -339,7 +379,7 @@ export default defineComponent({
           // pass
         } else {
           updateGuides();
-          if (!adjustCubeAxesBoundsManually.value) {
+          if (!adjustCubeAxesBoundsManually.value && viewUtils.sceneBounds()) {
             cubeAxes.setDataBounds(dataBounds());
           }
           if (resetCamera) {
@@ -357,7 +397,7 @@ export default defineComponent({
       });
 
       orientationMarkerWidget.enable(
-        renderWindow.getInteractor(),
+        renderWindowInteractor,
         renderer.value.getActiveCamera(),
         viewUtils.rerender,
       );
@@ -365,29 +405,41 @@ export default defineComponent({
       // Initial track drawing
       initializeTrackDrawer();
 
-      if (adjustCubeAxesBoundsManually.value) {
+      const applyManualBounds = function applyManualBounds() {
         const { xrange, yrange, zrange } = cubeAxesBounds.value;
         cubeAxes.setDataBounds([...xrange, ...yrange, ...zrange]);
-      } else {
-        const smoothedBounds = dataBounds();
-        cubeAxes.setDataBounds(smoothedBounds);
-
+      };
+      // Seed the manual ranges from the axes currently drawn
+      const storeCurrentBounds = function storeCurrentBounds() {
+        const b = cubeAxes.getDataBounds();
         cubeAxesBounds.value = {
-          xrange: smoothedBounds.slice(0, 2) as [number, number],
-          yrange: smoothedBounds.slice(2, 4) as [number, number],
-          zrange: smoothedBounds.slice(4, 6) as [number, number],
+          xrange: [b[0], b[1]],
+          yrange: [b[2], b[3]],
+          zrange: [b[4], b[5]],
         };
+      };
+
+      if (adjustCubeAxesBoundsManually.value) {
+        // Keep the ranges the user set before the viewer was last closed
+        applyManualBounds();
+      } else {
+        cubeAxes.setDataBounds(dataBounds());
+        storeCurrentBounds();
       }
 
-      watch(cubeAxesBounds, (newRanges) => {
-        cubeAxes.setDataBounds([
-          ...newRanges.xrange,
-          ...newRanges.yrange,
-          ...newRanges.zrange,
-        ]);
+      watch(cubeAxesBounds, () => {
+        if (!adjustCubeAxesBoundsManually.value) return;
+        applyManualBounds();
         viewUtils.rerender();
       }, {
         deep: true,
+      });
+
+      watch(adjustCubeAxesBoundsManually, (manual) => {
+        // Turning manual ranges on starts from the axes shown; turning them
+        // off goes back to the automatic ranges straight away.
+        if (manual) storeCurrentBounds();
+        viewUtils.rerender();
       });
 
       renderer.value.addActor(cubeAxes);
@@ -403,6 +455,10 @@ export default defineComponent({
 
         labelTextCanvas.setAttribute('width', String(width));
         labelTextCanvas.setAttribute('height', String(height));
+        if (viewIsFramed) {
+          frameView();
+          followSelectedTrack();
+        }
         viewUtils.rerender();
       });
       // Observe the renderWindow container so we automatically resize the openglRenderWindow
@@ -417,12 +473,13 @@ export default defineComponent({
       vtkContainer.value?.removeEventListener('pointerdown', onPointerDown);
       vtkContainer.value?.removeEventListener('pointerup', onPointerUp);
       vtkContainer.value?.removeEventListener('pointermove', onPointerMove);
+      vtkContainer.value?.removeEventListener('wheel', onWheel);
       sceneGuides.clear();
       // Stop observing for resize
       if (vtkContainerResizeObserver) vtkContainerResizeObserver.disconnect();
       orientationMarkerWidget.disable();
 
-      // vtk.js never frees the context, and a browser only allows a few at once
+      // vtk.js never frees the WebGL context, and a browser only allows a few at once
       const gl = openglRenderWindow.value?.get3DContext({});
 
       if (renderer.value) renderer.value.delete();
@@ -433,7 +490,8 @@ export default defineComponent({
         renderWindowInteractor.unbindEvents();
         renderWindowInteractor.delete();
       }
-      gl?.getExtension('WEBGL_lose_context')?.loseContext();
+      (gl as WebGLRenderingContext | null | undefined)
+        ?.getExtension('WEBGL_lose_context')?.loseContext();
       openglRenderWindow.value = undefined;
       renderWindow = undefined;
       renderWindowInteractor = undefined;
@@ -443,6 +501,8 @@ export default defineComponent({
       vtkContainer,
       resetView,
       rotateView,
+      lockToSelectedTrack,
+      toggleLock,
     };
   },
 });
@@ -453,13 +513,28 @@ export default defineComponent({
     <div
       ref="vtkContainer"
       class="vtk-container"
-      :style="`--controls-height: ${controlsHeight}px`"
     />
+    <v-btn
+      class="vtk-button vtk-lock"
+      :class="{ 'vtk-lock--on': lockToSelectedTrack }"
+      icon
+      size="small"
+      :color="lockToSelectedTrack ? 'primary' : undefined"
+      :title="lockToSelectedTrack
+        ? 'Unlock: stop turning around the selected track'
+        : 'Lock: turn the view around the selected track'"
+      :aria-pressed="lockToSelectedTrack"
+      data-testid="track-viewer-lock"
+      @click="toggleLock"
+    >
+      <v-icon>{{ lockToSelectedTrack ? 'mdi-lock' : 'mdi-lock-open-variant-outline' }}</v-icon>
+    </v-btn>
     <v-btn
       class="vtk-button vtk-reset"
       icon
       size="small"
       title="Reset view"
+      data-testid="track-viewer-reset"
       @click="resetView"
     >
       <v-icon>mdi-image-filter-center-focus</v-icon>
@@ -469,6 +544,7 @@ export default defineComponent({
       icon
       size="small"
       title="Rotate left"
+      data-testid="track-viewer-rotate-left"
       @click="rotateView(-1)"
     >
       <v-icon>mdi-rotate-left</v-icon>
@@ -478,6 +554,7 @@ export default defineComponent({
       icon
       size="small"
       title="Rotate right"
+      data-testid="track-viewer-rotate-right"
       @click="rotateView(1)"
     >
       <v-icon>mdi-rotate-right</v-icon>
@@ -488,18 +565,14 @@ export default defineComponent({
 <style>
 .track-viewer {
   position: relative;
-  display: flex;
-  flex: 1 1 0;
-  min-width: 0;
-  min-height: 0;
+  width: 100%;
+  height: 100%;
 }
 
-/* Canvases are taken out of flow so the pane, not the render size, sets the layout. */
 .vtk-container {
   position: relative;
-  flex: 1 1 0;
-  min-width: 0;
-  min-height: 0;
+  width: 100%;
+  height: 100%;
   overflow: hidden;
 }
 
@@ -513,6 +586,16 @@ export default defineComponent({
   right: 8px;
 }
 
+.vtk-lock {
+  top: 8px;
+  right: 52px;
+}
+
+/* The primary color shows through instead of the dark button backdrop */
+.vtk-button.vtk-lock--on {
+  background: rgb(var(--v-theme-primary));
+}
+
 .vtk-rotate-left {
   bottom: 8px;
   left: 8px;
@@ -521,13 +604,5 @@ export default defineComponent({
 .vtk-rotate-right {
   bottom: 8px;
   right: 8px;
-}
-
-.vtk-container > canvas {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
 }
 </style>

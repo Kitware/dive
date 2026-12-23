@@ -440,19 +440,39 @@ def test_poll_callback_can_end_the_subprocess_cleanly(monkeypatch, tmp_path):
     assert stop_file.exists()
 
 
-def test_poll_callback_errors_do_not_stop_the_run(monkeypatch):
+def _run_with_poll(monkeypatch, poll, seconds):
+    """Run a sleeping process and return what was written to the job log, by thread."""
     monkeypatch.setattr(utils, 'CANCEL_MONITOR_INTERVAL', 0.1)
     task = MagicMock()
     task.canceled = False
     manager = MagicMock()
     manager.status = None
-
-    def failing_poll():
-        raise RuntimeError('server unreachable')
-
-    assert (
-        stream_subprocess(
-            task, {}, manager, {'args': ['bash', '-c', 'sleep 0.5']}, poll_callback=failing_poll
-        )
-        == ""
+    written = []
+    manager.write.side_effect = lambda text, **_kwargs: written.append(
+        (threading.current_thread(), text)
     )
+    stream_subprocess(
+        task, {}, manager, {'args': ['bash', '-c', f'sleep {seconds}']}, poll_callback=poll
+    )
+    return written
+
+
+def test_poll_callback_failures_are_logged_once_and_do_not_stop_the_run(monkeypatch):
+    calls = []
+
+    def poll():
+        calls.append(1)
+        if len(calls) <= 3:
+            raise RuntimeError('server unreachable')
+
+    text = ''.join(line for _thread, line in _run_with_poll(monkeypatch, poll, 1))
+    assert len(calls) > 3
+    assert text.count('server unreachable') == 1
+    assert text.count('working again') == 1
+
+
+def test_poll_callback_messages_are_logged_by_the_main_thread(monkeypatch):
+    """The job manager's log buffer is not thread safe."""
+    messages = ['Stop requested\n']
+    written = _run_with_poll(monkeypatch, lambda: messages.pop() if messages else None, 0.5)
+    assert [t for t, line in written if line == 'Stop requested\n'] == [threading.current_thread()]
