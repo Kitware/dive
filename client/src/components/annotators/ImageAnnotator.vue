@@ -121,7 +121,10 @@ export default defineComponent({
      * When the component is unmounted, cancel all outstanding
      * requests for image load.
      */
-    onUnmounted(() => Array.from(local.pendingImgs).forEach(forceUnload));
+    onUnmounted(() => {
+      Array.from(local.pendingImgs).forEach(forceUnload);
+      local.imgs.length = 0;
+    });
     /**
      * expectFrame when you know local.imgs[i] should not be undefined
      */
@@ -132,8 +135,9 @@ export default defineComponent({
       }
       return imgInternal;
     }
-    function failedToLoad(imgInternal: ImageDataItemInternal, loaded: boolean) {
-      if (loaded || local.imgs[imgInternal.frame] !== imgInternal) {
+    function skipLoadedFrame(imgInternal: ImageDataItemInternal, loaded: boolean) {
+      if (local.imgs[imgInternal.frame] !== imgInternal) return true;
+      if (loaded) {
         return false;
       }
       loadingImage.value = false;
@@ -198,7 +202,11 @@ export default defineComponent({
           cached: false,
           onloadPromise: new Promise<boolean>((resolve) => {
             img.onload = () => {
-              const imgInternal = expectFrame(i);
+              const imgInternal = local.imgs[i];
+              if (!imgInternal || imgInternal.image !== img) {
+                resolve(false);
+                return;
+              }
               pendingImgs.delete(imgInternal);
               imgInternal.cached = true;
               resolve(true);
@@ -299,7 +307,7 @@ export default defineComponent({
         loadingImage.value = true;
         // else wait for it to load
         const loaded = await imgInternal.onloadPromise;
-        if (imgInternal.frame === data.frame && !failedToLoad(imgInternal, loaded)) {
+        if (imgInternal.frame === data.frame && !skipLoadedFrame(imgInternal, loaded)) {
           loadingImage.value = false;
           // if the seek hasn't changed since the image completed loading, draw it.
           drawImage(imgInternal.image);
@@ -390,20 +398,20 @@ export default defineComponent({
     if (local.imgs.length) {
       const imgInternal = cacheFrame(0);
       imgInternal.onloadPromise.then(async (loaded) => {
-        if (imgInternal.frame !== data.frame || failedToLoad(imgInternal, loaded)) {
+        if (imgInternal.frame !== data.frame || skipLoadedFrame(imgInternal, loaded)) {
           return;
         }
         try {
           await imgInternal.image.decode();
         } catch {
-          if (imgInternal.frame !== data.frame) {
+          if (local.imgs[imgInternal.frame] !== imgInternal || imgInternal.frame !== data.frame) {
             return;
           }
           loadingImage.value = false;
           emit('load-error', `Could not display ${imgInternal.filename}. Its resolution may be too large for this browser or hardware.`, true);
           return;
         }
-        if (imgInternal.frame !== data.frame) {
+        if (local.imgs[imgInternal.frame] !== imgInternal || imgInternal.frame !== data.frame) {
           return;
         }
         initializeFrameViewer(imgInternal.image);
@@ -460,7 +468,7 @@ export default defineComponent({
         if (!imgInternal.cached) {
           loadingImage.value = true;
           imgInternal.onloadPromise.then((loaded) => {
-            if (imgInternal.frame === data.frame && !failedToLoad(imgInternal, loaded)) {
+            if (imgInternal.frame === data.frame && !skipLoadedFrame(imgInternal, loaded)) {
               loadingImage.value = false;
               drawImage(imgInternal.image);
             }
@@ -472,7 +480,7 @@ export default defineComponent({
       }
       const imgInternal = cacheFrame(0);
       imgInternal.onloadPromise.then((loaded) => {
-        if (failedToLoad(imgInternal, loaded)) {
+        if (skipLoadedFrame(imgInternal, loaded)) {
           return;
         }
         initializeFrameViewer(imgInternal.image);
