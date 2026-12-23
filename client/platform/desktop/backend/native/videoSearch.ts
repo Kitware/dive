@@ -51,7 +51,7 @@ import {
 import spawnIndexTool from './indexProcess';
 import * as common from './common';
 import {
-  jobFileEchoMiddleware, createCustomWorkingDirectory, getBinaryPath, spawnResult, finishJob,
+  jobFileEchoMiddleware, createCustomWorkingDirectory, getBinaryPath, spawnResult, finishJob, writeJobManifest,
 } from './utils';
 import linux from './linux';
 import win32 from './windows';
@@ -378,7 +378,7 @@ async function startIndexBuild(settings: Settings, args: BuildSearchIndex, updat
     workingDir: jobWorkDir,
   });
 
-  fs.writeFile(npath.join(jobWorkDir, 'dive_job_manifest.json'), JSON.stringify(jobBase, null, 2))
+  writeJobManifest(jobWorkDir, jobBase)
     .catch((error) => updater({ ...jobBase, body: [`Could not save job manifest: ${error}`] }));
 
   updater({ ...jobBase, body: [`Command: ${fullCommand}`] });

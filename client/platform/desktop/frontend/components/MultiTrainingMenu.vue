@@ -4,6 +4,7 @@ import type { DataTableHeader } from 'vuetify';
 import {
   computed, defineComponent, onBeforeMount, reactive, ref, watch,
 } from 'vue';
+import parseHours from 'dive-common/parseHours';
 import {
   Pipelines, TrainingConfigs, useApi,
 } from 'dive-common/apispec';
@@ -131,6 +132,7 @@ export default defineComponent({
       } as TrainingConfigs,
       annotatedFramesOnly: false,
       trainingCameras: DEFAULT_TRAINING_CAMERAS as TrainingCameras,
+      timeLimitHours: '' as string | null,
     });
 
     const headersTmpl: DataTableHeader[] = [
@@ -203,9 +205,15 @@ export default defineComponent({
       stagedItems.value.map((item) => item.trainingSplit),
     ));
 
+    function timeLimitError(val: string | null): string | null {
+      return parseHours(val) === undefined ? 'Enter a number of hours' : null;
+    }
+    const timeLimitRules = [(val: string | null) => timeLimitError(val) || true];
+
     const isReadyToTrain = computed(() => (
       stagedItems.value.length > 0
         && splitSummary.value.trainable
+        && timeLimitError(data.timeLimitHours) === null
         && data.selectedTrainingConfig
         && data.trainingOutputName
     ));
@@ -226,6 +234,7 @@ export default defineComponent({
           labelText.value || undefined,
           foundTrainingModel,
           includesMultiCamDataset.value ? data.trainingCameras : undefined,
+          parseHours(data.timeLimitHours) ?? undefined,
         );
         router.push({ name: 'jobs' });
       } catch (err) {
@@ -291,6 +300,7 @@ export default defineComponent({
       isReadyToTrain,
       includesMultiCamDataset,
       trainingCameraOptions: TRAINING_CAMERA_OPTIONS,
+      timeLimitRules,
       runTrainingOnFolder,
       resumeJob,
       discardJob,
@@ -394,6 +404,22 @@ export default defineComponent({
           />
         </v-col>
         <v-spacer />
+        <v-col sm="5">
+          <v-text-field
+            v-model="data.timeLimitHours"
+            :rules="timeLimitRules"
+            type="number"
+            min="0"
+            step="any"
+            prepend-icon="mdi-timer-outline"
+            variant="outlined"
+            density="compact"
+            clearable
+            label="Time limit in hours (optional)"
+            hint="Training stops after this long and keeps the best model so far"
+            persistent-hint
+          />
+        </v-col>
       </v-row>
       <v-row
         v-if="includesMultiCamDataset"

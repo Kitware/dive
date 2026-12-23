@@ -19,6 +19,7 @@ import {
 } from 'platform/desktop/constants';
 import { convertMedia } from 'platform/desktop/backend/native/mediaJobs';
 import { closeChildById } from 'platform/desktop/backend/native/processManager';
+import { requestTrainingStop, trainingStopState } from 'platform/desktop/backend/native/trainingStop';
 import { updateJobFilesOnCancel } from 'platform/desktop/backend/native/utils';
 
 import type { StereoMatchMethod } from 'dive-common/use/stereo/stereoMatcher';
@@ -183,6 +184,10 @@ export default function register() {
     const ret = await common.autodiscoverData(settings.get());
     return ret;
   });
+
+  ipcMain.handle('stop-training-job', (_, job: DesktopJob) => requestTrainingStop(job));
+
+  ipcMain.handle('training-stop-state', (_, job: DesktopJob) => trainingStopState(job));
 
   ipcMain.handle('cancel-job', async (event, job: DesktopJob) => {
     event.sender.send('cancel-job', {

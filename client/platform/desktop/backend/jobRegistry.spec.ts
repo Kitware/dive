@@ -82,8 +82,10 @@ describe('jobRegistry', () => {
 
       await fs.writeJson(manifest, { ...update({ workingDir: dir }), cancelledJob: true, exitCode: -1 });
       send(update({ workingDir: dir, exitCode: null, endTime: new Date() }));
-      await new Promise((resolve) => { setTimeout(resolve, 100); });
-      expect(await fs.readJson(manifest)).toMatchObject({ cancelledJob: true, exitCode: -1 });
+      // Wait for the second write (it adds endTime); a fixed sleep could read it half-written.
+      await vi.waitFor(async () => expect(await fs.readJson(manifest)).toMatchObject({
+        cancelledJob: true, exitCode: -1, endTime: expect.any(String),
+      }));
     } finally {
       await fs.remove(dir);
     }
