@@ -3509,7 +3509,7 @@ export default defineComponent({
             ref="cameraPanesRef"
             data-testid="annotator-camera-panes"
             class="d-flex flex-grow-1 flex-shrink-0"
-            :style="track3dViewerAbove ? { minHeight: 0, flexBasis: 0 } : undefined"
+            :style="showTrack3dViewer ? { minHeight: 0, flexBasis: 0 } : undefined"
             @pointerdown.capture="stopSegmentGapFollow"
           >
             <!--
