@@ -30,7 +30,7 @@ describe('web review annotations', () => {
   });
 });
 
-function revision(number: number, description: string): Revision {
+function revision(number: number, description: string, set = ''): Revision {
   return {
     additions: 0,
     deletions: 0,
@@ -40,6 +40,7 @@ function revision(number: number, description: string): Revision {
     dataset: 'camera',
     description,
     revision: number,
+    set,
   };
 }
 
@@ -67,10 +68,37 @@ describe('last annotation import', () => {
     expect(lastImportFromRevisions([])).toBeNull();
   });
 
+  it('ignores revisions of other annotation sets', () => {
+    const revisions = [
+      revision(3, 'save', 'setA'),
+      revision(2, 'Import DIVE_JSON from test.json', 'setA'),
+      revision(1, 'Import DIVE_JSON from truth.json'),
+    ];
+    expect(lastImportFromRevisions(revisions)).toMatchObject({ fileName: 'truth.json', changedSince: false });
+    expect(lastImportFromRevisions(revisions, 'setA')).toMatchObject({ fileName: 'test.json', changedSince: true });
+    expect(lastImportFromRevisions(revisions, 'setB')).toBeNull();
+  });
+
+  it.each([
+    'Pipeline fish detector wrote track_output.csv',
+    'Import VIAME_CSV from track_output.csv',
+    'Import VIAME_CSV from detector_output_filtered.csv',
+    'Import VIAME_CSV from computed_tracks_left.csv',
+  ])('treats "%s" as a pipeline run, not an import', (description) => {
+    expect(lastImportFromRevisions([revision(1, description)])).toBeNull();
+    expect(lastImportFromRevisions([
+      revision(2, description),
+      revision(1, 'Import VIAME_CSV from tracks.csv'),
+    ])).toMatchObject({ fileName: 'tracks.csv', changedSince: true });
+  });
+
   it('asks for the revisions of the camera folder and annotation set', async () => {
     vi.mocked(resolveDatasetFolderId).mockResolvedValue({ folderId: 'camera', compositeId: 'parent/left' });
     vi.mocked(girderRest.get).mockResolvedValue({
-      data: [revision(1, 'Import VIAME_CSV from tracks.csv')],
+      data: [
+        revision(2, 'Import VIAME_CSV from other.csv'),
+        revision(1, 'Import VIAME_CSV from tracks.csv', 'setA'),
+      ],
     });
     await expect(getLastAnnotationImport('parent/left', 'setA')).resolves.toMatchObject({
       fileName: 'tracks.csv',

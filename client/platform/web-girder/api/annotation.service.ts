@@ -76,26 +76,30 @@ async function loadRevisions(
 
 /** The server labels every file import "Import <FORMAT> from <file name>". */
 const ImportRevisionPattern = /^Import \S+ from (.+)$/;
+/**
+ * Output names of pipelines run before the server labeled their revisions
+ * "Pipeline ...": those runs were logged as imports of these files.
+ */
+const PipelineOutputPattern = /^(detector_output|track_output|output_tracks|computed_(tracks|detections)_.+)(_filtered)?\.csv$/;
 /** Revisions searched for the newest import; older ones are not worth more requests. */
 const ImportRevisionSearchLimit = 50;
 
 /**
- * Pick the newest annotation file import out of a revision log sorted newest
- * first. changedSince says whether any later revision (a save, a pipeline
- * run) altered the annotations after that file was loaded.
+ * Pick the newest annotation file import into one annotation set ('' is the
+ * default set) out of a revision log sorted newest first. changedSince says
+ * whether any later revision of that set (a save, a pipeline run) altered the
+ * annotations after that file was loaded.
  */
-function lastImportFromRevisions(revisions: readonly Revision[]): LastAnnotationImport | null {
-  const index = revisions.findIndex((revision) => ImportRevisionPattern.test(revision.description));
-  if (index < 0) {
-    return null;
+function lastImportFromRevisions(revisions: readonly Revision[], set = ''): LastAnnotationImport | null {
+  // Without a set the server lists the revisions of every set.
+  const inSet = revisions.filter((revision) => (revision.set || '') === set);
+  for (let i = 0; i < inSet.length; i += 1) {
+    const fileName = ImportRevisionPattern.exec(inSet[i].description)?.[1];
+    if (fileName && !PipelineOutputPattern.test(fileName)) {
+      return { fileName, created: inSet[i].created, changedSince: i > 0 };
+    }
   }
-  const revision = revisions[index];
-  const match = ImportRevisionPattern.exec(revision.description);
-  return {
-    fileName: match ? match[1] : revision.description,
-    created: revision.created,
-    changedSince: index > 0,
-  };
+  return null;
 }
 
 /**
@@ -107,7 +111,7 @@ async function getLastAnnotationImport(
   set?: string,
 ): Promise<LastAnnotationImport | null> {
   const { data } = await loadRevisions(datasetId, ImportRevisionSearchLimit, 0, undefined, set);
-  return lastImportFromRevisions(data);
+  return lastImportFromRevisions(data, set);
 }
 
 async function saveDetections(datasetId: string, args: SaveDetectionsArgs) {

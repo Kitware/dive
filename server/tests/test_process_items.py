@@ -188,6 +188,13 @@ def test_frame_metadata_csv_marked_processed_is_not_reswept(
 @patch('dive_server.crud_rpc.File')
 @patch('dive_server.crud_rpc.Item')
 @patch('dive_server.crud_rpc.Folder')
+@pytest.mark.parametrize(
+    'item_meta, description',
+    [
+        ({}, 'Import VIAME_CSV from annotations.csv'),
+        ({'pipeline': {'name': 'fish detector'}}, 'Pipeline fish detector wrote annotations.csv'),
+    ],
+)
 def test_plain_annotation_csv_still_imports(
     folder_cls,
     item_cls,
@@ -196,11 +203,13 @@ def test_plain_annotation_csv_still_imports(
     valid_images,
     save_annotations,
     resolve_attachment_item_id,
+    item_meta,
+    description,
 ):
     # The keep-in-place guard must not intercept an ordinary annotation CSV: it is still
     # moved to the auxiliary folder and its tracks saved.
     folder = {'_id': 'ds', 'meta': {'type': constants.ImageSequenceType, 'fps': 5}}
-    item = {'_id': 'item-id', 'name': 'annotations.csv', 'meta': {}}
+    item = {'_id': 'item-id', 'name': 'annotations.csv', 'meta': dict(item_meta)}
     file = {'_id': 'file-id', 'name': 'annotations.csv', 'exts': ['csv']}
 
     resolve_attachment_item_id.return_value = None
@@ -217,6 +226,8 @@ def test_plain_annotation_csv_still_imports(
     assert warnings == []
     item_cls.return_value.move.assert_called_once_with(item, {'_id': 'aux-id'})
     save_annotations.assert_called_once()
+    # The client tells imported files from pipeline output by this text.
+    assert save_annotations.call_args.kwargs['description'] == description
     # An imported annotation is not tagged as a kept-in-place sidecar.
     item_cls.return_value.save.assert_not_called()
 
