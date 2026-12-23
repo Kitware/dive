@@ -230,7 +230,7 @@ When a track is selected it will easily show the existing detections and tracks 
 
 ## Import/Export
 
-Importing and exporting of data works similarly to a single dataset except that it occurs on the currently selected camera. Selecting the "Starboard" camera and clicking export will only export the annotations for the "Starboard" camera. Similarly importing annotations will only occur on the selected camera as well.
+Importing and exporting of data works similarly to a single dataset except that it occurs on the currently selected camera. Selecting the "Starboard" camera and clicking export will only export the annotations for the "Starboard" camera. Before importing annotations, check the camera named in the Import menu. Other cameras keep their existing annotations unless you select **Copy to other cameras**. Reopen the menu to see the last file imported into that camera and annotation set. Web checks the 50 most recent revisions. Desktop remembers imports during the current viewer session.
 
 On web, a full dataset export zip (from **Download → Everything**) can be re-imported with the standard zip upload flow; DIVE detects `multiCam.json` and restores each camera folder before finalizing the multicam parent dataset.
 

@@ -1702,13 +1702,18 @@ def process_items(
                     folder, results['annotations']['tracks'], additivePrepend
                 )
                 updated_tracks = tracks.values()
+            pipeline = item['meta'].get('pipeline')
+            if isinstance(pipeline, dict):  # set by the pipeline job on the output it uploads
+                description = f'Pipeline {pipeline.get("name", "")} wrote {file["name"]}'
+            else:
+                description = f'Import {results["type"].name} from {file["name"]}'
             crud_annotation.save_annotations(
                 folder,
                 user,
                 upsert_tracks=updated_tracks,
                 upsert_groups=results['annotations']['groups'].values(),
                 overwrite=True,
-                description=f'Import {results["type"].name} from {file["name"]}',
+                description=description,
                 set=annotation_set,
             )
         if results['attributes']:

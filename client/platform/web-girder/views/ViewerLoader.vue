@@ -9,6 +9,8 @@ import RunPipelineMenu from 'dive-common/components/RunPipelineMenu.vue';
 import ImportAnnotations from 'dive-common/components/ImportAnnotations.vue';
 import CalibrationMenu from 'dive-common/components/CalibrationMenu.vue';
 import SidebarContext from 'dive-common/components/SidebarContext.vue';
+import { cameraCopyResult } from 'dive-common/annotationImportNotice';
+import type { CameraCopyResult } from 'dive-common/annotationImportNotice';
 import context from 'dive-common/store/context';
 import { useBrand } from 'platform/web-girder/store/useBrand';
 import { useConfig } from 'platform/web-girder/store/useConfig';
@@ -289,18 +291,24 @@ export default defineComponent({
       },
     );
     /**
-     * Import menu "Warp to All": push every detection the imported camera holds
+     * Import menu "Copy to other cameras": push every detection the imported camera holds
      * onto the other camera, then save. `resolve` keeps the import spinner up
      * until the warp finishes.
      */
-    async function handleStereoWarpImported(sourceCamera: string, resolve?: () => void) {
+    async function handleStereoWarpImported(sourceCamera: string, resolve?: (result: CameraCopyResult) => void) {
+      let result: CameraCopyResult = 'none';
       try {
         const counts = await warpAllFromCamera(sourceCamera);
-        if (counts?.transferred) await viewerRef.value?.save();
+        if (counts?.transferred) {
+          // Until the save below succeeds, the copies exist only in the viewer.
+          result = 'unsaved';
+          await viewerRef.value?.save();
+          result = cameraCopyResult(counts.transferred, counts.failed, true);
+        }
       } catch (err) {
         stereoError.value = `Failed to warp imported detections. ${(err as Error).message}`;
       } finally {
-        resolve?.();
+        resolve?.(result);
       }
     }
     const { brandData } = useBrand();
