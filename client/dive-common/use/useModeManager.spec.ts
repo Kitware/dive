@@ -4,7 +4,7 @@
  * track on one camera while the aligned view is active re-projects the
  * geometry onto every other aligned camera under the same track id.
  */
-import { ref, shallowRef } from 'vue';
+import { nextTick, ref, shallowRef } from 'vue';
 import CameraStore from 'vue-media-annotator/CameraStore';
 import { AnnotationHistory } from 'dive-common/use/annotationUndo';
 import AlignedViewStore from 'vue-media-annotator/alignedView/AlignedViewStore';
@@ -1150,4 +1150,106 @@ it.each([true, false])('keeps an interpolation toggle when a pending mask is app
   } finally {
     clientSettings.trackSettings.newTrackSettings = previous;
   }
+});
+
+describe('a detection drawn in Detection mode', () => {
+  const previous = JSON.parse(JSON.stringify(clientSettings.trackSettings.newTrackSettings));
+  beforeEach(() => {
+    clientSettings.trackSettings.newTrackSettings.mode = 'Detection';
+  });
+  afterEach(() => {
+    clientSettings.trackSettings.newTrackSettings = JSON.parse(JSON.stringify(previous));
+  });
+
+  it('stops being edited once the frame moves off it, and stays editable on its own frame', async () => {
+    const { modeManager, perCamera } = makeHarness();
+    const id = modeManager.handler.trackAdd();
+    modeManager.handler.updateRectBounds(0, 0, [0, 0, 10, 10]);
+    expect(modeManager.editingTrack.value).toBe(true);
+    perCamera.left.frame.value = 5;
+    perCamera.right.frame.value = 5;
+    await nextTick();
+    expect(modeManager.selectedTrackId.value).toBe(id);
+    expect(modeManager.editingTrack.value).toBe(false);
+  });
+
+  it('is not extended by a tool picked on another frame, which starts a new detection', async () => {
+    const { cameraStore, modeManager, perCamera } = makeHarness();
+    const id = modeManager.handler.trackAdd();
+    modeManager.handler.updateRectBounds(0, 0, [0, 0, 10, 10]);
+    perCamera.left.frame.value = 5;
+    perCamera.right.frame.value = 5;
+    await nextTick();
+    modeManager.handler.setAnnotationState({ editing: 'rectangle' });
+    const second = modeManager.selectedTrackId.value!;
+    expect(second).not.toBe(id);
+    modeManager.handler.updateRectBounds(5, 0, [20, 20, 30, 30]);
+    expect(cameraStore.getTrack(id, 'left').featureIndex).toEqual([0]);
+    expect(cameraStore.getTrack(second, 'left').featureIndex).toEqual([5]);
+  });
+
+  it('leaves a new detection with nothing drawn yet in edit mode across frames', async () => {
+    const { modeManager, perCamera } = makeHarness();
+    modeManager.handler.trackAdd();
+    perCamera.left.frame.value = 5;
+    await nextTick();
+    expect(modeManager.editingTrack.value).toBe(true);
+  });
+
+  it('leaves an existing multi-frame track in edit mode across frames', async () => {
+    const { cameraStore, modeManager, perCamera } = makeHarness();
+    const id = modeManager.handler.trackAdd();
+    modeManager.handler.updateRectBounds(0, 0, [0, 0, 10, 10]);
+    cameraStore.getTrack(id, 'left').setFeature({ frame: 2, bounds: [0, 0, 10, 10], keyframe: true });
+    modeManager.handler.trackSelect(id, true);
+    perCamera.left.frame.value = 5;
+    await nextTick();
+    expect(modeManager.editingTrack.value).toBe(true);
+  });
+
+  // The viewer also tells the recipe about the new frame, before or after this.
+  it.each(['before', 'after'])('keeps an unconfirmed mask when the frame changes (recipe told %s)', async (order) => {
+    const recipe = new SegmentationPointClick();
+    recipe.initialize({
+      predictFn: async () => ({
+        success: true, polygon: [[0, 0], [10, 0], [10, 10]], bounds: [0, 0, 10, 10],
+      }),
+      getImagePath: () => 'frame.png',
+    });
+    const { cameraStore, modeManager, perCamera } = makeHarness(undefined, [recipe]);
+    const other = modeManager.handler.trackAdd();
+    modeManager.handler.updateRectBounds(0, 0, [50, 50, 60, 60]);
+    const id = modeManager.handler.trackAdd();
+    recipe.activate();
+    const track = cameraStore.getTrack(id, 'left');
+    const ready = new Promise((resolve) => { recipe.bus.$once('prediction-ready', resolve); });
+    recipe.update('editing', 0, track, [{
+      type: 'Feature', geometry: { type: 'Point', coordinates: [5, 5] }, properties: {},
+    }]);
+    await ready;
+    expect(recipe.hasPendingPrediction()).toBe(true);
+
+    if (order === 'before') recipe.handleFrameChange(5);
+    perCamera.left.frame.value = 5;
+    perCamera.right.frame.value = 5;
+    await nextTick();
+    if (order === 'after') recipe.handleFrameChange(5);
+
+    expect(modeManager.selectedTrackId.value).toBe(id);
+    expect(modeManager.editingTrack.value).toBe(false);
+    expect(recipe.active.value).toBe(false);
+
+    modeManager.handler.trackSelect(other, false);
+    expect(track.featureIndex).toEqual([0]);
+    expect(track.getPolygonFeatures(0)).toHaveLength(1);
+  });
+});
+
+it('keeps editing across frames in Track mode', async () => {
+  const { modeManager, perCamera } = makeHarness();
+  modeManager.handler.trackAdd();
+  modeManager.handler.updateRectBounds(0, 0, [0, 0, 10, 10]);
+  perCamera.left.frame.value = 5;
+  await nextTick();
+  expect(modeManager.editingTrack.value).toBe(true);
 });

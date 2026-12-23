@@ -31,6 +31,8 @@ export default defineComponent({
     disabled: { type: Boolean, default: false },
     merging: { type: Boolean, default: false },
     toggleKeyframe: { type: Function as PropType<() => void>, required: true },
+    canRemoveFrame: { type: Boolean, default: false },
+    removeFrame: { type: Function as PropType<() => void>, default: () => undefined },
     toggleInterpolation: { type: Function as PropType<() => void>, required: true },
     toggleAllInterpolation: { type: Function as PropType<() => void>, required: true },
   },
@@ -508,6 +510,13 @@ export default defineComponent({
         size="small"
         :disabled="!inputValue || readOnlyMode"
         @click="handler.trackEdit(track.trackId)"
+      />
+      <tooltip-btn
+        v-if="canRemoveFrame && !merging && !readOnlyMode"
+        icon="mdi-vector-square-remove"
+        tooltip-text="Delete only this frame's annotation"
+        size="small"
+        @click="removeFrame"
       />
       <tooltip-btn
         icon="mdi-delete"
