@@ -78,6 +78,7 @@ describe('BottomBarTrackItemView hierarchy display', () => {
 
   it('routes type assignment through the logical-track command', () => {
     const { vm, props } = mountItem(1);
+    vm.startEditType(new MouseEvent('click'));
     vm.setEditTypeValue('new leaf');
     vm.saveType();
 
@@ -89,8 +90,77 @@ describe('BottomBarTrackItemView hierarchy display', () => {
     expect(props.track.confidencePairs).toEqual([['root', 0.9], ['leaf', 0.7]]);
   });
 
+  it('opens the free-text type field empty, so the suggestion list offers every type', async () => {
+    const { wrapper, vm } = mountItem(1, {}, true);
+    vm.startEditType(new MouseEvent('click'));
+    await nextTick();
+    await nextTick();
+    const input = wrapper.find('input.compact-type-input');
+    expect((input.element as HTMLInputElement).value).toBe('');
+    expect(input.attributes('placeholder')).toBe('leaf');
+    expect(input.attributes('list')).toBe('allTypesOptions');
+    expect(document.activeElement).toBe(input.element);
+
+    // Leaving without choosing keeps the current type
+    await input.trigger('blur');
+    expect(providerState.assignTrackType).not.toHaveBeenCalled();
+    expect(wrapper.find('.track-type-compact').text()).toBe('leaf');
+    wrapper.unmount();
+  });
+
+  it('discards a typed type on Escape, even though closing the field blurs it', async () => {
+    const { wrapper, vm } = mountItem(1, {}, true);
+    vm.startEditType(new MouseEvent('click'));
+    await nextTick();
+    const input = wrapper.find('input.compact-type-input');
+    await input.setValue('new leaf');
+    input.trigger('keydown', { key: 'Escape' });
+    input.trigger('blur');
+    await nextTick();
+    expect(providerState.assignTrackType).not.toHaveBeenCalled();
+    expect(wrapper.find('.track-type-compact').text()).toBe('leaf');
+    wrapper.unmount();
+  });
+
+  it.each([
+    ['confidence', '.compact-confidence-input', '0.25'],
+    ['notes', '.compact-notes-input', 'reviewed'],
+    ['attribute', '.compact-attribute-input', '12'],
+  ])('discards an edited %s on Escape, even though closing the field blurs it', async (field, selector, value) => {
+    const { wrapper, vm } = mountItem(
+      1,
+      { columnVisibility: { notes: true, attributeColumns: ['track_length'] } },
+      true,
+    );
+    const click = new MouseEvent('click');
+    if (field === 'confidence') vm.startEditConfidence(click);
+    else if (field === 'notes') vm.startEditNotes(click);
+    else vm.startEditAttribute('track_length', click);
+    await nextTick();
+    const input = wrapper.find(selector);
+    await input.setValue(value);
+    input.trigger('keydown', { key: 'Escape' });
+    input.trigger('blur');
+    await nextTick();
+    expect(wrapper.find(selector).exists()).toBe(false);
+    expect(providerState.setTrackPairConfidence).not.toHaveBeenCalled();
+    expect(providerState.setTrackNotes).not.toHaveBeenCalled();
+    expect(providerState.setTrackAttribute).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it('keeps the current type selected in the locked-types dropdown', async () => {
+    const { wrapper, vm } = mountItem(1, { lockTypes: true });
+    vm.startEditType(new MouseEvent('click'));
+    await nextTick();
+    const select = wrapper.find('select.compact-type-input');
+    expect((select.element as HTMLSelectElement).value).toBe('leaf');
+    expect(select.findAll('option').map((o) => o.text())).toEqual(['root', 'leaf']);
+  });
+
   it.each(['0.99', '1.00'])('routes confidence %s as a pair update', (value) => {
     const { vm } = mountItem(1);
+    vm.startEditConfidence(new MouseEvent('click'));
     vm.setEditConfidenceValue(value);
     vm.saveConfidence();
 
@@ -100,12 +170,14 @@ describe('BottomBarTrackItemView hierarchy display', () => {
   it('routes notes and both attribute scopes through logical-track commands', () => {
     const wrapper = mountItem(1);
     const vm = wrapper.vm as unknown as {
+      startEditNotes: (event: MouseEvent) => void;
       setEditNotesValue: (value: string) => void;
       saveNotes: () => void;
       editingAttributeKey: string | null;
       setEditAttributeValue: (value: string) => void;
       saveAttribute: () => void;
     };
+    vm.startEditNotes(new MouseEvent('click'));
     vm.setEditNotesValue('reviewed');
     vm.saveNotes();
     vm.editingAttributeKey = 'track_quality';

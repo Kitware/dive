@@ -33,7 +33,6 @@ export default defineComponent({
   },
   props: {
     sidebarMode: { type: String, required: true },
-    controlsRef: { type: null, required: true },
     controlsCollapsed: { type: Boolean, required: true },
     lineChartData: { type: Array as PropType<unknown[]>, required: true },
     eventChartData: { type: Object as PropType<Record<string, unknown>>, required: true },
@@ -72,7 +71,7 @@ export default defineComponent({
     saveThreshold: { type: Function as PropType<() => void>, required: true },
     isStereoDataset: { type: Boolean, default: false },
   },
-  emits: ['update:controlsCollapsed'],
+  emits: ['update:controlsCollapsed', 'controls-mounted'],
   setup(props) {
     const cameraStore = useCameraStore();
     const trackFilters = useTrackFilters();
@@ -109,7 +108,7 @@ export default defineComponent({
       }"
     >
       <ControlsContainer
-        :ref="controlsRef"
+        :ref="el => $emit('controls-mounted', el)"
         :collapsed="controlsCollapsed"
         bottom-layout
         :wrap-bottom-controls="sidebarMode === 'bottom'"

@@ -2588,8 +2588,7 @@ export default defineComponent({
       if (next) observer.observe(next.$el);
     });
     // Also watch the camera-pane area itself. The bottom layout has its own
-    // panes container (and its controls live in BottomPanel, which never sets
-    // controlsRef), so without this nothing resizes the panes there.
+    // panes container, which can resize independently of the controls.
     const cameraPanesRef = ref<HTMLElement>();
     watch(cameraPanesRef, (el, previous) => {
       if (previous) observer.unobserve(previous);
@@ -3667,7 +3666,6 @@ export default defineComponent({
             v-model:controls-collapsed="controlsCollapsed"
             :sidebar-mode="sidebarMode"
             :is-stereo-dataset="subType === 'stereo'"
-            :controls-ref="controlsRef"
             :line-chart-data="lineChartData"
             :event-chart-data="eventChartData"
             :group-chart-data="groupChartData"
@@ -3694,6 +3692,7 @@ export default defineComponent({
             :add-attribute="addAttribute"
             :edit-attribute="editAttribute"
             :save-threshold="saveThreshold"
+            @controls-mounted="controlsRef = $event"
           />
         </div>
         <div
