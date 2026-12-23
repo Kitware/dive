@@ -24,7 +24,7 @@ import {
 } from 'dive-common/constants';
 import {
   JsonConfig, DesktopConfig, NvidiaSmiReply,
-  RunPipeline, RunTraining, ExportTrainedPipeline, ExportDatasetArgs, ExportConfigurationArgs,
+  RunPipeline, RunTraining, TrainingStopState, ExportTrainedPipeline, ExportDatasetArgs, ExportConfigurationArgs,
   ExportMulticamEverythingArgs,
   DesktopMediaImportResponse, ConversionArgs, JobType,
   DesktopJob,
@@ -290,6 +290,7 @@ async function runTraining(
     folderId?: string;
   },
   trainingCameras?: TrainingCameras,
+  timeLimitHours?: number,
 ): Promise<void> {
   const args: RunTraining = {
     type: JobType.RunTraining,
@@ -300,6 +301,7 @@ async function runTraining(
     labelText,
     fineTuneModel,
     ...(trainingCameras ? { trainingCameras } : {}),
+    timeLimitHours,
   };
   gpuJobQueue.enqueue(args);
 }
@@ -534,6 +536,16 @@ async function exportMulticamEverything(
     return invoke<string>('export-multicam-everything', args);
   }
   return '';
+}
+
+/** Ask a running training job to stop and keep the best model it has. */
+async function stopTrainingJob(job: DesktopJob): Promise<void> {
+  return invoke<void>('stop-training-job', job);
+}
+
+/** Whether a training job's trainer can stop early and keep its model, and was asked to. */
+async function trainingStopState(job: DesktopJob): Promise<TrainingStopState> {
+  return invoke<TrainingStopState>('training-stop-state', job);
 }
 
 async function cancelJob(job: DesktopJob): Promise<void> {
@@ -1149,6 +1161,8 @@ export {
   openLink,
   nvidiaSmi,
   cancelJob,
+  stopTrainingJob,
+  trainingStopState,
   getLastCalibration,
   saveCalibration,
   loadGlobalStyleSettings,

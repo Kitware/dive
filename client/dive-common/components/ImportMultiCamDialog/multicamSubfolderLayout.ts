@@ -84,7 +84,9 @@ export function preferEoSubfolderFirst(names: string[]): string[] {
 
 /**
  * Infer import type for one camera subfolder. On web, all-TIFF folders become large-image
- * so 16-bit tiles and percentile stretch work in the viewer.
+ * so 16-bit tiles and percentile stretch work in the viewer. This is a first guess from file
+ * names: at upload the server reads each TIFF's header (`dive-common/tiff`) and makes an
+ * all-8-bit-plain TIFF camera an image sequence instead, and the camera takes that type.
  */
 export function inferSubfolderImportType(
   files: Pick<File, 'name'>[],

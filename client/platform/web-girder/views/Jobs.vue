@@ -4,6 +4,7 @@ import {
 } from 'vue';
 import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
 import { GirderJobList } from 'platform/web-girder/components/job';
+import StopTrainingButton from 'platform/web-girder/components/job/StopTrainingButton.vue';
 import { setUsePrivateQueue } from 'platform/web-girder/api';
 import eventBus from 'platform/web-girder/eventBus';
 import { useGirderRest } from 'platform/web-girder/plugins/girder';
@@ -12,7 +13,7 @@ import { useJobs } from '../store/useJobs';
 
 export default defineComponent({
   name: 'Jobs',
-  components: { GirderJobList },
+  components: { GirderJobList, StopTrainingButton },
   setup() {
     const { mdAndDown } = useDiveDisplay();
     const privateQueueEnabled = ref(false);
@@ -58,6 +59,7 @@ export default defineComponent({
       outstandingJobs,
       jobList,
       /* methods */
+      refreshJobList,
       setPrivateQueueEnabled,
     };
   },
@@ -120,6 +122,12 @@ export default defineComponent({
           </template>
           <span>Navigate to exported file</span>
         </v-tooltip>
+
+        <StopTrainingButton
+          :job="item"
+          class="mr-2"
+          @changed="refreshJobList"
+        />
 
         <v-tooltip location="bottom">
           <template #activator="{ props }">
