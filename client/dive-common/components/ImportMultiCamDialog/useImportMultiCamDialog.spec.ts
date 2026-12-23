@@ -136,3 +136,29 @@ describe('useImportMultiCamDialog dataset name', () => {
     expect(ctx.datasetName.value).toBe('left_right');
   });
 });
+
+describe('useImportMultiCamDialog default camera', () => {
+  it('is always one of the added cameras', () => {
+    const { ctx } = mountDialog({ stereo: false });
+    ctx.addNewSet('port');
+    ctx.addNewSet('starboard');
+    expect(['port', 'starboard']).toContain(ctx.defaultDisplay.value);
+  });
+
+  it('still prefers a center camera added later', () => {
+    const { ctx } = mountDialog({ stereo: false });
+    ctx.addNewSet('port');
+    ctx.addNewSet('center');
+    expect(ctx.defaultDisplay.value).toBe('center');
+  });
+
+  it('keeps the camera the user chose', () => {
+    const { ctx } = mountDialog({ stereo: false });
+    ctx.addNewSet('port');
+    ctx.addNewSet('starboard');
+    const other = ctx.defaultDisplay.value === 'port' ? 'starboard' : 'port';
+    ctx.defaultDisplay.value = other;
+    ctx.addNewSet('center');
+    expect(ctx.defaultDisplay.value).toBe(other);
+  });
+});

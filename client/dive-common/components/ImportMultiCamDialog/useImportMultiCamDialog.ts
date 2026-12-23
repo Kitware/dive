@@ -844,6 +844,13 @@ export function useImportMultiCamDialog(
 
   const addNewSet = (name: string) => {
     if (importType.value === 'multi') {
+      const pickDefault = () => pickDefaultMulticamCamera(
+        orderedCameraKeys.value,
+        { preferLeftForStereo: props.stereo },
+      );
+      // Re-pick the default as cameras arrive, unless the user chose a different one.
+      const isAutomatic = !folderList.value[defaultDisplay.value]
+        || defaultDisplay.value === pickDefault();
       setRecordKey(folderList, name, {
         sourcePath: '',
         trackFile: '',
@@ -851,6 +858,9 @@ export function useImportMultiCamDialog(
       });
       setRecordKey(pendingImportPayloads, name, null);
       cameraOrder.value = [...cameraOrder.value, name];
+      if (isAutomatic) {
+        defaultDisplay.value = pickDefault();
+      }
     } else if (importType.value === 'keyword') {
       setRecordKey(globList, name, { glob: '', trackFile: '' });
     }
