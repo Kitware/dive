@@ -5,9 +5,14 @@ import {
 import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
 
 import { useApi, TrainingConfig, TrainingConfigs } from 'dive-common/apispec';
+import DescribedSelectItem from 'dive-common/components/DescribedSelectItem.vue';
 import JobLaunchDialog from 'dive-common/components/JobLaunchDialog.vue';
 import ImportButton from 'dive-common/components/ImportButton.vue';
 import { summarizeTrainingSplits } from 'dive-common/trainingSplit';
+import {
+  DEFAULT_TRAINING_CAMERAS, TRAINING_CAMERA_OPTIONS, TrainingCameras,
+} from 'dive-common/trainingCameras';
+import parseHours from 'dive-common/parseHours';
 import { useRequest } from 'dive-common/use';
 import { sortTrainingConfigs, trainingConfigDisplayName } from 'dive-common/pipelineNames';
 import { useBrand } from 'platform/web-girder/store/useBrand';
@@ -16,7 +21,7 @@ import { useConfig } from 'platform/web-girder/store/useConfig';
 export default defineComponent({
   name: 'RunTrainingMenu',
 
-  components: { JobLaunchDialog, ImportButton },
+  components: { DescribedSelectItem, JobLaunchDialog, ImportButton },
 
   props: {
     selectedDatasetIds: {
@@ -27,6 +32,11 @@ export default defineComponent({
     datasetSplits: {
       type: Array as PropType<(string | null)[]>,
       default: () => [],
+    },
+    /** A selected dataset is stereo or multicamera, so ask which cameras to use. */
+    includesMultiCamDataset: {
+      type: Boolean,
+      default: false,
     },
     buttonOptions: {
       type: Object,
@@ -42,13 +52,34 @@ export default defineComponent({
     const { mdAndDown } = useDiveDisplay();
     const { brandData } = useBrand();
     const { getTrainingConfigurations, runTraining } = useApi();
-    const { jobsDisabled, jobsDisabledMessage } = useConfig();
+    const { jobsDisabled, jobsDisabledMessage, maxTrainingHours } = useConfig();
 
     const trainingConfigurations = ref<TrainingConfigs | null>(null);
     const selectedTrainingConfig = ref<string | null>(null);
     const annotatedFramesOnly = ref<boolean>(false);
+    const timeLimitHours = ref<string | null>('');
+    // Empty is allowed: a server with a maximum then applies the maximum.
+    function timeLimitError(val: string | null): string | null {
+      const hours = parseHours(val);
+      if (hours === undefined) {
+        return 'Enter a number of hours';
+      }
+      if (hours !== null && maxTrainingHours.value !== null && hours > maxTrainingHours.value) {
+        return `This server allows at most ${maxTrainingHours.value} hours`;
+      }
+      return null;
+    }
+    const timeLimitRules = [(val: string | null) => timeLimitError(val) || true];
+    const timeLimitValid = computed(() => timeLimitError(timeLimitHours.value) === null);
+    const timeLimitLabel = computed(() => (maxTrainingHours.value === null
+      ? 'Time limit in hours (optional)'
+      : `Time limit in hours (max ${maxTrainingHours.value})`));
+    const timeLimitHint = computed(() => (maxTrainingHours.value === null
+      ? 'Training stops after this long and keeps the best model so far'
+      : `Stops and keeps the best model so far. Empty means ${maxTrainingHours.value} hours.`));
     const fineTuning = ref<boolean>(false);
     const selectedFineTune = ref<string>('');
+    const trainingCameras = ref<TrainingCameras>(DEFAULT_TRAINING_CAMERAS);
     const {
       request: _runTrainingRequest,
       reset: dismissJobDialog,
@@ -112,30 +143,23 @@ export default defineComponent({
 
     async function runTrainingOnFolder() {
       const outputPipelineName = trainingOutputName.value;
-      if (trainingDisabled.value || !outputPipelineName || jobsDisabled.value) {
+      if (trainingDisabled.value || !outputPipelineName || jobsDisabled.value
+        || !timeLimitValid.value) {
         return;
       }
       await _runTrainingRequest(() => {
         if (!trainingConfigurations.value || !selectedTrainingConfig.value) {
           throw new Error('Training configurations not found.');
         }
-        if (labelText.value) {
-          return runTraining(
-            props.selectedDatasetIds,
-            outputPipelineName,
-            selectedTrainingConfig.value,
-            annotatedFramesOnly.value,
-            labelText.value,
-            selectedFineTuneObject.value,
-          );
-        }
         return runTraining(
           props.selectedDatasetIds,
           outputPipelineName,
           selectedTrainingConfig.value,
           annotatedFramesOnly.value,
-          undefined,
+          labelText.value || undefined,
           selectedFineTuneObject.value,
+          props.includesMultiCamDataset ? trainingCameras.value : undefined,
+          parseHours(timeLimitHours.value) ?? undefined,
         );
       });
       menuOpen.value = false;
@@ -163,6 +187,12 @@ export default defineComponent({
       trainingConfigurations,
       selectedTrainingConfig,
       annotatedFramesOnly,
+      timeLimitHours,
+      timeLimitRules,
+      timeLimitLabel,
+      timeLimitHint,
+      timeLimitValid,
+      maxTrainingHours,
       trainingOutputName,
       menuOpen,
       trainingDisabled,
@@ -180,6 +210,9 @@ export default defineComponent({
       fineTuning,
       fineTuneModelList,
       selectedFineTune,
+      // Stereo and multicamera datasets
+      trainingCameras,
+      trainingCameraOptions: TRAINING_CAMERA_OPTIONS,
     };
   },
 });
@@ -281,22 +314,12 @@ export default defineComponent({
               persistent-hint
             >
               <template #item="{ item, props: itemProps }">
-                <v-tooltip
-                  location="left"
-                  :open-delay="250"
-                  :disabled="!item.description"
-                  max-width="300"
-                  content-class="pipeline-description-tooltip"
+                <DescribedSelectItem
+                  v-bind="itemProps"
+                  :description="item.description"
                 >
-                  <template #activator="{ props: tooltipProps }">
-                    <v-list-item
-                      v-bind="mergeProps(itemProps, tooltipProps)"
-                    >
-                      <v-list-item-title>{{ trainingConfigDisplayName(item) }}</v-list-item-title>
-                    </v-list-item>
-                  </template>
-                  <span>{{ item.description }}</span>
-                </v-tooltip>
+                  {{ trainingConfigDisplayName(item) }}
+                </DescribedSelectItem>
               </template>
               <template #selection="{ item }">
                 {{ trainingConfigDisplayName(item) }}
@@ -310,6 +333,31 @@ export default defineComponent({
               persistent-hint
               clearable
               @click:clear="clearLabelText"
+            />
+            <v-select
+              v-if="includesMultiCamDataset"
+              v-model="trainingCameras"
+              variant="outlined"
+              class="my-4"
+              label="Stereo / Multicamera Datasets"
+              :items="trainingCameraOptions"
+              item-title="text"
+              hint="Train across every camera, or only the left or right camera, of each stereo or multicamera dataset"
+              persistent-hint
+            />
+            <v-text-field
+              v-model="timeLimitHours"
+              :rules="timeLimitRules"
+              type="number"
+              min="0"
+              :max="maxTrainingHours === null ? undefined : maxTrainingHours"
+              step="any"
+              prepend-icon="mdi-timer-outline"
+              class="mt-4"
+              clearable
+              :label="timeLimitLabel"
+              :hint="timeLimitHint"
+              persistent-hint
             />
             <v-checkbox
               v-model="annotatedFramesOnly"
@@ -360,7 +408,8 @@ export default defineComponent({
               block
               color="primary"
               class="mt-4"
-              :disabled="!trainingOutputName || !selectedTrainingConfig || !splitSummary.trainable"
+              :disabled="!trainingOutputName || !selectedTrainingConfig || !timeLimitValid
+                || !splitSummary.trainable"
               @click="runTrainingOnFolder"
             >
               Train on {{ selectedDatasetIds.length }} dataset(s)

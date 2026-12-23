@@ -21,6 +21,7 @@ function runTrainingsAreEquivalent(a: RunTraining, b: RunTraining) {
     && a.annotatedFramesOnly === b.annotatedFramesOnly
     && a.labelText === b.labelText
     && a.fineTuneModel?.name === b.fineTuneModel?.name
+    && (a.trainingCameras ?? 'all') === (b.trainingCameras ?? 'all')
     && a.resumeWorkingDir === b.resumeWorkingDir
   );
 }

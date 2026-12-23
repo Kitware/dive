@@ -8,6 +8,7 @@ import { observeChild, whenProcessEnds } from 'platform/desktop/backend/native/p
 import {
   DesktopJob, DesktopJobUpdater, JsonConfig, Settings, JobsFolderName,
 } from 'platform/desktop/constants';
+import { assertWindowsPathLength } from 'platform/desktop/pathLength';
 
 const ProgressRedrawIntervalMs = 1_000;
 const PartialLineFlushMs = 1_000;
@@ -243,6 +244,12 @@ async function createWorkingDirectory(settings: Settings, jsonConfigList: JsonCo
   const safePipeline = pathSafeSegment(pipeline);
   const runFolderName = moment().format(`[${safeDatasetName}_${safePipeline}]_MM-DD-yy_hh-mm-ss.SSS`);
   const runFolderPath = path.join(jobFolderPath, runFolderName);
+  // Nested outputs (detector_output.csv, groundtruth_*.csv, runlog.txt) sit
+  // under the run folder; check a representative file path before mkdir.
+  assertWindowsPathLength(
+    path.join(runFolderPath, 'detector_output.csv'),
+    'Job working directory',
+  );
   if (!fs.existsSync(jobFolderPath)) {
     await fs.mkdir(jobFolderPath);
   }
@@ -257,6 +264,10 @@ async function createCustomWorkingDirectory(settings: Settings, prefix: string, 
   const safePipeline = pathSafeSegment(pipeline);
   const runFolderName = moment().format(`[${safePrefix}_${safePipeline}]_MM-DD-yy_hh-mm-ss.SSS`);
   const runFolderPath = path.join(jobFolderPath, runFolderName);
+  assertWindowsPathLength(
+    path.join(runFolderPath, 'detector_output.csv'),
+    'Job working directory',
+  );
   if (!fs.existsSync(jobFolderPath)) {
     await fs.mkdir(jobFolderPath);
   }
@@ -272,6 +283,57 @@ function splitExt(input: string): [string, string] {
 
 const DiveJobManifestName = 'dive_job_manifest.json';
 
+/** Tells apart two writes of the same file in flight at once. */
+let atomicWriteCount = 0;
+
+/**
+ * Write a file so that the path either still holds its previous contents or
+ * holds the complete new contents, never a partial write. The data goes to a
+ * temporary name in the same directory first; a full disk or a crash leaves
+ * at most a stray .tmp file, and the live file is untouched. The temporary
+ * name ends in .tmp so no *.json discovery picks it up.
+ */
+async function writeFileAtomic(absPath: string, contents: string) {
+  atomicWriteCount += 1;
+  const tempPath = path.join(
+    path.dirname(absPath),
+    `.${path.basename(absPath)}.${process.pid}.${atomicWriteCount}.tmp`,
+  );
+  try {
+    await fs.writeFile(tempPath, contents);
+    const fd = await fs.open(tempPath, 'r+');
+    try {
+      // Push the data to the device before the rename makes it the live file,
+      // so a power loss right after a save cannot leave an empty file behind.
+      // Some network filesystems reject fsync; the write itself still happened.
+      await fs.fsync(fd).catch(() => undefined);
+    } finally {
+      await fs.close(fd);
+    }
+    await fs.rename(tempPath, absPath);
+  } catch (err) {
+    await fs.remove(tempPath).catch(() => undefined);
+    throw err;
+  }
+}
+
+/**
+ * Write a job's manifest atomically, so job history and resume never read it half-written
+ * while the job starts, is cancelled or ends.
+ */
+function writeJobManifest(workingDir: string, job: DesktopJob): Promise<void> {
+  return writeFileAtomic(path.join(workingDir, DiveJobManifestName), JSON.stringify(job, null, 2));
+}
+
+/** When a job last wrote its log or manifest: about when it ended, if it recorded no end. */
+async function jobLastModified(workingDir: string): Promise<Date> {
+  const stats = await Promise.all(['runlog.txt', DiveJobManifestName].map(
+    (name) => fs.stat(path.join(workingDir, name)).catch(() => undefined),
+  ));
+  const times = stats.filter((s) => s !== undefined).map((s) => s.mtime.getTime());
+  return new Date(times.length ? Math.max(...times) : 0);
+}
+
 async function updateJobManifestOnCancel(workingDir: string): Promise<void> {
   const manifestPath = path.join(workingDir, DiveJobManifestName);
   if (!fs.existsSync(manifestPath)) {
@@ -283,7 +345,7 @@ async function updateJobManifestOnCancel(workingDir: string): Promise<void> {
     manifestContent.cancelledJob = true;
     manifestContent.exitCode = -1;
     manifestContent.endTime = new Date();
-    await fs.writeJson(manifestPath, manifestContent, { spaces: 2 });
+    await writeJobManifest(workingDir, manifestContent);
   } catch (err) {
     console.error(`Failed to update job manifest at ${manifestPath}:`, err);
   }
@@ -348,4 +410,7 @@ export {
   buildTrainingExitManifest,
   createLineSplitter,
   DiveJobManifestName,
+  jobLastModified,
+  writeFileAtomic,
+  writeJobManifest,
 };

@@ -24,7 +24,7 @@ import {
 } from 'dive-common/constants';
 import {
   JsonConfig, DesktopConfig, NvidiaSmiReply,
-  RunPipeline, RunTraining, ExportTrainedPipeline, ExportDatasetArgs, ExportConfigurationArgs,
+  RunPipeline, RunTraining, TrainingStopState, ExportTrainedPipeline, ExportDatasetArgs, ExportConfigurationArgs,
   ExportMulticamEverythingArgs,
   DesktopMediaImportResponse, ConversionArgs, JobType,
   DesktopJob,
@@ -35,6 +35,7 @@ import {
 } from 'platform/desktop/constants';
 
 import type { StereoMatchMethod } from 'dive-common/use/stereo/stereoMatcher';
+import type { TrainingCameras } from 'dive-common/trainingCameras';
 import { gpuJobQueue, cpuJobQueue, jobHistory } from './store/jobs';
 import { invoke as ipcInvoke } from './ipc';
 
@@ -288,6 +289,8 @@ async function runTraining(
     path?: string;
     folderId?: string;
   },
+  trainingCameras?: TrainingCameras,
+  timeLimitHours?: number,
 ): Promise<void> {
   const args: RunTraining = {
     type: JobType.RunTraining,
@@ -297,6 +300,8 @@ async function runTraining(
     annotatedFramesOnly,
     labelText,
     fineTuneModel,
+    ...(trainingCameras ? { trainingCameras } : {}),
+    timeLimitHours,
   };
   gpuJobQueue.enqueue(args);
 }
@@ -531,6 +536,16 @@ async function exportMulticamEverything(
     return invoke<string>('export-multicam-everything', args);
   }
   return '';
+}
+
+/** Ask a running training job to stop and keep the best model it has. */
+async function stopTrainingJob(job: DesktopJob): Promise<void> {
+  return invoke<void>('stop-training-job', job);
+}
+
+/** Whether a training job's trainer can stop early and keep its model, and was asked to. */
+async function trainingStopState(job: DesktopJob): Promise<TrainingStopState> {
+  return invoke<TrainingStopState>('training-stop-state', job);
 }
 
 async function cancelJob(job: DesktopJob): Promise<void> {
@@ -980,14 +995,17 @@ function cloneRevision(datasetId: string, revision: number, name: string) {
 async function loadDetections(datasetId: string, revision?: number) {
   const previewFile = scoringAnnotationPreviewFile;
   scoringAnnotationPreviewFile = null;
-  let annotations: AnnotationSchema;
+  // The backend replies with JSON text rather than an object: see 'load-detections'
+  // in ipcService.ts for why.
+  let json: string;
   if (previewFile) {
-    annotations = await invoke<AnnotationSchema>('load-detections-from-file', { file: previewFile });
+    json = await invoke<string>('load-detections-from-file', { file: previewFile });
   } else if (revision !== undefined) {
-    annotations = await invoke<AnnotationSchema>('load-revision', { datasetId, revision });
+    json = await invoke<string>('load-revision', { datasetId, revision });
   } else {
-    annotations = await invoke<AnnotationSchema>('load-detections', { datasetId });
+    json = await invoke<string>('load-detections', { datasetId });
   }
+  const annotations: AnnotationSchema = JSON.parse(json);
   return {
     version: annotations.version,
     tracks: Object.values(annotations.tracks),
@@ -1143,6 +1161,8 @@ export {
   openLink,
   nvidiaSmi,
   cancelJob,
+  stopTrainingJob,
+  trainingStopState,
   getLastCalibration,
   saveCalibration,
   loadGlobalStyleSettings,

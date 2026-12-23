@@ -51,9 +51,9 @@ Standard geometry modes:
 * ==:material-vector-polygon:== **Polygon** (++2++)
 * ==:material-vector-line:== **Head/tail line** (++3++)
 
-#### Segment mode (Desktop)
+#### Segment mode
 
-On [DIVE Desktop](Dive-Desktop.md), an additional ==Segment== toggle (magic-wand icon, ++s++ hotkey) activates [interactive point-click segmentation](Interactive-Annotation.md#interactive-segmentation).
+An additional ==Segment== toggle (magic-wand icon, ++s++ hotkey) activates [interactive point-click segmentation](Interactive-Annotation.md#interactive-segmentation). On [DIVE Desktop](Dive-Desktop.md) it uses the VIAME segmentation service; in DIVE Web it runs a SAM2 model in the browser, except on large-image datasets (see [Web segmentation](Interactive-Annotation.md#web-segmentation)).
 
 ![Segmentation editing bar](images/CreationMode/SegmentationMode.png)
 
@@ -65,7 +65,7 @@ While segmentation is active:
 * Green and red dots show foreground and background prompt points on the image.
 * A loading spinner appears while the model loads or a prediction is in progress.
 
-Segment mode is not available in the web annotator.
+Hovering over the wand opens a **Segment across frames** menu with [Segment gap](Interactive-Annotation.md#segment-interpolated-frames) and [Segment ahead](Interactive-Annotation.md#segment-ahead) when a track is selected. A blue ==:material-fast-forward:== badge on the wand means one of them can run on the current frame.
 
 ### Visibility Toggles
 

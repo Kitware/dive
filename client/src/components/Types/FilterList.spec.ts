@@ -907,6 +907,74 @@ describe('FilterList hierarchy members', () => {
     expect(provideMocks.intervalSearch).toHaveBeenCalledTimes(intervalSearchCalls);
   });
 
+  it('recomputes region suppression on a threshold change when only another camera lists the type', async () => {
+    clientSettings.typeSettings.trackSortDir = 'a-z';
+    clientSettings.typeSettings.filterTypesByFrame = false;
+    clientSettings.typeSettings.suppressionType = 'Suppressed';
+    clientSettings.typeSettings.suppressionThreshold = 99;
+    // Track 4 is a region only in camB's copy; the canonical camA copy, which the
+    // type list is built from, never lists the suppression type.
+    const camATracks = [
+      new Track(1, {
+        begin: 0, end: 0, confidencePairs: [['leaf', 1]], features: featuresAt([0]),
+      }),
+      new Track(4, {
+        begin: 0, end: 0, confidencePairs: [['leaf', 1]], features: featuresAt([0]),
+      }),
+    ];
+    const camBTracks = [
+      new Track(1, {
+        begin: 0, end: 0, confidencePairs: [['leaf', 1]], features: featuresAt([0]),
+      }),
+      new Track(4, {
+        begin: 0, end: 0, confidencePairs: [['Suppressed', 0.5]], features: featuresAt([0]),
+      }),
+    ];
+    const { filterControls, styleManager } = makeFilterListFixture({
+      tracks: camATracks,
+      checkedTypes: ['leaf'],
+      mutable: true,
+    });
+    filterControls.importTypes(['Suppressed'], false);
+    filterControls.updateCheckedTypes(['leaf', 'Suppressed']);
+    const { vm } = mountFilterList({
+      filterControls,
+      styleManager,
+      showEmptyTypes: false,
+      height: 240,
+      headerHeight: 80,
+    });
+    if (!provideMocks.camMapRef) {
+      throw new Error('camMap ref was not captured');
+    }
+    provideMocks.camMapRef.value = new Map([
+      ['camA', {
+        trackStore: {
+          annotationMap: new Map(camATracks.map((t) => [t.id, t])),
+          intervalTree: { search: () => ['1', '4'] },
+          getPossible: (id: number) => camATracks.find((track) => track.id === id),
+        },
+      }],
+      ['camB', {
+        trackStore: {
+          annotationMap: new Map(camBTracks.map((t) => [t.id, t])),
+          intervalTree: { search: () => ['1', '4'] },
+          getPossible: (id: number) => camBTracks.find((track) => track.id === id),
+        },
+      }],
+    ]);
+    await nextTick();
+    const leafText = () => vm.virtualTypes.find(({ type }) => type === 'leaf')?.displayText;
+    const suppressedText = leafText();
+    // camB's region covers track 1, so only track 4 counts as a leaf.
+    expect(suppressedText).toMatch(/ \/ 1\u00A0 leaf$/);
+
+    // Above 0.5 the camB copy no longer displays as Suppressed, so track 1 is back.
+    filterControls.setConfidenceFilters({ default: 0, Suppressed: 0.9 });
+    await nextTick();
+    expect(leafText()).toMatch(/ \/ 2\u00A0 leaf$/);
+  });
+
   it('unions current-frame counts across cameras in a multicamera instance', async () => {
     clientSettings.typeSettings.trackSortDir = 'a-z';
     clientSettings.typeSettings.filterTypesByFrame = true;

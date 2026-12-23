@@ -58,7 +58,7 @@ In **Detection** mode with **Continuous** enabled, each foreground click can sta
 
 ### Auto-populate from a new box or line
 
-Instead of (or in addition to) point-click Segment mode, you can have DIVE segment each **newly drawn** box or head/tail line automatically. Open the ==:material-cog:== [creation settings](UI-Track-List.md) menu and enable either toggle (Desktop only; both need the interactive segmentation service):
+Instead of (or in addition to) point-click Segment mode, you can have DIVE segment each **newly drawn** box or head/tail line automatically. Open the ==:material-cog:== [creation settings](UI-Track-List.md) menu and enable either toggle (both need the interactive segmentation service on Desktop, or the in-browser model on Web):
 
 | Setting | Behavior |
 |---------|----------|
@@ -68,6 +68,80 @@ Instead of (or in addition to) point-click Segment mode, you can have DIVE segme
 Manual edits made while auto-populate is still running are kept; DIVE does not overwrite geometry you changed. Failures are reported in the UI; a successful mask is kept even if head/tail extraction fails.
 
 With [interactive stereo](#interactive-stereo) **Auto-compute location on other camera** enabled, the stereo-mapped copy of a new box or line gets the same auto-populate pass once the transfer succeeds. When auto-populate mask is on, a new box is preferably mapped through its mask rather than by warping box corners alone.
+
+### Segment interpolated frames
+
+Auto-populate only segments the frame you draw on. To segment the [interpolated](Annotation-QuickStart.md#interpolation-mode) frames between two keyframes:
+
+1. Select the track and move to a frame in the gap, or to the keyframe at either end. On a keyframe with a gap on both sides, the gap before it is used.
+2. Hover over the ==:material-auto-fix: wand== in the [editing bar](UI-Navigation-Editing-Bar.md). When a gap can be segmented, the wand shows a blue ==:material-fast-forward:== badge.
+3. Click **:material-vector-selection: Segment gap…** in the menu that opens. It names the keyframes either side and how many frames are between them.
+
+![Segment gap and Segment ahead on the wand's hover menu](images/SegmentAhead/WandMenu.png)
+
+Segment gap is only offered where interpolation is on; ++i++ turns it on while you are between the two keyframes. If it cannot run, for example while a [Segment ahead](#segment-ahead) run is in progress or on video in DIVE Web, the button is greyed out with the reason.
+
+Before anything runs, DIVE shows how many frames will be segmented and, once it has timed a few segmentations in this session, about how long that takes. Raise **Segment every N frames** to cover a long gap faster; the frames left out keep their interpolated box. Click ==Segment== to start.
+
+![Segment gap confirmation](images/SegmentGap/Dialog.png){ width=48% }
+
+The editing bar then shows the progress, the time left, ==Unlock view== and ==Cancel==.
+
+![Segment gap running: progress, time left, Unlock view and Cancel](images/SegmentGap/Running.png)
+
+* **The segmented frames become keyframes.** Moving the keyframes at either end afterwards no longer moves them, so correct the track before segmenting it.
+* Frames get a mask and/or head/tail points according to the **Auto-populate** settings; with both off, a mask.
+* The view follows the run, showing each frame as it is segmented. Click ==Unlock view==, click the image, go to another frame or select another track to look elsewhere while it continues, and ==Follow== to catch up again.
+* You can keep working during a run. Frames you draw on are left alone, and frames whose box changes are segmented with their new box. Failed frames are reported at the end.
+* ==Cancel== stops the run and keeps the frames already segmented. Undo removes what the run added separately from your own edits; undoing during a run also stops it.
+* On stereo and multicamera datasets only the selected camera is segmented.
+* In DIVE Web this works on image sequences only, because video frames that are not displayed cannot be read in the browser. [Segment ahead](#segment-ahead) works on video too.
+
+### Segment ahead
+
+Segment ahead follows an annotation forward through the frames after it, segmenting one frame at a time. It works like interpolation, except that the next frame is found by segmentation rather than by drawing a box between keyframes.
+
+**How it works:** the center point of the annotation on one frame is used as the seed for the next frame. That is the center of its mask, moved inside the mask when the shape is curved, or the center of its box when it has no mask. Segmentation is attempted around that point. The resulting mask becomes the annotation on the new frame, and its center seeds the frame after it. Because the seed is read just before each frame is segmented, any correction you make along the way steers the rest of the run.
+
+#### Starting a run
+
+1. Select a track and go to a frame where it has an annotation; a mask from the wand works best.
+2. Hover over the ==:material-auto-fix: wand== in the editing bar. When Segment ahead can run, the wand shows a blue ==:material-fast-forward:== badge.
+3. Click **:material-fast-forward: Segment ahead…** in the menu that opens. The same menu offers [Segment gap](#segment-interpolated-frames) when the frame is between two keyframes.
+
+If something prevents it, such as a Segment gap run in progress, the button is greyed out with the reason.
+
+![Segment gap and Segment ahead on the wand's hover menu](images/SegmentAhead/WandMenu.png)
+
+The settings dialog explains the seeding and offers:
+
+* **Run until frame**: the last frame to segment, set with the number field or the slider. It defaults to 100 frames ahead, and never goes past the end of the dataset.
+* **Preview**: the frame you would stop at is shown below the slider for image sequences, and for video in DIVE Web. ==:material-eye: View frame X in the player== hides the dialog and shows that frame in the viewer at full size; ==Back to settings== returns to the dialog and the start frame.
+* **Segment every N frames**: segment every Nth frame only. The frames in between are interpolated between the segmented ones.
+* **Wait between frames (seconds)**: a pause after each frame, giving you time to check the result and pause the run before the next frame is seeded from it.
+
+DIVE shows how many frames will be segmented and, once it has timed a few segmentations in this session, about how long that takes, wait included.
+
+![Segment ahead settings, top](images/SegmentAhead/SettingsTop.png){ width=48% }
+![Segment ahead settings, bottom](images/SegmentAhead/SettingsBottom.png){ width=48% }
+
+#### While it runs
+
+The editing bar shows progress and the frame being segmented, with these controls:
+
+* ==:material-pause: Pause== stops after the frame being segmented. Fix the annotation on that frame by editing the box, redrawing the mask with the wand, and so on, then ==:material-play: Resume==: the next frame is seeded from your correction.
+* ==Unlock view== / ==Follow== works as it does for Segment gap: the view follows each frame as it is segmented until you unlock it, click the image or go to another frame.
+* ==Cancel== stops the run and keeps the frames already segmented.
+
+![A run paused after frame 3](images/SegmentAhead/Paused.png)
+
+* Frames get a mask and/or head/tail points according to the **Auto-populate** settings; with both off, a mask. Each segmented frame becomes a keyframe.
+* A frame that already has an annotation of yours is kept as it is and followed from there; if it has a box but no mask, it is segmented from its box.
+* A frame that fails is skipped, and the next one is seeded from the last good frame. The run stops after five failures in a row, which usually means the object has left the view, or if the annotation it is following is deleted. Failures are reported at the end.
+* Undo removes the whole run as one step, separately from your own edits; undoing during a run also stops it.
+* On stereo and multicamera datasets only the selected camera is segmented.
+* In DIVE Web, video frames have to be on screen to be read, so the view moves to each frame as it is segmented and ==Unlock view== is not offered.
+* Seeding from a single point works best when the object is clearly separated from its surroundings. When it latches onto something else, such as a neighbouring fish or part of the object, pause, correct the frame and resume, or use a short wait between frames so you can catch drift early.
 
 ### Stereo datasets
 
@@ -117,7 +191,7 @@ Verify your **VIAME Install Path** in Desktop Settings. Ensure VIAME is installe
 
 > **Segmentation button missing or disabled**
 
-Interactive segmentation is only available in DIVE Desktop, not the web annotator.
+On DIVE Desktop, check the VIAME install as above. In DIVE Web, the wand is not offered on large-image datasets, and it is disabled while the model downloads and loads (see [Web segmentation](#web-segmentation)).
 
 > **Stereo settings not visible**
 

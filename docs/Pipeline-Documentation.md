@@ -75,6 +75,10 @@ Run model training on ground truth annotations.  Currently, training configurati
 
 Datasets can optionally be labeled **Train**, **Validation**, or **Test** with the ==Split== menu in the data browser (web) after selecting them, or from the ==Split== column dropdown in the library (desktop), which applies to every selected dataset.  Labeled datasets show a colored chip in the list.  When training runs on a mix of labeled datasets, validation datasets are held out to monitor training, test datasets are excluded entirely and, once training finishes, the new model is run on them and scored; the metrics, plots and per-sequence detections land in `test_results/` inside the trained model folder.  Unlabeled datasets are used for training.  Without any labels, VIAME picks its own validation frames as before.
 
+### Stereo and multicamera datasets
+
+Stereo and multicamera datasets can be selected for training alongside single camera datasets.  When the selection includes one, the training menu asks which of its cameras to train on: **All cameras**, **Left camera only** or **Right camera only**.  Each camera trains as a dataset of its own, with that camera's images and annotations, and takes the split labeled on its dataset.  The left and right cameras are the ones named so (such as `left`, `leftCam` or `cam-right`); otherwise the first and last cameras in display order, never one named for the other side.  A single camera picked inside a multicamera dataset on web trains as that camera alone.  On desktop, stitched stereo (side-by-side frames) cannot be trained on until its cameras are imported as separate media.
+
 ### Overview
 
 * SVM ([Support Vector Machine](https://en.wikipedia.org/wiki/Support-vector_machine)) configurations are usable with the smallest amount of ground-truth and train relatively quickly.
@@ -114,6 +118,31 @@ By default, all classes from all input datasets are preserved in the output mode
 #### Use annotation frames only
 
 By default, training runs include all frames from the chosen input datasets, and frames without annotations are considered negative examples.  If you choose to use annotated frames only, frames or images with zero annotations will be discarded.  This option is useful for trying to train on datasets that are only partially annotated.
+
+#### Time limit in hours
+
+**Optional**, on both web and desktop.  When the limit passes, training stops and keeps the best model it has so far, the same as [stopping early](#stopping-training-early).  The time counts from when training starts, not while the job waits in the queue.
+
+* VIAME's trainer enforces the limit.  Configurations whose trainer has no timeout setting, such as the SVM and Detectron2 ones, ignore it.  A configuration that runs several trainers in a row applies the limit to each of them.
+* **Web** servers have a maximum, shown in the field's label: 120 hours (5 days) unless an administrator changes it.  Larger values are refused, and jobs with an empty field get the maximum.  Because VIAME's trainer enforces it, it isn't a hard cutoff.
+* Administrators set the maximum under **Admin → Jobs → Maximum Training Time**, or remove it by clearing the field.  A change applies to newly submitted jobs.
+* **Desktop** has no maximum: an empty field means no limit.
+* On desktop, [resuming](Dive-Desktop.md#resuming-training) an interrupted run gives it only the time its earlier runs left over.
+
+![Maximum Training Time on the Admin page](images/StopTraining/admin-maximum.png)
+
+### Stopping training early
+
+A running training job can be stopped without losing its progress, on both web and desktop.  The trainer finishes its current step, keeps the best model so far, and the job then completes like any other training run.  Cancelling a job instead ends it without adding a model.
+
+* **Web**: click ==:material-content-save-check-outline:== beside the job on the Jobs page.  Administrators can do the same for any user's job on the admin Jobs page.  The button can take about 30 seconds to appear once training starts, and the trainer about as long to receive the request.
+* **Desktop**: click ==:material-content-save-check-outline: Stop and Keep Model== on the job in **Jobs → Job History**.
+
+![Stop button on the web Jobs page](images/StopTraining/web-jobs.png)
+
+![Stop and Keep Model in desktop Job History](images/StopTraining/desktop-job-history.png)
+
+DIVE asks for confirmation first.  Once confirmed, a stop can't be taken back.  The button only appears when the job's trainer reports that it supports stopping early, which requires a VIAME build from December 8, 2026 or later.  Stopping before the trainer has saved its first checkpoint can leave no model to keep, and the job then fails.
 
 ### Configurations
 

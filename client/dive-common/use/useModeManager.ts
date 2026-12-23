@@ -85,6 +85,11 @@ export type NewAnnotationGeometryParams = {
   camera: string;
   trackId: number;
   frameNum: number;
+  /**
+   * The shape was not drawn: it is the box interpolation gives this frame
+   * between two keyframes, and the frame is not a keyframe yet.
+   */
+  interpolated?: boolean;
 } & (
   | { source: 'box'; bounds: [number, number, number, number] }
   | { source: 'line'; line: [number, number][] }
@@ -567,6 +572,7 @@ export default function useModeManager({
     );
     if (hasSegPrediction) {
       preSegmentationFeatures.clear();
+      onStereoSegmentationFinalize?.();
     }
     // Finalize any in-progress shape (e.g., incomplete polygon) before
     // escaping and creating a new track. This commits the shape if valid
@@ -1695,7 +1701,12 @@ export default function useModeManager({
         track.removeFeatureGeometry(frameNum, { key: existing.key, type: 'Polygon' });
       }
     });
-    const { interpolate } = track.canInterpolate(frameNum);
+    const { interpolate: canInterpolate } = track.canInterpolate(frameNum);
+    // A keyframe added to a new track follows the new-track setting, as when its
+    // box is drawn. A pending mask is applied again on every visit to its frame,
+    // so one that exists keeps whatever the user toggled it to since.
+    const interpolate = creating && !track.features[frameNum]
+      ? _shouldInterpolate(canInterpolate) : canInterpolate;
     const maskBounds = bounds || componentsBounds(components);
     // The box holds everything on the detection: a head/tail point the mask
     // does not reach (one the user placed, say) still belongs inside it.
@@ -1805,6 +1816,7 @@ export default function useModeManager({
         && trackSettings.value.newTrackSettings.modeSettings.Detection.continuous
         && recipes.some((r) => r instanceof SegmentationPointClick && r.active.value)) {
         preSegmentationFeatures.clear();
+        onStereoSegmentationFinalize?.();
         handleAddTrackOrDetection();
       }
     }

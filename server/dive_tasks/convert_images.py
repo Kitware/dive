@@ -5,16 +5,18 @@ import shlex
 import tempfile
 import zipfile
 
+from PIL import Image
 from girder_client import GirderClient, HttpError
 from girder_worker.app import app
 from girder_worker.task import Task
 from girder_worker.utils import JobManager, JobStatus
+import numpy as np
 
 from dive_tasks import utils
 from dive_tasks.convert_video import resolve_annotation_fps
 from dive_tasks.manager import patch_manager
 from dive_tasks.viame_config import Config
-from dive_utils import asbool, calibration_format, constants
+from dive_utils import asbool, calibration_format, constants, fromMeta, tiff_kind
 from dive_utils.types import GirderModel
 
 
@@ -177,14 +179,29 @@ def convert_calibration(self: Task, itemId: str):
 
 
 @app.task(bind=True, acks_late=True)
-def convert_images(self: Task, folderId, user_id: str, user_login: str):
+def convert_images(
+    self: Task,
+    folderId,
+    user_id: str,
+    user_login: str,
+    import_annotations: bool = False,
+    additive: bool = False,
+    additivePrepend: str = '',
+    set: str = '',
+):
     """
     Ensures that all images in a folder are in a web friendly format (png or jpeg).
 
     If conversions succeeds for an image, it will replace the image with an image
     of the same name, but in a web friendly extension.
 
-    Returns the number of images successfully converted.
+    TIFFs in an image-sequence folder are converted to an 8-bit PNG with the same stem, and the
+    original TIFF is kept: only png/jpg items are frames (``crud.valid_images``), so it is stored
+    and downloadable but not shown. A TIFF that already has its PNG is skipped.
+
+    With ``import_annotations``, postprocess left the folder's annotation files for after the
+    conversion, since they refer to frames that only exist once it is done: the job then
+    re-enters ``dive_rpc/postprocess`` with ``skipJobs=True`` to import them.
     """
     context: dict = {}
     gc: GirderClient = self.girder_client
@@ -193,30 +210,10 @@ def convert_images(self: Task, folderId, user_id: str, user_login: str):
         manager.updateStatus(JobStatus.CANCELED)
         return
 
-    items_to_convert = [
-        item
-        for item in gc.listItem(folderId)
-        if (
-            constants.imageRegex.search(item["name"])
-            and not constants.safeImageRegex.search(item["name"])
-        )
-    ]
-
+    folder = gc.getFolder(folderId)
+    items = list(gc.listItem(folderId))
     with tempfile.TemporaryDirectory() as _working_directory, suppress(utils.CanceledError):
-        working_directory_path = Path(_working_directory)
-        images_path = utils.make_directory(working_directory_path / 'images')
-
-        for item in items_to_convert:
-            # Assumes 1 file per item
-            gc.downloadItem(item["_id"], images_path, item["name"])
-
-            item_path = images_path / item["name"]
-            new_item_path = images_path / ".".join([*item["name"].split(".")[:-1], "png"])
-            command = ["ffmpeg", "-i", str(item_path), str(new_item_path)]
-            utils.stream_subprocess(self, context, manager, {'args': command})
-            gc.uploadFileToFolder(folderId, new_item_path)
-            gc.delete(f"item/{str(item['_id'])}")
-
+        convert_folder_images(self, context, gc, manager, folder, items, Path(_working_directory))
         gc.addMetadataToFolder(
             str(folderId),
             {
@@ -224,6 +221,117 @@ def convert_images(self: Task, folderId, user_id: str, user_login: str):
                 constants.FPSMarker: resolve_annotation_fps(gc, folderId),
             },
         )
+        if import_annotations:
+            manager.write('Importing annotations for the converted frames...\n')
+            data = {'skipJobs': True, 'additive': additive, 'additivePrepend': additivePrepend}
+            if set:
+                data['set'] = set
+            result = gc.post(f'dive_rpc/postprocess/{folderId}', data=data)
+            for warning in (result or {}).get('warnings') or []:
+                manager.write(f'Warning: {warning}\n')
+
+
+def _items_to_convert(folder: GirderModel, items: list) -> tuple:
+    """Split a folder's items into (other formats to replace, TIFFs to convert and keep)."""
+    is_sequence = fromMeta(folder, constants.TypeMarker) == constants.ImageSequenceType
+    safe_stems = {
+        os.path.splitext(item["name"])[0]
+        for item in items
+        if constants.safeImageRegex.search(item["name"])
+    }
+    others = [
+        item
+        for item in items
+        if constants.imageRegex.search(item["name"])
+        and not constants.safeImageRegex.search(item["name"])
+    ]
+    tiffs = [
+        item
+        for item in items
+        if is_sequence
+        and tiff_kind.is_tiff_name(item["name"])
+        and os.path.splitext(item["name"])[0] not in safe_stems
+    ]
+    return others, tiffs
+
+
+def convert_folder_images(
+    task: Task,
+    context: dict,
+    gc: GirderClient,
+    manager: JobManager,
+    folder: GirderModel,
+    items: list,
+    working_directory_path: Path,
+):
+    folderId = str(folder["_id"])
+    others, tiffs = _items_to_convert(folder, items)
+    images_path = utils.make_directory(working_directory_path / 'images')
+    total = len(others) + len(tiffs)
+    for index, item in enumerate(others + tiffs):
+        if utils.check_canceled(task, context, force=False):
+            manager.updateStatus(JobStatus.CANCELED)
+            raise utils.CanceledError('Conversion canceled')
+        manager.updateProgress(total=total, current=index)
+        # Assumes 1 file per item
+        gc.downloadItem(item["_id"], images_path, item["name"])
+        item_path = images_path / item["name"]
+        new_item_path = images_path / f"{os.path.splitext(item['name'])[0]}.png"
+        is_tiff = index >= len(others)
+        converted = False
+        if is_tiff:
+            try:
+                tiff_to_png(item_path, new_item_path)
+                converted = True
+            except Exception as err:  # Pillow can't read it: let ffmpeg try
+                manager.write(f"Pillow could not convert {item['name']} ({err}); trying ffmpeg\n")
+        if not converted:
+            command = ["ffmpeg", "-y", "-i", str(item_path), str(new_item_path)]
+            utils.stream_subprocess(task, context, manager, {'args': command})
+        gc.uploadFileToFolder(folderId, new_item_path)
+        if is_tiff:
+            manager.write(f"Converted {item['name']} to {new_item_path.name}; kept the TIFF\n")
+        else:
+            gc.delete(f"item/{str(item['_id'])}")
+        item_path.unlink(missing_ok=True)
+        new_item_path.unlink(missing_ok=True)
+    manager.updateProgress(total=total, current=total, forceFlush=True)
+
+
+def _scale_to_uint8(arr: np.ndarray) -> np.ndarray:
+    """Scale a deeper image to 8 bits with the same rule for every frame of a sequence.
+
+    Integers are scaled by the smallest power-of-two range that holds the image (so 12-bit data
+    in a 16-bit container uses 0-4095, not 0-65535) and frames of one camera stay comparable.
+    Floats are stretched between their own min and max.
+    """
+    if arr.dtype == np.uint8:
+        return arr
+    if arr.dtype == bool:
+        return arr.astype(np.uint8) * 255
+    if np.issubdtype(arr.dtype, np.floating):
+        lo, hi = float(np.nanmin(arr)), float(np.nanmax(arr))
+        scaled = (np.nan_to_num(arr, nan=lo) - lo) / ((hi - lo) or 1.0)
+        return np.clip(scaled * 255.0 + 0.5, 0, 255).astype(np.uint8)
+    arr = arr.astype(np.int64)
+    arr = arr - min(int(arr.min()), 0)
+    top = int(arr.max())
+    bits = max(8, top.bit_length())
+    return np.clip((arr * 255 + (1 << bits) // 2) // ((1 << bits) - 1), 0, 255).astype(np.uint8)
+
+
+def tiff_to_png(src: Path, dst: Path) -> None:
+    """Write the first page of a TIFF as an 8-bit PNG (gray, RGB or RGBA)."""
+    with Image.open(src) as img:
+        img.seek(0)
+        if img.mode in ('P', 'CMYK', 'YCbCr', 'LAB', 'HSV'):
+            img = img.convert('RGBA' if 'transparency' in img.info else 'RGB')
+        arr = np.asarray(img)
+    if arr.ndim == 3 and arr.shape[2] == 2:  # gray + alpha
+        arr = arr[:, :, 0]
+    elif arr.ndim == 3 and arr.shape[2] > 4:
+        arr = arr[:, :, :3]
+    Image.fromarray(_scale_to_uint8(arr)).save(dst, format='PNG')
 
 
 def _ensure_large_image(gc: GirderClient, manager: JobManager, item: GirderModel) -> None:
@@ -286,9 +394,32 @@ def create_large_image_tiles(self: Task, folderId, user_id: str, user_login: str
         manager.updateStatus(JobStatus.CANCELED)
         return
 
-    items = [
-        item for item in gc.listItem(folderId) if constants.largeImageRegEx.search(item["name"])
-    ]
+    folder = gc.getFolder(folderId)
+    all_items = list(gc.listItem(folderId))
+    items = [item for item in all_items if constants.largeImageRegEx.search(item["name"])]
+    if fromMeta(folder, constants.AssetstoreSourcePathMarker):
+        # Bucket/no-copy imports are typed by extension when each item arrives, without reading
+        # the file. Check a few TIFF headers here instead: plain 8-bit TIFFs become frames.
+        with tempfile.TemporaryDirectory() as _working_directory, suppress(utils.CanceledError):
+            working_directory_path = Path(_working_directory)
+            if _sampled_tiffs_are_frames(gc, manager, items, working_directory_path):
+                manager.write('The sampled TIFFs are plain 8-bit images: importing as frames\n')
+                gc.addMetadataToFolder(
+                    str(folderId), {constants.TypeMarker: constants.ImageSequenceType}
+                )
+                folder = gc.getFolder(folderId)
+                convert_folder_images(
+                    self, context, gc, manager, folder, all_items, working_directory_path
+                )
+                fps = fromMeta(folder, constants.FPSMarker, -1)
+                gc.addMetadataToFolder(
+                    str(folderId),
+                    {
+                        constants.DatasetMarker: True,
+                        constants.FPSMarker: 1 if fps in (-1, None) else fps,
+                    },
+                )
+                return
     for index, item in enumerate(items):
         if utils.check_canceled(self, context, force=False):
             manager.updateStatus(JobStatus.CANCELED)
@@ -298,6 +429,29 @@ def create_large_image_tiles(self: Task, folderId, user_id: str, user_login: str
         _ensure_large_image(gc, manager, item)
     manager.updateProgress(total=len(items), current=len(items), forceFlush=True)
     gc.addMetadataToFolder(str(folderId), {constants.DatasetMarker: True})
+
+
+TIFF_SAMPLE_SIZE = 3
+
+
+def _sampled_tiffs_are_frames(
+    gc: GirderClient, manager: JobManager, items: list, working_directory_path: Path
+) -> bool:
+    """True when every item is a TIFF and the first, middle and last are plain 8-bit frames."""
+    if not items or not all(tiff_kind.is_tiff_name(item["name"]) for item in items):
+        return False
+    ordered = sorted(items, key=lambda item: item["name"])
+    picks = {0, len(ordered) // 2, len(ordered) - 1}
+    sample_path = utils.make_directory(working_directory_path / 'tiff_sample')
+    for index in sorted(picks)[:TIFF_SAMPLE_SIZE]:
+        item = ordered[index]
+        gc.downloadItem(item["_id"], sample_path, item["name"])
+        result = tiff_kind.classify_tiff(str(sample_path / item["name"]))
+        (sample_path / item["name"]).unlink(missing_ok=True)
+        manager.write(f"{item['name']}: {tiff_kind.REASON_TEXT[result.reason]}\n")
+        if result.kind != 'frame':
+            return False
+    return True
 
 
 @app.task(bind=True, acks_late=True, ignore_result=True)

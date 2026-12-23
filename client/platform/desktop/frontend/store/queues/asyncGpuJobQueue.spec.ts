@@ -41,3 +41,21 @@ it('holds a slot for a job restored after a window reload', async () => {
   expect(ipc.invoke).not.toHaveBeenCalled();
   expect(queue.length()).toBe(1);
 });
+
+it('removes the queued training whose camera choice matches', async () => {
+  const queue = new AsyncGpuJobQueue({ on: vi.fn(), invoke: vi.fn() });
+  queue.trackStartedJob({ key: 'running', exitCode: null } as DesktopJob);
+  const training = {
+    type: JobType.RunTraining as const,
+    datasetIds: ['pair'],
+    pipelineName: 'model',
+    trainingConfig: 'train.conf',
+    annotatedFramesOnly: false,
+  };
+  const left = { ...training, trainingCameras: 'left' as const };
+  const right = { ...training, trainingCameras: 'right' as const };
+  await queue.enqueue(left);
+  await queue.enqueue(right);
+  queue.removeJobFromQueue(right);
+  expect(queue.jobSpecs).toEqual([left]);
+});
