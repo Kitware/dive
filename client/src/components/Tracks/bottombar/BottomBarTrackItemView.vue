@@ -772,8 +772,12 @@ export default defineComponent({
   }
 
   .compact-type-input {
-    width: 80px;
-    min-width: 80px;
+    width: 130px;
+    min-width: 130px;
+    // Overlap the next column while editing, so the row keeps its alignment
+    margin-right: -50px;
+    position: relative;
+    z-index: 1;
     flex-shrink: 0;
   }
 
