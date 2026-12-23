@@ -645,6 +645,10 @@ export default function useModeManager({
       && selectedTrackId.value !== null
       && _isDetectionOffFrame(selectedTrackId.value)
     ) {
+      // An unconfirmed mask belongs to the frame being left, so commit it here.
+      // Left pending, it would be reset once another track is selected, which
+      // leaves this detection with no frames.
+      handleSegmentationConfirmAndExit();
       creating = false;
       editingTrack.value = false;
     }

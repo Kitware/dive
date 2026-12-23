@@ -1206,6 +1206,43 @@ describe('a detection drawn in Detection mode', () => {
     await nextTick();
     expect(modeManager.editingTrack.value).toBe(true);
   });
+
+  // The viewer also tells the recipe about the new frame, before or after this.
+  it.each(['before', 'after'])('keeps an unconfirmed mask when the frame changes (recipe told %s)', async (order) => {
+    const recipe = new SegmentationPointClick();
+    recipe.initialize({
+      predictFn: async () => ({
+        success: true, polygon: [[0, 0], [10, 0], [10, 10]], bounds: [0, 0, 10, 10],
+      }),
+      getImagePath: () => 'frame.png',
+    });
+    const { cameraStore, modeManager, perCamera } = makeHarness(undefined, [recipe]);
+    const other = modeManager.handler.trackAdd();
+    modeManager.handler.updateRectBounds(0, 0, [50, 50, 60, 60]);
+    const id = modeManager.handler.trackAdd();
+    recipe.activate();
+    const track = cameraStore.getTrack(id, 'left');
+    const ready = new Promise((resolve) => { recipe.bus.$once('prediction-ready', resolve); });
+    recipe.update('editing', 0, track, [{
+      type: 'Feature', geometry: { type: 'Point', coordinates: [5, 5] }, properties: {},
+    }]);
+    await ready;
+    expect(recipe.hasPendingPrediction()).toBe(true);
+
+    if (order === 'before') recipe.handleFrameChange(5);
+    perCamera.left.frame.value = 5;
+    perCamera.right.frame.value = 5;
+    await nextTick();
+    if (order === 'after') recipe.handleFrameChange(5);
+
+    expect(modeManager.selectedTrackId.value).toBe(id);
+    expect(modeManager.editingTrack.value).toBe(false);
+    expect(recipe.active.value).toBe(false);
+
+    modeManager.handler.trackSelect(other, false);
+    expect(track.featureIndex).toEqual([0]);
+    expect(track.getPolygonFeatures(0)).toHaveLength(1);
+  });
 });
 
 it('keeps editing across frames in Track mode', async () => {

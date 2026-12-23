@@ -16,7 +16,7 @@ How to quickly create multiple detections on a single image frame.
     1. Press ++escape++ to exit continuous creation mode.
 
 !!! info
-    In Detection mode each detection belongs to the frame it was drawn on. Moving to another frame ends editing of the selected detection, so start the next one with ==:material-plus: Detection== or ++n++ rather than drawing straight away.
+    In Detection mode each detection belongs to the frame it was drawn on. Moving to another frame ends editing of the selected detection and keeps any unconfirmed segmentation mask, so start the next one with ==:material-plus: Detection== or ++n++ rather than drawing straight away.
 
 ### Single Detection Mode Demo
 
