@@ -1,3 +1,5 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { mount } from 'vue-media-annotator/testing/testUtils';
 import {
   defineComponent, h, nextTick, SetupContext,
@@ -77,6 +79,12 @@ function file(name: string): File {
   return new File([name], name, { type: 'application/octet-stream' });
 }
 
+/** A File holding one of the shared TIFF fixtures in testutils/tiff. */
+function tiffFixture(fixture: string, name: string): File {
+  const bytes = readFileSync(join(__dirname, '..', '..', '..', '..', 'testutils', 'tiff', fixture));
+  return new File([bytes], name, { type: 'image/tiff' });
+}
+
 const emptyRoles: ValidatedUploadRoleMap = {
   media: [], annotations: [], datasetConfig: [], frameMetadata: [], ignored: [],
 };
@@ -86,10 +94,13 @@ function validation(overrides: {
   type?: DatasetType;
   roles?: Partial<ValidatedUploadRoleMap>;
   reasons?: Record<string, string>;
+  tiffFrames?: string[];
 } = {}): ValidationResponse {
-  const { roles, type = 'video', reasons = {} } = overrides;
+  const {
+    roles, type = 'video', reasons = {}, tiffFrames,
+  } = overrides;
   return {
-    ok: true, type, message: '', reasons, roles: { ...emptyRoles, ...roles },
+    ok: true, type, message: '', reasons, roles: { ...emptyRoles, ...roles }, tiffFrames,
   };
 }
 
@@ -422,5 +433,68 @@ describe('Upload pending rows', () => {
       waitJobIds: ['job-1'],
       cameras: { left: { folderId: 'camera-folder', type: 'video' } },
     }));
+  });
+
+  it('sends what it read from each TIFF header, and revalidates when TIFF handling changes', async () => {
+    pick([file('a.jpg'), tiffFixture('geotiff.tif', 'geo.tif')]);
+    vi.mocked(validateUploadGroup).mockResolvedValueOnce({
+      data: {
+        ...validation(), ok: false, type: undefined, message: 'geo.tif is georeferenced',
+      },
+    } as never);
+
+    const { wrapper, vm } = mountUpload();
+    await vm.openImport('image-sequence');
+    await nextTick();
+
+    expect(validateUploadGroup).toHaveBeenLastCalledWith(['a.jpg', 'geo.tif'], {
+      tiffs: { 'geo.tif': { kind: 'tiled', reason: 'georeferenced' } },
+      tiffMode: 'auto',
+    });
+    const [row] = vm.pendingUploads;
+    expect(row.error).toBe('geo.tif is georeferenced');
+    expect(wrapper.find('[data-testid="upload-tiff-mode"]').exists()).toBe(true);
+
+    vi.mocked(validateUploadGroup).mockResolvedValueOnce({
+      data: validation({
+        type: 'image-sequence',
+        roles: { media: ['a.jpg', 'geo.tif'] },
+        tiffFrames: ['geo.tif'],
+      }),
+    } as never);
+    await vm.setTiffMode(row, 'frames');
+
+    expect(vi.mocked(validateUploadGroup).mock.lastCall?.[1]?.tiffMode).toBe('frames');
+    expect(row.error).toBeNull();
+    expect(row.type).toBe('image-sequence');
+    expect(row.tiffFrames).toEqual(['geo.tif']);
+    expect(vm.tiffModeHint(row)).toContain('1 TIFF will be converted to PNG frames');
+  });
+
+  it('hides TIFF handling and keeps the old request when there are no TIFFs', async () => {
+    pick([file('a.jpg'), file('b.png')]);
+    vi.mocked(validateUploadGroup).mockResolvedValue({
+      data: validation({ type: 'image-sequence', roles: { media: ['a.jpg', 'b.png'] } }),
+    } as never);
+
+    const { wrapper, vm } = mountUpload();
+    await vm.openImport('image-sequence');
+    await nextTick();
+
+    expect(validateUploadGroup).toHaveBeenLastCalledWith(['a.jpg', 'b.png'], undefined);
+    expect(wrapper.find('[data-testid="upload-tiff-mode"]').exists()).toBe(false);
+  });
+
+  it('opens TIFFs from the Tiled Image menu in the large-image viewer', async () => {
+    pick([tiffFixture('plain_8bit_gray.tif', 'a.tif')]);
+    vi.mocked(validateUploadGroup).mockResolvedValue({
+      data: validation({ type: 'large-image', roles: { media: ['a.tif'] } }),
+    } as never);
+
+    const { vm } = mountUpload();
+    await vm.openImport('large-image');
+
+    expect(vi.mocked(validateUploadGroup).mock.lastCall?.[1]?.tiffMode).toBe('tiled');
+    expect(vm.pendingUploads[0].type).toBe('large-image');
   });
 });

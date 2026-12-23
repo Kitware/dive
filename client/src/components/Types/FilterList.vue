@@ -197,11 +197,29 @@ export default defineComponent({
      * recomputing the whole dataset per move froze the resize.
      */
     const fullySuppressedIds: Ref<Set<number>> = ref(new Set<number>());
+    /**
+     * The resolver only matters for finding region tracks, and a region track has to
+     * list the suppression type. With no track listing it, this stays null, so moving a
+     * confidence threshold (which rebuilds the resolver) does not rescan every track.
+     * usedTypes lists only the canonical (first) camera's classifications, while the
+     * scan below reads every camera's own copy of a track, so with more than one camera
+     * the resolver always stays.
+     */
+    const regionResolverRef = computed(() => {
+      const suppType = clientSettings.typeSettings.suppressionType;
+      if (!suppType) {
+        return null;
+      }
+      if (cameraStore.camMap.value.size <= 1 && !usedTypesRef.value.includes(suppType)) {
+        return null;
+      }
+      return suppressionResolutionRef.value;
+    });
     function computeFullySuppressedIds() {
       const editRevision = pendingSaveCount.value;
       const suppType = clientSettings.typeSettings.suppressionType;
       const suppThreshold = clientSettings.typeSettings.suppressionThreshold;
-      const suppressionResolver = suppressionResolutionRef.value;
+      const suppressionResolver = regionResolverRef.value ?? suppressionResolutionRef.value;
       const excluded = new Set<number>();
       if (!suppType || editRevision < 0) {
         fullySuppressedIds.value = excluded;
@@ -214,6 +232,11 @@ export default defineComponent({
         const regionRanges: [number, number][] = [];
         store.annotationMap.forEach((annotation) => {
           const track = annotation as Track;
+          // The displayed type is always one of the track's own pairs, so only tracks
+          // listing the suppression type need the (costlier) display resolution.
+          if (!track.confidencePairs?.some(([type]) => type === suppType)) {
+            return;
+          }
           if ((suppressionResolver
             ? suppressionResolver.displayType(track)
             : track.confidencePairs?.[0]?.[0]) === suppType) {
@@ -233,11 +256,13 @@ export default defineComponent({
           if (typeof track.getFeature !== 'function') {
             return;
           }
-          const keyframes = track.features.filter((f) => f && f.keyframe);
+          // featureIndex lists the keyframes. Walking it, rather than filtering the
+          // frame-indexed (sparse) feature array, stops at the first unsuppressed one.
+          const keyframes = track.featureIndex;
           if (keyframes.length > 0
-            && keyframes.every((f) => (hasRegionAt(f.frame)
-                && suppressedAt(f.frame).has(track.id))
-              || hasSuppressionAttribute(track, f.frame, suppType))) {
+            && keyframes.every((frame) => (hasRegionAt(frame)
+                && suppressedAt(frame).has(track.id))
+              || hasSuppressionAttribute(track, frame, suppType))) {
             excluded.add(track.id);
           }
         });
@@ -251,7 +276,7 @@ export default defineComponent({
         () => clientSettings.typeSettings.suppressionType,
         () => clientSettings.typeSettings.suppressionThreshold,
         cameraStore.camMap,
-        suppressionResolutionRef,
+        regionResolverRef,
       ],
       () => computeFullySuppressedIds(),
       { immediate: true },

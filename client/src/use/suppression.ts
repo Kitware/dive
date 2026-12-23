@@ -303,12 +303,16 @@ export function suppressionTypeResolver(
     disableAnnotationFilters: filtersDisabled,
     preventCascadeTypes,
   });
-  const flatDisplayIndex = (track: Track): number => selectFlatPairIndex(track.confidencePairs, {
+  const flatOptions = {
     checkedSet: new Set(checkedTypes),
     confidenceFilters,
     filtersDisabled,
     preventCascade: preventCascadeTypes,
-  });
+  };
+  const flatDisplayIndex = (track: Track): number => selectFlatPairIndex(
+    track.confidencePairs,
+    flatOptions,
+  );
   return {
     cacheKey,
     displayType: (track) => {

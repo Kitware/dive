@@ -96,3 +96,40 @@ it.each(['true', 'false'])('puts extra annotation tools right after the tool but
   wrapper.unmount();
   localStorage.removeItem('editorMenu.editButtonsExpanded');
 });
+
+describe('segment ahead on the wand', () => {
+  type Availability = { ready: boolean; reason: string } | null;
+  function mountWand(segmentAhead: Availability, segmentGap: Availability = null) {
+    const recipe = new SegmentationPointClick();
+    recipe.active.value = true;
+    recipe.toggleable.value = true;
+    return mount(EditorMenu, {
+      props: {
+        editingTrack: true,
+        editingMode: 'Point',
+        editingDetails: 'Editing',
+        visibleModes: ['rectangle'],
+        recipes: [markRaw(recipe)],
+        segmentAhead,
+        segmentGap,
+      },
+      global: { directives: { mousetrap: () => {} } },
+    });
+  }
+
+  it('marks the wand only when segmenting ahead or a gap can run', () => {
+    const ready = { ready: true, reason: '' };
+    const busy = { ready: false, reason: 'Busy' };
+    ([
+      [ready, null, true],
+      [busy, null, false],
+      [null, null, false],
+      [null, ready, true],
+      [busy, busy, false],
+    ] as [Availability, Availability, boolean][]).forEach(([segmentAhead, segmentGap, marked]) => {
+      const wrapper = mountWand(segmentAhead, segmentGap);
+      expect(wrapper.find('[data-testid="segment-tools-badge"]').exists()).toBe(marked);
+      wrapper.unmount();
+    });
+  });
+});

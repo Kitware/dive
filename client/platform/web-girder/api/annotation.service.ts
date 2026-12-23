@@ -37,10 +37,16 @@ async function loadDetections(datasetId: string, revision?: number, set?: string
   if (params !== undefined) {
     params.set = set;
   }
+  // Independent requests: fetch them together rather than one after another.
+  const [tracks, groups, sets] = await Promise.all([
+    girderRest.get<TrackData[]>('dive_annotation/track', { params }),
+    girderRest.get<GroupData[]>('dive_annotation/group', { params }),
+    girderRest.get<string[]>('dive_annotation/sets', { params }),
+  ]);
   return {
-    tracks: (await girderRest.get<TrackData[]>('dive_annotation/track', { params })).data,
-    groups: (await girderRest.get<GroupData[]>('dive_annotation/group', { params })).data,
-    sets: (await girderRest.get<string[]>('dive_annotation/sets', { params })).data,
+    tracks: tracks.data,
+    groups: groups.data,
+    sets: sets.data,
     version: AnnotationsCurrentVersion,
   };
 }

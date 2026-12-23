@@ -113,6 +113,24 @@ export default defineComponent({
     }
     const trackFilters = useTrackFilters();
     const enabledTracksRef = trackFilters.enabledAnnotations;
+    /**
+     * Lookup from track ID into the enabled list. Built once per list (the list is a
+     * new array whenever the filters change) rather than searched per drawn track,
+     * which was a scan of every enabled track for each track on the frame.
+     */
+    const enabledByIdCache = new WeakMap<readonly TrackWithContext[], Map<AnnotationId, TrackWithContext>>();
+    function enabledTracksById(enabledTracks: readonly TrackWithContext[]) {
+      let byId = enabledByIdCache.get(enabledTracks);
+      if (byId === undefined) {
+        byId = new Map();
+        // First entry wins, as findIndex did.
+        for (let i = enabledTracks.length - 1; i >= 0; i -= 1) {
+          byId.set(enabledTracks[i].annotation.id, enabledTracks[i]);
+        }
+        enabledByIdCache.set(enabledTracks, byId);
+      }
+      return byId;
+    }
     const suppressionResolutionRef = computed(() => suppressionTypeResolver(trackFilters));
     const selectedTrackIdRef = useSelectedTrackId();
     const multiSeletListRef = useMultiSelectList();
@@ -384,6 +402,7 @@ export default defineComponent({
       if (currentFrameIds === undefined) {
         return;
       }
+      const enabledById = enabledTracksById(enabledTracks);
       // Detections lying under a suppression region on this frame (by at
       // least the configured overlap) are hidden from every layer at once
       // (and excluded from counts elsewhere).
@@ -424,13 +443,11 @@ export default defineComponent({
             return;
           }
 
-          const enabledIndex = enabledTracks.findIndex(
-            (trackWithContext) => trackWithContext.annotation.id === trackId,
-          );
-          if (enabledIndex !== -1) {
+          const enabledTrack = enabledById.get(trackId);
+          if (enabledTrack !== undefined) {
             // The context index addresses the merged cross-camera vector; a
             // camera-local track resolves its own hierarchy pair.
-            let { confidencePairIndex } = enabledTracks[enabledIndex].context;
+            let { confidencePairIndex } = enabledTrack.context;
             if (trackFilters.hierarchyActive.value) {
               confidencePairIndex = trackFilters.displayPairIndex(track, 0);
               if (confidencePairIndex < 0) {

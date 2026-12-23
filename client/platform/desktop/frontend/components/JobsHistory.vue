@@ -1,19 +1,26 @@
 <script lang="ts">
 import moment from 'moment';
 import {
+  computed,
   defineComponent,
   nextTick,
   ref,
   onBeforeUnmount,
 } from 'vue';
 
-import { DesktopJob } from 'platform/desktop/constants';
-import { cancelJob, readJobLog } from 'platform/desktop/frontend/api';
+import { DesktopJob, TrainingStopState } from 'platform/desktop/constants';
+import {
+  cancelJob, readJobLog, stopTrainingJob, trainingStopState,
+} from 'platform/desktop/frontend/api';
+import stopTrainingPrompt from 'dive-common/stopTrainingPrompt';
+import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 
 import BrowserLink from './BrowserLink.vue';
 import NavigationBar from './NavigationBar.vue';
 import { datasets } from '../store/dataset';
-import { recentHistory, truncateOutputAtLines, gpuJobQueue } from '../store/jobs';
+import {
+  recentHistory, truncateOutputAtLines, gpuJobQueue, deleteJobs,
+} from '../store/jobs';
 
 export default defineComponent({
   components: {
@@ -21,7 +28,12 @@ export default defineComponent({
     NavigationBar,
   },
   setup() {
+    const { prompt } = usePrompt();
     const visibleOutput = ref(null as string | null);
+    const deleting = ref(false);
+    /** How many history cards to mount; full list stays in the store. */
+    const pageSize = 25;
+    const visibleCount = ref(pageSize);
 
     /* clockDriver causes the page to re-render every second */
     const clockDriver = ref(0);
@@ -29,6 +41,18 @@ export default defineComponent({
       clockDriver.value += 1;
     }, 1000);
     onBeforeUnmount(() => clearInterval(clockDriverInterval));
+
+    const finishedJobs = computed(() => recentHistory.value
+      .filter((entry) => entry.job.endTime !== undefined)
+      .map((entry) => entry.job));
+    // recentHistory is newest-first; only mount a window so the 1s clock
+    // refresh does not re-render every card when DIVE_Jobs is large.
+    const visibleHistory = computed(() => recentHistory.value.slice(0, visibleCount.value));
+    const hiddenCount = computed(() => Math.max(0, recentHistory.value.length - visibleCount.value));
+
+    function showMoreJobs() {
+      visibleCount.value += pageSize;
+    }
 
     function toggleVisibleOutput(job: DesktopJob) {
       if (job.key === visibleOutput.value) {
@@ -84,16 +108,99 @@ export default defineComponent({
       loadFullLog();
     }
 
+    /* By job key. Read back from disk, so leaving this page forgets nothing. */
+    const stopStates = ref<Record<string, TrainingStopState>>({});
+
+    function canStopTraining(job: DesktopJob) {
+      return job.jobType === 'training' && job.pid > 0 && job.exitCode === null && !job.cancelledJob;
+    }
+
+    async function refreshStopStates() {
+      const pending = recentHistory.value
+        .map(({ job }) => job)
+        .filter((job) => canStopTraining(job) && !stopStates.value[job.key]?.requested);
+      await Promise.all(pending.map(async (job) => {
+        stopStates.value[job.key] = await trainingStopState(job);
+      }));
+    }
+    refreshStopStates();
+    const stopStatesInterval = setInterval(refreshStopStates, 5000);
+    onBeforeUnmount(() => clearInterval(stopStatesInterval));
+
+    async function stopAndKeepModel(job: DesktopJob): Promise<void> {
+      const confirmed = await prompt(stopTrainingPrompt(job.title));
+      // The job may have ended while the question was open
+      if (!confirmed || !canStopTraining(job)) return;
+      await stopTrainingJob(job);
+      await refreshStopStates();
+    }
+
     async function cancelInProgressJob(job: DesktopJob): Promise<void> {
       if (job.pid > 0 && job.exitCode === null && !job.cancelledJob) {
         await cancelJob(job);
       }
     }
 
+    async function confirmAndDelete(jobs: DesktopJob[], title: string, text: string[]) {
+      if (!jobs.length) return;
+      const confirmed = await prompt({
+        title,
+        text,
+        positiveButton: 'Delete',
+        negativeButton: 'Cancel',
+        confirm: true,
+      });
+      if (!confirmed) return;
+      deleting.value = true;
+      try {
+        await deleteJobs(jobs);
+        if (fullLog.value.job && jobs.some((job) => job.key === fullLog.value.job?.key)) {
+          fullLog.value.open = false;
+        }
+      } catch (err) {
+        prompt({
+          title: 'Delete Failed',
+          text: err instanceof Error ? err.message : String(err),
+          positiveButton: 'OK',
+        });
+      } finally {
+        deleting.value = false;
+      }
+    }
+
+    async function deleteJob(job: DesktopJob) {
+      if (job.endTime === undefined) return;
+      await confirmAndDelete(
+        [job],
+        'Delete job history',
+        [
+          'Remove this job from history and delete its working directory on disk?',
+          'If this was an interrupted training run, its resume state is deleted too.',
+          'Pipeline outputs already imported into a dataset, and trained models under DIVE_Pipelines, are not affected.',
+        ],
+      );
+    }
+
+    async function clearFinishedJobs() {
+      await confirmAndDelete(
+        finishedJobs.value,
+        'Clear finished jobs',
+        [
+          `Remove ${finishedJobs.value.length} finished job(s) from history and delete their working directories?`,
+          'Running jobs are kept. Interrupted training folders (resume state) are removed with the rest.',
+          'Pipeline outputs already imported into a dataset, and trained models under DIVE_Pipelines, are not affected.',
+        ],
+      );
+    }
+
     return {
       clockDriver,
       datasets,
       recentHistory,
+      visibleHistory,
+      hiddenCount,
+      finishedJobs,
+      deleting,
       gpuJobQueue,
       moment,
       visibleOutput,
@@ -107,6 +214,11 @@ export default defineComponent({
       showLogFile,
       toggleVisibleOutput,
       cancelInProgressJob,
+      deleteJob,
+      clearFinishedJobs,
+      showMoreJobs,
+      stopStates,
+      stopAndKeepModel,
     };
   },
 });
@@ -118,14 +230,35 @@ export default defineComponent({
       <v-row>
         <span style="display: none;">{{ clockDriver }}</span>
         <v-col>
-          <h1
-            class="text-headline-large mb-4 font-weight-light"
-            data-testid="desktop-jobs-history-title"
-          >
-            Job History ({{ recentHistory.length }})
-          </h1>
+          <div class="d-flex align-center mb-4 flex-wrap">
+            <h1
+              class="text-headline-large font-weight-light mb-0"
+              data-testid="desktop-jobs-history-title"
+            >
+              Job History ({{ recentHistory.length }})
+            </h1>
+            <v-spacer />
+            <v-btn
+              v-if="finishedJobs.length"
+              variant="outlined"
+              size="small"
+              color="error"
+              class="ml-2"
+              :loading="deleting"
+              data-testid="desktop-jobs-history-clear"
+              @click="clearFinishedJobs"
+            >
+              <v-icon
+                size="small"
+                start
+              >
+                mdi-delete-sweep
+              </v-icon>
+              Clear finished ({{ finishedJobs.length }})
+            </v-btn>
+          </div>
           <v-card
-            v-for="(job, index) in recentHistory.slice().reverse()"
+            v-for="(job, index) in visibleHistory"
             :key="`${job.job.key}_${job.job.exitCode}_${job.job.cancelledJob}`"
             class=" mb-4"
             min-width="100%"
@@ -161,6 +294,12 @@ export default defineComponent({
                     mdi-cancel
                   </v-icon>
                   <v-icon
+                    v-else-if="job.job.interrupted"
+                    color="warning"
+                  >
+                    mdi-alert
+                  </v-icon>
+                  <v-icon
                     v-else
                     color="error"
                   >
@@ -178,6 +317,12 @@ export default defineComponent({
                   <template v-else>
                     {{ job.job.title }}
                   </template>
+                  <span
+                    v-if="job.job.interrupted"
+                    class="text-warning text-body-medium ms-2"
+                  >
+                    (interrupted)
+                  </span>
                 </v-card-title>
                 <v-card-subtitle>
                   <table class="key-value-table">
@@ -253,6 +398,24 @@ export default defineComponent({
                     }}
                   </span>
                 </div>
+                <div v-if="job.job.exitCode === null && stopStates[job.job.key]?.supported">
+                  <v-btn
+                    variant="text"
+                    size="small"
+                    class="mb-2 text-warning-lighten-3 text-decoration-none"
+                    :disabled="job.job.pid <= 0 || stopStates[job.job.key].requested"
+                    @click="stopAndKeepModel(job.job)"
+                  >
+                    <v-icon
+                      color="warning-lighten-3"
+                      class="pr-2"
+                    >
+                      mdi-content-save-check-outline
+                    </v-icon>
+                    {{ stopStates[job.job.key].requested
+                      ? 'Stopping, saving model...' : 'Stop and Keep Model' }}
+                  </v-btn>
+                </div>
                 <div v-if="job.job.exitCode === null">
                   <v-btn
                     variant="text"
@@ -297,6 +460,23 @@ export default defineComponent({
                     mdi-text-box-outline
                   </v-icon> Full Log
                 </v-btn>
+                <v-btn
+                  v-if="job.job.endTime !== undefined"
+                  variant="text"
+                  size="small"
+                  class="mb-2 text-error-lighten-3 text-decoration-none"
+                  :disabled="deleting"
+                  :data-testid="'desktop-jobs-history-delete-' + index"
+                  @click="deleteJob(job.job)"
+                >
+                  <v-icon
+                    color="error-lighten-3"
+                    class="pr-2"
+                  >
+                    mdi-delete
+                  </v-icon>
+                  Delete
+                </v-btn>
               </v-col>
             </v-row>
             <v-row
@@ -332,6 +512,18 @@ export default defineComponent({
               </v-card>
             </v-row>
           </v-card>
+          <div
+            v-if="hiddenCount > 0"
+            class="d-flex justify-center mb-4"
+          >
+            <v-btn
+              variant="outlined"
+              data-testid="desktop-jobs-history-show-more"
+              @click="showMoreJobs"
+            >
+              Show more ({{ hiddenCount }} older)
+            </v-btn>
+          </div>
         </v-col>
       </v-row>
     </v-col>

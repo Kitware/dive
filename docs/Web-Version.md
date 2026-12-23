@@ -29,7 +29,7 @@ A user account is required to store data and run pipelines on viame.kitware.com.
     * If you already have `annotations.csv` or an annotation or configuration JSON select that too.
     * Optionally select a **Species List**: a [species list](DataFormats.md#kwcoco-species-list) (KWCOCO JSON, or [VIAME TXT or CSV](Import-Categories.md#viame-txt-and-csv)) declaring the classes readers pick from. It has its own slot, so it can be uploaded together with an annotation file and a configuration file. A file named to end in `species.json`, `.species.txt`, or `.species.csv` lands there automatically.
     * Optionally select a **Metadata File** (`.json`, `.txt`, or `.csv`) such as a flight log. This is separate from the DIVE **Configuration File** JSON; pipelines that declare `# Metadata File:` use it, and matching CSV/TXT rows also appear as [Frame Metadata](Frame-Metadata.md) on image-sequence and video datasets. See [Metadata File vs Configuration File](Pipeline-Import-Export.md#metadata-file-vs-configuration-file).
-    * Uploads that contain only `.tif` / `.tiff` files are classified as [large-image](Large-Image-Support.md) datasets rather than image sequences.
+    * `.tif` / `.tiff` files can be mixed with `.jpg` / `.png`: DIVE reads each TIFF's header and converts plain TIFFs to PNG frames. Uploads of only 16-bit, tiled or georeferenced TIFFs become [large-image](Large-Image-Support.md) datasets. A row with TIFFs has a **TIFF handling** menu to override this. See [TIFF Files](TIFF-Files.md).
 * Choose a name for the dataset and enter the optional playback frame rate or select other optional files.
 * Press ==Start Upload==
 * In the data browser, a new ==Launch Annotator== button will appear next to your data
