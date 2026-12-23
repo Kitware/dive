@@ -23,10 +23,16 @@ import createReviewRequestQueue from 'dive-common/review/requestQueue';
 import { createChipStore, ChipStore } from 'dive-common/review/chipStore';
 import {
   buildReviewItems, CameraMembership, collectAttributeKeys, collectTypes, findTrackAt as findTrackIn,
-  frameRefFor, groupReviewItems, sortReviewItems,
+  frameRefFor, groupReviewItems, groupSightingItems, sortReviewItems, trackSightingId,
 } from 'dive-common/review/reviewItems';
 import { usePersistentGridSettings } from 'dive-common/review/gridSettings';
 import { usePersistentReviewSettings } from 'dive-common/review/reviewSettings';
+import { clientSettings } from 'dive-common/store/settings';
+import { createFeatureRegionTester } from 'vue-media-annotator/use/suppression';
+import {
+  BEST_VIEW_ATTRIBUTE, SIGHTING_ATTRIBUTE, SIGHTING_OFFSET_ATTRIBUTE, detectionAttribute,
+  freshSightingId, isBestView, isTruthyAttribute, sightingConcern, sightingOffsetOf,
+} from 'dive-common/sightings';
 import {
   DEFAULT_REVIEW_QUERY,
   ReviewEntry,
@@ -46,6 +52,18 @@ export interface ReviewGeometryEdit {
   polygons?: ReviewPolygon[];
   head?: [number, number] | null;
   tail?: [number, number] | null;
+}
+
+/** One view of a sighting as the grid shows it. */
+export interface ReviewViewState {
+  type: string;
+  confidence: number;
+  /** Whether this detection is counted: not under a suppression region and not flagged suppressed. */
+  counted: boolean;
+  /** Counted although a region covers it. */
+  bestView: boolean;
+  /** Pixels to the detection its sighting id came from, or null. */
+  offset: number | null;
 }
 
 export type ReviewApi = Pick<Api,
@@ -81,6 +99,13 @@ export interface ReviewService {
   items: Readonly<Ref<ReviewItem[]>>;
   /** Items grouped into grid entries (one per track across its cameras). */
   entries: Readonly<Ref<ReviewEntry[]>>;
+  /**
+   * Show one entry per sighting (every detection sharing a sighting id)
+   * instead of one per track.
+   */
+  groupBySighting: Ref<boolean>;
+  /** True when a loaded dataset carries sighting ids. */
+  hasSightings: Readonly<Ref<boolean>>;
   /** Bumps whenever tracks load or change; computeds that read tracks depend on it. */
   dataRevision: Readonly<Ref<number>>;
   /** True once tracks or the query changed after the last run. */
@@ -135,6 +160,16 @@ export interface ReviewService {
   acceptType(item: ReviewItem): void;
   /** Change a keyframe's box, polygons or head/tail points; re-renders the item's chips. */
   updateGeometry(item: ReviewItem, frame: number, edit: ReviewGeometryEdit): void;
+  /** The item's live type and whether it is the view of its sighting that is counted. */
+  viewState(item: ReviewItem): ReviewViewState;
+  /** The states of an entry's views that reach the query's confidence (all when none does). */
+  confidentViews(entry: ReviewEntry): ReviewViewState[];
+  /** Take a view out of its sighting: a different animal, counted on its own. */
+  splitView(item: ReviewItem): void;
+  /** Count the sighting in this view and in no other view of the entry. */
+  countView(entry: ReviewEntry, item: ReviewItem): void;
+  /** Make `others` views of `target`'s animal: one sighting, counted once. */
+  mergeEntries(target: ReviewEntry, others: readonly ReviewEntry[]): void;
   save(): Promise<void>;
   discardChanges(): Promise<boolean>;
   refreshOnResume(): Promise<boolean>;
@@ -156,6 +191,10 @@ interface LoadedDataset {
   pendingVersions: Map<AnnotationId, number>;
   /** Tracks removed here and not yet deleted on the platform. */
   deleted: Set<AnnotationId>;
+  /** Whether any track carried a sighting id when loaded. */
+  sightings: boolean;
+  /** Suppression-region testers per frame, valid for one data revision and type. */
+  regions?: { revision: number; type: string; byFrame: Map<number, (feature: Feature | undefined) => boolean> };
 }
 
 type GeoFeature = NonNullable<Feature['geometry']>['features'][number];
@@ -252,6 +291,9 @@ function createScopedReviewService(deps: ReviewServiceDeps): ReviewService {
   const grid = usePersistentGridSettings();
   const settings = usePersistentReviewSettings();
   const sort = ref<ReviewSortOrder>('confidence-desc');
+  const groupBySighting = ref(false);
+  /** Entry order fixed when the query runs, so edits never reshuffle the grid. */
+  let entryRanks = new Map<string, number>();
   const items = ref<ReviewItem[]>([]);
   const dataRevision = ref(0);
   const stale = ref(false);
@@ -424,6 +466,7 @@ function createScopedReviewService(deps: ReviewServiceDeps): ReviewService {
         pending: new Set(),
         pendingVersions: new Map(),
         deleted: new Set(),
+        sightings: detections.some((track) => trackSightingId(track) !== null),
       });
       patch(id, {
         status: 'ready',
@@ -560,6 +603,48 @@ function createScopedReviewService(deps: ReviewServiceDeps): ReviewService {
         built.push(...buildReviewItems(id, dataset.tracks.values(), { ...query }, grid.maxSequenceFrames));
       }
     });
+    if (groupBySighting.value) {
+      // Suppression regions are not animals; they only decide what is counted.
+      const regionType = clientSettings.typeSettings.suppressionType;
+      if (regionType) {
+        const animals = built.filter((item) => {
+          const track = trackOf(item.datasetId, item.trackId);
+          return !track || topPair(track.confidencePairs).type !== regionType;
+        });
+        built.length = 0;
+        built.push(...animals);
+      }
+      // A matching detection selects its sighting: bring in every other view
+      // of that animal, whatever its type or confidence.
+      const scopeOf = (id: string) => memberships.get(id)?.parent ?? id;
+      const wanted = new Map<string, Set<string>>();
+      built.forEach((item) => {
+        const track = trackOf(item.datasetId, item.trackId);
+        const sighting = track ? trackSightingId(track) : null;
+        if (sighting === null) return;
+        const scope = scopeOf(item.datasetId);
+        if (!wanted.has(scope)) wanted.set(scope, new Set());
+        wanted.get(scope)!.add(sighting);
+      });
+      const have = new Set(built.map((item) => `${item.datasetId}#${item.trackId}`));
+      loaded.forEach((dataset, id) => {
+        const sightings = wanted.get(scopeOf(id));
+        if (!sightings) return;
+        const members = Array.from(dataset.tracks.values()).filter((track) => {
+          if (have.has(`${id}#${track.id}`)) return false;
+          const sighting = trackSightingId(track);
+          return sighting !== null && sightings.has(sighting);
+        });
+        built.push(...buildReviewItems(id, members, {
+          ...DEFAULT_REVIEW_QUERY, mode: 'type', type: '', threshold: 0,
+        }, grid.maxSequenceFrames));
+      });
+      items.value = sortReviewItems(built, sort.value, order);
+      rankEntries();
+      stale.value = false;
+      queryGeneration.value += 1;
+      return;
+    }
     // A matching camera selects the logical track. Include every other camera
     // of that track, even when its label/confidence/attributes do not match.
     const matched = new Map<string, Set<AnnotationId>>();
@@ -588,7 +673,48 @@ function createScopedReviewService(deps: ReviewServiceDeps): ReviewService {
 
   watch(sort, () => {
     items.value = sortReviewItems(items.value, sort.value, datasets.value.map((d) => d.id));
+    rankEntries();
   });
+  watch(groupBySighting, (grouped) => {
+    if (!grouped && sort.value === 'sighting-concern') sort.value = 'confidence-desc';
+    runQuery();
+  });
+
+  const hasSightings = computed(() => {
+    dependOnData();
+    return Array.from(loaded.values()).some((dataset) => dataset.sightings);
+  });
+
+  function sightingEntries() {
+    return groupSightingItems(
+      items.value,
+      (datasetId) => memberships.get(datasetId),
+      (item) => trackOf(item.datasetId, item.trackId),
+    );
+  }
+
+  /**
+   * The views of an entry that reach the query's confidence: the ones a
+   * count at that confidence would see. Faint boxes brought in beside them
+   * neither disagree nor count. Every view when none reaches it.
+   */
+  function confidentViews(entry: ReviewEntry): ReviewViewState[] {
+    const states = entry.items.map(viewState);
+    const minimum = query.mode === 'type' ? query.threshold : 0;
+    const confident = states.filter((state) => state.confidence >= minimum);
+    return confident.length > 0 ? confident : states;
+  }
+
+  /** Fix the order of sighting entries; by how much they need a person when asked for. */
+  function rankEntries() {
+    entryRanks = new Map();
+    if (!groupBySighting.value || sort.value !== 'sighting-concern') return;
+    const grouped = sightingEntries();
+    const concern = new Map(grouped.map((entry) => [entry.key, sightingConcern(confidentViews(entry))]));
+    [...grouped]
+      .sort((a, b) => concern.get(b.key)! - concern.get(a.key)!)
+      .forEach((entry, rank) => entryRanks.set(entry.key, rank));
+  }
 
   function trackOf(datasetId: string, trackId: AnnotationId) {
     return loaded.get(datasetId)?.tracks.get(trackId);
@@ -642,6 +768,18 @@ function createScopedReviewService(deps: ReviewServiceDeps): ReviewService {
 
   const entries = computed(() => {
     dependOnData();
+    if (groupBySighting.value) {
+      const grouped = sightingEntries();
+      if (entryRanks.size === 0) return grouped;
+      // An entry made by an edit (a split view) stays beside where it came from.
+      let last = -1;
+      const ranked = grouped.map((entry) => {
+        const rank = entryRanks.get(entry.key) ?? last + 0.5;
+        last = Math.floor(rank);
+        return { entry, rank };
+      });
+      return ranked.sort((a, b) => a.rank - b.rank).map(({ entry }) => entry);
+    }
     return groupReviewItems(
       items.value,
       (datasetId) => memberships.get(datasetId),
@@ -806,6 +944,140 @@ function createScopedReviewService(deps: ReviewServiceDeps): ReviewService {
     // not jump when an edit lands.
   }
 
+  /** Whether a suppression region covers `feature` on its frame in this dataset. */
+  function coveredByRegion(dataset: LoadedDataset, feature: Feature | undefined, type: string) {
+    if (!feature) return false;
+    if (!dataset.regions || dataset.regions.revision !== dataRevision.value || dataset.regions.type !== type) {
+      // eslint-disable-next-line no-param-reassign
+      dataset.regions = { revision: dataRevision.value, type, byFrame: new Map() };
+    }
+    let test = dataset.regions.byFrame.get(feature.frame);
+    if (!test) {
+      const regions: Feature[] = [];
+      dataset.tracks.forEach((track) => {
+        if (feature.frame < track.begin || feature.frame > track.end) return;
+        if (topPair(track.confidencePairs).type !== type) return;
+        const region = track.features.find((f) => f.frame === feature.frame);
+        if (region) regions.push(region);
+      });
+      test = createFeatureRegionTester(regions, clientSettings.typeSettings.suppressionThreshold);
+      dataset.regions.byFrame.set(feature.frame, test);
+    }
+    return test(feature);
+  }
+
+  function viewFeature(item: ReviewItem) {
+    const dataset = loaded.get(item.datasetId);
+    const track = dataset?.tracks.get(item.trackId);
+    const feature = track?.features.find((f) => f.frame === item.primary.frame);
+    return { dataset, track, feature };
+  }
+
+  function viewState(item: ReviewItem): ReviewViewState {
+    const { dataset, track, feature } = viewFeature(item);
+    if (!dataset || !track) {
+      return {
+        type: item.type, confidence: item.confidence, counted: true, bestView: false, offset: null,
+      };
+    }
+    const type = clientSettings.typeSettings.suppressionType || '';
+    const bestView = isBestView(track, feature);
+    const flagged = !!type && isTruthyAttribute(detectionAttribute(track, feature, type));
+    const covered = !!type && !bestView && coveredByRegion(dataset, feature, type);
+    return {
+      ...topPair(track.confidencePairs),
+      counted: !flagged && !covered,
+      bestView,
+      offset: sightingOffsetOf(track, feature),
+    };
+  }
+
+  /** Set (or with undefined, remove) an attribute where the detection already keeps it. */
+  function setViewAttribute(item: ReviewItem, key: string, value: unknown) {
+    const { dataset, track, feature } = viewFeature(item);
+    if (!dataset || !track) return;
+    const onTrack = !feature || (track.attributes && key in track.attributes && !(feature.attributes && key in feature.attributes));
+    const target: { attributes?: Record<string, unknown> } = onTrack ? track : feature!;
+    const next = { ...(target.attributes || {}) };
+    if (value === undefined) delete next[key];
+    else next[key] = value;
+    target.attributes = next;
+    if (value === undefined && !onTrack && track.attributes && key in track.attributes) {
+      const rest = { ...track.attributes };
+      delete rest[key];
+      track.attributes = rest;
+    }
+    if (key === SIGHTING_ATTRIBUTE && value !== undefined) dataset.sightings = true;
+    markPending(dataset, item.trackId);
+  }
+
+  /** Count or stop counting a view, through the attributes the annotator already honours. */
+  function setCounted(item: ReviewItem, counted: boolean) {
+    const type = clientSettings.typeSettings.suppressionType || 'Suppressed';
+    if (counted) {
+      setViewAttribute(item, type, undefined);
+      const { dataset, feature } = viewFeature(item);
+      // Under a region the view only counts when it is marked as the one to count.
+      if (dataset && coveredByRegion(dataset, feature, type)) setViewAttribute(item, BEST_VIEW_ATTRIBUTE, true);
+    } else {
+      setViewAttribute(item, BEST_VIEW_ATTRIBUTE, undefined);
+      setViewAttribute(item, type, true);
+    }
+  }
+
+  function splitView(item: ReviewItem) {
+    const wasCounted = viewState(item).counted;
+    // In a ranked grid the split view stays right after the sighting it left.
+    const track = trackOf(item.datasetId, item.trackId);
+    const sighting = track ? trackSightingId(track) : null;
+    const rank = entryRanks.get(`${parentOf(item.datasetId)}#sighting:${sighting}`);
+    if (rank !== undefined) entryRanks.set(item.key, rank + 0.5);
+    setViewAttribute(item, SIGHTING_ATTRIBUTE, undefined);
+    setViewAttribute(item, SIGHTING_OFFSET_ATTRIBUTE, undefined);
+    if (!wasCounted) setCounted(item, true);
+    dataRevision.value += 1;
+  }
+
+  function countView(entry: ReviewEntry, item: ReviewItem) {
+    entry.items.forEach((other) => {
+      if (other.key !== item.key && viewState(other).counted) setCounted(other, false);
+    });
+    if (!viewState(item).counted) setCounted(item, true);
+    dataRevision.value += 1;
+  }
+
+  function mergeEntries(target: ReviewEntry, others: readonly ReviewEntry[]) {
+    const moving = others.filter((entry) => entry.key !== target.key).flatMap((entry) => entry.items);
+    if (moving.length === 0 || target.items.length === 0) return;
+    // eslint-disable-next-line prefer-destructuring
+    let sighting: string | number | undefined = target.sighting;
+    if (sighting === undefined) {
+      const scope = parentOf(target.items[0].datasetId);
+      const used: string[] = [];
+      loaded.forEach((dataset, id) => {
+        if (parentOf(id) !== scope) return;
+        dataset.tracks.forEach((track) => {
+          const id2 = trackSightingId(track);
+          if (id2 !== null) used.push(id2);
+        });
+      });
+      sighting = Number(freshSightingId(used));
+      target.items.forEach((item) => setViewAttribute(item, SIGHTING_ATTRIBUTE, sighting));
+    } else if (Number.isFinite(Number(sighting))) {
+      sighting = Number(sighting);
+    }
+    let counted = target.items.some((item) => viewState(item).counted);
+    moving.forEach((item) => {
+      const isCounted = viewState(item).counted;
+      setViewAttribute(item, SIGHTING_ATTRIBUTE, sighting);
+      setViewAttribute(item, SIGHTING_OFFSET_ATTRIBUTE, undefined);
+      // One animal is counted once: the first counted view keeps the count.
+      if (isCounted && counted) setCounted(item, false);
+      counted = counted || isCounted;
+    });
+    dataRevision.value += 1;
+  }
+
   async function save() {
     if (saving.value) return;
     saving.value = true;
@@ -894,6 +1166,8 @@ function createScopedReviewService(deps: ReviewServiceDeps): ReviewService {
     grid,
     settings,
     sort,
+    groupBySighting,
+    hasSightings,
     items,
     entries,
     dataRevision,
@@ -933,6 +1207,11 @@ function createScopedReviewService(deps: ReviewServiceDeps): ReviewService {
     assignType,
     acceptType,
     updateGeometry,
+    viewState,
+    confidentViews,
+    splitView,
+    countView,
+    mergeEntries,
     save,
     discardChanges,
     refreshOnResume,

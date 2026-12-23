@@ -25,7 +25,8 @@ export interface ReviewQuery {
   attributeScope: ReviewAttributeScope;
 }
 
-export type ReviewSortOrder = 'dataset' | 'confidence-asc' | 'confidence-desc' | 'frame';
+/** `sighting-concern` only orders entries grouped by sighting; items keep their dataset order. */
+export type ReviewSortOrder = 'dataset' | 'confidence-asc' | 'confidence-desc' | 'frame' | 'sighting-concern';
 
 /** A polygon outline in image coordinates: [[x, y], ...] without a closing repeat. */
 export type ReviewPolygon = [number, number][];
@@ -90,6 +91,12 @@ export interface ReviewEntry {
   items: ReviewItem[];
   /** Camera name per item; empty strings for single-camera entries. */
   labels: string[];
+  /**
+   * Set when the entry is a sighting: the detections of one animal in
+   * several frames and cameras (see dive-common/sightings). Its items are
+   * then different tracks, each on its own frame, not one track per camera.
+   */
+  sighting?: string;
 }
 
 /** Grid presentation settings, persisted per browser. */

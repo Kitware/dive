@@ -389,6 +389,16 @@ export default defineComponent({
               @click.stop
               @update:model-value="patchSuppressionDisplay({ dashed: !suppressionDisplay.dashed })"
             />
+            <v-checkbox
+              :model-value="!!suppressionDisplay.showRegionSuppressed"
+              label="Show detections under suppression regions"
+              title="Draw detections hidden by a suppression region with this styling. They stay out of the counts."
+              density="compact"
+              hide-details
+              class="mt-0"
+              @click.stop
+              @update:model-value="patchSuppressionDisplay({ showRegionSuppressed: !suppressionDisplay.showRegionSuppressed })"
+            />
             <label
               for="suppression-outline-opacity"
               class="mt-3"
@@ -659,6 +669,16 @@ export default defineComponent({
               hide-details
               class="mt-0"
               @update:model-value="patchSuppressionDisplay({ dashed: !suppressionDisplay.dashed })"
+            />
+            <v-checkbox
+              :model-value="!!suppressionDisplay.showRegionSuppressed"
+              label="Show detections under suppression regions"
+              title="Draw detections hidden by a suppression region with this styling. They stay out of the counts."
+              density="compact"
+              hide-details
+              class="mt-0"
+              @click.stop
+              @update:model-value="patchSuppressionDisplay({ showRegionSuppressed: !suppressionDisplay.showRegionSuppressed })"
             />
             <label
               for="suppression-outline-opacity-full"

@@ -5,6 +5,7 @@ import {
 } from 'vue';
 
 import { clientSettings } from 'dive-common/store/settings';
+import { sightingIdOf } from 'dive-common/sightings';
 import { TrackWithContext } from '../BaseFilterControls';
 import { injectAggregateController } from './annotators/useMediaController';
 import RectangleLayer from '../layers/AnnotationLayers/RectangleLayer';
@@ -25,6 +26,7 @@ import type { AnnotationId } from '../BaseAnnotation';
 import {
   getSuppressedTrackIds, hasSuppressionAttribute, suppressionTypeResolver,
 } from '../use/suppression';
+import { resolveSuppressionDisplay } from '../types';
 import { VisibleAnnotationTypes } from '../layers';
 import UILayer from '../layers/UILayers/UILayer';
 import ToolTipWidget from '../layers/UILayers/ToolTipWidget.vue';
@@ -405,6 +407,18 @@ export default defineComponent({
       // least the configured overlap) are hidden from every layer at once
       // (and excluded from counts elsewhere).
       const { suppressionType, suppressionThreshold } = clientSettings.typeSettings;
+      const showRegionSuppressed = resolveSuppressionDisplay(suppressionDisplayRef.value)
+        .showRegionSuppressed === true;
+      // The sighting of the selected detection (in the selected camera), so
+      // its other views on this frame can be outlined in every camera.
+      const selectedTrack = selectedTrackId !== null
+        ? cameraStore.getPossibleTrack(selectedTrackId, selectedCamera.value) : undefined;
+      const selectedSighting = selectedTrack
+        ? sightingIdOf(
+          selectedTrack,
+          selectedTrack.getFeature(frame)[0] ?? selectedTrack.getFeature(selectedTrack.begin)[0],
+        )
+        : null;
       const suppressedIds = trackStore
         ? getSuppressedTrackIds(
           trackStore,
@@ -422,7 +436,10 @@ export default defineComponent({
             // TODO: Find a better way to represent tracks outside of cameras
             return;
           }
-          if (suppressedIds.has(trackId)) {
+          // Hidden unless the suppression display asks for them, in which
+          // case they are drawn with the suppressed styling below.
+          const regionSuppressed = suppressedIds.has(trackId);
+          if (regionSuppressed && !showRegionSuppressed) {
             return;
           }
 
@@ -447,11 +464,12 @@ export default defineComponent({
             // tag on the canvas label and hover tooltip. Real type is kept.
             const styleType: [string, number] = colorBy === 'group' ? groupStyleType : trackStyleType;
             const suppressed = (suppressionType
-              && hasSuppressionAttribute(track, frame, suppressionType))
+              && (regionSuppressed || hasSuppressionAttribute(track, frame, suppressionType)))
               ? suppressionType : undefined;
+            const isSelected = (selectedTrackId === track.trackId)
+              || multiSelectList.includes(track.trackId);
             const trackFrame = {
-              selected: ((selectedTrackId === track.trackId)
-                || (multiSelectList.includes(track.trackId))),
+              selected: isSelected,
               editing: editingTrack,
               track,
               groups,
@@ -459,6 +477,8 @@ export default defineComponent({
               styleType,
               trackStyleType,
               suppressed,
+              counterpart: !isSelected && selectedSighting !== null
+                && sightingIdOf(track, features) === selectedSighting,
               set: track.set,
             };
             frameData.push(trackFrame);
