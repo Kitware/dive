@@ -15,6 +15,8 @@ import RunPipelineMenu from 'dive-common/components/RunPipelineMenu.vue';
 import ImportAnnotations from 'dive-common//components/ImportAnnotations.vue';
 import CalibrationMenu from 'dive-common/components/CalibrationMenu.vue';
 import SidebarContext from 'dive-common/components/SidebarContext.vue';
+import { cameraCopyResult } from 'dive-common/annotationImportNotice';
+import type { CameraCopyResult } from 'dive-common/annotationImportNotice';
 import context from 'dive-common/store/context';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 import { SegmentationPredictRequest, SegmentationPolygon } from 'dive-common/apispec';
@@ -2233,24 +2235,26 @@ export default defineComponent({
      */
     async function handleStereoWarpImported(
       sourceCamera: string,
-      resolve?: (copied: boolean) => void,
+      resolve?: (result: CameraCopyResult) => void,
     ) {
       let transferred = 0;
+      let failed = 0;
+      let saved = false;
       try {
         const viewer = viewerRef.value;
         if (!viewer) {
-          resolve?.(transferred > 0);
+          resolve?.(cameraCopyResult(transferred, failed, saved));
           return;
         }
         const { cameraStore, multiCamList } = viewer;
         if (multiCamList.length < 2) {
-          resolve?.(transferred > 0);
+          resolve?.(cameraCopyResult(transferred, failed, saved));
           return;
         }
         const otherCamera = multiCamList.find((c: string) => c !== sourceCamera);
         const store = cameraStore.camMap.value.get(sourceCamera)?.trackStore;
         if (!store || !otherCamera) {
-          resolve?.(transferred > 0);
+          resolve?.(cameraCopyResult(transferred, failed, saved));
           return;
         }
         const jobs: StereoAnnotationCompleteParams[] = [];
@@ -2271,11 +2275,10 @@ export default defineComponent({
         });
 
         if (!jobs.length) {
-          resolve?.(transferred > 0);
+          resolve?.(cameraCopyResult(transferred, failed, saved));
           return;
         }
 
-        let failed = 0;
         stereoLoadingError.value = '';
         stereoLoadingMessage.value = `Warping detections to other camera (0/${jobs.length})...`;
         stereoLoadingDialog.value = true;
@@ -2293,6 +2296,7 @@ export default defineComponent({
 
         if (transferred) {
           await viewer.save();
+          saved = true;
         }
 
         if (failed) {
@@ -2305,7 +2309,7 @@ export default defineComponent({
         } else {
           stereoLoadingDialog.value = false;
         }
-        resolve?.(transferred > 0);
+        resolve?.(cameraCopyResult(transferred, failed, saved));
       } catch (err) {
         console.warn('[Stereo] Import warp failed:', err);
         stereoErrorTitle.value = 'Stereo Transfer Error';
@@ -2316,7 +2320,7 @@ export default defineComponent({
         stereoLoadingDialog.value = true;
         // Resolve (don't reject) so Import doesn't treat a post-import warp
         // failure as an import failure; the stereo dialog reports it.
-        resolve?.(transferred > 0);
+        resolve?.(cameraCopyResult(transferred, failed, saved));
       }
     }
 

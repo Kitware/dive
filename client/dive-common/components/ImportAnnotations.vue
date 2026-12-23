@@ -5,6 +5,8 @@ import {
 import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
 import { useApi } from 'dive-common/apispec';
 import type { LastAnnotationImport } from 'dive-common/apispec';
+import { annotationImportNotice, cameraCopyResult } from 'dive-common/annotationImportNotice';
+import type { CameraCopyResult } from 'dive-common/annotationImportNotice';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 import { clientSettings, isStereoInteractiveModeEnabled } from 'dive-common/store/settings';
 import isFrameMetadataSourceName from 'dive-common/frameMetadata/naming';
@@ -270,7 +272,7 @@ export default defineComponent({
           }
           let importFile: boolean | string[] = false;
           processing.value = true;
-          let copied = false;
+          let copyResult: CameraCopyResult = 'none';
           importFile = await importAnnotationFile(
             targetId,
             path,
@@ -298,7 +300,7 @@ export default defineComponent({
                 // interactive stereo service, one detection at a time.
                 // Await completion via resolve callback so processing stays
                 // true until warp + save finish (emit alone is fire-and-forget).
-                copied = await new Promise<boolean>((resolve) => {
+                copyResult = await new Promise<CameraCopyResult>((resolve) => {
                   emit('stereo-warp-imported', targetCamera, resolve);
                 });
               } else if (alignedView.toReference.value) {
@@ -308,8 +310,14 @@ export default defineComponent({
                   targetCamera,
                 );
                 if (warpResult.tracks > 0) {
-                  await save();
-                  copied = true;
+                  let saved = true;
+                  try {
+                    await save();
+                  } catch {
+                    // save() already showed the error, and the import itself succeeded.
+                    saved = false;
+                  }
+                  copyResult = cameraCopyResult(warpResult.tracks, 0, saved);
                 }
               }
             }
@@ -318,12 +326,7 @@ export default defineComponent({
               ...sessionImports.value,
               [targetKey]: { fileName, created: new Date().toISOString() },
             };
-            if (targetCamera) {
-              const outcome = copied ? 'Copied annotations to other cameras.' : 'Other cameras were not changed.';
-              importNotice.value = `Imported ${fileName} into camera "${targetCamera}". ${outcome}`;
-            } else {
-              importNotice.value = `Imported ${fileName}.`;
-            }
+            importNotice.value = annotationImportNotice(fileName, targetCamera, copyResult);
             importNoticeOpen.value = true;
           }
           processing.value = false;

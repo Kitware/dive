@@ -225,7 +225,7 @@ describe('ImportAnnotations import target and provenance', () => {
       undefined,
     );
     expect(vm.importNotice).toBe(
-      'Imported left.csv into camera "right". Other cameras were not changed.',
+      'Imported left.csv into camera "right". Annotations on other cameras were not changed.',
     );
   });
 
