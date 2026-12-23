@@ -38,11 +38,12 @@ import type { RawScoringMatches, ScoringResultFile } from 'dive-common/scoring/t
 import * as common from './common';
 import { prepareSingleCameraRun, finishSingleCameraRun } from './singleCameraPipeline';
 import { trainingDatasets, trainingMediaPath } from './trainingDatasets';
+import { clearTrainingStop, secondsTrained, trainingTimeout } from './trainingStop';
 import { offsetCsvFrames } from './pipelineFrameRange';
 import {
   jobFileEchoMiddleware, createWorkingDirectory, createCustomWorkingDirectory, splitExt,
   buildTrainingExitManifest, finishJob, flushJobOutput, appendJobLog,
-  throwIfJobCancelled,
+  throwIfJobCancelled, writeJobManifest,
 } from './utils';
 import { buildRegistrationPipelineArgs, ingestPipelineRegistration } from './cameraRegistration';
 import {
@@ -570,7 +571,7 @@ async function launchPipeline(
     startTime: new Date(),
   };
 
-  fs.writeFile(npath.join(jobWorkDir, DiveJobManifestName), JSON.stringify(jobBase, null, 2));
+  writeJobManifest(jobWorkDir, jobBase);
 
   if (cameraLogLine) {
     appendJobLog(joblog, `${cameraLogLine}\n`);
@@ -861,7 +862,7 @@ async function exportTrainedPipeline(
     startTime: new Date(),
   };
 
-  fs.writeFile(npath.join(jobWorkDir, DiveJobManifestName), JSON.stringify(jobBase, null, 2));
+  writeJobManifest(jobWorkDir, jobBase);
 
   updater({
     ...jobBase,
@@ -1038,6 +1039,20 @@ async function train(
     command.push(labelsPath);
   }
 
+  // Read before this run's manifest replaces the last one's
+  const secondsTrainedBefore = resumeDir ? await secondsTrained(jobWorkDir) : undefined;
+  // When the limit passes the trainer stops and packages its best model so
+  // far, so the job still ends as a normal trained pipeline.
+  const timeout = trainingTimeout(runTrainingArgs.timeLimitHours, secondsTrainedBefore);
+  if (timeout !== undefined) {
+    command.push('--timeout');
+    command.push(`${timeout}`);
+  }
+
+  if (resumeDir) {
+    await clearTrainingStop(jobWorkDir);
+  }
+
   const job = spawnJob(command.join(' '), [], {
     shell: viameConstants.shell,
     cwd: jobWorkDir,
@@ -1053,7 +1068,7 @@ async function train(
     command: command.join(' '),
     jobType: 'training',
     pid: job.pid,
-    args: runTrainingArgs,
+    args: resumeDir ? { ...runTrainingArgs, secondsTrainedBefore } : runTrainingArgs,
     title: cleanPipelineName,
     workingDir: jobWorkDir,
     datasetIds: runTrainingArgs.datasetIds,
@@ -1061,7 +1076,7 @@ async function train(
     startTime: new Date(),
   };
 
-  fs.writeFile(npath.join(jobWorkDir, DiveJobManifestName), JSON.stringify(jobBase, null, 2));
+  writeJobManifest(jobWorkDir, jobBase);
 
   updater({
     ...jobBase,
@@ -1098,7 +1113,7 @@ async function train(
     const endTime = new Date();
     const finalJob = buildTrainingExitManifest(jobBase, exitCode, endTime, existingManifest);
     // Record the final status so interrupted runs can be detected as resumable
-    fs.writeFile(manifestPath, JSON.stringify(finalJob, null, 2));
+    writeJobManifest(jobWorkDir, finalJob);
     updater({
       ...finalJob,
       body: bodyText,
@@ -1201,7 +1216,7 @@ async function runScoring(
     startTime: new Date(),
   };
   const manifestPath = npath.join(jobWorkDir, DiveJobManifestName);
-  fs.writeFile(manifestPath, JSON.stringify(jobBase, null, 2));
+  writeJobManifest(jobWorkDir, jobBase);
 
   updater({
     ...jobBase,
@@ -1256,7 +1271,7 @@ async function runScoring(
       }
     }
     const finalJob = buildTrainingExitManifest(jobBase, exitCode, new Date(), existingManifest);
-    fs.writeFile(manifestPath, JSON.stringify(finalJob, null, 2));
+    writeJobManifest(jobWorkDir, finalJob);
     updater({
       ...finalJob,
       body: bodyText,

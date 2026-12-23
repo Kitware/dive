@@ -8,8 +8,11 @@ import {
   onBeforeUnmount,
 } from 'vue';
 
-import { DesktopJob } from 'platform/desktop/constants';
-import { cancelJob, readJobLog } from 'platform/desktop/frontend/api';
+import { DesktopJob, TrainingStopState } from 'platform/desktop/constants';
+import {
+  cancelJob, readJobLog, stopTrainingJob, trainingStopState,
+} from 'platform/desktop/frontend/api';
+import stopTrainingPrompt from 'dive-common/stopTrainingPrompt';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 
 import BrowserLink from './BrowserLink.vue';
@@ -105,6 +108,33 @@ export default defineComponent({
       loadFullLog();
     }
 
+    /* By job key. Read back from disk, so leaving this page forgets nothing. */
+    const stopStates = ref<Record<string, TrainingStopState>>({});
+
+    function canStopTraining(job: DesktopJob) {
+      return job.jobType === 'training' && job.pid > 0 && job.exitCode === null && !job.cancelledJob;
+    }
+
+    async function refreshStopStates() {
+      const pending = recentHistory.value
+        .map(({ job }) => job)
+        .filter((job) => canStopTraining(job) && !stopStates.value[job.key]?.requested);
+      await Promise.all(pending.map(async (job) => {
+        stopStates.value[job.key] = await trainingStopState(job);
+      }));
+    }
+    refreshStopStates();
+    const stopStatesInterval = setInterval(refreshStopStates, 5000);
+    onBeforeUnmount(() => clearInterval(stopStatesInterval));
+
+    async function stopAndKeepModel(job: DesktopJob): Promise<void> {
+      const confirmed = await prompt(stopTrainingPrompt(job.title));
+      // The job may have ended while the question was open
+      if (!confirmed || !canStopTraining(job)) return;
+      await stopTrainingJob(job);
+      await refreshStopStates();
+    }
+
     async function cancelInProgressJob(job: DesktopJob): Promise<void> {
       if (job.pid > 0 && job.exitCode === null && !job.cancelledJob) {
         await cancelJob(job);
@@ -187,6 +217,8 @@ export default defineComponent({
       deleteJob,
       clearFinishedJobs,
       showMoreJobs,
+      stopStates,
+      stopAndKeepModel,
     };
   },
 });
@@ -365,6 +397,24 @@ export default defineComponent({
                         .format("HH:mm:ss")
                     }}
                   </span>
+                </div>
+                <div v-if="job.job.exitCode === null && stopStates[job.job.key]?.supported">
+                  <v-btn
+                    variant="text"
+                    size="small"
+                    class="mb-2 text-warning-lighten-3 text-decoration-none"
+                    :disabled="job.job.pid <= 0 || stopStates[job.job.key].requested"
+                    @click="stopAndKeepModel(job.job)"
+                  >
+                    <v-icon
+                      color="warning-lighten-3"
+                      class="pr-2"
+                    >
+                      mdi-content-save-check-outline
+                    </v-icon>
+                    {{ stopStates[job.job.key].requested
+                      ? 'Stopping, saving model...' : 'Stop and Keep Model' }}
+                  </v-btn>
                 </div>
                 <div v-if="job.job.exitCode === null">
                   <v-btn

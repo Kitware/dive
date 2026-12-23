@@ -82,6 +82,7 @@ nav:
       - Frame Metadata: Frame-Metadata.md
       - Command Line Tools: Command-Line-Tools.md
       - Large Image Support: Large-Image-Support.md
+      - TIFF Files: TIFF-Files.md
       - Multicamera and Stereo Data: Multicamera-data.md
       - Track 3D Viewer: UI-Track-3D-Viewer.md
       - Interactive Annotation (Desktop): Interactive-Annotation.md
