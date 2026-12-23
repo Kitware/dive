@@ -53,10 +53,16 @@ def _now() -> datetime.datetime:
 
 
 def record_heartbeat(job_model, job: dict, start: bool) -> dict:
-    """Stamp the heartbeat; ``start`` also counts a delivery of the task."""
+    """Stamp the heartbeat; ``start`` also counts a delivery and forgets stop requests."""
     update: dict = {'$set': {constants.JOBCONST_HEARTBEAT: _now()}}
     if start:
         update['$inc'] = {constants.JOBCONST_ATTEMPTS: 1}
+        # A redelivered training job starts over, so a stop request made to the
+        # lost run would end the new one at its first step.
+        update['$unset'] = {
+            constants.JOBCONST_STOP_TRAINING: '',
+            constants.JOBCONST_STOP_SUPPORTED: '',
+        }
     job_model.update({'_id': job['_id']}, update, multi=False)
     current = job_model.load(job['_id'], force=True, includeLog=False)
     return {
