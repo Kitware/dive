@@ -103,7 +103,10 @@ export function useImportMultiCamDialog(
   } = useApi();
   const importType: Ref<MulticamImportType> = ref('');
   const folderList: Ref<Record<string, {
+    /** What the import receives: a path on desktop, a key into the picked files on web. */
     sourcePath: string;
+    /** Folder or file name to show, when sourcePath is an opaque web key. */
+    sourceName?: string;
     trackFile: string;
     transformFile: string;
     /**
@@ -613,6 +616,7 @@ export function useImportMultiCamDialog(
     setRecordKey(folderList, newKey, {
       sourcePath: (importType.value === 'subfolders' && !listParentFolderCameras && !entry.glob)
         ? newKey : sourcePath,
+      ...(entry.sourceName ? { sourceName: entry.sourceName } : {}),
       trackFile: entry.trackFile,
       transformFile: entry.transformFile,
       ...(entry.metadata ? { metadata: entry.metadata } : {}),
@@ -679,12 +683,29 @@ export function useImportMultiCamDialog(
     );
   }
 
+  /** Names of picked annotation and transform files, by the opaque key web gives each pick. */
+  const pickedFileNames: Ref<Record<string, string>> = ref({});
+
+  /** What a picked file is imported as: its path on desktop, its registry key on web. */
+  function pickedFileValue(ret: { filePaths: string[]; selectionId?: string }): string {
+    const [path] = ret.filePaths;
+    if (!ret.selectionId) {
+      return path;
+    }
+    setRecordKey(pickedFileNames, ret.selectionId, path);
+    return ret.selectionId;
+  }
+
+  /** The text to show for a trackFile or transformFile value. */
+  function pickedFileName(value: string): string {
+    return pickedFileNames.value[value] ?? value;
+  }
+
   async function openAnnotationFile(folder: string) {
     const ret = await openFromDisk('annotation');
     if (!ret.canceled) {
       if (ret.filePaths?.length) {
-        const path = ret.filePaths[0];
-        folderList.value[folder].trackFile = path;
+        folderList.value[folder].trackFile = pickedFileValue(ret);
       }
     }
   }
@@ -698,7 +719,7 @@ export function useImportMultiCamDialog(
   async function openTransformFile(folder: string) {
     const ret = await openFromDisk('transform');
     if (!ret.canceled && ret.filePaths?.length) {
-      [folderList.value[folder].transformFile] = ret.filePaths;
+      folderList.value[folder].transformFile = pickedFileValue(ret);
     }
   }
 
@@ -727,6 +748,8 @@ export function useImportMultiCamDialog(
     const ret = await openFromDisk(dstype, directory || dstype === 'image-sequence');
     if (!ret.canceled) {
       const path = ret.filePaths[0];
+      const sourceName = ret.root || path;
+      const sourcePath = ret.selectionId || sourceName;
       if (folder === 'calibration') {
         calibrationFile.value = path;
         calibrationAutoDiscoveryFailed.value = false;
@@ -737,14 +760,10 @@ export function useImportMultiCamDialog(
       } else if (folder === 'metadata') {
         metadata.value = metadataSelection(ret);
       } else if (importType.value === 'multi') {
-        if (ret.root) {
-          folderList.value[folder].sourcePath = ret.root;
-        } else {
-          folderList.value[folder].sourcePath = path;
-        }
+        folderList.value[folder].sourcePath = sourcePath;
+        folderList.value[folder].sourceName = sourceName;
         folderList.value[folder].trackFile = '';
         folderList.value[folder].transformFile = '';
-        const { sourcePath } = folderList.value[folder];
         if (props.registerSubfolderCameras && ret.fileList?.length) {
           props.registerSubfolderCameras([{
             cameraName: folder,
@@ -759,10 +778,10 @@ export function useImportMultiCamDialog(
         );
         syncSuggestedDatasetNameFromCameraPaths();
       } else if (importType.value === 'stitched') {
-        const sourcePath = ret.root || path;
         const cameras = Object.keys(folderList.value);
         cameras.forEach((camera) => {
           folderList.value[camera].sourcePath = sourcePath;
+          folderList.value[camera].sourceName = sourceName;
           folderList.value[camera].trackFile = '';
         });
         if (props.registerSubfolderCameras && ret.fileList?.length) {
@@ -775,23 +794,21 @@ export function useImportMultiCamDialog(
         const payload = await importRequest(() => props.importMedia(sourcePath));
         cameras.forEach((camera) => setRecordKey(pendingImportPayloads, camera, payload));
         if (!datasetName.value.trim()) {
-          const label = sourcePath.split(/[\\/]/).filter((part) => part).pop() || '';
+          const label = sourceName.split(/[\\/]/).filter((part) => part).pop() || '';
           datasetName.value = props.dataType !== VideoType ? label : label.replace(/\.[^.]+$/, '');
         }
       } else if (importType.value === 'subfolders') {
-        const sourcePath = ret.root || path;
         await importRequest(() => updateSubfolderCameraSource(
           folder,
           sourcePath,
-          ret.root,
+          sourceName,
           ret.fileList ?? [],
         ));
       } else if (importType.value === 'keyword') {
-        [keywordFolder.value] = ret.filePaths;
-        if (ret.root) {
-          keywordFolder.value = ret.root;
-        }
-        pendingImportPayloads.value.keyword = await importRequest(() => props.importMedia(path));
+        keywordFolder.value = sourceName;
+        pendingImportPayloads.value.keyword = await importRequest(
+          () => props.importMedia(ret.selectionId || path),
+        );
       }
     }
   }
@@ -903,7 +920,7 @@ export function useImportMultiCamDialog(
     }
     const entries = Object.values(folderList.value);
     const paths = entries
-      .map((entry) => entry.sourcePath)
+      .map((entry) => entry.sourceName || entry.sourcePath)
       .filter((path) => path);
     if (paths.length !== entries.length) {
       return;
@@ -1055,6 +1072,7 @@ export function useImportMultiCamDialog(
     transformImportEnabled,
     showTransformFileField,
     openTransformFile,
+    pickedFileName,
     clearTransformFile,
     openCameraMetadataFile,
     clearCameraMetadataFile,

@@ -32,6 +32,7 @@ export default defineComponent({
   },
   setup(props) {
     return {
+      pickedFileName: props.ctx.pickedFileName,
       keywordFolder: props.ctx.keywordFolder,
       globList: props.ctx.globList,
       displayKeys: props.ctx.displayKeys,
@@ -90,7 +91,7 @@ export default defineComponent({
       <ImportMultiCamChooseAnnotation
         v-if="item.glob && importAnnotationFilesCheck"
         :camera-name="key"
-        :track-file="item.trackFile"
+        :track-file="pickedFileName(item.trackFile)"
         class="my-3"
         @clear="item.trackFile = ''"
         @open="openAnnotationFile(key)"

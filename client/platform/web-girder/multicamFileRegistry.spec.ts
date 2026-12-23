@@ -5,15 +5,25 @@ import {
 import {
   clearMulticamFileRegistry,
   getCalibrationFile,
+  getAnnotationFile,
   getCameraPackageFiles,
+  getFilesForSourceKey,
   getLastCalibration,
   getMetadataFile,
+  getTransformFile,
   mediaFileNamesForImport,
+  openFromDiskWithRegistry,
   saveCalibration,
   stashAnnotationFile,
   stashCalibrationFile,
   stashMetadataFile,
 } from './multicamFileRegistry';
+import { openFromDisk } from './utils';
+
+vi.mock('./utils', () => ({
+  openFromDisk: vi.fn(),
+  GirderUploadManager: class {},
+}));
 
 /** Fixed lastModified so "did the user pick this very file?" is deterministic in tests. */
 function file(name: string, content = name): File {
@@ -186,5 +196,44 @@ describe('multicam camera package construction', () => {
     expect(getCameraPackageFiles(folderFiles).files.map((f) => f.name)).toEqual([
       'img001.png', 'tracks.csv', 'frame_metadata.csv',
     ]);
+  });
+});
+
+describe('openFromDiskWithRegistry picks', () => {
+  beforeEach(() => clearMulticamFileRegistry());
+
+  it('keeps the files of two folders that share a name apart', async () => {
+    const pickFolder = async (fileName: string) => {
+      const path = `images/${fileName}`;
+      vi.mocked(openFromDisk).mockResolvedValueOnce({
+        canceled: false, filePaths: [path], root: 'images', fileList: [fileWithPath(fileName, path)],
+      });
+      const { selectionId } = await openFromDiskWithRegistry('image-sequence', true) as { selectionId: string };
+      return selectionId;
+    };
+    const left = await pickFolder('left1.png');
+    const right = await pickFolder('right1.png');
+
+    expect(getFilesForSourceKey(left)?.map((f) => f.name)).toEqual(['left1.png']);
+    expect(getFilesForSourceKey(right)?.map((f) => f.name)).toEqual(['right1.png']);
+  });
+
+  it.each([
+    ['annotation', 'annotations.csv', getAnnotationFile],
+    ['transform', 'registration.json', getTransformFile],
+  ] as const)('keeps two same-named %s files apart', async (datasetType, name, getFile) => {
+    const pickFile = async (content: string) => {
+      const picked = file(name, content);
+      vi.mocked(openFromDisk).mockResolvedValueOnce({
+        canceled: false, filePaths: [name], fileList: [picked],
+      });
+      const ret: { filePaths: string[]; selectionId?: string } = await openFromDiskWithRegistry(datasetType);
+      return { picked, key: ret.selectionId || ret.filePaths[0] };
+    };
+    const left = await pickFile('left');
+    const right = await pickFile('right');
+
+    expect(getFile(left.key)).toBe(left.picked);
+    expect(getFile(right.key)).toBe(right.picked);
   });
 });

@@ -38,6 +38,7 @@ export default defineComponent({
   setup(props) {
     return {
       ctx: props.ctx,
+      pickedFileName: props.ctx.pickedFileName,
       parentFolderName: props.ctx.parentFolderName,
       subfolderLayoutLabel: props.ctx.subfolderLayoutLabel,
       orderedCameraKeys: props.ctx.orderedCameraKeys,
@@ -149,7 +150,7 @@ export default defineComponent({
       <ImportMultiCamChooseTransform
         v-if="folderList[key] && folderList[key].sourcePath && showTransformFileField(key)"
         :camera-name="key"
-        :transform-file="folderList[key].transformFile"
+        :transform-file="pickedFileName(folderList[key].transformFile)"
         class="my-3"
         @clear="clearTransformFile(key)"
         @open="openTransformFile(key)"
