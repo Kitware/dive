@@ -1583,7 +1583,7 @@ describe('native.common', () => {
       )).toBe(true);
       // Track files are written under a temporary name and renamed into place.
       const annotationWrites = writeFile.mock.calls.filter(([path, data]) => (
-        /^\.?result_.*\.json(\.\d+\.tmp)?$/.test(npath.basename(String(path)))
+        /^\.?result_.*\.json((\.\d+)+\.tmp)?$/.test(npath.basename(String(path)))
         && Object.prototype.hasOwnProperty.call(JSON.parse(String(data)).tracks, '1')
       ));
       expect(annotationWrites).toHaveLength(1);
