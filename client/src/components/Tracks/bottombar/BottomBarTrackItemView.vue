@@ -155,6 +155,8 @@ export default defineComponent({
     }
 
     function saveType() {
+      // Closing the field removes it, which fires blur: don't save after a cancel
+      if (!editingType.value) return;
       if (editTypeValue.value.trim() && editTypeValue.value !== props.trackType) {
         const confidence = topConfidence.value !== null ? topConfidence.value : 1;
         cameraStore.assignTrackType(props.track.id, editTypeValue.value.trim(), {
@@ -182,6 +184,7 @@ export default defineComponent({
     }
 
     function saveConfidence() {
+      if (!editingConfidence.value) return;
       const val = parseFloat(editConfidenceValue.value);
       if (!Number.isNaN(val) && val >= 0 && val <= 1) {
         cameraStore.setTrackPairConfidence(props.track.id, props.trackType, val);
@@ -205,6 +208,7 @@ export default defineComponent({
     }
 
     function saveNotes() {
+      if (!editingNotes.value) return;
       const newNotes = editNotesValue.value.trim();
       cameraStore.setTrackNotes(props.track.id, newNotes);
       localNotesDisplay.value = newNotes;
