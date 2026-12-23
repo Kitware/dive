@@ -39,6 +39,7 @@ from dive_utils.constants import (
     metadataFileRegex,
     possibleAnnotationRegex,
     speciesTextRegex,
+    tiffSequenceRegex,
     videoRegex,
 )
 
@@ -246,6 +247,14 @@ def process_assetstore_import(event, meta: dict):
         Item().save(item)
         folder = Folder().findOne({"_id": item["folderId"]})
         root, _ = os.path.split(importPath)
+        # A TIFF beside regular images is a frame, so it never turns an image-sequence folder
+        # back into a large image; postprocess converts it. Items arrive in any order.
+        if (
+            dataset_type == LargeImageType
+            and tiffSequenceRegex.search(importPath)
+            and fromMeta(folder, TypeMarker) == ImageSequenceType
+        ):
+            dataset_type = ImageSequenceType
         # if the parent folder is not marked as a DIVE Dataset, Mark it.
         if not asbool(fromMeta(folder, DatasetMarker)):
             folder["meta"].update(

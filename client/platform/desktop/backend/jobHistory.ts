@@ -11,7 +11,7 @@ import npath from 'path';
 
 import { DesktopJob, JobsFolderName, Settings } from 'platform/desktop/constants';
 import { forgetJobRecord, listJobRecords } from './jobRegistry';
-import { DiveJobManifestName } from './native/utils';
+import { DiveJobManifestName, jobLastModified } from './native/utils';
 import { isChildRunning } from './native/processManager';
 
 /**
@@ -30,14 +30,6 @@ function jobFromManifest(manifest: DesktopJob, workingDir: string, lastModified:
   return job;
 }
 
-async function lastModified(workingDir: string): Promise<Date> {
-  const stats = await Promise.all(['runlog.txt', DiveJobManifestName].map(
-    (name) => fs.stat(npath.join(workingDir, name)).catch(() => undefined),
-  ));
-  const times = stats.filter((s) => s !== undefined).map((s) => s.mtime.getTime());
-  return new Date(times.length ? Math.max(...times) : 0);
-}
-
 /** Jobs in the jobs folder that this session isn't tracking, newest first. */
 async function listJobHistory(settings: Settings): Promise<DesktopJob[]> {
   const jobsDir = npath.join(settings.dataPath, JobsFolderName);
@@ -49,7 +41,7 @@ async function listJobHistory(settings: Settings): Promise<DesktopJob[]> {
     try {
       const manifest = await fs.readJson(npath.join(workingDir, DiveJobManifestName)) as DesktopJob;
       if (!manifest || typeof manifest.key !== 'string' || sessionKeys.has(manifest.key)) return undefined;
-      return jobFromManifest(manifest, workingDir, await lastModified(workingDir));
+      return jobFromManifest(manifest, workingDir, await jobLastModified(workingDir));
     } catch {
       // Not a job directory, or its manifest is unreadable.
       return undefined;

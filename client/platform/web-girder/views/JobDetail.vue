@@ -556,11 +556,15 @@ export default defineComponent({
 .job-detail {
   height: calc(100vh - 112px);
   overflow-y: auto;
+  // Size to content. v-alert sets a zero flex-basis, which leaves only its padding.
+  > :not(.log-panel) {
+    flex: none;
+  }
 }
 .log-panel {
   display: flex;
   flex-direction: column;
-  flex: 1;
+  flex: 1 0 0;
   // Keep the log usable when the error and details take the room; the page scrolls instead.
   min-height: 240px;
   border: 1px solid rgba(var(--v-border-color), 0.3);
@@ -588,7 +592,8 @@ export default defineComponent({
   font-size: 12px;
   line-height: 1.4;
   white-space: pre-wrap;
-  word-break: break-all;
+  // Wrap between words; break only what is too long for a line, such as a path.
+  overflow-wrap: anywhere;
 }
 .error-excerpt,
 .params {
@@ -598,7 +603,12 @@ export default defineComponent({
   font-size: 12px;
   line-height: 1.4;
   white-space: pre-wrap;
-  word-break: break-all;
+  // Wrap between words; break only what is too long for a line, such as a path.
+  overflow-wrap: anywhere;
+}
+.error-excerpt {
+  // Neutral text: the alert's red on dark red is hard to read at this size.
+  color: rgb(var(--v-theme-on-surface));
 }
 .details-body {
   max-height: 40vh;
