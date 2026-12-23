@@ -16,6 +16,9 @@ interface ColumnVisibilitySettings {
   attributeColumns: string[]; // Array of attribute keys to show as columns
 }
 
+/** Where the Track 3D Viewer opens; 'selected' hides every camera but the selected one. */
+export type Track3dViewerLayout = 'above' | 'beside' | 'selected';
+
 interface AnnotationSettings {
   typeSettings: {
     trackSortDir: 'a-z' | 'count' | 'frame count';
@@ -92,6 +95,7 @@ interface AnnotationSettings {
   };
   layoutSettings: {
     sidebarPosition: 'left' | 'bottom';
+    track3dViewer: Track3dViewerLayout;
   };
   autoSaveSettings: {
     enabled: boolean;
@@ -203,6 +207,7 @@ const defaultSettings: AnnotationSettings = {
   },
   layoutSettings: {
     sidebarPosition: 'left',
+    track3dViewer: 'above',
   },
   autoSaveSettings: {
     enabled: false, // Disabled by default for backward compatibility

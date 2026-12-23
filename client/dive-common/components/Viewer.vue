@@ -112,6 +112,7 @@ import MultiCamToolsVue from './MultiCamTools.vue';
 import RegistrationToolsVue from './CameraRegistration/RegistrationTools.vue';
 import MultiCamToolbar from './MultiCamToolbar.vue';
 import AlignedViewToggle from './AlignedViewToggle.vue';
+import Track3dViewerToggle from './Track3dViewerToggle.vue';
 import PrimaryAttributeTrackFilter from './PrimaryAttributeTrackFilter.vue';
 import SegmentInterpolated from './SegmentInterpolated.vue';
 import SegmentAhead, { FramePreview } from './SegmentAhead.vue';
@@ -161,6 +162,7 @@ export default defineComponent({
     EditorMenu,
     MultiCamToolbar,
     AlignedViewToggle,
+    Track3dViewerToggle,
     TrackViewer,
     PrimaryAttributeTrackFilter,
     TrackList,
@@ -2552,6 +2554,21 @@ export default defineComponent({
         showTrack3dViewer.value = false;
       }
     }, { immediate: true });
+    const track3dViewerAbove = computed(
+      () => showTrack3dViewer.value && clientSettings.layoutSettings.track3dViewer === 'above',
+    );
+    const track3dViewerBeside = computed(() => showTrack3dViewer.value && !track3dViewerAbove.value);
+    // Registration picks points on both cameras of a pair, so it keeps them all.
+    const onlySelectedCamera = computed(() => track3dViewerBeside.value
+      && clientSettings.layoutSettings.track3dViewer === 'selected'
+      && !registrationActive.value);
+    const hiddenBy3dViewer = (camera: string) => (
+      onlySelectedCamera.value && camera !== selectedCamera.value
+    );
+    // The viewer takes the hidden camera's side, so the shown one stays put.
+    const track3dViewerOrder = computed(() => (
+      onlySelectedCamera.value && multiCamList.value.indexOf(selectedCamera.value) > 0 ? -1 : 1
+    ));
     // The stereo rig, so the viewer can draw its cameras
     const rigCalibration = ref(null as DatasetStereoCalibration | null);
     let rigCalibrationRequest = 0;
@@ -2601,6 +2618,13 @@ export default defineComponent({
     // GeoJS size() stays in sync (an unnoticed shrink leaves content anchored
     // in a corner).
     watch([controlsCollapsed, sidebarMode, () => context.state.active, showTrack3dViewer], async () => {
+      await nextTick();
+      handleResize();
+    });
+    watch([
+      track3dViewerAbove,
+      () => multiCamList.value.filter((camera) => !hiddenBy3dViewer(camera)).join(),
+    ], async () => {
       await nextTick();
       handleResize();
     });
@@ -2883,6 +2907,10 @@ export default defineComponent({
       controlsHeight,
       showTrack3dViewer,
       showTrack3dViewerToggle,
+      track3dViewerAbove,
+      track3dViewerBeside,
+      track3dViewerOrder,
+      hiddenBy3dViewer,
       rigCalibration,
       controlsCollapsed,
       sideBarCollapsed,
@@ -3318,27 +3346,12 @@ export default defineComponent({
           </template>
         </v-select>
         <aligned-view-toggle v-if="multiCamList.length > 1 && subType !== 'stereo'" />
-        <v-tooltip
+        <track3d-viewer-toggle
           v-if="showTrack3dViewerToggle"
-          location="bottom"
-          :z-index="20"
-        >
-          <template #activator="{ props }">
-            <v-btn
-              v-bind="props"
-              data-testid="annotator-track-3d-viewer-toggle"
-              class="mx-1"
-              :color="showTrack3dViewer ? 'primary' : undefined"
-              :variant="showTrack3dViewer ? 'flat' : 'text'"
-              size="small"
-              prepend-icon="mdi-axis-arrow"
-              @click="showTrack3dViewer = !showTrack3dViewer"
-            >
-              3D
-            </v-btn>
-          </template>
-          <span>Toggle the Track 3D Viewer</span>
-        </v-tooltip>
+          v-model="showTrack3dViewer"
+          v-model:layout="clientSettings.layoutSettings.track3dViewer"
+          :multi-camera="multiCamList.length > 1"
+        />
 
         <slot name="extension-right" />
 
@@ -3485,7 +3498,7 @@ export default defineComponent({
           class="d-flex flex-column flex-grow-1 flex-shrink-0"
         >
           <div
-            v-if="showTrack3dViewer"
+            v-if="track3dViewerAbove"
             data-testid="annotator-track-3d-viewer"
             class="track-3d-viewer-pane"
           >
@@ -3508,7 +3521,11 @@ export default defineComponent({
               v-for="camera in multiCamList"
               :key="camera"
               :data-testid="'annotator-camera-pane-' + camera"
-              :class="displayedCameras.includes(camera) ? 'd-flex flex-column flex-grow-1 flex-shrink-0' : 'd-none'"
+              :class="[
+                displayedCameras.includes(camera) && !hiddenBy3dViewer(camera)
+                  ? 'd-flex flex-column flex-grow-1 flex-shrink-0' : 'd-none',
+                { 'track-3d-viewer-split': track3dViewerBeside },
+              ]"
               :style="{ height: `calc(100% - ${controlsHeight}px)` }"
               @mousedown.left="changeCamera(camera, $event)"
               @mousedown.right="noteRightMouseDown"
@@ -3541,6 +3558,14 @@ export default defineComponent({
               >
                 <LayerManager :camera="camera" />
               </component>
+            </div>
+            <div
+              v-if="track3dViewerBeside"
+              data-testid="annotator-track-3d-viewer"
+              class="track-3d-viewer-split"
+              :style="{ height: `calc(100% - ${controlsHeight}px)`, order: track3dViewerOrder }"
+            >
+              <TrackViewer :calibration="rigCalibration" />
             </div>
           </div>
           <ControlsContainer
@@ -3611,7 +3636,7 @@ export default defineComponent({
         >
           <!-- Video/annotator area -->
           <div
-            v-if="showTrack3dViewer"
+            v-if="track3dViewerAbove"
             data-testid="annotator-track-3d-viewer"
             class="track-3d-viewer-pane"
           >
@@ -3628,7 +3653,10 @@ export default defineComponent({
               v-for="camera in multiCamList"
               :key="camera"
               :data-testid="'annotator-camera-pane-' + camera"
-              class="d-flex flex-column flex-grow-1 flex-shrink-0"
+              :class="[
+                hiddenBy3dViewer(camera) ? 'd-none' : 'd-flex flex-column flex-grow-1 flex-shrink-0',
+                { 'track-3d-viewer-split': track3dViewerBeside },
+              ]"
               @mousedown.left="changeCamera(camera, $event)"
               @mousedown.right="noteRightMouseDown"
               @mouseup.right="changeCamera(camera, $event)"
@@ -3660,6 +3688,14 @@ export default defineComponent({
               >
                 <LayerManager :camera="camera" />
               </component>
+            </div>
+            <div
+              v-if="track3dViewerBeside"
+              data-testid="annotator-track-3d-viewer"
+              class="track-3d-viewer-split"
+              :style="{ order: track3dViewerOrder }"
+            >
+              <TrackViewer :calibration="rigCalibration" />
             </div>
           </div>
           <BottomPanel
@@ -3757,6 +3793,11 @@ export default defineComponent({
   flex: 0 0 40%;
   min-height: 0;
   border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+.track-3d-viewer-split {
+  flex: 1 1 0 !important;
+  min-width: 0;
+  min-height: 0;
 }
 html {
   overflow-y: auto;
