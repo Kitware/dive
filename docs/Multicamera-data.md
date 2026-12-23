@@ -37,7 +37,7 @@ Multicam import is available from the standard upload dialog on [viame.kitware.c
 6. In the import dialog, assign a source folder or video file to each camera. All cameras must use the same media type (all image sequences or all videos). By default, every camera must have the same number of frames (or matching video duration). For **image-sequence** imports with capture timestamps in filenames, enable **Infer frame index from filename** to allow unequal per-camera counts — see [Infer frame index from filename](#infer-frame-index-from-filename).
 7. Optionally attach a per-camera annotation file during import.
 8. Optionally attach a **Metadata File** (`.json`, `.txt`, or `.csv`) — for example a flight log used by registration pipelines. This is **not** stereo-only and is independent of the calibration file; matching CSV/TXT rows are also shown as [Frame Metadata](Frame-Metadata.md) for image-sequence and video cameras. See [Metadata File vs Configuration File](Pipeline-Import-Export.md#metadata-file-vs-configuration-file).
-9. Enter a dataset name, choose the default display camera, and click ==Begin Import==.
+9. After selecting each camera source, check the suggested dataset name (for example, `left_right` for two web folders). You can edit it before importing. Choose the default display camera, and click ==Begin Import==.
 10. On Desktop, ==Begin Import== opens the import dialog, whose advanced options hold the
     Configuration File, [Species List](DataFormats.md#kwcoco-species-list), and Metadata File
     fields. A file named to end in `species.json`, `.species.txt`, or `.species.csv` in the folder the cameras share (or beside

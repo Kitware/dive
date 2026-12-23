@@ -31,10 +31,16 @@ export default defineComponent({
       const [first] = orderedCameraKeys.value;
       return (first && folderList.value[first]?.sourcePath) || '';
     });
+    const sourceName = computed(() => {
+      const [first] = orderedCameraKeys.value;
+      return (first && folderList.value[first]?.sourceName) || sourcePath.value;
+    });
     return {
       folderList,
       orderedCameraKeys,
       sourcePath,
+      sourceName,
+      pickedFileName: props.ctx.pickedFileName,
       importAnnotationFilesCheck: props.ctx.importAnnotationFilesCheck,
       open: props.ctx.open,
       openAnnotationFile: props.ctx.openAnnotationFile,
@@ -48,7 +54,7 @@ export default defineComponent({
     <ImportMultiCamChooseSource
       camera-name="stitched"
       :data-type="dataType"
-      :value="sourcePath"
+      :value="sourceName"
       class="mb-3"
       @open="open(dataType, 'stitched')"
       @open-text="open('text', 'stitched')"
@@ -69,7 +75,7 @@ export default defineComponent({
       >
         <ImportMultiCamChooseAnnotation
           :camera-name="key"
-          :track-file="folderList[key].trackFile"
+          :track-file="pickedFileName(folderList[key].trackFile)"
           class="my-3"
           @clear="folderList[key].trackFile = ''"
           @open="openAnnotationFile(key)"

@@ -132,7 +132,7 @@ setup(props) {
 | **Per-camera data** | `folderList`, `globList`, `keywordFolder`, `pendingImportPayloads`, `subfolderOriginalNames`, `cameraOrder` | Paths, globs, loaded media metadata, subfolder labels |
 | **Subfolder discovery** | `parentFolderName`, `subfolderLayoutLabel`, `openParentFolder` | Parent-folder mode UI and discovery |
 | **Ordering / naming** | `orderedCameraKeys`, `canMoveCamera`, `moveCamera`, `onRenameCamera`, `deleteSet`, `addNewSet` | Camera list order and rename/delete/add |
-| **Validation / flow** | `filteredImages`, `errorMessage`, `nextSteps`, `camerasReady` | Image-set checks and whether “Begin Import” is enabled |
+| **Validation / flow** | `filteredImages`, `errorMessage`, `nextSteps`, `nextStepsBlocker`, `camerasReady` | Image-set checks, whether “Begin Import” is enabled, and the reason shown beside it when it is not |
 | **Finalize** | `datasetName`, `datasetNameRules`, `defaultDisplay`, `displayKeys`, `displayKeysKey`, `calibrationFile` | Dataset name, default camera, stereo calibration |
 | **Annotations** | `importAnnotationFilesCheck`, `openAnnotationFile` | Optional per-camera track files |
 | **Disk / import** | `open`, `prepForImport` | File picker actions and building the emit payload |

@@ -315,6 +315,31 @@ export function parentFolderLabelFromAbsolutePaths(paths: string[]): string {
   return segments[segments.length - 1] || parentPath;
 }
 
+/**
+ * Dataset name to suggest for a set of per-camera source paths.
+ *
+ * Uses the shared parent folder when there is one (desktop gives absolute paths). The web
+ * folder picker only reports each folder's own name (`left`, `right`), so there is no parent
+ * to read; fall back to the camera folder names joined together (`left_right`). Video cameras
+ * are files, so `filePaths` drops their extensions; a folder name may contain dots of its own.
+ */
+export function suggestedDatasetNameFromCameraPaths(paths: string[], filePaths = false): string {
+  const parentLabel = parentFolderLabelFromAbsolutePaths(paths);
+  if (parentLabel) {
+    return parentLabel;
+  }
+  const leafNames: string[] = [];
+  paths.forEach((path) => {
+    const name = path.trim().replace(/\\/g, '/').split('/').filter(Boolean)
+      .pop();
+    const leaf = filePaths ? name?.replace(/\.[^.]+$/, '') : name;
+    if (leaf && !leafNames.includes(leaf)) {
+      leafNames.push(leaf);
+    }
+  });
+  return leafNames.join('_');
+}
+
 function stripPathPrefix(path: string, prefix: string): string {
   if (!prefix) {
     return path;

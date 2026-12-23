@@ -39,6 +39,7 @@ export default defineComponent({
   setup(props) {
     return {
       ctx: props.ctx,
+      pickedFileName: props.ctx.pickedFileName,
       orderedCameraKeys: props.ctx.orderedCameraKeys,
       folderList: props.ctx.folderList,
       displayKeys: props.ctx.displayKeys,
@@ -77,7 +78,7 @@ export default defineComponent({
         :data-type="dataType"
         :stereo="stereo"
         :show-delete="!stereo"
-        :value="folderList[key].sourcePath"
+        :value="folderList[key].sourceName || folderList[key].sourcePath"
         @open="open(dataType, key)"
         @open-text="open('text', key)"
         @delete="deleteSet(key)"
@@ -85,7 +86,7 @@ export default defineComponent({
       <ImportMultiCamChooseAnnotation
         v-if="folderList[key].sourcePath && importAnnotationFilesCheck"
         :camera-name="key"
-        :track-file="folderList[key].trackFile"
+        :track-file="pickedFileName(folderList[key].trackFile)"
         class="my-3"
         @clear="folderList[key].trackFile = ''"
         @open="openAnnotationFile(key)"
@@ -93,7 +94,7 @@ export default defineComponent({
       <ImportMultiCamChooseTransform
         v-if="folderList[key].sourcePath && showTransformFileField(key)"
         :camera-name="key"
-        :transform-file="folderList[key].transformFile"
+        :transform-file="pickedFileName(folderList[key].transformFile)"
         class="my-3"
         @clear="clearTransformFile(key)"
         @open="openTransformFile(key)"
