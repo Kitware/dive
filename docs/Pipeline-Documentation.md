@@ -168,7 +168,6 @@ Pipelines created outside of VIAME Web can be upload and shared with other users
 
 After running a detector or tracker pipeline, use [Scoring](Scoring.md) to compare the pipeline annotations against ground truth. On web, keep labels and model output in separate [annotation sets](Annotation-Sets.md) (for example `groundTruth` vs `default`) and score them from the **Scoring** tab.
 
-
 ### When a pipeline fails
 
-In the web viewer, **Pipeline Failed** shows the last available lines from the job log. Choose **View log** to open the complete job in another tab. On desktop, open **Jobs** to inspect the log. A job stopped by the user shows **Pipeline Cancelled**.
+In the web viewer, choose **View log** in the **Pipeline Failed** prompt to open the job log in another tab. On desktop, open **Jobs** to inspect the log. A job stopped by the user shows **Pipeline Cancelled**.

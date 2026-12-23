@@ -4,7 +4,7 @@ import { defineComponent, h, ref } from 'vue';
 import girderRest from 'platform/web-girder/plugins/girder';
 import notificationBus from 'platform/web-girder/plugins/notifications';
 import {
-  fetchJobLogTail, lastLogLines, LogTailLines, OtherUserStaleLogMs, StaleLogMs, tailStart, useJobLog,
+  LogTailLines, OtherUserStaleLogMs, StaleLogMs, tailStart, useJobLog,
 } from './useJobLog';
 
 type LogState = ReturnType<typeof useJobLog>;
@@ -43,33 +43,6 @@ describe('tailStart', () => {
 
   it('counts a final line without a newline', () => {
     expect('a\nb\nc'.slice(tailStart('a\nb\nc', 1))).toBe('c');
-  });
-});
-
-describe('lastLogLines', () => {
-  it('keeps the last non-blank lines', () => {
-    expect(lastLogLines('a\n\nb  \n   \nc\n', 2)).toEqual(['b', 'c']);
-  });
-
-  it('cuts very long lines', () => {
-    const [line] = lastLogLines('x'.repeat(1000), 1);
-    expect(line.length).toBe(301);
-    expect(line.endsWith('…')).toBe(true);
-  });
-});
-
-describe('fetchJobLogTail', () => {
-  it('returns the end of the job log', async () => {
-    const get = vi.spyOn(girderRest, 'get').mockResolvedValue({
-      data: { _id: 'j1', status: 4, log: ['step 1\nstep 2\n', 'RuntimeError: no calibration\n'] },
-    } as never);
-    expect(await fetchJobLogTail('j1', 2)).toEqual(['step 2', 'RuntimeError: no calibration']);
-    expect(get).toHaveBeenCalledWith('job/j1');
-  });
-
-  it('returns nothing when the job cannot be read', async () => {
-    vi.spyOn(girderRest, 'get').mockRejectedValue(new Error('offline'));
-    expect(await fetchJobLogTail('j1')).toEqual([]);
   });
 });
 
