@@ -8,6 +8,7 @@ from girder.exceptions import RestException
 from girder.models.folder import Folder
 from girder.models.item import Item
 from girder.models.token import Token
+from girder_jobs.models.job import Job
 
 from dive_utils import asbool, fromMeta
 from dive_utils.constants import (
@@ -33,6 +34,8 @@ class RpcResource(Resource):
         self.route("POST", ("export",), self.export_pipeline_onnx)
         self.route("POST", ("model", "import"), self.import_model_pack)
         self.route("POST", ("train",), self.run_training)
+        self.route("PUT", ("train", ":id", "stop"), self.stop_training)
+        self.route("PUT", ("train", ":id", "stop_supported"), self.set_stop_supported)
         self.route("POST", ("score",), self.run_scoring)
         self.route("POST", ("postprocess", ":id"), self.postprocess)
         self.route("POST", ("convert_dive", ":id"), self.convert_dive)
@@ -127,13 +130,17 @@ class RpcResource(Resource):
             description=(
                 "JSON object with Array of folderIds to run training on"
                 " and labels.txt file content.  Optionally a model that can be used"
-                " for fine tune training"
+                " for fine tune training, which cameras of multicamera datasets to use"
+                " (all, left or right), and a time limit in hours after which training"
+                " stops and keeps its best model"
             ),
             paramType="body",
             schema={
                 "folderIds": List[str],
                 "labelText": str,
-                "model": Optional[TrainingModelTuneArgs],
+                "fineTuneModel": Optional[TrainingModelTuneArgs],
+                "trainingCameras": Optional[str],
+                "timeLimitHours": Optional[float],
             },
         )
         .param(
@@ -179,6 +186,33 @@ class RpcResource(Resource):
             annotatedFramesOnly,
             forceTranscoded,
         )
+
+    @access.user
+    @autoDescribeRoute(
+        Description(
+            "Stop a running training job after its current step and keep the best model so far"
+        )
+        .modelParam("id", "Training job ID", model=Job, level=AccessType.WRITE)
+        .errorResponse("The job is not a running training job that supports stopping early.")
+        .errorResponse("Write access was denied for the job.", 403)
+    )
+    def stop_training(self, job):
+        return crud_rpc.stop_training(job)
+
+    @access.token
+    @autoDescribeRoute(
+        Description(
+            "Called by the worker while a training job's trainer can stop early and keep its"
+            " model. Returns whether a stop was requested"
+        )
+        .notes('Requires the "jobs.job_<id>" token scope, which only the job\'s worker holds.')
+        .modelParam("id", "Training job ID", model=Job, force=True, includeLog=False)
+        .errorResponse("The job is not a training job.")
+        .errorResponse("The token is not the job's own.", 403)
+    )
+    def set_stop_supported(self, job):
+        Token().requireScope(self.getCurrentToken(), 'jobs.job_' + str(job['_id']))
+        return crud_rpc.set_training_stop_supported(job)
 
     @access.user
     @autoDescribeRoute(
