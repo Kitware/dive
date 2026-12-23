@@ -16,6 +16,7 @@ import {
   MultiType,
 } from 'dive-common/constants';
 import { pipelineCreatesNewDataset } from 'dive-common/pipelineCreatesDataset';
+import { pipelineDisplayName, sortPipes } from 'dive-common/pipelineNames';
 import pipelineTypeDisplay from 'dive-common/pipelineTypeDisplay';
 import {
   pipelineDisabledForMissingCalibration,
@@ -56,7 +57,7 @@ const pipesForSelectedType = computed(() => {
   if (!selectedPipelineType.value) {
     return [];
   }
-  return unsortedPipelines.value[selectedPipelineType.value].pipes;
+  return sortPipes(unsortedPipelines.value[selectedPipelineType.value].pipes);
 });
 watch(selectedPipelineType, () => {
   selectedPipeline.value = null;
@@ -266,7 +267,7 @@ onBeforeMount(async () => {
               :items="pipesForSelectedType"
               :disabled="!selectedPipelineType"
               return-object
-              item-title="name"
+              :item-title="pipelineDisplayName"
               variant="outlined"
               persistent-hint
               density="compact"
@@ -278,7 +279,7 @@ onBeforeMount(async () => {
                   v-bind="itemProps"
                   :description="item.metadata?.description"
                 >
-                  {{ item.name }}
+                  {{ pipelineDisplayName(item) }}
                   <span
                     v-if="isPipelineItemDisabledForCalibration(item)"
                     class="ml-2"

@@ -44,6 +44,7 @@ import {
 } from 'dive-common/pipelineCalibration';
 import { pipelineCreatesNewDataset } from 'dive-common/pipelineCreatesDataset';
 import { pipelineHasParams, pipelineRequiresParams } from 'dive-common/pipelineParams';
+import { pipelineDisplayName } from 'dive-common/pipelineNames';
 import pipelineTypeDisplay from 'dive-common/pipelineTypeDisplay';
 import { useRequest } from 'dive-common/use';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
@@ -212,7 +213,7 @@ export default defineComponent({
     const includesLargeImage = computed(() => props.typeList.includes(LargeImageType));
 
     const successMessage = computed(() => (
-      `Started ${selectedPipeline.value?.name} on ${props.selectedDatasetIds.length} dataset(s).`));
+      `Started ${selectedPipeline.value ? pipelineDisplayName(selectedPipeline.value) : ''} on ${props.selectedDatasetIds.length} dataset(s).`));
 
     onBeforeMount(async () => {
       unsortedPipelines.value = await getPipelineList();
@@ -388,13 +389,13 @@ export default defineComponent({
         }
         const slots = pipelineCameraSlots(pipeline.metadata?.cameraOrder, cameras.length);
         if (slots.length !== cameras.length) {
-          throw new Error(`${pipeline.name} expects ${slots.length} cameras but ${config.name} has ${cameras.length} (${cameras.join(', ')})`);
+          throw new Error(`${pipelineDisplayName(pipeline)} expects ${slots.length} cameras but ${config.name} has ${cameras.length} (${cameras.join(', ')})`);
         }
         const roles: Record<string, CameraRole> = config.cameraRoles ?? {};
         // eslint-disable-next-line no-await-in-loop
         const result = await askCameraAssignment({
           datasetName: config.name,
-          pipelineName: pipeline.name,
+          pipelineName: pipelineDisplayName(pipeline),
           slots,
           cameras,
           proposed: defaultDialogCameraOrder(slots, cameras, roles),
@@ -551,6 +552,7 @@ export default defineComponent({
       includesLargeImage,
       successMessage,
       dismissLaunchDialog,
+      pipelineDisplayName,
       pipeTypeDisplay: pipelineTypeDisplay,
       runPipelineOnSelectedItem,
       pipelinesCurrentlyRunning,
@@ -793,7 +795,7 @@ export default defineComponent({
                           @click="runPipelineOnSelectedItem(pipeline)"
                         >
                           <v-list-item-title class="font-weight-regular pipeline-item-title">
-                            <span class="pipeline-item-name">{{ pipeline.name }}</span>
+                            <span class="pipeline-item-name">{{ pipelineDisplayName(pipeline) }}</span>
                             <span
                               v-if="group.key === 'shared'"
                               class="pipeline-item-owner"
@@ -819,7 +821,7 @@ export default defineComponent({
                                   icon
                                   size="small"
                                   class="pipeline-params-button"
-                                  :aria-label="`Configure ${pipeline.name}`"
+                                  :aria-label="`Configure ${pipelineDisplayName(pipeline)}`"
                                   @click.stop="openDiveParamsDialog(pipeline)"
                                 >
                                   <v-icon>mdi-cog-outline</v-icon>

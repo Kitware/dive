@@ -3471,6 +3471,30 @@ describe('extractPipeMetadata diveParams', () => {
     expect(byKey['foo:threshold'].type).toBe('float');
   });
 
+  it('reads a declared name without changing the filename-derived one', async () => {
+    mockPipes({
+      'detector_fish_v2.pipe': [
+        '# Description: finds fish',
+        '# in video',
+        '# Name: Reef Fish: v2',
+        '# Input: IMAGE',
+        '',
+      ].join('\n'),
+      'train_yolo.conf': '# Name: YOLO\n',
+    });
+
+    const metadata = await common.extractPipeMetadata(npath.join(pipesDir, 'detector_fish_v2.pipe'));
+    expect(metadata.name).toBe('Reef Fish: v2');
+    expect(metadata.description).toBe('finds fish in video');
+
+    const { detector } = await common.getPipelineList(settings);
+    expect(detector.pipes[0].name).toBe('fish v2');
+    const { training } = await common.getTrainingConfigs(settings);
+    expect(training.configs).toEqual([
+      { name: 'train_yolo.conf', displayName: 'YOLO', description: undefined },
+    ]);
+  });
+
   it('does not create a UI param from a bare assignment alone', async () => {
     mockPipes({
       'detector_plain.pipe': [
