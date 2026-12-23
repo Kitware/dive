@@ -8,6 +8,7 @@ import {
 } from 'platform/web-girder/api/admin.service';
 import type { DataTableHeader } from 'vuetify';
 import JobProgress from 'platform/web-girder/components/job/JobProgress.vue';
+import StopTrainingButton from 'platform/web-girder/components/job/StopTrainingButton.vue';
 import {
   all, getByValue, type GirderJob, type Status,
 } from 'platform/web-girder/components/job/status';
@@ -57,6 +58,7 @@ export default defineComponent({
   name: 'AdminJobs',
   components: {
     JobProgress,
+    StopTrainingButton,
   },
   setup() {
     const limit = ref(50);
@@ -159,6 +161,7 @@ export default defineComponent({
           status: item.status,
           params,
           datasetId,
+          job: item,
           actions: item._id,
         };
       },
@@ -407,6 +410,11 @@ export default defineComponent({
               </template>
               <span>View job logs and manage job</span>
             </v-tooltip>
+            <StopTrainingButton
+              :job="item.job"
+              class="ma-2"
+              @changed="getData"
+            />
             <v-tooltip
               v-if="isJobCancelable(item.status)"
               location="bottom"

@@ -257,6 +257,18 @@ export interface RunTraining extends JobArgs {
   trainingCameras?: TrainingCameras;
   // working directory of a prior interrupted run to continue from
   resumeWorkingDir?: string;
+  // hours after which the run stops and keeps its best model so far; a resumed
+  // run gets what the earlier runs left over
+  timeLimitHours?: number;
+  // seconds earlier runs of a resumed training already used
+  secondsTrainedBefore?: number;
+}
+
+export interface TrainingStopState {
+  // the running trainer can stop early and keep its best model
+  supported: boolean;
+  // it has been asked to
+  requested: boolean;
 }
 
 export interface RunScoring extends JobArgs, ScoringJobArgs {
