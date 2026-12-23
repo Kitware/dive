@@ -131,6 +131,8 @@ export function useImportMultiCamDialog(
   // stereo; applies to any multicam import.
   const metadata: Ref<MetadataSelection | null> = ref(null);
   const datasetName = ref('');
+  /** The last name the dialog filled in; a datasetName that differs was typed by the user. */
+  let suggestedDatasetName = '';
   const subfolderOriginalNames: Ref<Record<string, string>> = ref({});
   const cameraOrder: Ref<string[]> = ref([]);
   const defaultDisplay = ref('left');
@@ -201,6 +203,7 @@ export function useImportMultiCamDialog(
     parentFolderName.value = '';
     subfolderLayoutLabel.value = '';
     datasetName.value = '';
+    suggestedDatasetName = '';
     calibrationFile.value = '';
     calibrationAutoDiscoveryFailed.value = false;
     subfolderOriginalNames.value = {};
@@ -915,7 +918,7 @@ export function useImportMultiCamDialog(
     if (importType.value !== 'multi') {
       return;
     }
-    if (datasetName.value.trim()) {
+    if (datasetName.value.trim() && datasetName.value !== suggestedDatasetName) {
       return;
     }
     const entries = Object.values(folderList.value);
@@ -925,8 +928,9 @@ export function useImportMultiCamDialog(
     if (paths.length !== entries.length) {
       return;
     }
-    const label = suggestedDatasetNameFromCameraPaths(paths);
+    const label = suggestedDatasetNameFromCameraPaths(paths, props.dataType === VideoType);
     if (label) {
+      suggestedDatasetName = label;
       datasetName.value = label;
     }
   }

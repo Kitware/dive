@@ -320,17 +320,19 @@ export function parentFolderLabelFromAbsolutePaths(paths: string[]): string {
  *
  * Uses the shared parent folder when there is one (desktop gives absolute paths). The web
  * folder picker only reports each folder's own name (`left`, `right`), so there is no parent
- * to read; fall back to the camera folder names joined together (`left_right`).
+ * to read; fall back to the camera folder names joined together (`left_right`). Video cameras
+ * are files, so `filePaths` drops their extensions; a folder name may contain dots of its own.
  */
-export function suggestedDatasetNameFromCameraPaths(paths: string[]): string {
+export function suggestedDatasetNameFromCameraPaths(paths: string[], filePaths = false): string {
   const parentLabel = parentFolderLabelFromAbsolutePaths(paths);
   if (parentLabel) {
     return parentLabel;
   }
   const leafNames: string[] = [];
   paths.forEach((path) => {
-    const leaf = path.trim().replace(/\\/g, '/').split('/').filter(Boolean)
+    const name = path.trim().replace(/\\/g, '/').split('/').filter(Boolean)
       .pop();
+    const leaf = filePaths ? name?.replace(/\.[^.]+$/, '') : name;
     if (leaf && !leafNames.includes(leaf)) {
       leafNames.push(leaf);
     }

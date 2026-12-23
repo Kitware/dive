@@ -108,3 +108,31 @@ describe('useImportMultiCamDialog per-camera files', () => {
     expect(ctx.pickedFileName('/data/scene/tracks.csv')).toBe('/data/scene/tracks.csv');
   });
 });
+
+describe('useImportMultiCamDialog dataset name', () => {
+  it('follows a re-picked source while the name is still the suggestion', async () => {
+    const { ctx, pick } = mountDialog();
+    await pick('left', 'left');
+    expect(ctx.datasetName.value).toBe('');
+    await pick('right', 'wrong');
+    expect(ctx.datasetName.value).toBe('left_wrong');
+    await pick('right', 'right');
+    expect(ctx.datasetName.value).toBe('left_right');
+  });
+
+  it('never replaces a name the user typed', async () => {
+    const { ctx, pick } = mountDialog();
+    await pick('left', 'left');
+    await pick('right', 'right');
+    ctx.datasetName.value = 'my dive';
+    await pick('right', 'other');
+    expect(ctx.datasetName.value).toBe('my dive');
+  });
+
+  it('drops extensions from web video names', async () => {
+    const { ctx, pick } = mountDialog({ dataType: 'video' });
+    await pick('left', 'left.mp4', 'left.mp4');
+    await pick('right', 'right.mp4', 'right.mp4');
+    expect(ctx.datasetName.value).toBe('left_right');
+  });
+});

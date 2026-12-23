@@ -95,6 +95,11 @@ describe('suggestedDatasetNameFromCameraPaths', () => {
     expect(suggestedDatasetNameFromCameraPaths(['cam1', 'cam2', 'cam3'])).toBe('cam1_cam2_cam3');
   });
 
+  it('drops extensions from video files but not from dotted folder names', () => {
+    expect(suggestedDatasetNameFromCameraPaths(['left.mp4', 'right.mp4'], true)).toBe('left_right');
+    expect(suggestedDatasetNameFromCameraPaths(['cam.v1', 'cam.v2'])).toBe('cam.v1_cam.v2');
+  });
+
   it('does not repeat a folder name chosen for more than one camera', () => {
     expect(suggestedDatasetNameFromCameraPaths(['images', 'images'])).toBe('images');
   });
