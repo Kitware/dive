@@ -32,6 +32,7 @@ import {
   createStereoLengthRendering,
   STEREO_LENGTH_ATTRIBUTE_NAME,
 } from 'dive-common/utils/stereoLengthRendering';
+import { noLengthsNotice } from 'dive-common/utils/measurementResult';
 import type { RectBounds } from 'vue-media-annotator/utils';
 import type Track from 'vue-media-annotator/track';
 import {
@@ -193,10 +194,12 @@ export default defineComponent({
     }
 
     const selectedCamera = ref('');
-    watch(runningJobs, async (_previous, current) => {
-      // Check the current props.id so multicam files also trigger a reload
-      const currentJob = current.find((item) => item.job.datasetIds.reduce((prev, datasetId) => (datasetId.includes(props.id) ? datasetId : prev), ''));
-      if (currentJob && currentJob.job.jobType === 'pipeline') {
+    watch(runningJobs, async (_running, previous) => {
+      // The previous list still holds the updated record when a job finishes.
+      const currentJob = previous.find(({ job }) => job.endTime !== undefined
+        && job.jobType === 'pipeline'
+        && job.datasetIds.some((id) => id === props.id || id.startsWith(`${props.id}/`)));
+      if (currentJob) {
         if (currentJob.job.exitCode === 0) {
           const result = await prompt({
             title: 'Pipeline Finished',
@@ -208,7 +211,14 @@ export default defineComponent({
             negativeButton: 'Cancel',
           });
           if (result) {
-            viewerRef.value.reloadAnnotations();
+            await viewerRef.value.reloadAnnotations();
+            const notice = noLengthsNotice(
+              currentJob.job.title,
+              viewerRef.value.measuredDetectionCount,
+            );
+            if (notice) {
+              await prompt({ title: 'No Lengths Measured', text: notice });
+            }
           }
         } else {
           await prompt({

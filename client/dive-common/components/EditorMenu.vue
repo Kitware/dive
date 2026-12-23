@@ -270,7 +270,7 @@ export default defineComponent({
       Editing: {
         rectangle: 'Drag vertices to resize the rectangle',
         Polygon: 'Drag midpoints to create new vertices. Click vertices to select for deletion.',
-        LineString: 'Click a vertex to select it for deletion.',
+        LineString: 'Click a vertex to select it for deletion. DEL removes only the line. Box corners resize the detection.',
       },
     };
 
