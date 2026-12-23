@@ -10,6 +10,7 @@ from dive_utils.types import (
     PipelineCategory,
     PipelineDescription,
     PipeMetadata,
+    TrainingConfigDescription,
     TrainingConfigurationSummary,
     TrainingModelDescription,
 )
@@ -241,6 +242,14 @@ def extract_pipe_metadata(file_path: Path) -> PipeMetadata:
                     if warp_match:
                         registration_warps.append(int(warp_match.group(1)))
 
+                name_match = re.match(r'^#\s*Name:\s*(.*)', line_raw, re.IGNORECASE)
+                if name_match:
+                    in_description = False
+                    declared_name = name_match.group(1).strip()
+                    if declared_name and not metadata.get("name"):
+                        metadata["name"] = declared_name
+                    continue
+
                 # --- Description extraction (Multiline) ---
                 desc_start_match = re.match(r'^#\s*Description:\s*(.*)', line_raw, re.IGNORECASE)
                 if desc_start_match:
@@ -456,14 +465,25 @@ def load_training_configurations(search_path: Path) -> TrainingConfigurationSumm
             default_config = pipe_name
 
     # Filter out stuff that doesn't match allowed patterns
-    configurations = [
+    allowed = [
         c
         for c in configurations
         if re.match(AllowedTrainingConfigs, c) and not re.match(DisallowedTrainingConfigs, c)
     ]
 
+    configs: List[TrainingConfigDescription] = []
+    for name in allowed:
+        metadata = extract_pipe_metadata(search_path / name)
+        configs.append(
+            {
+                "name": name,
+                "displayName": metadata.get("name"),
+                "description": metadata.get("description"),
+            }
+        )
+
     return {
-        "configs": configurations,
+        "configs": configs,
         "default": default_config or pipe_name,
     }
 

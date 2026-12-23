@@ -4,12 +4,12 @@ import {
 } from 'vue';
 import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
 
-import { useApi, TrainingConfigs } from 'dive-common/apispec';
+import { useApi, TrainingConfig, TrainingConfigs } from 'dive-common/apispec';
 import JobLaunchDialog from 'dive-common/components/JobLaunchDialog.vue';
 import ImportButton from 'dive-common/components/ImportButton.vue';
 import { summarizeTrainingSplits } from 'dive-common/trainingSplit';
 import { useRequest } from 'dive-common/use';
-import { simplifyTrainingName } from 'dive-common/constants';
+import { sortTrainingConfigs, trainingConfigDisplayName } from 'dive-common/pipelineNames';
 import { useBrand } from 'platform/web-girder/store/useBrand';
 import { useConfig } from 'platform/web-girder/store/useConfig';
 
@@ -83,10 +83,14 @@ export default defineComponent({
     onBeforeMount(async () => {
       const resp = await getTrainingConfigurations();
       // Normalize incomplete API payloads (e.g. empty/partial jobs settings).
+      const defaultConfig = resp?.training?.default ?? '';
+      // Servers that have not rescanned their pipelines still list bare filenames.
+      const configs = ((resp?.training?.configs ?? []) as (TrainingConfig | string)[])
+        .map((config) => (typeof config === 'string' ? { name: config } : config));
       trainingConfigurations.value = {
         training: {
-          configs: resp?.training?.configs ?? [],
-          default: resp?.training?.default ?? '',
+          configs: sortTrainingConfigs(configs, defaultConfig),
+          default: defaultConfig,
         },
         models: resp?.models ?? {},
       };
@@ -171,7 +175,7 @@ export default defineComponent({
       runTrainingOnFolder,
       labelFile,
       clearLabelText,
-      simplifyTrainingName,
+      trainingConfigDisplayName,
       // Fine-Tuning
       fineTuning,
       fineTuneModelList,
@@ -288,14 +292,14 @@ export default defineComponent({
                     <v-list-item
                       v-bind="mergeProps(itemProps, tooltipProps)"
                     >
-                      <v-list-item-title>{{ simplifyTrainingName(item.name || String(item)) }}</v-list-item-title>
+                      <v-list-item-title>{{ trainingConfigDisplayName(item) }}</v-list-item-title>
                     </v-list-item>
                   </template>
                   <span>{{ item.description }}</span>
                 </v-tooltip>
               </template>
               <template #selection="{ item }">
-                {{ simplifyTrainingName(item.name || String(item)) }}
+                {{ trainingConfigDisplayName(item) }}
               </template>
             </v-select>
             <v-file-input

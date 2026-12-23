@@ -67,6 +67,8 @@ interface DiveParam {
 }
 
 interface PipeMetadata {
+  /** Title shown in pipeline lists, from a `# Name:` header. */
+  name?: string;
   description?: string;
   inputType?: string;
   outputType?: string;
@@ -171,6 +173,8 @@ interface Category {
 
 interface TrainingConfig {
   name: string;
+  /** Title shown in config lists, from a `# Name:` header. */
+  displayName?: string;
   description?: string;
 }
 

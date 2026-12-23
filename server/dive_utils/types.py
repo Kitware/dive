@@ -79,6 +79,8 @@ class DiveParam(TypedDict, total=False):
 
 
 class PipeMetadata(TypedDict):
+    # Title shown in pipeline lists, parsed from `# Name: <title>`.
+    name: NotRequired[Optional[str]]
     description: Optional[str]
     inputType: Optional[str]
     outputType: Optional[str]
@@ -262,8 +264,14 @@ class ExportTrainedPipelineJob(TypedDict):
     user_login: str  # login of user who started the job
 
 
+class TrainingConfigDescription(TypedDict):
+    name: str  # config file name
+    displayName: Optional[str]
+    description: Optional[str]
+
+
 class TrainingConfigurationSummary(TypedDict):
-    configs: List[str]
+    configs: List[TrainingConfigDescription]
     default: Optional[str]
 
 

@@ -4,6 +4,7 @@ import {
   multiCamPipelineMarkers,
   stereoPipelineMarker,
 } from 'dive-common/constants';
+import { pipelineDisplayName, sortPipes } from 'dive-common/pipelineNames';
 
 type MultiCamMetaShape = {
   cameras?: Record<string, unknown>;
@@ -68,7 +69,7 @@ function shouldShowMultiCamPipelineCategory(
 }
 
 function pipelineMatchesExcludedTerm(pipe: Pipe, terms: string[]): boolean {
-  const hay = `${pipe.name} ${pipe.type} ${pipe.pipe}`.toLowerCase();
+  const hay = `${pipe.name} ${pipelineDisplayName(pipe)} ${pipe.type} ${pipe.pipe}`.toLowerCase();
   return terms.some((term) => hay.includes(term.toLowerCase()));
 }
 
@@ -110,14 +111,8 @@ export function filterPipelinesForDatasets(
   const sortedPipelines = {} as Pipelines;
   const allStereo = subTypeList.length > 0 && subTypeList.every((item) => item === 'stereo');
 
-  Object.entries(pipelines).forEach(([name, category]) => {
-    category.pipes.sort((a, b) => {
-      const aName = a.name.toLowerCase();
-      const bName = b.name.toLowerCase();
-      if (aName > bName) return 1;
-      if (aName < bName) return -1;
-      return 0;
-    });
+  Object.entries(pipelines).forEach(([name, unsortedCategory]) => {
+    const category = { ...unsortedCategory, pipes: sortPipes(unsortedCategory.pipes) };
 
     if (allStereo && name === stereoPipelineMarker) {
       sortedPipelines[name] = category;
