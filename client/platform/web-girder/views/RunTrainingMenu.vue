@@ -12,6 +12,7 @@ import { summarizeTrainingSplits } from 'dive-common/trainingSplit';
 import {
   DEFAULT_TRAINING_CAMERAS, TRAINING_CAMERA_OPTIONS, TrainingCameras,
 } from 'dive-common/trainingCameras';
+import parseHours from 'dive-common/parseHours';
 import { useRequest } from 'dive-common/use';
 import { simplifyTrainingName } from 'dive-common/constants';
 import { useBrand } from 'platform/web-girder/store/useBrand';
@@ -51,11 +52,31 @@ export default defineComponent({
     const { mdAndDown } = useDiveDisplay();
     const { brandData } = useBrand();
     const { getTrainingConfigurations, runTraining } = useApi();
-    const { jobsDisabled, jobsDisabledMessage } = useConfig();
+    const { jobsDisabled, jobsDisabledMessage, maxTrainingHours } = useConfig();
 
     const trainingConfigurations = ref<TrainingConfigs | null>(null);
     const selectedTrainingConfig = ref<string | null>(null);
     const annotatedFramesOnly = ref<boolean>(false);
+    const timeLimitHours = ref<string | null>('');
+    // Empty is allowed: a server with a maximum then applies the maximum.
+    function timeLimitError(val: string | null): string | null {
+      const hours = parseHours(val);
+      if (hours === undefined) {
+        return 'Enter a number of hours';
+      }
+      if (hours !== null && maxTrainingHours.value !== null && hours > maxTrainingHours.value) {
+        return `This server allows at most ${maxTrainingHours.value} hours`;
+      }
+      return null;
+    }
+    const timeLimitRules = [(val: string | null) => timeLimitError(val) || true];
+    const timeLimitValid = computed(() => timeLimitError(timeLimitHours.value) === null);
+    const timeLimitLabel = computed(() => (maxTrainingHours.value === null
+      ? 'Time limit in hours (optional)'
+      : `Time limit in hours (max ${maxTrainingHours.value})`));
+    const timeLimitHint = computed(() => (maxTrainingHours.value === null
+      ? 'Training stops after this long and keeps the best model so far'
+      : `Stops and keeps the best model so far. Empty means ${maxTrainingHours.value} hours.`));
     const fineTuning = ref<boolean>(false);
     const selectedFineTune = ref<string>('');
     const trainingCameras = ref<TrainingCameras>(DEFAULT_TRAINING_CAMERAS);
@@ -118,7 +139,8 @@ export default defineComponent({
 
     async function runTrainingOnFolder() {
       const outputPipelineName = trainingOutputName.value;
-      if (trainingDisabled.value || !outputPipelineName || jobsDisabled.value) {
+      if (trainingDisabled.value || !outputPipelineName || jobsDisabled.value
+        || !timeLimitValid.value) {
         return;
       }
       await _runTrainingRequest(() => {
@@ -133,6 +155,7 @@ export default defineComponent({
           labelText.value || undefined,
           selectedFineTuneObject.value,
           props.includesMultiCamDataset ? trainingCameras.value : undefined,
+          parseHours(timeLimitHours.value) ?? undefined,
         );
       });
       menuOpen.value = false;
@@ -160,6 +183,12 @@ export default defineComponent({
       trainingConfigurations,
       selectedTrainingConfig,
       annotatedFramesOnly,
+      timeLimitHours,
+      timeLimitRules,
+      timeLimitLabel,
+      timeLimitHint,
+      timeLimitValid,
+      maxTrainingHours,
       trainingOutputName,
       menuOpen,
       trainingDisabled,
@@ -312,6 +341,20 @@ export default defineComponent({
               hint="Train across every camera, or only the left or right camera, of each stereo or multicamera dataset"
               persistent-hint
             />
+            <v-text-field
+              v-model="timeLimitHours"
+              :rules="timeLimitRules"
+              type="number"
+              min="0"
+              :max="maxTrainingHours === null ? undefined : maxTrainingHours"
+              step="any"
+              prepend-icon="mdi-timer-outline"
+              class="mt-4"
+              clearable
+              :label="timeLimitLabel"
+              :hint="timeLimitHint"
+              persistent-hint
+            />
             <v-checkbox
               v-model="annotatedFramesOnly"
               label="Use annotated frames only"
@@ -361,7 +404,8 @@ export default defineComponent({
               block
               color="primary"
               class="mt-4"
-              :disabled="!trainingOutputName || !selectedTrainingConfig || !splitSummary.trainable"
+              :disabled="!trainingOutputName || !selectedTrainingConfig || !timeLimitValid
+                || !splitSummary.trainable"
               @click="runTrainingOnFolder"
             >
               Train on {{ selectedDatasetIds.length }} dataset(s)
