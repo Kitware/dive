@@ -34,6 +34,16 @@ export function jobCanceled(status: number): boolean {
 }
 
 export type DatasetJobEntry = { status: number; jobId: string };
+/** A finished job the viewer still has to tell the user about. */
+export type CompleteJobInfo = {
+  type: string;
+  title: string;
+  success: boolean;
+  /** Lets the viewer link to the job's log. */
+  jobId: string;
+  /** Distinguishes a job somebody canceled from one that failed. */
+  canceled: boolean;
+};
 
 const jobIds = ref<Record<string, number>>({});
 /**
@@ -44,7 +54,7 @@ const jobIds = ref<Record<string, number>>({});
 const datasetStatus = ref<Record<string, DatasetJobEntry>>({});
 /** All known jobs for a dataset — split + finalize can share one parent id. */
 const datasetJobs = ref<Record<string, Record<string, number>>>({});
-const completeJobsInfo = ref<Record<string, { type: string; title: string; success: boolean }>>({});
+const completeJobsInfo = ref<Record<string, CompleteJobInfo>>({});
 
 const runningJobIds = computed(
   () => Object.values(jobIds.value).filter((v) => !NonRunningStates.includes(v)).length >= 1,
@@ -112,7 +122,7 @@ export function useJobs() {
     setRecordKey(datasetStatus, datasetId, pickPrimaryJob(jobsForDataset, jobId));
   }
 
-  function getCompleteJobsInfo(): Record<string, { type: string; title: string; success: boolean }> {
+  function getCompleteJobsInfo(): Record<string, CompleteJobInfo> {
     return completeJobsInfo.value;
   }
 
@@ -121,11 +131,15 @@ export function useJobs() {
     type: string;
     title: string;
     success: boolean;
+    jobId?: string;
+    canceled?: boolean;
   }): void {
     setRecordKey(completeJobsInfo, payload.datasetId, {
       type: payload.type,
       title: payload.title,
       success: payload.success,
+      jobId: payload.jobId ?? '',
+      canceled: payload.canceled ?? false,
     });
   }
 
@@ -152,9 +166,7 @@ export function useJobs() {
     return `/#/jobs/${running[0]}`;
   }
 
-  function getDatasetCompleteJobs(datasetId: string):
-  | false
-  | { type: string; title: string; success: boolean } {
+  function getDatasetCompleteJobs(datasetId: string): false | CompleteJobInfo {
     if (datasetId in completeJobsInfo.value) {
       return completeJobsInfo.value[datasetId];
     }
@@ -208,6 +220,8 @@ export function updateJobFromMessage(job: GirderJob & { type?: string; title?: s
         type: job.type || '',
         title: job.title || '',
         success: job.status === JobStatus.SUCCESS.value,
+        jobId: job._id,
+        canceled: job.status === JobStatus.CANCELED.value,
       });
     }
   }

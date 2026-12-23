@@ -504,12 +504,25 @@ export default defineComponent({
             viewerRef.value.reloadAnnotations();
           }
         } else {
-          await prompt({
-            title: 'Pipeline Incomplete',
-            text: [`Pipeline: ${currentJob.value.title}`,
-              'either failed or was cancelled by the user',
-            ],
-          });
+          const { title, jobId, canceled } = currentJob.value;
+          if (canceled) {
+            await prompt({
+              title: 'Pipeline Cancelled',
+              text: [`Pipeline: ${title}`, 'was cancelled before it finished.'],
+            });
+          } else {
+            const viewLog = await prompt({
+              title: 'Pipeline Failed',
+              text: [`Pipeline: ${title}`, 'failed.'],
+              confirm: !!jobId,
+              positiveButton: jobId ? 'View log' : 'Confirm',
+              negativeButton: 'Close',
+            });
+            if (viewLog && jobId) {
+              // A new tab keeps the viewer, and any unsaved annotations, open.
+              window.open(router.resolve({ name: 'job', params: { jobId } }).href, '_blank', 'noopener');
+            }
+          }
           jobs.removeCompleteJob({ datasetId: parentDatasetId(props.id) });
         }
       }

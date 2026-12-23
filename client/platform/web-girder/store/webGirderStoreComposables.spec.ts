@@ -590,6 +590,21 @@ describe('web-girder store composables', () => {
       });
     });
 
+    it('records the job id and whether a finished job was canceled', () => {
+      updateJobFromMessage({
+        _id: 'failed-job', status: 4, dataset_id: 'd-failed', type: 'pipelines', title: 'P',
+      } as never);
+      expect(useJobs().getDatasetCompleteJobs('d-failed')).toMatchObject({
+        success: false, jobId: 'failed-job', canceled: false,
+      });
+      updateJobFromMessage({
+        _id: 'canceled-job', status: 5, dataset_id: 'd-canceled', type: 'pipelines', title: 'P',
+      } as never);
+      expect(useJobs().getDatasetCompleteJobs('d-canceled')).toMatchObject({
+        success: false, jobId: 'canceled-job', canceled: true,
+      });
+    });
+
     it('setCompleteJobsInfo and removeCompleteJob', () => {
       const jobs = useJobs();
       jobs.setCompleteJobsInfo({
