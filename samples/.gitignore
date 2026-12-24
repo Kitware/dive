@@ -11,6 +11,9 @@ scripts/assetStoreImport/sample/
 # sampleDatasets — downloaded archives (default: ./sample); the manifest is tracked
 scripts/sampleDatasets/sample/
 
+# demoVideos — recorded demos
+scripts/demoVideos/videos/
+
 # checkTranscoding folder-mode report
 transcoding_requirements.json
 
