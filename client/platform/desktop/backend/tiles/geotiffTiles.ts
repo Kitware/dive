@@ -6,6 +6,7 @@
  * - Uses image-space (pixel) window for readRasters, not bbox.
  * - Normalizes 16-bit/float data to 0-255 by clamping (no per-dataset min/max stretch).
  * - Handles single-band (grayscale) by replicating to R=G=B.
+ * - Converts YCbCr (common in JPEG-compressed imagery) to RGB.
  *
  * Geospatial metadata in the file is not used for tiling.
  */
@@ -17,6 +18,8 @@ import { getLargeImagePath } from '../native/common';
 import { normalizeToU8, encodePngRgba } from '../media/displayProcessing';
 
 const TILE_SIZE = 256;
+/** TIFF PhotometricInterpretation value for YCbCr. */
+const PHOTOMETRIC_YCBCR = 6;
 
 export interface TileRange {
   level: number;
@@ -73,8 +76,7 @@ interface GeoTiffReadableImage {
   getSamplesPerPixel(): number;
   readRasters(options: Record<string, unknown>): Promise<unknown>;
   readRGB(options: Record<string, unknown>): Promise<unknown>;
-  getFileDirectory?: () => unknown;
-  fileDirectory?: unknown;
+  fileDirectory: { getValue(tag: string): unknown };
 }
 
 interface GeoTiffReadable {
@@ -430,6 +432,10 @@ async function getCachedTiffContext(path: string): Promise<TiffContext> {
   return tiffContextPromise;
 }
 
+function isYCbCr(image: GeoTiffReadableImage): boolean {
+  return image.fileDirectory.getValue('PhotometricInterpretation') === PHOTOMETRIC_YCBCR;
+}
+
 function clampToByte(value: number): number {
   return Math.max(0, Math.min(255, Math.round(value)));
 }
@@ -629,7 +635,11 @@ export async function getTilePng(
 
     const sampleCount = sourceImage.getSamplesPerPixel();
     try {
-      if (sampleCount >= 3) {
+      if (sampleCount >= 3 && isYCbCr(sourceImage)) {
+        // readRasters returns the stored Y/Cb/Cr samples; only readRGB converts them.
+        const rgb = await sourceImage.readRGB({ ...opts, interleave: true }) as RasterArray;
+        normalizeInterleavedRgbToRgba(rgb, sampledRgba, expectedPixels);
+      } else if (sampleCount >= 3) {
         const rgbInterleaved = await sourceImage.readRasters({
           ...opts,
           samples: [0, 1, 2],
