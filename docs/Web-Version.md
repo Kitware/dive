@@ -26,6 +26,7 @@ A user account is required to store data and run pipelines on viame.kitware.com.
 * Click the ==:material-file-upload: Upload== button that appears in the toolbar.
 * Select a video or multi-select a group of image frames.
     * Use ++ctrl++ or ++shift++ to click every file you want to upload.
+    * To upload a whole folder of images, open the ==:material-chevron-down:== dropdown on ==Add Image Sequence== and choose ==:material-folder-open: Directory==. The dataset is named after the folder. Files in its subfolders are not uploaded.
     * If you already have `annotations.csv` or an annotation or configuration JSON select that too.
     * Optionally select a **Species List**: a [species list](DataFormats.md#kwcoco-species-list) (KWCOCO JSON, or [VIAME TXT or CSV](Import-Categories.md#viame-txt-and-csv)) declaring the classes readers pick from. It has its own slot, so it can be uploaded together with an annotation file and a configuration file. A file named to end in `species.json`, `.species.txt`, or `.species.csv` lands there automatically.
     * Optionally select a **Metadata File** (`.json`, `.txt`, or `.csv`) such as a flight log. This is separate from the DIVE **Configuration File** JSON; pipelines that declare `# Metadata File:` use it, and matching CSV/TXT rows also appear as [Frame Metadata](Frame-Metadata.md) on image-sequence and video datasets. See [Metadata File vs Configuration File](Pipeline-Import-Export.md#metadata-file-vs-configuration-file).
