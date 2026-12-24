@@ -1437,6 +1437,10 @@ async function loadFrameMetadata(
  */
 async function autodiscoverData(settings: Settings): Promise<JsonConfig[]> {
   const dspath = npath.join(settings.dataPath, ProjectsFolderName);
+  // The folder is only created by the first import.
+  if (!(await fs.pathExists(dspath))) {
+    return [];
+  }
   const dsids = await fs.readdir(dspath);
   const metas: JsonConfig[] = [];
   /* eslint-disable no-await-in-loop */
