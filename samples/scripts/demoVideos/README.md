@@ -29,6 +29,17 @@ it afterwards, so a demo can edit data freely. The result goes to `videos/` (git
 
 It also prints the attribution and license to put in the PR description.
 
+## Attach to a pull request
+
+With GitHub CLI 2.99.0 or newer:
+
+```bash
+gh pr edit <number> --attach videos/reviewPolygons.mp4
+```
+
+This adds the video to the end of the description, where GitHub shows it in a player. `gh pr edit --help`
+explains how to place it elsewhere.
+
 ## Record DIVE Desktop
 
 ```bash

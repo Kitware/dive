@@ -100,7 +100,7 @@ User-facing changes update `docs/` in the same PR, and new pages go in `mkdocs.y
 - Large features go in their own subfolder (with a README), not into shared hubs like `LayerManager.vue`.
 - Fill in every section of `.github/PULL_REQUEST_TEMPLATE/agent.md` and pass it as the PR body (`gh pr create --body-file <filled copy>`). GitHub doesn't pre-fill it for human PRs. The Summary explains the user workflow: what the annotator does, step by step, where the feature lives in the UI, and how it differs from before. PRs are squash-merged with the title as the commit message: imperative, sentence case, describing the behavior ("Fix browser hang when deleting many tracks").
 - **UI PRs** include:
-  - Screenshots of the main changed elements. If you can't attach images, list the shots needed under Screenshots so a human can add them.
+  - Screenshots of the main changed elements. Attach images and videos yourself with `--attach` on `gh pr create` or `gh pr edit` (GitHub CLI 2.99.0 or newer; if it is older, ask to upgrade it). Only if that fails, list the shots needed under Screenshots so a human can add them.
   - For a workflow that screenshots don't explain, a short demo video recorded with `samples/scripts/demoVideos/` (see its README).
   - Step-by-step local test instructions.
   - When testing needs data, a hosted sample dataset if one fits (search with `findDatasets.py`, see Commands; credit its source when its footage appears in the PR). Otherwise, a generator added to or extended in `samples/scripts/` (a uv script with a PEP 723 header, using `click`, and `girder-client` for uploads), or a link to test data. If a generator would be too complex, describe the data setup in the test steps instead.
