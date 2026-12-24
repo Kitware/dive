@@ -68,6 +68,10 @@ const MAX_TILE_CACHE_ENTRIES = 256;
 const TIFF_STAT_REFRESH_MS = 1000;
 const DEFAULT_MAX_IN_MEMORY_TIFF_MB = 5120;
 const PATH_CACHE_TTL_MS = 5000;
+/** Tiles built by averaging finer ones, kept as raw RGBA (256 KB each) for the next level up. */
+const MAX_REDUCED_TILES = 64;
+/** Most a single read shrinks the last overview by, which bounds one read to 1024x1024 pixels. */
+const MAX_DIRECT_REDUCTION = 4;
 type RasterArray = Uint8Array | Uint16Array | Float32Array | Float64Array;
 
 interface GeoTiffReadableImage {
@@ -113,6 +117,12 @@ interface TileWindow {
   outputHeight: number;
 }
 
+interface TilePixels {
+  rgba: Uint8Array;
+  width: number;
+  height: number;
+}
+
 interface TiffContext {
   path: string;
   size: number;
@@ -123,8 +133,10 @@ interface TiffContext {
   imageSources: TiffImageSource[];
   width: number;
   height: number;
-  sourceMaxLevel: number;
+  /** Same as geoJS pixelCoordinateParams: the image fits in one tile at level 0. */
   maxLevel: number;
+  /** Tiles coarser than the file's last overview, built from finer tiles. */
+  reducedTiles: Map<string, Promise<TilePixels | null>>;
   preconversionRequired: boolean;
   preconversionError: string | null;
 }
@@ -241,7 +253,9 @@ async function loadTiffContext(path: string): Promise<TiffContext> {
     }
   }
   const { width, height } = fullRes;
-  const theoreticalMaxLevel = Math.max(0, Math.ceil(Math.log2(Math.max(width / TILE_SIZE, height / TILE_SIZE))));
+  // The viewer derives its levels from the image size alone, so the file's own overview
+  // count must not change this: a different number draws tiles at the wrong scale.
+  const maxLevel = Math.max(0, Math.ceil(Math.log2(Math.max(width / TILE_SIZE, height / TILE_SIZE))));
   const imageSources = buildAlignedImageSources(rawImages, fullRes);
   const maxAvailableScale = imageSources.length > 0
     ? imageSources[imageSources.length - 1].scale
@@ -250,8 +264,7 @@ async function loadTiffContext(path: string): Promise<TiffContext> {
     source.scale > 1 ? count + 1 : count
   ), 0);
   const availableMaxLevel = Math.max(0, Math.floor(Math.log2(Math.max(1, maxAvailableScale))));
-  const maxLevel = Math.min(theoreticalMaxLevel, availableMaxLevel);
-  const preconversionRequired = theoreticalMaxLevel > 0 && availableMaxLevel === 0;
+  const preconversionRequired = maxLevel > 0 && availableMaxLevel === 0;
   const preconversionError = preconversionRequired
     ? `Detected ${overviewCount} internal overview levels (need at least 1).  Need to use GDAL to pre-convert the image to a tiled pyramidal COG.`
     : null;
@@ -265,8 +278,8 @@ async function loadTiffContext(path: string): Promise<TiffContext> {
     imageSources,
     width,
     height,
-    sourceMaxLevel: theoreticalMaxLevel,
     maxLevel,
+    reducedTiles: new Map(),
     preconversionRequired,
     preconversionError,
   };
@@ -545,12 +558,10 @@ export async function getTilesMetadata(
       width,
       height,
       maxLevel,
-      sourceMaxLevel,
       preconversionRequired,
       preconversionError,
     } = ctx;
     const levelCount = maxLevel + 1;
-    const sourceLevelCount = sourceMaxLevel + 1;
     // geoJS pixelCoordinateParams uses maxLevel = ceil(log2(max(w/256, h/256))); level 0 = overview, maxLevel = full res.
     const tileRanges = getValidTileRanges(width, height, maxLevel);
     return {
@@ -561,7 +572,7 @@ export async function getTilesMetadata(
       tileWidth: TILE_SIZE,
       tileHeight: TILE_SIZE,
       levels: levelCount,
-      sourceLevels: sourceLevelCount,
+      sourceLevels: levelCount,
       preconversionRequired,
       error: preconversionError ?? undefined,
       tileRanges,
@@ -573,6 +584,169 @@ export async function getTilesMetadata(
     }
     console.error(`${LOG_PREFIX} getTilesMetadata: failed to read/parse GeoTIFF for dataset "${datasetId}" (${tiffPath}):`, err);
     return null;
+  }
+}
+
+/** Read one tile from the overview that matches its scale. */
+async function readTilePixels(ctx: TiffContext, tileWindow: TileWindow): Promise<TilePixels> {
+  // Read window is in image-space pixels. We then remap the same window to the
+  // selected overview IFD so geotiff.js can resample to the requested tile size.
+  const source = pickImageSourceForScale(ctx.imageSources, tileWindow.scale);
+  const sourceWindow = computeSourceWindow(source, tileWindow);
+  const sourceImage = source.image;
+  const opts = {
+    window: sourceWindow,
+    width: tileWindow.outputWidth,
+    height: tileWindow.outputHeight,
+    resampleMethod: 'bilinear' as const,
+  };
+  const expectedPixels = tileWindow.outputWidth * tileWindow.outputHeight;
+  const sampledRgba = createOpaqueRgba(expectedPixels);
+
+  const sampleCount = sourceImage.getSamplesPerPixel();
+  try {
+    if (sampleCount >= 3 && isYCbCr(sourceImage)) {
+      // readRasters returns the stored Y/Cb/Cr samples; only readRGB converts them.
+      const rgb = await sourceImage.readRGB({ ...opts, interleave: true }) as RasterArray;
+      normalizeInterleavedRgbToRgba(rgb, sampledRgba, expectedPixels);
+    } else if (sampleCount >= 3) {
+      const rgbInterleaved = await sourceImage.readRasters({
+        ...opts,
+        samples: [0, 1, 2],
+        interleave: true,
+      } as Record<string, unknown>) as RasterArray;
+      normalizeInterleavedRgbToRgba(rgbInterleaved, sampledRgba, expectedPixels);
+    } else {
+      const rasters = await sourceImage.readRasters({
+        ...opts,
+        samples: [0],
+        interleave: false,
+      } as Record<string, unknown>) as RasterArray[];
+      const gray = (rasters[0] ?? new Uint8Array(0)) as RasterArray;
+      normalizeGrayToRgba(gray, sampledRgba, expectedPixels);
+    }
+  } catch (readErr) {
+    if (process.env.DEBUG_TILE_PATH) {
+      console.warn(`${LOG_PREFIX} getTilePng: readRasters failed, trying readRGB:`, readErr);
+    }
+    try {
+      const rgb = await sourceImage.readRGB(opts as Record<string, unknown>);
+      fillRgbaFromReadRgbResult(rgb, sampledRgba, expectedPixels);
+    } catch {
+      throw readErr;
+    }
+  }
+  return { rgba: sampledRgba, width: tileWindow.outputWidth, height: tileWindow.outputHeight };
+}
+
+/** Shrink by a whole factor, averaging the pixels that land on each output pixel. */
+function averageDown(source: TilePixels, factor: number): TilePixels {
+  const width = Math.ceil(source.width / factor);
+  const height = Math.ceil(source.height / factor);
+  const sums = new Uint32Array(width * height * 4);
+  const counts = new Uint32Array(width * height);
+  for (let row = 0; row < source.height; row += 1) {
+    for (let col = 0; col < source.width; col += 1) {
+      const pixel = Math.floor(row / factor) * width + Math.floor(col / factor);
+      const from = (row * source.width + col) * 4;
+      for (let band = 0; band < 4; band += 1) {
+        sums[pixel * 4 + band] += source.rgba[from + band];
+      }
+      counts[pixel] += 1;
+    }
+  }
+  const rgba = new Uint8Array(sums.length);
+  for (let i = 0; i < sums.length; i += 1) {
+    rgba[i] = Math.round(sums[i] / counts[Math.floor(i / 4)]);
+  }
+  return { rgba, width, height };
+}
+
+/** Build a tile from the (up to) four tiles that cover it one level finer. */
+async function reduceChildTiles(
+  ctx: TiffContext,
+  tileWindow: TileWindow,
+  x: number,
+  y: number,
+): Promise<TilePixels> {
+  const childScale = tileWindow.scale / 2;
+  const width = Math.ceil((tileWindow.right - tileWindow.left) / childScale);
+  const height = Math.ceil((tileWindow.bottom - tileWindow.top) / childScale);
+  const mosaic = { rgba: new Uint8Array(width * height * 4), width, height };
+  // One child at a time: a deep missing pyramid would otherwise hold all of it in memory.
+  for (let i = 0; i < 4; i += 1) {
+    const childX = i % 2;
+    const childY = Math.floor(i / 2);
+    // eslint-disable-next-line no-await-in-loop
+    const child = await renderTile(
+      ctx,
+      tileWindow.levelClamped + 1,
+      x * 2 + childX,
+      y * 2 + childY,
+    );
+    if (child) {
+      for (let row = 0; row < child.height; row += 1) {
+        const from = row * child.width * 4;
+        const to = ((childY * TILE_SIZE + row) * width + childX * TILE_SIZE) * 4;
+        mosaic.rgba.set(child.rgba.subarray(from, from + child.width * 4), to);
+      }
+    }
+    // In-memory reads never leave the microtask queue; let the app handle other events.
+    // eslint-disable-next-line no-await-in-loop
+    await new Promise((resolve) => { setImmediate(resolve); });
+  }
+  return averageDown(mosaic, 2);
+}
+
+/** Build a tile that is coarser than every overview in the file. */
+async function reduceTile(
+  ctx: TiffContext,
+  tileWindow: TileWindow,
+  coarsestScale: number,
+  x: number,
+  y: number,
+): Promise<TilePixels> {
+  const factor = tileWindow.scale / coarsestScale;
+  if (factor > MAX_DIRECT_REDUCTION) {
+    return reduceChildTiles(ctx, tileWindow, x, y);
+  }
+  const pixels = await readTilePixels(ctx, {
+    ...tileWindow,
+    scale: coarsestScale,
+    outputWidth: Math.ceil((tileWindow.right - tileWindow.left) / coarsestScale),
+    outputHeight: Math.ceil((tileWindow.bottom - tileWindow.top) / coarsestScale),
+  });
+  return averageDown(pixels, factor);
+}
+
+/** Pixels of one tile, or null when it lies outside the image. */
+async function renderTile(
+  ctx: TiffContext,
+  level: number,
+  x: number,
+  y: number,
+): Promise<TilePixels | null> {
+  const tileWindow = computeTileWindow(ctx.width, ctx.height, ctx.maxLevel, level, x, y);
+  if (!tileWindow) return null;
+  const coarsestScale = ctx.imageSources[ctx.imageSources.length - 1].scale;
+  if (tileWindow.scale <= coarsestScale) {
+    return readTilePixels(ctx, tileWindow);
+  }
+  // Share the work between concurrent requests, and between a tile and its parent.
+  const { reducedTiles } = ctx;
+  const key = `${level}/${x}/${y}`;
+  const existing = reducedTiles.get(key);
+  if (existing) return existing;
+  const reduced = reduceTile(ctx, tileWindow, coarsestScale, x, y);
+  reducedTiles.set(key, reduced);
+  if (reducedTiles.size > MAX_REDUCED_TILES) {
+    reducedTiles.delete(reducedTiles.keys().next().value as string);
+  }
+  try {
+    return await reduced;
+  } catch (err) {
+    reducedTiles.delete(key);
+    throw err;
   }
 }
 
@@ -599,7 +773,6 @@ export async function getTilePng(
       width,
       height,
       maxLevel,
-      imageSources,
     } = ctx;
     const tileCacheKey = getTileCacheKey(tiffPath, level, x, y);
     const cached = tilePngCache.get(tileCacheKey);
@@ -619,55 +792,10 @@ export async function getTilePng(
       console.warn(`${LOG_PREFIX} getTilePng: tile window out of bounds for dataset "${datasetId}" level=${level} x=${x} y=${y} (image ${width}x${height}, window [${attemptedLeft},${attemptedTop},${attemptedRight},${attemptedBottom}])`);
       return null;
     }
-    // Read window is in image-space pixels. We then remap the same window to the
-    // selected overview IFD so geotiff.js can resample to the requested tile size.
-    const source = pickImageSourceForScale(imageSources, tileWindow.scale);
-    const sourceWindow = computeSourceWindow(source, tileWindow);
-    const sourceImage = source.image;
-    const opts = {
-      window: sourceWindow,
-      width: tileWindow.outputWidth,
-      height: tileWindow.outputHeight,
-      resampleMethod: 'bilinear' as const,
-    };
-    const expectedPixels = tileWindow.outputWidth * tileWindow.outputHeight;
-    const sampledRgba = createOpaqueRgba(expectedPixels);
-
-    const sampleCount = sourceImage.getSamplesPerPixel();
-    try {
-      if (sampleCount >= 3 && isYCbCr(sourceImage)) {
-        // readRasters returns the stored Y/Cb/Cr samples; only readRGB converts them.
-        const rgb = await sourceImage.readRGB({ ...opts, interleave: true }) as RasterArray;
-        normalizeInterleavedRgbToRgba(rgb, sampledRgba, expectedPixels);
-      } else if (sampleCount >= 3) {
-        const rgbInterleaved = await sourceImage.readRasters({
-          ...opts,
-          samples: [0, 1, 2],
-          interleave: true,
-        } as Record<string, unknown>) as RasterArray;
-        normalizeInterleavedRgbToRgba(rgbInterleaved, sampledRgba, expectedPixels);
-      } else {
-        const rasters = await sourceImage.readRasters({
-          ...opts,
-          samples: [0],
-          interleave: false,
-        } as Record<string, unknown>) as RasterArray[];
-        const gray = (rasters[0] ?? new Uint8Array(0)) as RasterArray;
-        normalizeGrayToRgba(gray, sampledRgba, expectedPixels);
-      }
-    } catch (readErr) {
-      if (process.env.DEBUG_TILE_PATH) {
-        console.warn(`${LOG_PREFIX} getTilePng: readRasters failed, trying readRGB:`, readErr);
-      }
-      try {
-        const rgb = await sourceImage.readRGB(opts as Record<string, unknown>);
-        fillRgbaFromReadRgbResult(rgb, sampledRgba, expectedPixels);
-      } catch {
-        throw readErr;
-      }
-    }
+    const pixels = await renderTile(ctx, level, x, y);
+    if (!pixels) return null;
     const rgba = new Uint8Array(TILE_SIZE * TILE_SIZE * 4);
-    blitRgba(sampledRgba, tileWindow.outputWidth, tileWindow.outputHeight, rgba, TILE_SIZE, TILE_SIZE);
+    blitRgba(pixels.rgba, pixels.width, pixels.height, rgba, TILE_SIZE, TILE_SIZE);
     const pngBuffer = encodePngRgba(TILE_SIZE, TILE_SIZE, rgba);
     touchTileCacheEntry(tileCacheKey, pngBuffer);
     return pngBuffer;
