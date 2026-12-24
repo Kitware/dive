@@ -293,7 +293,10 @@ export default function useStereoOnnxTransfer(config: StereoOnnxTransferConfig) 
       getRig(), getFrame(sourceCamera, frameNum), getFrame(otherCamera, frameNum),
     ]);
     if (!rig0) throw new Error('No stereo calibration is available for this dataset.');
-    if (!srcFrame || !tgtFrame) throw new Error('Could not read the frame pixels for both cameras.');
+    if (!srcFrame || !tgtFrame) {
+      throw new Error('Could not read the frame pixels for both cameras. Wait for both views to finish loading'
+        + ' this frame and try again, or annotate the other camera by hand.');
+    }
     const matcher = await getMatcher({ width: srcFrame.width, height: srcFrame.height });
     if (!matcher) throw new Error('The stereo matching model could not be loaded.');
     const rig = orientRig(rig0, sourceCamera);

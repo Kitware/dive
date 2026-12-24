@@ -5,8 +5,9 @@
  *  - calibration, taken from the session's file stash when the user just
  *    imported one and otherwise downloaded from the dataset's Girder folder,
  *  - the matcher for the selected method (lazily created and cached),
- *  - per-camera frame pixels, read from the GeoJS viewer for the frame on
- *    screen and fetched from the frame's image URL for any other frame.
+ *  - per-camera frame pixels, fetched from the frame's image URL (a rendered
+ *    region for tiled large-image frames) and otherwise read from the GeoJS
+ *    viewer for the frame on screen.
  *
  * The NCC model is a static asset (`/models/stereo_match.onnx`, produced with
  * `plugins/onnx/export_stereo_mapping.py --model match`). The foundation model
@@ -35,7 +36,7 @@ import type { SearchRange } from 'dive-common/use/stereo/StereoOnnxMatcher';
 import {
   rigFromNpz, rigFromJson, StereoRig,
 } from 'dive-common/use/stereo/calibration';
-import { imageElementToRgba } from 'dive-common/use/stereo/frameSource';
+import { framePixelUrl, imageElementToRgba } from 'dive-common/use/stereo/frameSource';
 import { findQuadMediaSource } from 'vue-media-annotator/components/layerManager/quadMediaSource';
 import { drawFrame } from 'vue-media-annotator/stitchedStereo';
 import type { RgbaImage } from 'dive-common/use/stereo/image';
@@ -337,7 +338,12 @@ export default function useStereoOnnxWeb(opts: StereoOnnxWebOptions) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const imageData = fromViewer<any>(viewer?.imageData);
     const url = imageData?.[cameraName]?.[frameNum]?.url;
-    if (url) return urlToRgba(url);
+    if (url) {
+      const pixelUrl = framePixelUrl(url);
+      const pixels = await urlToRgba(pixelUrl);
+      // A displayed tile only covers part of the native camera coordinate system.
+      if (pixels || pixelUrl !== url) return pixels;
+    }
     try {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const aggregate = fromViewer<any>(viewer?.aggregateController);
