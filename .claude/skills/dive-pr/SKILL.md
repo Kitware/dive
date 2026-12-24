@@ -15,6 +15,7 @@ description: Prepare a DIVE pull request - run the gates, check platform parity,
    - Web: start or reuse the web dev server and open the changed views in the browser.
    - Desktop-only: use the debug-port method in the root AGENTS.md and capture with `Page.captureScreenshot`.
    - Capture the main changed elements.
+   - If the change is a workflow with several steps, also record a demo video: write a demo script as described in `samples/scripts/demoVideos/README.md`, record it with `--narrate` (and `--desktop` for a desktop change), and check frames from the video. Give the user the file to drag into the PR, and put the printed attribution and license in the description.
    - If the change also updates `docs/`, save the images to `docs/images/<Feature>/` and link them from the docs.
    - If you can't attach images to the PR, list each needed shot (view + state) under Screenshots for a human to add.
 6. **Docs.** Update `docs/` for user-facing changes, and replace screenshots that now show outdated UI.
