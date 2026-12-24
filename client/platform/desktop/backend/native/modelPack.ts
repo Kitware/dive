@@ -125,7 +125,8 @@ export async function exportModelPack(settings: Settings, model: Pipe, destinati
   const root = await fs.realpath(path.join(settings.dataPath, PipelinesFolderName));
   const folder = await fs.realpath(path.dirname(model.pipe));
   if (model.type !== 'trained' || path.dirname(folder) !== root) throw new Error('Select a trained model pack to export.');
-  const output = path.resolve(destination);
+  // Resolve links here too, or a linked path into the pack would look like it is outside.
+  const output = path.join(await fs.realpath(path.dirname(destination)), path.basename(destination));
   const relativeOutput = path.relative(folder, output);
   if (!relativeOutput.startsWith(`..${path.sep}`) && !path.isAbsolute(relativeOutput)) throw new Error('Save the ZIP outside the model pack.');
   // Enumerate first to reject links, rather than exporting files outside the pack.
