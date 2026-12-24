@@ -1603,6 +1603,12 @@ describe('native.common', () => {
     expect(pipes.trained).toBeUndefined();
   });
 
+  it('autodiscoverData finds no datasets before the first import creates the folder', async () => {
+    const empty = { ...settings, dataPath: '/home/user/not-created-yet' };
+    expect(await common.autodiscoverData(empty)).toEqual([]);
+    expect(await fs.pathExists(empty.dataPath)).toBe(false);
+  });
+
   it('getValidatedProjectDir loads correct project directory', async () => {
     const basedir = 'DIVE_Projects/projectid1';
     const dir = await common.getValidatedProjectDir(settings, 'projectid1');
