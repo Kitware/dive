@@ -30,6 +30,7 @@ Most bugs come from changing one side of a pair and not the other:
 | Server (from `server/`) | `tox -e lint,testunit`. `tox -e format` applies black + isort. |
 | Web dev server | `npm run dev` on :8080. It proxies the API to Girder on :8010, started with `docker compose up -d` at the repo root. |
 | Desktop app | `npm run dev:electron` |
+| Find a sample dataset | `uv run --script samples/scripts/sampleDatasets/findDatasets.py <words for what you're testing>`. Prints the hosted location, description, credit and import command. |
 
 CI runs all of these, plus `build:web` and an Electron build. Run the gates for every side you touched before saying you're done.
 
@@ -86,7 +87,7 @@ CI runs all of these, plus `build:web` and an Electron build. Run the gates for 
 ## Security and dependencies
 
 - Never commit `.env`, Girder API keys, tokens or credentials. Use `.env.default` for documented defaults.
-- Never run commands against the production server.
+- Never run commands against the production server. The one exception is downloading the public sample datasets with `samples/scripts/sampleDatasets/loadDatasets.py`.
 - Ask before adding or upgrading a dependency (`client/package.json`, `server/pyproject.toml`). Commit lockfile changes with the change that needs them.
 
 ## Docs
@@ -101,7 +102,7 @@ User-facing changes update `docs/` in the same PR, and new pages go in `mkdocs.y
 - **UI PRs** include:
   - Screenshots of the main changed elements. If you can't attach images, list the shots needed under Screenshots so a human can add them.
   - Step-by-step local test instructions.
-  - When testing needs specific data, a generator added to or extended in `samples/scripts/` (a uv script with a PEP 723 header, using `click`, and `girder-client` for uploads), or a link to test data. If a generator would be too complex, describe the data setup in the test steps instead.
+  - When testing needs data, a hosted sample dataset if one fits (search with `findDatasets.py`, see Commands; credit its source when its footage appears in the PR). Otherwise, a generator added to or extended in `samples/scripts/` (a uv script with a PEP 723 header, using `click`, and `girder-client` for uploads), or a link to test data. If a generator would be too complex, describe the data setup in the test steps instead.
 - Merge `main` into the branch before asking for review.
 - **VIAME-linked changes.** If a change depends on or pairs with VIAME work (a new or changed pipeline, plugin, output format, or required VIAME version), link it in the PR's "Related VIAME work" section. Include:
   - The VIAME PR, branch or commit.
