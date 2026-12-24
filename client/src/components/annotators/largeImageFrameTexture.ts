@@ -22,7 +22,7 @@ export interface ComposeLargeImageFrameTextureOptions {
   maxEdge?: number;
   signal?: AbortSignal;
   /**
-   * Optional tile loader (defaults to credentialed fetch + createImageBitmap).
+   * Optional tile loader (defaults to same-origin-credentialed fetch + createImageBitmap).
    * Injected in tests.
    */
   loadTile?: (url: string, signal?: AbortSignal) => Promise<CanvasImageSource>;
@@ -71,7 +71,9 @@ export function pickOverviewLevel(
 }
 
 async function defaultLoadTile(url: string, signal?: AbortSignal): Promise<CanvasImageSource> {
-  const resp = await fetch(url, { credentials: 'include', signal });
+  // Web tiles are same-origin and need the Girder cookie. In Desktop development, tiles come
+  // from another origin whose wildcard CORS header makes browsers reject requests with cookies.
+  const resp = await fetch(url, { credentials: 'same-origin', signal });
   if (!resp.ok) {
     throw new Error(`Failed to load large-image tile (${resp.status}): ${url}`);
   }

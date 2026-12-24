@@ -82,6 +82,52 @@ describe('composeLargeImageFrameTexture', () => {
     expect(loadTile).toHaveBeenCalledWith('tile://1/1/0', undefined);
   });
 
+  describe('default tile loader', () => {
+    const pageOrigin = window.location.origin;
+    const meta = {
+      sizeX: 256, sizeY: 256, tileWidth: 256, tileHeight: 256, levels: 1,
+    };
+
+    /** Fetch as browsers do it: credentials are refused by a wildcard CORS origin. */
+    function stubFetch() {
+      const cookiesSent: boolean[] = [];
+      vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit = {}) => {
+        const crossOrigin = new URL(url, pageOrigin).origin !== pageOrigin;
+        const credentials = init.credentials ?? 'same-origin';
+        if (crossOrigin && credentials === 'include') {
+          throw new TypeError('Failed to fetch');
+        }
+        cookiesSent.push(credentials === 'include' || (credentials === 'same-origin' && !crossOrigin));
+        return new Response('tile');
+      }));
+      vi.stubGlobal('createImageBitmap', vi.fn(async () => document.createElement('canvas')));
+      return cookiesSent;
+    }
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('loads tiles from the Desktop server, which is cross-origin and allows any origin', async () => {
+      const cookiesSent = stubFetch();
+      const texture = await composeLargeImageFrameTexture({
+        meta,
+        getTileURL: (x, y, level) => `http://[::1]:54321/api/dataset/id/tiles/${level}/${x}/${y}`,
+      });
+      expect(texture.width).toBe(256);
+      expect(cookiesSent).toEqual([false]);
+    });
+
+    it('sends the Girder cookie with same-origin web tiles', async () => {
+      const cookiesSent = stubFetch();
+      await composeLargeImageFrameTexture({
+        meta,
+        getTileURL: (x, y, level) => `api/v1/item/id/tiles/zxy/${level}/${x}/${y}`,
+      });
+      expect(cookiesSent).toEqual([true]);
+    });
+  });
+
   it('aborts when the signal is aborted before completion', async () => {
     const abort = new AbortController();
     const loadTile = vi.fn(async () => {
