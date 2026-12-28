@@ -201,6 +201,8 @@ export interface Handler {
   selectCamera(camera: string, editMode: boolean, preserveSelection?: boolean): void;
   /* set selectFeatureHandle and selectedKey */
   selectFeatureHandle(i: number, key: string): void;
+  /* select several vertices of the geometry being edited */
+  selectFeatureHandles(indices: number[], key: string): void;
   /* set an Attribute in the metaData */
   setAttribute({ data, oldAttribute }:
     { data: Attribute; oldAttribute?: Attribute }, updateAllTracks?: boolean): void;
@@ -275,6 +277,7 @@ function dummyHandler(handle: (name: string, args: unknown[]) => void): Handler 
     removeAnnotation(...args) { handle('removeAnnotation', args); },
     selectCamera(...args) { handle('selectCamera', args); },
     selectFeatureHandle(...args) { handle('selectFeatureHandle', args); },
+    selectFeatureHandles(...args) { handle('selectFeatureHandles', args); },
     setAttribute(...args) { handle('setAttribute', args); },
     deleteAttribute(...args) { handle('deleteAttribute', args); },
     toggleMerge(...args) { handle('toggleMerge', args); return []; },

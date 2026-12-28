@@ -10,6 +10,11 @@ export default defineComponent({
       type: Number,
       required: true,
     },
+    /** Points lassoed together for deletion */
+    selectedPointCount: {
+      type: Number,
+      default: 0,
+    },
     editingMode: {
       type: [String, Boolean] as PropType<EditAnnotationTypes | boolean>,
       required: true,
@@ -31,6 +36,9 @@ export default defineComponent({
       }
       return false;
     },
+    pointsLabel(): string {
+      return `${this.selectedPointCount} ${this.selectedPointCount === 1 ? 'pt' : 'pts'}`;
+    },
     isPolygonMode(): boolean {
       return this.editingMode === 'Polygon';
     },
@@ -47,7 +55,7 @@ export default defineComponent({
       if (this.disabled) {
         throw new Error('Cannot delete while disabled!');
       }
-      if (this.selectedFeatureHandle >= 0) {
+      if (this.selectedPointCount > 0 || this.selectedFeatureHandle >= 0) {
         this.$emit('delete-point');
       } else {
         this.$emit('delete-annotation');
@@ -135,7 +143,8 @@ export default defineComponent({
           @click="deleteSelected"
         >
           <span class="mr-1 text-body-medium font-weight-bold">DEL</span>
-          <span v-if="selectedFeatureHandle >= 0">
+          <span v-if="selectedPointCount > 0">{{ pointsLabel }}</span>
+          <span v-else-if="selectedFeatureHandle >= 0">
             pt{{ selectedFeatureHandle }}
           </span>
           <v-icon
@@ -146,7 +155,8 @@ export default defineComponent({
           </v-icon>
         </v-btn>
       </template>
-      <span v-if="selectedFeatureHandle >= 0">Delete point {{ selectedFeatureHandle }}</span>
+      <span v-if="selectedPointCount > 0">Delete the selected points</span>
+      <span v-else-if="selectedFeatureHandle >= 0">Delete point {{ selectedFeatureHandle }}</span>
       <span v-else-if="editingMode">Delete {{ editingMode }}</span>
     </v-tooltip>
   </span>

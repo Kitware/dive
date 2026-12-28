@@ -971,6 +971,7 @@ export default defineComponent({
       multiSelectList,
       multiSelectActive,
       selectedFeatureHandle,
+      selectedFeatureHandles,
       selectedTrackId,
       editingMultiTrack,
       editingGroupId,
@@ -2984,6 +2985,7 @@ export default defineComponent({
       recipes,
       segmentationRecipe,
       selectedFeatureHandle,
+      selectedFeatureHandles,
       selectedTrackId,
       editingGroupId,
       selectedKey,
@@ -3311,7 +3313,7 @@ export default defineComponent({
           </template>
           <template #delete-controls>
             <delete-controls
-              v-bind="{ editingMode, selectedFeatureHandle }"
+              v-bind="{ editingMode, selectedFeatureHandle, selectedPointCount: selectedFeatureHandles.length }"
               class="mr-2"
               @delete-point="handler.removePoint"
               @delete-annotation="handler.removeAnnotation"

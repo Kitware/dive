@@ -338,6 +338,10 @@ export default function useAnnotationClickHandling(options: {
       },
     );
 
+    editAnnotationLayer.bus.$on('update:selectedIndices', (indices: number[], key?: string) => {
+      handler.selectFeatureHandles(indices, key ?? selectedKeyRef.value);
+    });
+
     editAnnotationLayer.bus.$on('click-outside-edit', (geo: { x: number; y: number }) => {
       const point = alignedView.mapNativePoint(geo.x, geo.y);
       const polygonData = polyAnnotationLayer.formattedData;

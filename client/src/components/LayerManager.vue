@@ -250,6 +250,8 @@ export default defineComponent({
       () => [rectAnnotationLayer.featureLayer, polyAnnotationLayer.featureLayer],
       () => editAnnotationLayer.getMode() === 'creation',
       setLassoDrawing,
+      (ring, add) => selectedCamera.value === props.camera
+        && editAnnotationLayer.selectVerticesInRing(ring, add),
     );
 
     // Segmentation points layer for displaying prompt points during point-click segmentation

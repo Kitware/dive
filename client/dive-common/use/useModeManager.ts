@@ -226,6 +226,8 @@ export default function useModeManager({
   // Meaning of this value varies based on the editing mode.  When in
   // polygon edit mode, this corresponds to a polygon point.  Ditto in line mode.
   const selectedFeatureHandle = ref(-1);
+  /* Vertices lassoed together while editing a polygon */
+  const selectedFeatureHandles = ref([] as number[]);
   //The Key of the selected type, for now mostly ''
   const selectedKey = ref('');
 
@@ -468,12 +470,18 @@ export default function useModeManager({
   }
 
   function handleSelectFeatureHandle(i: number, key = '') {
+    selectedFeatureHandles.value = [];
     if (i !== selectedFeatureHandle.value) {
       selectedFeatureHandle.value = i;
     } else {
       selectedFeatureHandle.value = -1;
     }
     _selectKey(key);
+  }
+
+  function handleSelectFeatureHandles(indices: number[], key = '') {
+    handleSelectFeatureHandle(-1, key);
+    selectedFeatureHandles.value = [...indices];
   }
 
   function handleLassoSelect(
@@ -1190,11 +1198,30 @@ export default function useModeManager({
 
   /* If any recipes are active, allow them to remove a point */
   function handleRemovePoint() {
-    if (selectedTrackId.value !== null && selectedFeatureHandle.value !== -1) {
+    const lassoed = selectedFeatureHandles.value;
+    if (selectedTrackId.value !== null && (selectedFeatureHandle.value !== -1 || lassoed.length)) {
       const track = cameraStore.getPossibleTrack(selectedTrackId.value, selectedCamera.value);
       if (track) {
+        if (lassoed.length) {
+          const deleted = recipes.every((r) => !r.active.value || !r.deletePoints
+            || r.deletePoints(
+              selectedCameraFrame(),
+              track,
+              lassoed,
+              selectedKey.value,
+              annotationModes.editing,
+            ));
+          if (!deleted) {
+            // Keep the selection so it can be adjusted.
+            prompt({
+              title: 'Cannot delete points',
+              text: 'A polygon needs at least 3 points. Select fewer points, or delete the whole polygon.',
+            });
+            return;
+          }
+        }
         recipes.forEach((r) => {
-          if (r.active.value) {
+          if (r.active.value && !lassoed.length) {
             r.deletePoint(
               selectedCameraFrame(),
               track,
@@ -2088,6 +2115,7 @@ export default function useModeManager({
     multiSelectActive,
     visibleModes,
     selectedFeatureHandle,
+    selectedFeatureHandles,
     selectedKey,
     selectedCamera,
     selectNextTrack,
@@ -2117,6 +2145,7 @@ export default function useModeManager({
       removeAnnotation: handleRemoveAnnotation,
       removeGroup: handleRemoveGroup,
       selectFeatureHandle: handleSelectFeatureHandle,
+      selectFeatureHandles: handleSelectFeatureHandles,
       setAnnotationState: handleSetAnnotationState,
       unstageFromMerge: handleUnstageFromMerge,
       startLinking: handleStartLinking,

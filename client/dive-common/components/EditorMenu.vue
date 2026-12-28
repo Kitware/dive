@@ -269,7 +269,7 @@ export default defineComponent({
       },
       Editing: {
         rectangle: 'Drag vertices to resize the rectangle',
-        Polygon: 'Drag midpoints to create new vertices. Click vertices to select for deletion.',
+        Polygon: 'Drag midpoints to create new vertices. Click vertices, or Alt+drag around them, to select for deletion.',
         LineString: 'Click a vertex to select it for deletion.',
       },
     };
@@ -344,6 +344,10 @@ export default defineComponent({
     };
 
     const editButtonsMenuKey = computed(() => `${props.editingMode}-${editButtons.value.length}-${activeEditButton.value?.id || ''}`);
+
+    /** Editing a finished polygon: the lasso picks its points, not tracks. */
+    const lassoSelectsPoints = computed(() => (
+      props.editingMode === 'Polygon' && props.editingDetails === 'Editing'));
 
     const editingHeader = computed(() => {
       if (props.lassoDrawing) {
@@ -523,6 +527,7 @@ export default defineComponent({
 
     return {
       toolsDisabled,
+      lassoSelectsPoints,
       creatingAnnotation,
       toolTitle,
       modeToolTips,
@@ -591,8 +596,15 @@ export default defineComponent({
             style="line-height: 1.22em;"
             :style="{ fontSize: activeSegmentationRecipe ? '12px' : '10px' }"
           >
-            <span v-if="lassoDrawing">
+            <span v-if="lassoDrawing && lassoSelectsPoints">
+              Release the mouse to select the polygon points inside the lasso.
+            </span>
+            <span v-else-if="lassoDrawing">
               Release the mouse to select all tracks inside the lasso.
+            </span>
+            <span v-else-if="lassoModeActive && lassoSelectsPoints">
+              Drag around polygon points to select them, then click DEL.
+              Hold Ctrl while dragging to add to the selection.
             </span>
             <span v-else-if="lassoModeActive">
               Drag around tracks to select them. Release Alt when finished.
