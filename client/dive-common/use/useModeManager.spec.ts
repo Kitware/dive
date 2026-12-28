@@ -23,6 +23,7 @@ import useModeManager, {
   type StereoAnnotationCompleteParams,
 } from './useModeManager';
 import HeadTail from '../recipes/headtail';
+import PolygonBase from '../recipes/polygonbase';
 import SegmentationPointClick from '../recipes/segmentationpointclick';
 import { headTailFeatures } from '../../src/headTail';
 import type Recipe from '../../src/recipe';
@@ -969,6 +970,57 @@ describe('a right-click that enters point segmentation editing', () => {
     press();
     manager.handler.confirmRecipe();
     expect(recipe.active.value).toBe(true);
+  });
+});
+
+describe('continuous detection creation', () => {
+  const { newTrackSettings } = clientSettings.trackSettings;
+  const { mode } = newTrackSettings;
+  const { continuous } = newTrackSettings.modeSettings.Detection;
+  beforeEach(() => {
+    newTrackSettings.mode = 'Detection';
+    newTrackSettings.modeSettings.Detection.continuous = true;
+  });
+  afterEach(() => {
+    newTrackSettings.mode = mode;
+    newTrackSettings.modeSettings.Detection.continuous = continuous;
+  });
+
+  const polygon = {
+    type: 'Feature' as const,
+    properties: {},
+    geometry: { type: 'Polygon' as const, coordinates: [[[0, 0], [10, 0], [10, 10], [0, 0]]] },
+  };
+
+  it.each(['rectangle', 'Polygon'] as const)('commits a finished %s once while it is still on the edit layer', (editing) => {
+    const recipe = new PolygonBase();
+    const { cameraStore, modeManager } = makeHarness(undefined, [recipe]);
+    const { handler } = modeManager;
+    // Like the edit layer, which holds the finished shape until it is reset.
+    const commit = vi.fn(() => {
+      if (commit.mock.calls.length > 5) return;
+      if (editing === 'rectangle') handler.updateRectBounds(0, 0, [1, 2, 10, 20]);
+      else handler.updateGeoJSON('editing', 0, 0, polygon, '');
+    });
+    const id = handler.trackAdd();
+    handler.setAnnotationState({ editing });
+    recipe.active.value = editing === 'Polygon';
+    handler.registerFinalizeCreation(commit);
+    commit();
+    expect(commit).toHaveBeenCalledOnce();
+    expect(cameraStore.getTrack(id, 'left').features[0].bounds).toBeDefined();
+    expect(modeManager.selectedTrackId.value).not.toBe(id);
+    expect(modeManager.editingMode.value).toBe(editing);
+    expect(modeManager.editingDetails.value).toBe('Creating');
+    expect(cameraStore.camMap.value.get('left')!.trackStore.annotationIds.value).toHaveLength(2);
+  });
+
+  it('still finalizes a shape in progress when the user starts another detection', () => {
+    const { modeManager } = makeHarness();
+    const finalize = vi.fn();
+    modeManager.handler.registerFinalizeCreation(finalize);
+    modeManager.handler.trackAdd();
+    expect(finalize).toHaveBeenCalledOnce();
   });
 });
 
