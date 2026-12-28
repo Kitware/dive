@@ -596,7 +596,7 @@ export default function useModeManager({
     handleSelectTrack(null, false);
   }
 
-  function handleAddTrackOrDetection(overrideTrackId?: number): TrackId {
+  function handleAddTrackOrDetection(overrideTrackId?: number, finalizeInProgress = true): TrackId {
     // If a segmentation recipe has a pending prediction, commit it permanently
     // by clearing preSegmentationFeatures. Without this, selectTrack calls
     // resetPoints → handleSegmentationReset which restores the pre-segmentation
@@ -612,7 +612,7 @@ export default function useModeManager({
     // Finalize any in-progress shape (e.g., incomplete polygon) before
     // escaping and creating a new track. This commits the shape if valid
     // (3+ polygon vertices) or discards it otherwise.
-    if (finalizeCreationCallback) {
+    if (finalizeInProgress && finalizeCreationCallback) {
       finalizeCreationCallback();
     }
     // Handles adding a new track with the NewTrack Settings
@@ -661,7 +661,9 @@ export default function useModeManager({
         } else if (trackSettings.value.newTrackSettings.mode === 'Detection') {
           if (
             trackSettings.value.newTrackSettings.modeSettings.Detection.continuous) {
-            handleAddTrackOrDetection(cameraStore.getNewTrackId());
+            // The shape was just committed but is still on the edit layer:
+            // finalizing it again would commit it again and recurse forever.
+            handleAddTrackOrDetection(cameraStore.getNewTrackId(), false);
             newCreatingValue = true; // don't disable creating mode
           }
         }
