@@ -164,6 +164,15 @@ DIVE asks for confirmation first.  Once confirmed, a stop can't be taken back.  
 
 Pipelines created outside of VIAME Web can be upload and shared with other users.  See [Pipeline Import and Export](Pipeline-Import-Export.md) for upload steps and [pipe file headers](Pipeline-Import-Export.md#pipe-file-headers) (including `# Metadata File:` and `# Image List Keys:`).
 
+## Unsaved changes
+
+Pipelines that take annotations as input (utility, filter, transcode and most stereo measurement pipelines) read the saved copy. On web and desktop, if you start one from the viewer with unsaved changes, DIVE asks first:
+
+* **Save and run** saves your changes, then starts the pipeline.
+* **Cancel** starts nothing and leaves your changes unsaved.
+
+![Prompt to save changes before running a pipeline](images/Pipelines/save-before-run.png)
+
 ## Evaluating pipeline output
 
 After running a detector or tracker pipeline, use [Scoring](Scoring.md) to compare the pipeline annotations against ground truth. On web, keep labels and model output in separate [annotation sets](Annotation-Sets.md) (for example `groundTruth` vs `default`) and score them from the **Scoring** tab.

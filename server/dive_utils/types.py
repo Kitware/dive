@@ -129,6 +129,9 @@ class PipelineDescription(TypedDict):
     folderId: Optional[str]
     # Trained packs only: top-level .weights/.ckpt/.pth present for ONNX export.
     onnxConvertible: NotRequired[Optional[bool]]
+    # Trained packs only: the folder's `requires_input` metadata. The client uses it
+    # to offer saving pending edits before the run.
+    requiresInput: NotRequired[Optional[bool]]
 
 
 class PipelineRuntimeParams(TypedDict, total=False):

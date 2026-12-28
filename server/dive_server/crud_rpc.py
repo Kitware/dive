@@ -229,6 +229,7 @@ def _load_dynamic_pipelines(user: types.GirderUserModel) -> Dict[str, types.Pipe
                     "ownerLogin": folder["ownerLogin"],
                     "ownerId": folder["creatorId"],
                     "onnxConvertible": onnx_convertible,
+                    "requiresInput": asbool(fromMeta(folder, "requires_input")),
                 }
             )
     return pipelines

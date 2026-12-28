@@ -32,6 +32,7 @@ import {
   isTranscodePipeline,
   pipelineCreatesNewDataset,
 } from 'dive-common/pipelineCreatesDataset';
+import pipelineRequiresInput from 'dive-common/pipelineRequiresInput';
 import { describeSource, scoringCliArgs } from 'dive-common/scoring/metrics';
 import { SCORING_RESULT_VERSION } from 'dive-common/scoring/types';
 import type { RawScoringMatches, ScoringResultFile } from 'dive-common/scoring/types';
@@ -304,14 +305,7 @@ async function launchPipeline(
   const joblog = npath.join(jobWorkDir, 'runlog.txt');
 
   //TODO: TEMPORARY FIX FOR DEMO PURPOSES
-  // Disparity image pipe is stereo_* but only needs stereo media + calibration.
-  let requiresInput = false;
-  if (
-    !isDisparityPipe
-    && (/utility_|filter_|transcode_|stereo_/g).test(pipeline.pipe)
-  ) {
-    requiresInput = true;
-  }
+  const requiresInput = pipelineRequiresInput(pipeline);
   let groundTruthFileName;
   if (requiresInput) {
     // MultiCam ids have '/' in it to designate camera, replace to make a valid location
