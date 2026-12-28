@@ -613,6 +613,11 @@ export default class EditAnnotationLayer extends BaseLayer<GeoJSON.Feature> {
     }
   }
 
+  /** True while the left button is down on this layer's map. */
+  leftButtonHeld(): boolean {
+    return !!this.annotator.geoViewerRef.value.interactor().mouse().buttons.left;
+  }
+
   calculateCursorImage() {
     const mode = this.getMode();
     if (mode === 'creation' || mode === 'editing') {
@@ -854,7 +859,7 @@ export default class EditAnnotationLayer extends BaseLayer<GeoJSON.Feature> {
         clearTimeout(this.leftButtonCheckTimeout);
         //TODO: Find a better way to track mouse up after placing a point or completing geometry
         //For line drawings and the actions of any recipes we want
-        if (this.annotator.geoViewerRef.value.interactor().mouse().buttons.left) {
+        if (this.leftButtonHeld()) {
           this.leftButtonCheckTimeout = window.setTimeout(() => this.changeData(frameData), 20);
         } else {
           // disable resets things before we load a new/different shape or mode
