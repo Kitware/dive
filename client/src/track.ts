@@ -626,6 +626,19 @@ export default class Track extends BaseAnnotation {
     return previous?.frame;
   }
 
+  /**
+   * The frame closest to `frame` where this track is drawn: `frame` itself when it has a
+   * keyframe or an interpolated box there, otherwise the nearer neighboring keyframe (the
+   * earlier one on a tie). A track with nothing drawn yet clamps to its begin/end.
+   */
+  getNearestVisibleFrame(frame: number): number {
+    if (frame < this.begin) return this.begin;
+    if (frame > this.end) return this.end;
+    const [real, lower, upper] = this.getFeature(frame);
+    if (real || !lower || !upper) return frame;
+    return frame - lower.frame <= upper.frame - frame ? lower.frame : upper.frame;
+  }
+
   deleteFeature(frame: number) {
     const feature = this.features[frame];
     if (feature && feature.keyframe) {

@@ -203,13 +203,19 @@ export default function useModeManager({
    * for the identical pattern elsewhere.
    */
   function selectedCameraFrame(): number {
+    return cameraFrame(selectedCamera.value).frame;
+  }
+
+  /** A camera's own local frame, and whether it has an image at the current time. */
+  function cameraFrame(camera: string): { frame: number; hasFrame: boolean } {
     try {
-      return aggregateController.value.getController(selectedCamera.value).frame.value;
+      const controller = aggregateController.value.getController(camera);
+      return { frame: controller.frame.value, hasFrame: controller.hasFrame.value };
     } catch {
-      // No controller registered for the selected camera (e.g. its annotator
+      // No controller registered for the camera (e.g. its annotator
       // hasn't mounted yet during load/reload); fall back to the aggregate
       // frame rather than throwing.
-      return aggregateController.value.frame.value;
+      return { frame: aggregateController.value.frame.value, hasFrame: true };
     }
   }
 
@@ -395,6 +401,35 @@ export default function useModeManager({
       aggregateController.value.seekCameraFrame(selectedCamera.value, track.begin);
     } else if (frame > track.end) {
       aggregateController.value.seekCameraFrame(selectedCamera.value, track.end);
+    }
+  }
+
+  /**
+   * Seek to the closest frame where the track is drawn, staying put if any camera
+   * already shows it. Unlike seekNearest, this also leaves gaps between keyframes.
+   * Each camera is compared and seeked in its own local frame numbers.
+   */
+  function seekNearestVisible(trackId: TrackId) {
+    let nearest: { camera: string; frame: number; distance: number } | undefined;
+    // The selected camera goes first so that it wins ties.
+    const cameras = uniq([selectedCamera.value, ...cameraStore.camMap.value.keys()]);
+    for (let i = 0; i < cameras.length; i += 1) {
+      const camera = cameras[i];
+      const track = cameraStore.getPossibleTrack(trackId, camera);
+      if (track) {
+        const current = cameraFrame(camera);
+        const frame = track.getNearestVisibleFrame(current.frame);
+        const distance = Math.abs(frame - current.frame);
+        if (distance === 0 && current.hasFrame) {
+          return;
+        }
+        if (!nearest || distance < nearest.distance) {
+          nearest = { camera, frame, distance };
+        }
+      }
+    }
+    if (nearest) {
+      aggregateController.value.seekCameraFrame(nearest.camera, nearest.frame);
     }
   }
 
@@ -1341,8 +1376,7 @@ export default function useModeManager({
   }
 
   function handleTrackClick(trackId: TrackId, modifiers?: { ctrl: boolean }) {
-    const track = cameraStore.getTrackProjection(trackId);
-    seekNearest(track);
+    seekNearestVisible(trackId);
     handleSelectTrack(trackId, editingTrack.value, modifiers);
   }
 
@@ -1354,7 +1388,7 @@ export default function useModeManager({
     /** Only allow selectNext when not in group editing mode. */
     if (newTrack !== null && editingGroupId.value === null) {
       handleSelectTrack(newTrack, false);
-      seekNearest(cameraStore.getAnyTrack(newTrack));
+      seekNearestVisible(newTrack);
     }
   }
 
