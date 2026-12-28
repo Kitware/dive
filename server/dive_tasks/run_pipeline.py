@@ -4,6 +4,7 @@ from pathlib import Path
 import shlex
 import shutil
 import tempfile
+import time
 from typing import Dict, List, Optional, Tuple
 
 from girder_client import GirderClient
@@ -456,6 +457,7 @@ def run_pipeline(self: Task, params: PipelineJob):
                 log=manager.write,
             ) as lease_lost:
                 manager.updateStatus(JobStatus.RUNNING)
+                started = time.monotonic()
                 utils.stream_subprocess(
                     self,
                     context,
@@ -464,6 +466,7 @@ def run_pipeline(self: Task, params: PipelineJob):
                     abort_event=lease_lost,
                     abort_message=LEASE_LOST_MESSAGE,
                 )
+                exec_time = round(time.monotonic() - started, 3)
 
             if (
                 is_stereo_measurement_pipeline(pipeline)
@@ -559,7 +562,9 @@ def run_pipeline(self: Task, params: PipelineJob):
                     filtered_path = filter_csv_by_frame_range(str(output_file), frame_range)
                     output_file = Path(filtered_path)
                 newfile = gc.uploadFileToFolder(camera['folder_id'], str(output_file))
-                gc.addMetadataToItem(str(newfile["itemId"]), {"pipeline": pipeline})
+                gc.addMetadataToItem(
+                    str(newfile["itemId"]), {"pipeline": pipeline, "exec_time": exec_time}
+                )
                 gc.post(
                     f'dive_rpc/postprocess/{camera["folder_id"]}',
                     data={"skipJobs": True},
@@ -656,6 +661,7 @@ def run_pipeline(self: Task, params: PipelineJob):
             log=manager.write,
         ) as lease_lost:
             manager.updateStatus(JobStatus.RUNNING)
+            started = time.monotonic()
             utils.stream_subprocess(
                 self,
                 context,
@@ -664,6 +670,7 @@ def run_pipeline(self: Task, params: PipelineJob):
                 abort_event=lease_lost,
                 abort_message=LEASE_LOST_MESSAGE,
             )
+            exec_time = round(time.monotonic() - started, 3)
 
         if creates_new_dataset:
             manager.updateStatus(JobStatus.PUSHING_OUTPUT)
@@ -703,5 +710,7 @@ def run_pipeline(self: Task, params: PipelineJob):
         manager.updateStatus(JobStatus.PUSHING_OUTPUT)
         for folder_id, result in outputs:
             newfile = gc.uploadFileToFolder(folder_id, str(result))
-            gc.addMetadataToItem(str(newfile["itemId"]), {"pipeline": pipeline})
+            gc.addMetadataToItem(
+                str(newfile["itemId"]), {"pipeline": pipeline, "exec_time": exec_time}
+            )
             gc.post(f'dive_rpc/postprocess/{folder_id}', data={"skipJobs": True})
