@@ -128,6 +128,9 @@ Every track is required to have a bounding box, but a polygon region may be adde
 1. Click and drag any small circle handle to create new points. This can be used to adjust the polygon and make it appear smoother.
 1. To **delete the whole polygon**, in the [Edit bar](UI-Navigation-Editing-Bar.md), click ==Del polygon :material-delete:=={ .error }
 1. To **delete a single keypoint**, click its handle then click ==Del Point N :material-delete:=={ .error }
+1. To **delete several points at once**, hold ++alt++ and drag a lasso around them.  The selected points turn red; click ==Del N pts=={ .error } to remove them and refit the bounding box.  Hold ++ctrl+alt++ while dragging to add more points to the selection, or lasso an empty area to clear it.  A polygon keeps at least 3 points, and points on holes can't be selected.
+
+![Points of a polygon selected with the lasso](images/EditBar/LassoPolygonPoints.png)
 
 ### Polygon Demo
 

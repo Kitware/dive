@@ -12,6 +12,7 @@
 | Mouse Drag | pan |
 | ++alt++ + mouse drag | lasso-select tracks for bulk edit (release mouse to confirm) |
 | ++ctrl++ + ++alt++ + mouse drag | lasso-select and add tracks to the current multi-selection |
+| ++alt++ + mouse drag while editing a polygon | lasso-select polygon points to delete them together (add ++ctrl++ to extend the selection) |
 | ++shift++ + mouse drag | select area to zoom |
 | ++arrow-up++ | select previous track in list |
 | ++arrow-down++ | select next track in list     |
