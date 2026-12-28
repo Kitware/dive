@@ -11,6 +11,7 @@ import {
   isRootLocation,
   createLocationValidator,
 } from '@girder/components';
+import { clampPage } from '../browserPages';
 import DataSharedBreadCrumb from './DataSharedBreadCrumb.vue';
 
 export default defineComponent({
@@ -95,12 +96,18 @@ export default defineComponent({
       type: Array,
       default: () => ([10, 25, 50]),
     },
+    /** The page to open on. Key this component by location so each one opens on its own page. */
+    page: {
+      type: Number,
+      default: 1,
+    },
   },
 
   emits: [
     'update:modelValue',
     'update:location',
     'update:itemsPerPage',
+    'update:page',
     'rowclick',
     'drag',
     'dragstart',
@@ -111,7 +118,7 @@ export default defineComponent({
   data() {
     return {
       // GWC's DataBrowser takes v-data-table options, not an items-per-page prop.
-      tableOptions: { itemsPerPage: this.itemsPerPage, page: 1 },
+      tableOptions: { itemsPerPage: this.itemsPerPage, page: this.page },
       uploaderDialog: false,
       newFolderDialog: false,
       lazyLocation: null,
@@ -166,12 +173,32 @@ export default defineComponent({
         this.tableOptions = { ...this.tableOptions, itemsPerPage, page: 1 };
       }
     },
+    location() {
+      // GWC goes to page 1 on any new location object, even the same folder with its details
+      // loaded. It does so on the options it holds, so a copy keeps the page.
+      this.tableOptions = { ...this.tableOptions };
+    },
+    'tableOptions.page': function onPageChange(page) {
+      this.$emit('update:page', page);
+    },
   },
 
   created() {
     if (!createLocationValidator(!this.rootLocationDisabled)(this.internalLocation)) {
       throw new Error('root location cannot be used when root-location-disabled is true');
     }
+  },
+
+  mounted() {
+    // Vuetify only corrects an out-of-range page when the page count changes, which misses a
+    // list that has shrunk to a single page.
+    this.$watch(() => this.$refs.girderBrowser?.serverItemsLength, (total) => {
+      const { itemsPerPage, page } = this.tableOptions;
+      const lastPage = total ? clampPage(page, itemsPerPage, total) : page;
+      if (lastPage !== page) {
+        this.tableOptions = { itemsPerPage, page: lastPage };
+      }
+    });
   },
 
   methods: {

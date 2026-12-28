@@ -34,6 +34,7 @@ A user account is required to store data and run pipelines on viame.kitware.com.
 * Press ==Start Upload==
 * In the data browser, a new ==Launch Annotator== button will appear next to your data
     * If you uploaded a video, it may need to transcode first
+* When you return from the annotator, the data browser opens on the page you left. ==Shared With Me== also keeps its page and sort order. Refreshing the browser starts again at the first page.
 
 !!! info
 
