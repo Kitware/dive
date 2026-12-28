@@ -144,6 +144,7 @@ function makeHarness(
     cameraStore,
     alignedView,
     modeManager,
+    aggregateController,
     perCamera,
     newGeometryEvents,
     readonlyState,
@@ -1150,4 +1151,86 @@ it.each([true, false])('keeps an interpolation toggle when a pending mask is app
   } finally {
     clientSettings.trackSettings.newTrackSettings = previous;
   }
+});
+
+describe('going to a track with gaps between keyframes', () => {
+  function setup(tracks: { camera: string; id: number; frames: number[]; interpolate?: boolean }[]) {
+    const harness = makeHarness();
+    tracks.forEach(({
+      camera, id, frames, interpolate = false,
+    }) => {
+      harness.cameraStore.camMap.value.get(camera)!.trackStore.insert(Track.fromJSON({
+        id,
+        attributes: {},
+        begin: frames[0],
+        end: frames[frames.length - 1],
+        confidencePairs: [['fish', 1]],
+        features: frames.map((frame) => ({
+          frame, interpolate, keyframe: true, bounds: [0, 0, 10, 10],
+        })),
+      }), { imported: true });
+    });
+    const seek = vi.spyOn(harness.aggregateController.value, 'seekCameraFrame');
+    return { ...harness, seek };
+  }
+
+  it('seeks to the closest keyframe when clicking the track', () => {
+    const { modeManager, perCamera, seek } = setup([{ camera: 'left', id: 1, frames: [0, 38, 200] }]);
+    perCamera.left.frame.value = 39;
+    modeManager.handler.trackSeek(1);
+    expect(seek.mock.calls).toEqual([['left', 38]]);
+    expect(modeManager.selectedTrackId.value).toBe(1);
+  });
+
+  it('seeks to the closest keyframe when stepping to the next track', () => {
+    const { modeManager, perCamera, seek } = setup([
+      { camera: 'left', id: 0, frames: [0, 100] },
+      { camera: 'left', id: 1, frames: [0, 70, 100] },
+    ]);
+    perCamera.left.frame.value = 60;
+    modeManager.handler.trackSelect(0, false);
+    modeManager.handler.trackSelectNext(1, [{ id: 0 }, { id: 1 }] as never);
+    expect(modeManager.selectedTrackId.value).toBe(1);
+    expect(seek.mock.calls).toEqual([['left', 70]]);
+  });
+
+  it('stays put on an interpolated frame', () => {
+    const { modeManager, perCamera, seek } = setup([
+      {
+        camera: 'left', id: 1, frames: [0, 100], interpolate: true,
+      },
+    ]);
+    perCamera.left.frame.value = 50;
+    modeManager.handler.trackSeek(1);
+    expect(seek).not.toHaveBeenCalled();
+  });
+
+  it('stays put when only another camera shows the track', () => {
+    const { modeManager, perCamera, seek } = setup([
+      { camera: 'left', id: 1, frames: [0, 100] },
+      { camera: 'right', id: 1, frames: [0, 50, 100] },
+    ]);
+    perCamera.left.frame.value = 50;
+    perCamera.right.frame.value = 50;
+    modeManager.handler.trackSeek(1);
+    expect(seek).not.toHaveBeenCalled();
+  });
+
+  it('seeks the camera with the closest keyframe, in its own frame numbers', () => {
+    const { modeManager, perCamera, seek } = setup([
+      { camera: 'left', id: 1, frames: [0, 100] },
+      { camera: 'right', id: 1, frames: [0, 45, 100] },
+    ]);
+    perCamera.left.frame.value = 50;
+    perCamera.right.frame.value = 47;
+    modeManager.handler.trackSeek(1);
+    expect(seek.mock.calls).toEqual([['right', 45]]);
+  });
+
+  it('does not leave the current frame when editing, so a keyframe can be added in a gap', () => {
+    const { modeManager, perCamera, seek } = setup([{ camera: 'left', id: 1, frames: [0, 100] }]);
+    perCamera.left.frame.value = 50;
+    modeManager.handler.trackEdit(1);
+    expect(seek).not.toHaveBeenCalled();
+  });
 });

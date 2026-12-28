@@ -443,3 +443,35 @@ describe('fromJSON full-box polygon cleanup', () => {
     expect(kept[0].geometry.type).toBe('Point');
   });
 });
+
+describe('getNearestVisibleFrame', () => {
+  const makeTrack = (frames: [number, boolean][]) => Track.fromJSON({
+    id: 1,
+    attributes: {},
+    confidencePairs: [['fish', 1]],
+    begin: frames[0][0],
+    end: frames[frames.length - 1][0],
+    features: frames.map(([frame, interpolate]) => ({
+      frame, interpolate, keyframe: true, bounds: [0, 0, 10, 10] as RectBounds,
+    })),
+  });
+
+  it.each([
+    ['on a keyframe', 10, 10],
+    ['before the track', 2, 10],
+    ['after the track', 99, 30],
+    ['in a gap, closer to the previous keyframe', 13, 10],
+    ['in a gap, closer to the next keyframe', 17, 20],
+    ['in a gap, equally far from both', 15, 10],
+    ['inside an interpolated range', 27, 27],
+  ])('%s', (_, frame, expected) => {
+    // Gap from 10 to 20, interpolated from 20 to 30.
+    const track = makeTrack([[10, false], [20, true], [30, false]]);
+    expect(track.getNearestVisibleFrame(frame)).toBe(expected);
+  });
+
+  it('clamps to the bounds of a track with nothing drawn', () => {
+    const track = new Track(1, { begin: 5, end: 5 });
+    expect([0, 5, 9].map((frame) => track.getNearestVisibleFrame(frame))).toEqual([5, 5, 5]);
+  });
+});
