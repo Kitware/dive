@@ -13,7 +13,14 @@ import {
 } from 'dive-common/multicamDisplay';
 import TrainingSplitChip from 'dive-common/components/TrainingSplitChip.vue';
 import { getSharedWithMeFolders } from '../api';
+import { clampPage } from '../browserPages';
 import { useLocation } from '../store/useLocation';
+
+// Outside the component, so returning to the list shows the same page in the same order.
+const tableOptions = reactive({
+  page: 1,
+  sortBy: [{ key: 'created', order: 'desc' as 'asc' | 'desc' }],
+});
 
 export default defineComponent({
   name: 'DataShared',
@@ -21,10 +28,6 @@ export default defineComponent({
   setup() {
     const total = ref();
     const dataList = ref([] as GirderModel[]);
-    const tableOptions = reactive({
-      page: 1,
-      sortBy: [{ key: 'created', order: 'desc' as 'asc' | 'desc' }],
-    });
     const {
       location, selected, locationIsViameFolder,
     } = useLocation();
@@ -45,6 +48,12 @@ export default defineComponent({
       const response = await getSharedWithMeFolders(limit, offset, sort, sortDir);
       dataList.value = response.data;
       total.value = Number.parseInt(response.headers['girder-total-count'], 10);
+      const lastPage = clampPage(page, limit, total.value || 0);
+      if (lastPage !== page) {
+        // The list has shrunk since; changing the page loads it again.
+        tableOptions.page = lastPage;
+        return;
+      }
       dataList.value.forEach((element) => {
         // eslint-disable-next-line no-param-reassign
         element.formattedSize = formatSize(element.size);
