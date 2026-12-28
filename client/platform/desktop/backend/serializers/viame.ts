@@ -414,6 +414,9 @@ async function parse(input: Readable, imageMap?: Map<string, number>): Promise<[
     delimiter: ',',
     // comment lines may not have the correct number of columns
     relaxColumnCount: true,
+    // VIAME quotes only the value of a metadata entry (exported_at: "Tue Apr 29"),
+    // which puts a quote inside an unquoted field
+    relaxQuotes: true,
   });
   let fps: number | undefined;
   let execTime: number | undefined;
