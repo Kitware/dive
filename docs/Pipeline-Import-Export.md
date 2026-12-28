@@ -44,7 +44,7 @@ also be opened with **Browse** for managing files and sharing permissions.
 
 ### Accepting input
 
-If your pipe must accept input, set the **pipeline folder** metadata property `requires_input` to `true` .
+If your pipe must accept input, set the **pipeline folder** metadata property `requires_input` to `true` . The viewer then offers to save unsaved edits before running it; see [Unsaved changes](Pipeline-Documentation.md#unsaved-changes).
 
 ### Including base pipelines
 

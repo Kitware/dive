@@ -121,5 +121,24 @@ def test_dynamic_models_mark_onnx_convertible_when_weights_present(monkeypatch):
             'ownerLogin': 'owner',
             'ownerId': 'user',
             'onnxConvertible': True,
+            'requiresInput': False,
         }
     ]
+
+
+@pytest.mark.parametrize(('value', 'expected'), [('true', True), (True, True), ('false', False)])
+def test_dynamic_models_report_requires_input(monkeypatch, value, expected):
+    folders = MagicMock()
+    folder = {
+        '_id': 'pack',
+        'name': 'Fish',
+        'ownerLogin': 'owner',
+        'creatorId': 'user',
+        'meta': {'requires_input': value},
+    }
+    folders.collection.aggregate.return_value = iter([{'results': [folder]}])
+    folders.filter.side_effect = lambda doc, **kwargs: doc
+    folders.childItems.return_value = [{'name': 'custom.pipe'}]
+    monkeypatch.setattr(crud_rpc, 'Folder', lambda: folders)
+    pipes = crud_rpc._load_dynamic_pipelines({'_id': 'user'})['trained']['pipes']
+    assert [p['requiresInput'] for p in pipes] == [expected]

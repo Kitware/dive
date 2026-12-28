@@ -165,6 +165,8 @@ interface Pipe {
   ownerLogin?: string;
   /** True when the pack has a top-level .weights/.ckpt/.pth for ONNX conversion. */
   onnxConvertible?: boolean;
+  /** Web trained packs: the pack's `requires_input` setting. Read it through `pipelineRequiresInput`. */
+  requiresInput?: boolean;
 }
 
 interface Category {
