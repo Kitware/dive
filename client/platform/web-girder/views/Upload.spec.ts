@@ -351,7 +351,7 @@ describe('Upload pending rows', () => {
     const { vm } = mountUpload();
     await vm.openImport('image-sequence');
 
-    expect(openFromDisk).toHaveBeenCalledWith('image-sequence');
+    expect(openFromDisk).toHaveBeenCalledWith('image-sequence', false);
     const [row] = vm.pendingUploads;
     expect(row.name).toBe('20171027.214830.208.029135.png');
     expect(row.type).toBe('image-sequence');
@@ -359,6 +359,42 @@ describe('Upload pending rows', () => {
       '20171027.214830.208.029135.png',
       'meta.json',
     ]);
+  });
+
+  it('names a directory import after the folder, even once a rejected row is corrected', async () => {
+    const inFolder = (path: string) => {
+      const f = file(path.split('/').pop() as string);
+      Object.defineProperty(f, 'webkitRelativePath', { value: path });
+      return f;
+    };
+    pick([inFolder('scene/001.png'), inFolder('scene/002.png'), inFolder('scene/thumbs/001.png')]);
+    vi.mocked(validateUploadGroup).mockResolvedValueOnce({ data: rejection('Rejected') } as never);
+    vi.mocked(validateUploadGroup).mockResolvedValue({
+      data: validation({ type: 'image-sequence', roles: { media: ['001.png', '002.png'] } }),
+    } as never);
+    const upload = vi.fn().mockResolvedValue(undefined);
+
+    const { vm } = mountUpload(upload);
+    await vm.openImport('image-sequence', true);
+    expect(openFromDisk).toHaveBeenCalledWith('image-sequence', true);
+    await vm.prepAndUpload(upload);
+
+    const [row] = vm.pendingUploads;
+    expect(row.name).toBe('scene');
+    expect(row.uploadFiles.map((f: File) => f.name)).toEqual(['001.png', '002.png']);
+    expect(row.ignored.map((entry: { name: string }) => entry.name)).toEqual(['thumbs/']);
+  });
+
+  it('explains a directory with no files of its own instead of adding a row', async () => {
+    const nested = file('a.png');
+    Object.defineProperty(nested, 'webkitRelativePath', { value: 'scene/left/a.png' });
+    pick([nested]);
+
+    const { vm } = mountUpload();
+    await vm.openImport('image-sequence', true);
+
+    expect(vm.pendingUploads).toHaveLength(0);
+    expect(vm.preUploadErrorMessage).toContain('"scene" has no files directly inside it');
   });
 
   it('keeps a validated type hierarchy configuration in the upload package', async () => {
