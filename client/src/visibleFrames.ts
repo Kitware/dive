@@ -3,9 +3,12 @@ import type { TrackData } from './track';
 /** Inclusive [first, last] frames. */
 export type FrameSpan = [begin: number, end: number];
 
-/** Frame spans a track is drawn on: it is hidden between keyframes that do not interpolate. */
+/**
+ * Frame spans a track is drawn on: it is hidden between keyframes that do not interpolate.
+ * Saved features may leave `keyframe` out; as in `Track.fromJSON`, that means they are keyframes.
+ */
 export function visibleFrames(track: Pick<TrackData, 'begin' | 'end' | 'features'>): FrameSpan[] {
-  const keyframes = track.features.filter((feature) => feature.keyframe && feature.bounds)
+  const keyframes = track.features.filter((feature) => feature.keyframe !== false && feature.bounds)
     .sort((a, b) => a.frame - b.frame);
   if (!keyframes.length) {
     const begin = Math.max(0, Number.isFinite(track.begin) ? track.begin : 0);

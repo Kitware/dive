@@ -178,7 +178,9 @@ reading *tracks : Max N*.
   the dataset at that frame; click a legend entry to hide its line.
 
 A track counts only on frames where it is drawn, so a gap without interpolation is
-not counted. Cameras of a rig share one row, aligned by each camera's FPS (by frame
+not counted. [Suppressed](UI-Suppression.md) detections are left out, as in the
+annotator, and a track with no others is not counted here or under Categories. Attributes
+still list them. Cameras of a rig share one row, aligned by each camera's FPS (by frame
 if any camera lacks FPS), and a track ID in several cameras counts once. The
 Categories and Attributes tables count each camera separately, so their totals can
 be higher.

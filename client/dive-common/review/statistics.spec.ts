@@ -207,3 +207,48 @@ it('bounds the points of a long sequence and keeps the peak of each span', () =>
   expect(points[0]).toEqual({ x: 0, y: 2, meta: { frame: 0, lastFrame: 4 } });
   expect(points[1].y).toBe(0);
 });
+
+describe('suppression', () => {
+  const box = (frame: number, extra: object = {}) => ({
+    frame, keyframe: true, interpolate: true, bounds: [0, 0, 10, 10] as [number, number, number, number], ...extra,
+  });
+  const fish = (id: number, extra: Partial<TrackData> = {}) => track({
+    id, begin: 0, end: 9, features: [box(0), box(9)], ...extra,
+  });
+  const fishOf = (tracks: TrackData[], type?: string) => {
+    const result = buildReviewStatistics([{ config: config('a'), tracks }], { type, threshold: 99 });
+    return {
+      total: result.categories.find((row) => row.name === 'fish')?.count,
+      row: summarizeSequence(result.sequences[0], ['fish']),
+    };
+  };
+
+  it('leaves out detections flagged on the track or from a keyframe on', () => {
+    const tracks = [
+      fish(0),
+      fish(1, { attributes: { Suppressed: true } }),
+      fish(2, { features: [box(0, { attributes: { Suppressed: true } }), box(5, { attributes: {} }), box(9)] }),
+    ];
+    expect(fishOf(tracks)).toMatchObject({ total: 3, row: { count: 3, maxN: 3, frame: 0 } });
+    expect(fishOf(tracks, 'Suppressed')).toMatchObject({ total: 2, row: { count: 2, maxN: 2, frame: 5 } });
+  });
+
+  it('leaves out detections under a region only while the region is there', () => {
+    const region = track({
+      id: 9, begin: 0, end: 3, confidencePairs: [['Suppressed', 1]], features: [box(0), box(3)],
+    });
+    const beside = fish(1, { features: [0, 9].map((frame) => box(frame, { bounds: [20, 0, 30, 10] })) });
+    expect(fishOf([region, fish(0), beside], 'Suppressed')).toMatchObject({ total: 2, row: { count: 2, maxN: 2, frame: 4 } });
+    // A track that is only ever under a region is not counted at all.
+    const covered = fish(0, { end: 3, features: [box(0), box(3)] });
+    expect(fishOf([region, covered, beside], 'Suppressed')).toMatchObject({ total: 1, row: { count: 1, maxN: 1 } });
+  });
+
+  it('still lists the flag itself under attributes', () => {
+    const result = buildReviewStatistics([{
+      config: config('a'), tracks: [fish(0, { attributes: { Suppressed: true } })],
+    }], { type: 'Suppressed' });
+    expect(result.attributes).toMatchObject([{ name: 'Suppressed', value: 'true', count: 1 }]);
+    expect(result.trackCount).toBe(0);
+  });
+});

@@ -4,6 +4,7 @@ import { resolveConfidenceThreshold } from 'dive-common/typeHierarchy';
 import { DefaultConfidence } from 'vue-media-annotator/BaseFilterControls';
 import type { TrackData } from 'vue-media-annotator/track';
 import { visibleFrames } from 'vue-media-annotator/visibleFrames';
+import { countedFrames, SuppressionSettings } from './suppression';
 
 export interface StatisticsDataset {
   config: DatasetConfig;
@@ -74,7 +75,14 @@ function toTime(frame: number, framesPerUnit: number): number {
   return Math.round((frame / framesPerUnit) * 1e6) / 1e6;
 }
 
-export function buildReviewStatistics(datasets: Iterable<StatisticsDataset>): ReviewStatistics {
+/**
+ * Suppressed detections are left out as in the annotator's counts, and so is a track with no
+ * others. Attributes still list them, since a suppressed flag is itself an attribute.
+ */
+export function buildReviewStatistics(
+  datasets: Iterable<StatisticsDataset>,
+  suppression: SuppressionSettings = {},
+): ReviewStatistics {
   const categories = new Map<string, CountRow>();
   const attributes = new Map<string, CountRow>();
   const sequences: SequenceTracks[] = [];
@@ -106,22 +114,25 @@ export function buildReviewStatistics(datasets: Iterable<StatisticsDataset>): Re
     let duration = 0;
     let timestamp: number | undefined;
     let firstCameraLastFrame = 0;
-    cameras.forEach(({ config, tracks }, cameraIndex) => {
+    cameras.forEach(({ config, tracks: cameraTracks }, cameraIndex) => {
       const filters = config.confidenceFilters ?? { default: DefaultConfidence };
+      const tracks = Array.from(cameraTracks);
+      const qualifies = ([name, confidence]: [string, number]) => Number.isFinite(confidence)
+        && confidence >= resolveConfidenceThreshold(filters, name);
+      const spansOf = countedFrames(tracks, (track) => track.confidencePairs.find(qualifies)?.[0], suppression);
       let lastFrame = Math.max(0, config.imageData.length - 1);
       let count = 0;
-      Array.from(tracks).forEach((track) => {
-        const spans = visibleFrames(track);
-        lastFrame = Math.max(lastFrame, spans[spans.length - 1][1]);
-        const types = new Set(track.confidencePairs
-          .filter(([name, confidence]) => Number.isFinite(confidence)
-          && confidence >= resolveConfidenceThreshold(filters, name))
-          .map(([name]) => name));
+      tracks.forEach((track) => {
+        const drawn = visibleFrames(track);
+        lastFrame = Math.max(lastFrame, drawn[drawn.length - 1][1]);
+        const types = new Set(track.confidencePairs.filter(qualifies).map(([name]) => name));
         if (!types.size && track.confidencePairs.length) return;
-        types.forEach((name) => increment(categories, name));
-        if (!types.size) increment(categories, UNCLASSIFIED);
         countAttributes(track.attributes, 'Track');
         track.features.forEach((feature) => countAttributes(feature.attributes, 'Detection'));
+        const spans = spansOf(track);
+        if (!spans.length) return;
+        types.forEach((name) => increment(categories, name));
+        if (!types.size) increment(categories, UNCLASSIFIED);
         const key = JSON.stringify(track.id);
         const byType = intervals.get(key) ?? new Map<string, Range[]>();
         const divisor = seconds ? config.fps : 1;

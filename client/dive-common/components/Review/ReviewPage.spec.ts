@@ -33,7 +33,7 @@ vi.mock('dive-common/apispec', () => ({
 }));
 vi.mock('dive-common/vue-utilities/prompt-service', () => ({ usePrompt: () => ({ prompt: vi.fn() }) }));
 vi.mock('dive-common/store/settings', () => ({
-  clientSettings: { autoSaveSettings: { enabled: false, delaySeconds: 60 } },
+  clientSettings: { autoSaveSettings: { enabled: false, delaySeconds: 60 }, typeSettings: {} },
 }));
 vi.mock('dive-common/review/frameSource', () => ({ createFrameSource: () => null }));
 vi.mock('dive-common/components/UserSettingsDialog.vue', () => ({ default: {} }));

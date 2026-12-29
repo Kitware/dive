@@ -1,5 +1,6 @@
 import { orderedMultiCamCameraNames } from 'dive-common/multicamDisplay';
 import { buildReviewStatistics, ReviewStatistics } from 'dive-common/review/statistics';
+import { clientSettings } from 'dive-common/store/settings';
 import { orderedHeadTail } from 'vue-media-annotator/headTail';
 /**
  * State behind the Review page: the datasets under review (with their
@@ -560,7 +561,10 @@ function createScopedReviewService(deps: ReviewServiceDeps): ReviewService {
         tracks: dataset.tracks.values(),
         sequenceId: parentOf(id),
         sequenceName: datasetName(parentOf(id)),
-      })));
+      })), {
+      type: clientSettings.typeSettings.suppressionType,
+      threshold: clientSettings.typeSettings.suppressionThreshold,
+    });
   });
 
   const typeCounts = computed(() => {

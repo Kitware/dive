@@ -10,6 +10,9 @@ it('spans interpolated keyframes but not gaps', () => {
   expect(visibleFrames({ begin: 0, end: 11, features: [box(0, true), box(4), box(10), box(11)] }))
     .toEqual([[0, 4], [10, 11]]);
   expect(visibleFrames({ begin: 3, end: 7, features: [] })).toEqual([[3, 7]]);
+  // Saved features may leave `keyframe` out.
+  expect(visibleFrames({ begin: 0, end: 9, features: [{ frame: 0, bounds: [0, 0, 1, 1] }, { frame: 9, bounds: [0, 0, 1, 1] }] }))
+    .toEqual([[0, 0], [9, 9]]);
 });
 
 it('finds the first frame showing the most tracks, including between keyframes', () => {
