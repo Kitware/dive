@@ -12,6 +12,9 @@ export default abstract class AsyncJobQueue<T extends JobArgs> {
 
   private dequeueing = false;
 
+  /** Jobs seen to end, including ones that ended before they were tracked. */
+  private endedJobKeys = new Set<string>();
+
   ipcRenderer: Pick<Window['diveDesktop'], 'on' | 'invoke'>;
 
   constructor(ipcRenderer: Pick<Window['diveDesktop'], 'on' | 'invoke'>, size: number = 1) {
@@ -54,7 +57,19 @@ export default abstract class AsyncJobQueue<T extends JobArgs> {
     }
   }
 
+  /**
+   * Hold a slot for a started job until it ends. Its final update can arrive
+   * before the launch call returns, in which case there is nothing to hold.
+   */
+  trackStartedJob(job: DesktopJob) {
+    if (!job.endTime && !this.endedJobKeys.has(job.key)
+      && !this.processingJobs.some((existing) => existing.key === job.key)) {
+      this.processingJobs.push(job);
+    }
+  }
+
   processJob(update: DesktopJobUpdate) {
+    if (update.endTime) this.endedJobKeys.add(update.key);
     if (!this.processingJobs.length) return;
     const updatedJob = this.processingJobs.find((job: DesktopJob) => job.key === update.key);
     if (!updatedJob) return;

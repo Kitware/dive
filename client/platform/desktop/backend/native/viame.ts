@@ -1,10 +1,10 @@
 import npath from 'path';
-import { spawn } from 'child_process';
 import fs from 'fs-extra';
 import moment from 'moment';
 
 import {
   Settings, DesktopJob, RunPipeline, RunTraining,
+  DesktopJobUpdate,
   DesktopJobUpdater,
   ExportTrainedPipeline,
   JsonConfig,
@@ -12,10 +12,11 @@ import {
   RunScoring,
 } from 'platform/desktop/constants';
 import { cleanString } from 'platform/desktop/sharedUtils';
+import { assertWindowsPathLength } from 'platform/desktop/pathLength';
 import { serialize } from 'platform/desktop/backend/serializers/viame';
-import { observeChild } from 'platform/desktop/backend/native/processManager';
+import { spawnJob, TrainingCloseGraceMs, whenProcessEnds } from 'platform/desktop/backend/native/processManager';
 import { convertMedia } from 'platform/desktop/backend/native/mediaJobs';
-import sendToRenderer from 'platform/desktop/background';
+import { sendToRenderer } from 'platform/desktop/backend/rendererMessages';
 
 import {
   MultiType,
@@ -23,7 +24,7 @@ import {
   multiCamPipelineMarkers,
 } from 'dive-common/constants';
 import { parseCompositeDatasetId } from 'dive-common/compositeDatasetId';
-import { isTrainingSplit, TrainingSplit } from 'dive-common/trainingSplit';
+import type { TrainingSplit } from 'dive-common/trainingSplit';
 import { orderedMultiCamCameraNames } from 'dive-common/multicamDisplay';
 import {
   isDisparityImagePipeline,
@@ -31,15 +32,19 @@ import {
   isTranscodePipeline,
   pipelineCreatesNewDataset,
 } from 'dive-common/pipelineCreatesDataset';
+import pipelineRequiresInput from 'dive-common/pipelineRequiresInput';
 import { describeSource, scoringCliArgs } from 'dive-common/scoring/metrics';
 import { SCORING_RESULT_VERSION } from 'dive-common/scoring/types';
 import type { RawScoringMatches, ScoringResultFile } from 'dive-common/scoring/types';
 import * as common from './common';
 import { prepareSingleCameraRun, finishSingleCameraRun } from './singleCameraPipeline';
+import { trainingDatasets, trainingMediaPath } from './trainingDatasets';
+import { clearTrainingStop, secondsTrained, trainingTimeout } from './trainingStop';
 import { offsetCsvFrames } from './pipelineFrameRange';
 import {
   jobFileEchoMiddleware, createWorkingDirectory, createCustomWorkingDirectory, splitExt,
-  buildTrainingExitManifest,
+  buildTrainingExitManifest, finishJob, flushJobOutput, appendJobLog,
+  throwIfJobCancelled, writeJobManifest,
 } from './utils';
 import { buildRegistrationPipelineArgs, ingestPipelineRegistration } from './cameraRegistration';
 import {
@@ -126,10 +131,8 @@ export interface ViameConstants {
  * The job updater function. Used to log additional messages to the
  * DesktopJob log
  * @param jobBase
- * The DesktopJob to update
- * @param outputDir
- * If new data must be converted, this is used as the baseWorkDir
- * for the conversion
+ * The DesktopJob to update. If new data must be converted, the conversion
+ * shares this job's working directory, log and manifest.
  */
 async function importNewMedia(
   sourceName: string,
@@ -138,21 +141,18 @@ async function importNewMedia(
   settings: Settings,
   updater: DesktopJobUpdater,
   jobBase: DesktopJob,
-  outputDir: string,
-): Promise<void> {
-  if (code !== 0) {
-    return;
-  }
+): Promise<boolean> {
+  if (code !== 0) return false;
+  throwIfJobCancelled(jobBase.key);
   const importPayload = await common.beginMediaImport(sourceName);
   importPayload.jsonConfig.name = datasetName;
   const conversionJobArgs = await common.finalizeMediaImport(settings, importPayload);
+  throwIfJobCancelled(jobBase.key);
   if (conversionJobArgs.mediaList.length > 0) {
     // Convert the media, directly in this job
     updater({
       ...jobBase,
       body: ['Converting pipeline output...'],
-      exitCode: code,
-      endTime: new Date(),
     });
     await convertMedia(
       settings,
@@ -163,11 +163,12 @@ async function importNewMedia(
       false,
       0,
       jobBase.key,
-      outputDir,
+      jobBase.workingDir,
     );
-  } else {
-    sendToRenderer('filter-complete', conversionJobArgs.meta);
+    return true; // The conversion now owns the terminal update for this job key.
   }
+  sendToRenderer('filter-complete', conversionJobArgs.meta);
+  return false;
 }
 
 /**
@@ -189,7 +190,7 @@ function multiCamOrderFor(meta: JsonConfig, confirmed?: string[]): string[] {
   return confirmed;
 }
 
-async function runPipeline(
+async function launchPipeline(
   settings: Settings,
   runPipelineArgs: RunPipeline,
   updater: DesktopJobUpdater,
@@ -258,17 +259,6 @@ async function runPipeline(
     startTime: new Date(),
   };
   const reportPreparing = (message: string) => updater({ ...preparingJob, body: [message] });
-  // Closes out the placeholder entry when the job dies before it ever spawns;
-  // otherwise the Jobs tab keeps a job that can never finish, and its badge
-  // spins forever.
-  const failedToStart = (err: unknown) => {
-    updater({
-      ...preparingJob,
-      body: [`Job failed to start: ${err instanceof Error ? err.message : String(err)}`],
-      exitCode: 1,
-      endTime: new Date(),
-    });
-  };
   reportPreparing('Preparing job inputs...');
 
   const { parentId, cameraName } = parseCompositeDatasetId(datasetId);
@@ -289,6 +279,12 @@ async function runPipeline(
   const timestamp = (new Date()).toISOString().replace(/[:.]/g, '-');
   const outputDirName = `${runPipelineArgs.pipeline.name}_${runPipelineArgs.datasetId}_${timestamp}`;
   const outputDir = `${npath.join(settings.dataPath, JobsOutputFolderName, outputDirName)}`;
+  // Jobs-output paths embed pipeline name + dataset id + timestamp twice for
+  // transcode outputs; fail before mkdir when that would exceed Windows MAX_PATH.
+  assertWindowsPathLength(
+    npath.join(outputDir, `${outputDirName}.mp4`),
+    'Pipeline output directory',
+  );
   if (createsNewDataset) {
     if (outputDir !== jobWorkDir) {
       await fs.mkdir(outputDir, { recursive: true });
@@ -309,14 +305,7 @@ async function runPipeline(
   const joblog = npath.join(jobWorkDir, 'runlog.txt');
 
   //TODO: TEMPORARY FIX FOR DEMO PURPOSES
-  // Disparity image pipe is stereo_* but only needs stereo media + calibration.
-  let requiresInput = false;
-  if (
-    !isDisparityPipe
-    && (/utility_|filter_|transcode_|stereo_/g).test(pipeline.pipe)
-  ) {
-    requiresInput = true;
-  }
+  const requiresInput = pipelineRequiresInput(pipeline);
   let groundTruthFileName;
   if (requiresInput) {
     // MultiCam ids have '/' in it to designate camera, replace to make a valid location
@@ -555,14 +544,12 @@ async function runPipeline(
     });
   }
 
-  const job = observeChild(spawn(command.join(' '), {
+  const job = spawnJob(command.join(' '), [], {
     shell: viameConstants.shell,
     cwd: jobWorkDir,
-  }));
+  });
   if (job.pid === undefined) {
-    const err = new Error('Failed to spawn pipeline process');
-    failedToStart(err);
-    throw err;
+    throw new Error('Failed to spawn pipeline process');
   }
 
   const jobBase: DesktopJob = {
@@ -578,10 +565,10 @@ async function runPipeline(
     startTime: new Date(),
   };
 
-  fs.writeFile(npath.join(jobWorkDir, DiveJobManifestName), JSON.stringify(jobBase, null, 2));
+  writeJobManifest(jobWorkDir, jobBase);
 
   if (cameraLogLine) {
-    await fs.appendFile(joblog, `${cameraLogLine}\n`);
+    appendJobLog(joblog, `${cameraLogLine}\n`);
   }
 
   updater({
@@ -592,7 +579,7 @@ async function runPipeline(
   job.stdout.on('data', jobFileEchoMiddleware(jobBase, updater, joblog));
   job.stderr.on('data', jobFileEchoMiddleware(jobBase, updater, joblog));
 
-  job.on('close', async (code) => {
+  finishJob(job, jobBase, updater, joblog, async (code) => {
     let exitCode = code;
     const bodyText = [''];
     if (code === 0) {
@@ -623,23 +610,21 @@ async function runPipeline(
 
           if (singleCamera) {
             await finishSingleCameraRun(settings, singleCamera, [finalDetectorOutput, finalTrackOutput], jobWorkDir, async (directory) => {
+              throwIfJobCancelled(jobBase.key);
               updater({ ...jobBase, body: ['Associating stereo detections...'] });
-              const association = observeChild(spawn(`${viameConstants.setupScriptAbs} && "${viameConstants.viameExe}" run associate.pipe`, {
+              const association = spawnJob(`${viameConstants.setupScriptAbs} && "${viameConstants.viameExe}" run associate.pipe`, [], {
                 shell: viameConstants.shell,
                 cwd: directory,
-              }));
+              });
               // Keep cancellation pointed at the process that is currently running.
               jobBase.pid = association.pid ?? -1;
               updater({ ...jobBase, body: ['Associating stereo detections...'] });
               association.stdout.on('data', jobFileEchoMiddleware(jobBase, updater, joblog));
               association.stderr.on('data', jobFileEchoMiddleware(jobBase, updater, joblog));
-              await new Promise<void>((resolve, reject) => {
-                association.on('error', reject);
-                association.on('close', (status) => {
-                  if (status === 0) resolve();
-                  else reject(new Error(`Stereo association failed (exit ${status}).`));
-                });
-              });
+              const result = await whenProcessEnds(association);
+              flushJobOutput(jobBase);
+              if (result.error) throw result.error;
+              if (result.code !== 0) throw new Error(`Stereo association failed (exit ${result.code}).`);
             });
           } else {
             const { meta: newMeta } = await common.ingestDataFiles(settings, datasetId, [finalDetectorOutput, finalTrackOutput], multiOutFiles);
@@ -713,44 +698,28 @@ async function runPipeline(
           updater({
             ...jobBase,
             body: ['Creating dataset from output...'],
-            exitCode: code,
-            endTime: new Date(),
           });
           const datasetName = outputDatasetName || outputDir;
           if (isTranscodePipe) {
-            fs.readdir(outputDir, async (err, entries) => {
-              if (err) {
-                console.error(`Failed to traverse ${outputDir}.`);
+            const entries = await fs.readdir(outputDir);
+            entries.forEach((entry: string) => {
+              if (entry.startsWith(`${pipeline.name}_${datasetId}`)) {
+                transcodedFilename = npath.join(outputDir, entry);
               }
-              if (!transcodedFilename) {
-                console.error('Could not determine name of output video file.');
-              }
-              entries.forEach((entry: string) => {
-                if (entry.startsWith(`${pipeline.name}_${datasetId}`)) {
-                  transcodedFilename = npath.join(outputDir, entry);
-                }
-              });
-              await importNewMedia(
-                transcodedFilename,
-                datasetName,
-                code,
-                settings,
-                updater,
-                jobBase,
-                outputDir,
-              );
             });
-            return;
+            if (!transcodedFilename) {
+              throw new Error('Could not determine name of output video file.');
+            }
           }
-          await importNewMedia(
-            outputDir,
+          const converting = await importNewMedia(
+            isTranscodePipe ? transcodedFilename : outputDir,
             datasetName,
             code,
             settings,
             updater,
             jobBase,
-            outputDir,
           );
+          if (converting) return;
         }
       } catch (err) {
         // Post-run collection (annotation ingest, registration merge, dataset
@@ -773,6 +742,41 @@ async function runPipeline(
     });
   });
   return jobBase;
+}
+
+/**
+ * Run a pipeline. Its job is shown while the inputs are still being prepared,
+ * so a failure before the process starts has to end that job: otherwise it
+ * shows as running for good, and holds the GPU queue after a window reload.
+ */
+async function runPipeline(
+  settings: Settings,
+  runPipelineArgs: RunPipeline,
+  updater: DesktopJobUpdater,
+  ...rest: [
+    validateViamePath: (settings: Settings) => Promise<true | string>,
+    viameConstants: ViameConstants,
+    forceTranscodedVideo?: boolean,
+  ]
+): Promise<DesktopJob> {
+  let latest: DesktopJobUpdate | undefined;
+  const trackingUpdater: DesktopJobUpdater = (update) => {
+    latest = update;
+    updater(update);
+  };
+  try {
+    return await launchPipeline(settings, runPipelineArgs, trackingUpdater, ...rest);
+  } catch (err) {
+    if (latest && !latest.endTime) {
+      updater({
+        ...latest,
+        body: [`Job failed to start: ${err instanceof Error ? err.message : String(err)}`],
+        exitCode: 1,
+        endTime: new Date(),
+      });
+    }
+    throw err;
+  }
 }
 
 /**
@@ -831,10 +835,10 @@ async function exportTrainedPipeline(
     `-s "onnx_convert:onnx_model_prefix=${converterOutput}"`,
   ];
 
-  const job = observeChild(spawn(command.join(' '), {
+  const job = spawnJob(command.join(' '), [], {
     shell: viameConstants.shell,
     cwd: jobWorkDir,
-  }));
+  });
   if (job.pid === undefined) {
     throw new Error('Failed to spawn export process');
   }
@@ -852,7 +856,7 @@ async function exportTrainedPipeline(
     startTime: new Date(),
   };
 
-  fs.writeFile(npath.join(jobWorkDir, DiveJobManifestName), JSON.stringify(jobBase, null, 2));
+  writeJobManifest(jobWorkDir, jobBase);
 
   updater({
     ...jobBase,
@@ -862,7 +866,9 @@ async function exportTrainedPipeline(
   job.stdout.on('data', jobFileEchoMiddleware(jobBase, updater, joblog));
   job.stderr.on('data', jobFileEchoMiddleware(jobBase, updater, joblog));
 
-  job.on('close', async (code) => {
+  finishJob(job, jobBase, updater, joblog, async (code) => {
+    let exitCode = code;
+    const body = [''];
     if (code === 0) {
       if (fs.existsSync(converterOutput)) {
         if (fs.existsSync(path)) {
@@ -871,13 +877,14 @@ async function exportTrainedPipeline(
         // We move instead of copying because .onnx files can be huge
         fs.moveSync(converterOutput, path);
       } else {
-        console.error('An error occured while creating the ONNX file.');
+        exitCode = 1;
+        body.unshift('The export finished without writing an ONNX file.');
       }
     }
     updater({
       ...jobBase,
-      body: [''],
-      exitCode: code,
+      body,
+      exitCode,
       endTime: new Date(),
     });
   });
@@ -911,41 +918,38 @@ async function train(
     }
     jobWorkDir = resumeDir;
   } else {
-    /* Zip together project info and meta */
-    const infoAndMeta = await Promise.all(
-      runTrainingArgs.datasetIds.map(async (id) => {
-        const projectInfo = await common.getValidatedProjectDir(settings, id);
-        const meta = await common.loadJsonConfig(projectInfo.datasetFileAbsPath);
-        return { projectInfo, meta };
-      }),
-    );
+    /* Zip together project info and meta. A stereo or multicamera dataset
+     * trains as its selected cameras, each a dataset of its own. */
+    const infoAndMeta = (await Promise.all(
+      runTrainingArgs.datasetIds.map((id) => trainingDatasets(
+        settings,
+        id,
+        runTrainingArgs.trainingCameras,
+      )),
+    )).flat();
     const jsonConfigList = infoAndMeta.map(({ meta }) => meta);
 
     // Working dir for training
     jobWorkDir = await createWorkingDirectory(settings, jsonConfigList, runTrainingArgs.pipelineName);
 
     const entries = await Promise.all(
-      infoAndMeta.map(async ({ meta, projectInfo }) => {
-        // Organize data for training
-        const groundTruthFileName = `groundtruth_${meta.id}.csv`;
+      infoAndMeta.map(async ({ meta, projectInfo, split: datasetSplit }) => {
+        // Organize data for training; a camera's id is parentId/camera
+        const fileStem = meta.id.replace(/[\\/]/g, '_');
+        const groundTruthFileName = `groundtruth_${fileStem}.csv`;
         const groundTruthFileStream = fs.createWriteStream(
           npath.join(jobWorkDir, groundTruthFileName),
         );
         const inputData = await common.loadAnnotationFile(projectInfo.trackFileAbsPath);
         await serialize(groundTruthFileStream, inputData, meta);
         groundTruthFileStream.end();
-        let mediaPath = '';
-        if (meta.type === 'video') {
-          /* If the video has been transcoded, use that video */
-          if ((meta.transcodedVideoFile && forceTranscoding) || meta.transcodedMisalign) {
-            mediaPath = npath.join(projectInfo.basePath, meta.transcodedVideoFile);
-          } else {
-            mediaPath = npath.join(meta.originalBasePath, meta.originalVideoFile);
-          }
-        } else if (meta.type === 'image-sequence') {
-          mediaPath = npath.join(meta.originalBasePath);
-        }
-        const split: TrainingSplit = isTrainingSplit(meta.trainingSplit) ? meta.trainingSplit : 'train';
+        const mediaPath = await trainingMediaPath(
+          meta,
+          projectInfo.basePath,
+          npath.join(jobWorkDir, `images_${fileStem}`),
+          forceTranscoding,
+        );
+        const split: TrainingSplit = datasetSplit;
         return { mediaPath, groundTruthFileName, split };
       }),
     );
@@ -960,7 +964,7 @@ async function train(
       if (selected.length === 0) return;
       fs.writeFileSync(
         npath.join(jobWorkDir, `${prefix}_folder_list.txt`),
-        selected.filter((entry) => entry.mediaPath).map((entry) => `${entry.mediaPath}\n`).join(''),
+        selected.map((entry) => `${entry.mediaPath}\n`).join(''),
       );
       fs.writeFileSync(
         npath.join(jobWorkDir, `${prefix}_truth_list.txt`),
@@ -984,7 +988,9 @@ async function train(
 
   const command = [
     `${viameConstants.setupScriptAbs} &&`,
-    `"${viameConstants.viameExe}" train`,
+    // exec makes the trainer the tracked process, so it receives the stop signal
+    // and can save its model. bash does not always replace itself on its own.
+    `${process.platform === 'win32' ? '' : 'exec '}"${viameConstants.viameExe}" train`,
     `--input-list "${inputFolderFileList}"`,
     `--input-truth "${groundTruthFileList}"`,
     `--config "${configFilePath}"`,
@@ -1027,10 +1033,24 @@ async function train(
     command.push(labelsPath);
   }
 
-  const job = observeChild(spawn(command.join(' '), {
+  // Read before this run's manifest replaces the last one's
+  const secondsTrainedBefore = resumeDir ? await secondsTrained(jobWorkDir) : undefined;
+  // When the limit passes the trainer stops and packages its best model so
+  // far, so the job still ends as a normal trained pipeline.
+  const timeout = trainingTimeout(runTrainingArgs.timeLimitHours, secondsTrainedBefore);
+  if (timeout !== undefined) {
+    command.push('--timeout');
+    command.push(`${timeout}`);
+  }
+
+  if (resumeDir) {
+    await clearTrainingStop(jobWorkDir);
+  }
+
+  const job = spawnJob(command.join(' '), [], {
     shell: viameConstants.shell,
     cwd: jobWorkDir,
-  }));
+  }, TrainingCloseGraceMs);
   if (job.pid === undefined) {
     throw new Error('Failed to spawn training process');
   }
@@ -1042,7 +1062,7 @@ async function train(
     command: command.join(' '),
     jobType: 'training',
     pid: job.pid,
-    args: runTrainingArgs,
+    args: resumeDir ? { ...runTrainingArgs, secondsTrainedBefore } : runTrainingArgs,
     title: cleanPipelineName,
     workingDir: jobWorkDir,
     datasetIds: runTrainingArgs.datasetIds,
@@ -1050,7 +1070,7 @@ async function train(
     startTime: new Date(),
   };
 
-  fs.writeFile(npath.join(jobWorkDir, DiveJobManifestName), JSON.stringify(jobBase, null, 2));
+  writeJobManifest(jobWorkDir, jobBase);
 
   updater({
     ...jobBase,
@@ -1059,7 +1079,7 @@ async function train(
 
   job.stdout.on('data', jobFileEchoMiddleware(jobBase, updater, joblog));
   job.stderr.on('data', jobFileEchoMiddleware(jobBase, updater, joblog));
-  job.on('close', async (code) => {
+  finishJob(job, jobBase, updater, joblog, async (code) => {
     const manifestPath = npath.join(jobWorkDir, DiveJobManifestName);
     // Cancel updates the manifest before killing the child; read that first so
     // we do not clobber cancelledJob with a null/signal exit code.
@@ -1081,15 +1101,13 @@ async function train(
         console.error(err);
         exitCode = 1;
         bodyText.unshift((err as Error).toString());
-        fs.appendFile(joblog, bodyText[0], (error) => {
-          if (error) throw error;
-        });
+        appendJobLog(joblog, bodyText[0]);
       }
     }
     const endTime = new Date();
     const finalJob = buildTrainingExitManifest(jobBase, exitCode, endTime, existingManifest);
     // Record the final status so interrupted runs can be detected as resumable
-    fs.writeFile(manifestPath, JSON.stringify(finalJob, null, 2));
+    writeJobManifest(jobWorkDir, finalJob);
     updater({
       ...finalJob,
       body: bodyText,
@@ -1163,10 +1181,10 @@ async function runScoring(
     '--input-ext', '.csv',
   ];
 
-  const job = observeChild(spawn(command.join(' '), {
+  const job = spawnJob(command.join(' '), [], {
     shell: viameConstants.shell,
     cwd: jobWorkDir,
-  }));
+  });
   if (job.pid === undefined) {
     throw new Error('Failed to spawn scoring process');
   }
@@ -1192,7 +1210,7 @@ async function runScoring(
     startTime: new Date(),
   };
   const manifestPath = npath.join(jobWorkDir, DiveJobManifestName);
-  fs.writeFile(manifestPath, JSON.stringify(jobBase, null, 2));
+  writeJobManifest(jobWorkDir, jobBase);
 
   updater({
     ...jobBase,
@@ -1207,7 +1225,7 @@ async function runScoring(
   });
   job.stderr.on('data', echo);
 
-  job.on('close', async (code) => {
+  finishJob(job, jobBase, updater, joblog, async (code) => {
     let existingManifest: DesktopJob | undefined;
     try {
       if (await fs.pathExists(manifestPath)) {
@@ -1247,7 +1265,7 @@ async function runScoring(
       }
     }
     const finalJob = buildTrainingExitManifest(jobBase, exitCode, new Date(), existingManifest);
-    fs.writeFile(manifestPath, JSON.stringify(finalJob, null, 2));
+    writeJobManifest(jobWorkDir, finalJob);
     updater({
       ...finalJob,
       body: bodyText,

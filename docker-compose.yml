@@ -44,8 +44,11 @@ services:
       - RABBITMQ_DEFAULT_PASS=${RABBITMQ_DEFAULT_PASS:-guest}
       - RABBITMQ_DEFAULT_VHOST=${RABBITMQ_DEFAULT_VHOST:-default}
       - RABBITMQ_DISTRIBUTED_WORKER=${RABBITMQ_DISTRIBUTED_WORKER:-0}
-      # Allow long pipeline/training jobs to run with acks_late (5 days; default is 30 minutes).
-      - "RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS=-rabbit consumer_timeout 432000000"
+      # No delivery acknowledgement timeout: tasks are acked late, and a training
+      # run can last weeks. With a timeout, a task outliving it has its channel
+      # closed, which stops the worker's consumer and queues the task to run
+      # again from the start. Dead workers are found by DIVE's job heartbeats.
+      - "RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS=-rabbit consumer_timeout undefined"
 
   mongo:
     image: mongo:5.0
@@ -69,6 +72,8 @@ services:
     depends_on:
       - mongo
     entrypoint: celery -A girder_worker.app worker -Q local
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
     volumes:
       # Local tasks (e.g. multicam finalize) read Girder files directly
       - girder_assetstore:/home/assetstore
@@ -124,11 +129,14 @@ services:
       - "RABBITMQ_MANAGEMENT_URL=${RABBITMQ_MANAGEMENT_URL:-http://rabbit:15672/}"
       - "RABBITMQ_MANAGEMENT_BROKER_URL_TEMPLATE=${RABBITMQ_MANAGEMENT_BROKER_URL_TEMPLATE}"
       - "WATCHTOWER_API_TOKEN=${WATCHTOWER_API_TOKEN:-mytoken}"
+      # Google Cloud Storage notifications are refused unless both are set
+      - "GCS_PUSH_SERVICE_ACCOUNT=${GCS_PUSH_SERVICE_ACCOUNT:-}"
+      - "GCS_PUSH_AUDIENCE=${GCS_PUSH_AUDIENCE:-}"
       - "LARGE_IMAGE_CACHE_BACKEND=memcached"
       - "LARGE_IMAGE_CACHE_MEMCACHED_URL=memcached"
     labels:
-      # REMOVING WEEKLY UPDATE
-      # - "com.centurylinklabs.watchtower.enable=true"
+      # Lets the Update button on the Admin page update this container
+      - "com.centurylinklabs.watchtower.enable=true"
       - "traefik.enable=true"
       - "traefik.http.services.girder-svc.loadbalancer.server.port=8080"
       - "traefik.http.routers.girder-rtr.entrypoints=web"
@@ -188,7 +196,9 @@ services:
       retries: 1
       start_period: 1m
     labels:
-      - autoheal=true
+      # Replaces the base worker's labels, so both are needed
+      - "com.centurylinklabs.watchtower.enable=true"
+      - "autoheal=true"
 
   girder_worker_training:
     # Merge base-worker object with this config
@@ -223,7 +233,9 @@ services:
       retries: 1
       start_period: 1m
     labels:
-      - autoheal=true
+      # Replaces the base worker's labels, so both are needed
+      - "com.centurylinklabs.watchtower.enable=true"
+      - "autoheal=true"
 
   autoheal:
     image: willfarrell/autoheal:latest

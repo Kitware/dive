@@ -3,6 +3,7 @@ import girderRest from 'platform/web-girder/plugins/girder';
 import type { GirderModel } from '@girder/components';
 import type { Pipe, PipelineParams } from 'dive-common/apispec';
 import type { StitchedSide } from 'vue-media-annotator/stitchedStereo';
+import type { TrainingCameras } from 'dive-common/trainingCameras';
 import { resolveDatasetFolderId } from './multicamResolve';
 
 function postProcess(
@@ -37,7 +38,12 @@ async function runPipeline(itemId: string, pipeline: Pipe, pipelineParams?: Pipe
   return girderRest.post('dive_rpc/pipeline', null, { params });
 }
 
-function runTraining(
+/** Ask a running training job to stop and keep the best model it has. */
+function stopTraining(jobId: string) {
+  return girderRest.put(`dive_rpc/train/${jobId}/stop`);
+}
+
+async function runTraining(
   folderIds: string[],
   pipelineName: string,
   config: string,
@@ -49,8 +55,21 @@ function runTraining(
     path?: string;
     folderId?: string;
   },
+  trainingCameras?: TrainingCameras,
+  timeLimitHours?: number,
 ) {
-  return girderRest.post('dive_rpc/train', { folderIds, labelText, fineTuneModel }, {
+  // A camera picked inside a multicamera dataset arrives as parentId/camera.
+  const resolvedIds = await Promise.all(folderIds.map(
+    async (id) => (await resolveDatasetFolderId(id)).folderId,
+  ));
+  const body = {
+    folderIds: resolvedIds,
+    labelText,
+    fineTuneModel,
+    timeLimitHours,
+    ...(trainingCameras ? { trainingCameras } : {}),
+  };
+  return girderRest.post('dive_rpc/train', body, {
     params: {
       pipelineName, config, annotatedFramesOnly,
     },
@@ -96,6 +115,7 @@ export {
   postProcess,
   runPipeline,
   runTraining,
+  stopTraining,
   deleteTrainedPipeline,
   exportTrainedPipeline,
   importModelPack,

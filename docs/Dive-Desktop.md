@@ -132,6 +132,10 @@ DIVE Desktop is an [Electron](https://www.electronjs.org/) application built on 
 
 Transcoding is done with [ffmpeg](https://ffmpeg.org/), which comes bundled with the DIVE Desktop executable.
 
+### Image Transcoding
+
+An image sequence can mix formats. `.jpg`, `.png` and other web-safe images are shown from their source folder, and only the frames the viewer can't show directly (`.tif`, `.bmp`, `.pgm`, …) are converted to PNG in the project folder. Projects imported before this transcoded every frame when any one needed it; they still open as before.
+
 ## Running Training
 
 1. Click on ==:material-brain: Training== to open the training tab.
@@ -141,6 +145,10 @@ Transcoding is done with [ffmpeg](https://ffmpeg.org/), which comes bundled with
 
 To hold datasets out of training, pick **Validation** or **Test** from a dataset's dropdown in the library's ==Split== column; with several datasets selected, choosing a split on any of them applies it to all of them. See [training splits](Pipeline-Documentation.md#train-validation-and-test-splits).
 
+### Resuming training
+
+Training runs that were cancelled, or interrupted by a crash or by closing DIVE, are listed on the training tab, where they can be resumed or discarded.  A resumed run keeps its original options.  If it had a [time limit](Pipeline-Documentation.md#time-limit-in-hours), it gets the time its earlier runs left over; with none left, it stops after its first step and keeps the best model so far.
+
 ## Add-Ons
 
 The **Add-Ons** tab, before **Settings** in the main desktop menu, manages model packs in the configured VIAME installation. It is omitted from the shorter annotation viewer menu.
@@ -148,6 +156,8 @@ The **Add-Ons** tab, before **Settings** in the main desktop menu, manages model
 Use **Download and Install** to download a pack or replace an installed pack, or **Import Local ZIP** to use a previously downloaded archive. Public Google Drive packs, including SAM3, also support **Download and Install** with an updated VIAME installation (gdown 6.1 or later). ZIP import remains available for files downloaded in a browser. Installing a model pack does not install its prerequisite VIAME components.
 
 The manager reads `<VIAME Install Path>/bin/download_viame_addons.csv`. It checks each row's final-column file relative to `configs/pipelines`, so packs installed outside DIVE are recognized too. Status refreshes when you return to the window, press **Refresh**, or finish an installation. A catalog entry without a check file displays **unknown**, not “not installed.” Rows whose platform column is `ALL-EXCEPT-DIVE` are not listed.
+
+DIVE records the MD5 of each archive it installs in `<VIAME Install Path>/configs/dive_addons.json`. A pack displays **update available** when the latest catalog on GitHub lists a different MD5; nothing is downloaded to find out. Packs installed outside DIVE, or before this record existed, display **installed** until they are reinstalled from this page. Updates are not reported while GitHub is unreachable.
 
 Status and Actions are centered, with separate aligned columns for **Download and Install** and **Import Local ZIP**. A progress pop-up opens automatically with separate download and installation progress bars; archive checksum verification shows an indeterminate bar. Download percentages and transferred bytes are shown for both current and older installers when the server provides the total size. Downloads without a known size show transferred bytes with an indeterminate bar. Installation percentages require the updated VIAME installer. The pop-up displays completion, cancellation, and download, checksum, or filesystem errors. **Cancel installation** stays enabled during startup, download, and installation. DIVE can stop blocked downloads and installers even with older VIAME versions, including inside an elevated Windows installer. Canceling before Windows permission is approved prevents installation from starting afterward. A hard stop during file replacement can leave a pack incomplete; reinstall that pack before using it.
 
@@ -169,9 +179,13 @@ DIVE Desktop requires a local installation of the VIAME toolkit to run ML pipeli
 
 The data storage path is not at all related to "project folders" in VIAME.  It's just a place for DIVE Desktop to keep and structure all the data it needs to run.
 
+!!! warning "Windows path length"
+
+    Windows still enforces a ~260-character path limit for many tools VIAME uses. DIVE builds job and pipeline paths from the **Project Data Storage Path**, the dataset/video name, and a job suffix. If that combination is too long, pipelines and conversions fail. On Windows, Settings warns when the storage path leaves too little room, and job/import paths that would exceed the limit are rejected with a clear error. Prefer a short path near the drive root (for example `C:\VIAME_DATA`).
+
 A typical data storage directory has 3 subfolders plus an optional shared-styles file at the root:
 
-* `DIVE_Jobs` - Each job run has a working directory, kept here.
+* `DIVE_Jobs` - Each job run has a working directory, kept here. The **Jobs → Job History** page lists these across app restarts so you can reopen a working directory or delete finished runs (and free disk space). Deleting history removes the job folder only; imported pipeline outputs under `DIVE_Jobs_Output` and trained models under `DIVE_Pipelines` are not removed.
 * `DIVE_Projects` - Each dataset you import into desktop has metadata and annotation data (with revision history) kept here.
 * `DIVE_Pipelines` - Training runs produce models that get copied into here.
 * `global_style_settings.json` - Cross-dataset type and group color/style overrides used when [Type color scope](UI-Type-List.md#type-color-scope-and-saved-styles) is **Shared across all data**. Created when shared styles are first saved; absent on a fresh install.
@@ -260,6 +274,15 @@ See [Interactive Annotation troubleshooting](Interactive-Annotation.md#troublesh
 When started through the VIAME launch scripts (`DIVE_VIAME_INSTALL_PATH` is set),
 the native window title is **VIAME - DIVE Interface**. Standalone launches use
 **DIVE Desktop**.
+
+## Jobs (Desktop)
+
+Open **Jobs** from the top menu to follow pipelines, training, conversions, and indexing.
+
+* **Job History** lists this session's jobs and prior runs found under `DIVE_Jobs`, newest first. Closing and reopening DIVE keeps that history so you can open a working directory again or inspect logs. Long lists show the newest runs first with **Show more** for older ones.
+* Jobs interrupted by closing the app show as **interrupted**.
+* **Stop and Keep Model** on a running training job ends it after its current step and keeps the best model so far. See [stopping training early](Pipeline-Documentation.md#stopping-training-early).
+* **Delete** on a finished job (or **Clear finished**) removes it from the list and deletes its working directory, including any interrupted training resume state in that folder. Running jobs cannot be deleted this way. Imported results and trained models under `DIVE_Pipelines` are not deleted with history.
 
 ## Desktop navigation
 

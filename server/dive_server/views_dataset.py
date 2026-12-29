@@ -248,7 +248,7 @@ class DatasetResource(Resource):
         )
     )
     def get_meta(self, folder):
-        return crud_dataset.get_dataset(folder, self.getCurrentUser()).dict(exclude_none=True)
+        return crud_dataset.get_dataset(folder, self.getCurrentUser()).model_dump(exclude_none=True)
 
     @access.user
     @autoDescribeRoute(
@@ -302,13 +302,13 @@ class DatasetResource(Resource):
     )
     def get_configuration(self, folder):
         # A dataset configuration consists of MetadataMutable properties.
-        expose = MetadataMutable.schema()['properties'].keys()
+        expose = MetadataMutable.model_fields.keys()
         try:
             hierarchy = crud_dataset.type_hierarchy_for_export(folder, self.getCurrentUser())
         except RestException as error:
             return _raw_rest_error(self, error)
         setContentDisposition(f'{folder["name"]}.config.json')
-        configuration = crud_dataset.get_dataset(folder, self.getCurrentUser()).dict(
+        configuration = crud_dataset.get_dataset(folder, self.getCurrentUser()).model_dump(
             exclude_none=True, include=expose
         )
         configuration.pop('typeHierarchy', None)
@@ -323,7 +323,7 @@ class DatasetResource(Resource):
         )
     )
     def get_media(self, folder):
-        return crud_dataset.get_media(folder, self.getCurrentUser()).dict(exclude_none=True)
+        return crud_dataset.get_media(folder, self.getCurrentUser()).model_dump(exclude_none=True)
 
     @access.user
     @autoDescribeRoute(
@@ -460,11 +460,28 @@ class DatasetResource(Resource):
     @access.user
     @autoDescribeRoute(
         Description("Test whether or not a set of files are safe to upload").jsonParam(
-            "files", "", paramType="body", requireArray=True
+            "files",
+            (
+                "A list of filenames, or an object {files: [...], tiffs: {name: {kind, reason}},"
+                " tiffMode: 'auto' | 'frames' | 'tiled'} where tiffs is what the client read"
+                " from each TIFF's header."
+            ),
+            paramType="body",
         )
     )
     def validate_files(self, files):
-        return crud_dataset.validate_files(files)
+        if isinstance(files, list):
+            return crud_dataset.validate_files(files)
+        if not isinstance(files, dict) or not isinstance(files.get('files'), list):
+            raise RestException('Body must be a list of filenames or an object with "files"')
+        tiffs = files.get('tiffs') or {}
+        if not isinstance(tiffs, dict):
+            raise RestException('"tiffs" must be an object')
+        return crud_dataset.validate_files(
+            files['files'],
+            tiffs={str(k): v for k, v in tiffs.items() if isinstance(v, dict)},
+            tiff_mode=str(files.get('tiffMode') or 'auto'),
+        )
 
     @access.user
     @autoDescribeRoute(

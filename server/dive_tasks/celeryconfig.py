@@ -4,6 +4,7 @@ import os
 from girder_client import GirderClient
 
 from dive_utils.constants import UserPrivateQueueEnabledMarker
+from dive_utils.private_queue import private_control_exchange, private_queue_name
 
 # First, check to see if this is a private user queue runner
 dive_username = os.environ.get('DIVE_USERNAME', None)
@@ -32,23 +33,30 @@ if dive_username and dive_password:
     me = diveclient.get('user/me')
     creds = diveclient.post(f'rabbit_user_queues/user/{me["_id"]}')
     broker_url = creds['broker_url']
-    queue_name = f"{me['login']}@private"
+    queue_name = private_queue_name(me['login'])
     if not me.get(UserPrivateQueueEnabledMarker, False):
         warn(" Private queues not enabled for this user.")
         warn(" You can visit https://viame.kitware/com/#jobs to change these settings")
     info("========================")
     task_default_queue = queue_name
+    # The user's credentials do not reach the control channel of the shared workers
+    control_exchange = private_control_exchange(me['login'])
 
 if broker_url is None:
     raise RuntimeError('GIRDER_WORKER_BROKER must be set')
 
 worker_send_task_events = False
+
+# DIVE and Girder send only these. Pickle is left out because loading it can run any code.
+accept_content = ['json', 'girder_io']
+
 # https://docs.celeryproject.org/en/stable/userguide/configuration.html#std-setting-worker_prefetch_multiplier
 worker_prefetch_multiplier = 1
 # https://docs.celeryproject.org/en/v4.4.6/userguide/configuration.html#broker-connection-timeout
 broker_connection_timeout = 6
 # Remote control is necessary to handle cancellation
-# Needs celery.pidbox, reply.celery.pidbox, uuid.reply.celery.pidbox, celery@uuid.celery.pidbox
+# Needs <exchange>.pidbox, reply.<exchange>.pidbox, <uuid>.reply.<exchange>.pidbox and
+# celery@<host>.<exchange>.pidbox, which dive_utils.private_queue allows for private workers
 worker_enable_remote_control = True
 
 result_backend = None
@@ -56,6 +64,6 @@ task_ignore_result = True
 
 # https://docs.celeryproject.org/en/stable/userguide/configuration.html#std-setting-task_reject_on_worker_lost
 # Run tasks at least once, rescheduling them if the worker crashes.
-# Late acks require RabbitMQ consumer_timeout to be raised (see docker-compose.yml).
+# Late acks require RabbitMQ's consumer_timeout to be off (see docker-compose.yml).
 task_reject_on_worker_lost = True
 task_acks_late = True

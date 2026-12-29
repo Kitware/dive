@@ -58,6 +58,8 @@ export default defineComponent({
       default: '',
     },
   },
+  // 'open' carries the type, then true when a whole directory was asked for by name. Desktop
+  // ignores the second argument: its image pickers always choose a directory.
   emits: ['open', 'multi-cam', 'multi-cam-batch', 'stereo-batch'],
   setup(props) {
     const menuWidth = computed(() => (props.batchMultiCamImport || props.largeImageImport ? 240 : 180));
@@ -171,7 +173,7 @@ export default defineComponent({
             v-if="['image-sequence', 'large-image'].includes(openType)"
             style="align-items':'center"
             prepend-icon="mdi-folder-open"
-            @click="$emit('open', openType)"
+            @click="$emit('open', openType, true)"
           >
             <v-list-item-title>Directory</v-list-item-title>
           </v-list-item>

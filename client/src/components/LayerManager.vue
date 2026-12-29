@@ -37,6 +37,7 @@ import {
   useEditingMode,
   useVisibleModes,
   useSelectedKey,
+  usePlacingLinePoint,
   useMultiSelectList,
   useAnnotatorPreferences,
   useGroupStyleManager,
@@ -57,6 +58,7 @@ import useLayerRefresh from './layerManager/useLayerRefresh';
 import useSegmentationPointsLayer from './layerManager/useSegmentationPointsLayer';
 import useAnnotationClickHandling from './layerManager/useAnnotationClickHandling';
 import { cameraAwaitingGeometry, isCreatingNewDetection } from './layerManager/multicamCreation';
+import { loneHeadTailPoint } from '../headTail';
 import lineBoxCompanionTracks from './layerManager/lineBoxCompanion';
 
 /** LayerManager is a component intended to be used as a child of an Annotator.
@@ -111,12 +113,31 @@ export default defineComponent({
     }
     const trackFilters = useTrackFilters();
     const enabledTracksRef = trackFilters.enabledAnnotations;
+    /**
+     * Lookup from track ID into the enabled list. Built once per list (the list is a
+     * new array whenever the filters change) rather than searched per drawn track,
+     * which was a scan of every enabled track for each track on the frame.
+     */
+    const enabledByIdCache = new WeakMap<readonly TrackWithContext[], Map<AnnotationId, TrackWithContext>>();
+    function enabledTracksById(enabledTracks: readonly TrackWithContext[]) {
+      let byId = enabledByIdCache.get(enabledTracks);
+      if (byId === undefined) {
+        byId = new Map();
+        // First entry wins, as findIndex did.
+        for (let i = enabledTracks.length - 1; i >= 0; i -= 1) {
+          byId.set(enabledTracks[i].annotation.id, enabledTracks[i]);
+        }
+        enabledByIdCache.set(enabledTracks, byId);
+      }
+      return byId;
+    }
     const suppressionResolutionRef = computed(() => suppressionTypeResolver(trackFilters));
     const selectedTrackIdRef = useSelectedTrackId();
     const multiSeletListRef = useMultiSelectList();
     const editingModeRef = useEditingMode();
     const visibleModesRef = useVisibleModes();
     const selectedKeyRef = useSelectedKey();
+    const placingLinePointRef = usePlacingLinePoint();
     const trackStyleManager = useTrackStyleManager();
     const groupStyleManager = useGroupStyleManager();
     const annotatorPrefs = useAnnotatorPreferences();
@@ -232,6 +253,8 @@ export default defineComponent({
       () => [rectAnnotationLayer.featureLayer, polyAnnotationLayer.featureLayer],
       () => editAnnotationLayer.getMode() === 'creation',
       setLassoDrawing,
+      (ring, add) => selectedCamera.value === props.camera
+        && editAnnotationLayer.selectVerticesInRing(ring, add),
     );
 
     // Segmentation points layer for displaying prompt points during point-click segmentation
@@ -382,6 +405,7 @@ export default defineComponent({
       if (currentFrameIds === undefined) {
         return;
       }
+      const enabledById = enabledTracksById(enabledTracks);
       // Detections lying under a suppression region on this frame (by at
       // least the configured overlap) are hidden from every layer at once
       // (and excluded from counts elsewhere).
@@ -407,13 +431,11 @@ export default defineComponent({
             return;
           }
 
-          const enabledIndex = enabledTracks.findIndex(
-            (trackWithContext) => trackWithContext.annotation.id === trackId,
-          );
-          if (enabledIndex !== -1) {
+          const enabledTrack = enabledById.get(trackId);
+          if (enabledTrack !== undefined) {
             // The context index addresses the merged cross-camera vector; a
             // camera-local track resolves its own hierarchy pair.
-            let { confidencePairIndex } = enabledTracks[enabledIndex].context;
+            let { confidencePairIndex } = enabledTrack.context;
             if (trackFilters.hierarchyActive.value) {
               confidencePairIndex = trackFilters.displayPairIndex(track, 0);
               if (confidencePairIndex < 0) {
@@ -591,6 +613,10 @@ export default defineComponent({
           if (editingTrack) {
             editAnnotationLayer.setType(editingTrack);
             editAnnotationLayer.setKey(selectedKey);
+            const placing = placingLinePointRef.value;
+            const lonePoint = editingTrack === 'LineString' && !placing
+              ? loneHeadTailPoint(editingTracks[0].features?.geometry?.features) : null;
+            editAnnotationLayer.setLonePoint(lonePoint, placing);
             // The edit layer works in display space: hand it display-space
             // copies of the feature so its handles land on warped imagery
             // (identity when this camera renders unwarped).
@@ -622,6 +648,7 @@ export default defineComponent({
           // update:geojson handler below.
           editAnnotationLayer.setType(editingTrack);
           editAnnotationLayer.setKey(selectedKey);
+          editAnnotationLayer.setLonePoint(null, placingLinePointRef.value);
           editAnnotationLayer.changeData([]);
         } else {
           editAnnotationLayer.disable();
@@ -707,6 +734,7 @@ export default defineComponent({
         toRef(props, 'colorBy'),
         selectedCamera,
         selectedKeyRef,
+        placingLinePointRef,
         // re-render when the suppression-region type or threshold is changed
         () => clientSettings.typeSettings.suppressionType,
         () => clientSettings.typeSettings.suppressionThreshold,

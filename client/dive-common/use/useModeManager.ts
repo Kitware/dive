@@ -1,5 +1,5 @@
 import {
-  computed, Ref, reactive, ref, onBeforeUnmount, toRef,
+  computed, Ref, reactive, ref, onBeforeUnmount, toRef, watch,
 } from 'vue';
 import {
   cloneDeep, uniq, flatMapDeep, flattenDeep,
@@ -18,6 +18,7 @@ import {
   clipPolygonToBounds,
   ROTATION_ATTRIBUTE_NAME,
 } from 'vue-media-annotator/utils';
+import { HeadTailEnd, headTailLine, loneHeadTailPoint } from 'vue-media-annotator/headTail';
 import type AlignedViewStore from 'vue-media-annotator/alignedView/AlignedViewStore';
 import {
   mapBounds, mapRotatedBounds, mapGeoJSONFeatures,
@@ -35,6 +36,7 @@ import type { SegmentationPolygon } from 'dive-common/apispec';
 import GroupFilterControls from 'vue-media-annotator/GroupFilterControls';
 import CameraStore from 'vue-media-annotator/CameraStore';
 import { SortedAnnotation } from 'vue-media-annotator/BaseAnnotationStore';
+import { HeadTailLineKey } from 'dive-common/recipes/headtail';
 import SegmentationPointClick, {
   SegmentationPolygonKey,
   SegmentationPredictionResult,
@@ -43,6 +45,7 @@ import SegmentationPointClick, {
 import {
   componentsBounds, isSegmentationPolygonKey, segmentationComponents, segmentationPolygonFeatures,
 } from 'dive-common/recipes/segmentationPolygons';
+import { boundsEnclosing } from './autoPopulate';
 import { linePointEdit } from './stereo/keypointTransfer';
 
 type SupportedFeature = GeoJSON.Feature<GeoJSON.Point | GeoJSON.Polygon | GeoJSON.LineString>;
@@ -77,17 +80,34 @@ interface SetAnnotationStateArgs {
   editing?: EditAnnotationTypes;
   key?: string;
   recipeName?: string;
+  /** Place this end of a head/tail line if the detection has only the other one */
+  placePoint?: HeadTailEnd;
 }
 
 export type NewAnnotationGeometryParams = {
   camera: string;
   trackId: number;
   frameNum: number;
+  /**
+   * The shape was not drawn: it is the box interpolation gives this frame
+   * between two keyframes, and the frame is not a keyframe yet.
+   */
+  interpolated?: boolean;
 } & (
   | { source: 'box'; bounds: [number, number, number, number] }
   | { source: 'line'; line: [number, number][] }
   | { source: 'points'; points: [number, number][] }
-  | { source: 'mask'; polygons: SegmentationPolygon[] }
+  | {
+    source: 'mask';
+    polygons: SegmentationPolygon[];
+    /** Box of the mask alone, before it was grown around any head/tail points. */
+    maskBounds?: [number, number, number, number];
+    /**
+     * Set when the mask replaces the shape of a detection that already had a
+     * head/tail line: the mask it had before (empty when it had none).
+     */
+    replaces?: SegmentationPolygon[];
+  }
 );
 
 export type StereoAnnotationCompleteParams =
@@ -186,13 +206,19 @@ export default function useModeManager({
    * for the identical pattern elsewhere.
    */
   function selectedCameraFrame(): number {
+    return cameraFrame(selectedCamera.value).frame;
+  }
+
+  /** A camera's own local frame, and whether it has an image at the current time. */
+  function cameraFrame(camera: string): { frame: number; hasFrame: boolean } {
     try {
-      return aggregateController.value.getController(selectedCamera.value).frame.value;
+      const controller = aggregateController.value.getController(camera);
+      return { frame: controller.frame.value, hasFrame: controller.hasFrame.value };
     } catch {
-      // No controller registered for the selected camera (e.g. its annotator
+      // No controller registered for the camera (e.g. its annotator
       // hasn't mounted yet during load/reload); fall back to the aggregate
       // frame rather than throwing.
-      return aggregateController.value.frame.value;
+      return { frame: aggregateController.value.frame.value, hasFrame: true };
     }
   }
 
@@ -203,8 +229,14 @@ export default function useModeManager({
   // Meaning of this value varies based on the editing mode.  When in
   // polygon edit mode, this corresponds to a polygon point.  Ditto in line mode.
   const selectedFeatureHandle = ref(-1);
+  /* Vertices lassoed together while editing a polygon */
+  const selectedFeatureHandles = ref([] as number[]);
   //The Key of the selected type, for now mostly ''
   const selectedKey = ref('');
+
+  // The line tool is waiting for the second point of a head/tail line. While
+  // this is false, a lone head or tail is edited as a point of its own.
+  const placingLinePoint = ref(false);
 
   // the currently selected Track
   const selectedTrackId = ref(null as AnnotationId | null);
@@ -296,6 +328,7 @@ export default function useModeManager({
     ) {
       _removeIfEmpty(selectedTrackId.value);
     }
+    if (trackId !== selectedTrackId.value || !edit) placingLinePoint.value = false;
     selectedTrackId.value = trackId;
     if (edit && readonlyState.value) {
       prompt({ title: 'Read Only Mode', text: 'This Dataset is in Read Only mode, no edits can be made.' });
@@ -312,6 +345,15 @@ export default function useModeManager({
     editingCanary.value = !editingCanary.value;
   }
 
+  /** The only end of the line being edited, when it has just a head or a tail. */
+  const loneLinePoint = computed((): HeadTailEnd | null => {
+    _depend();
+    if (editingMode.value !== 'LineString' || selectedTrackId.value === null) return null;
+    const track = cameraStore.getPossibleTrack(selectedTrackId.value, selectedCamera.value);
+    return loneHeadTailPoint(track?.getFeature(selectedCameraFrame())[0]?.geometry?.features);
+  });
+  watch(() => aggregateController.value.frame.value, () => { placingLinePoint.value = false; }, { flush: 'sync' });
+
   // What is occuring in editing mode
   const editingDetails = computed(() => {
     _depend();
@@ -327,6 +369,7 @@ export default function useModeManager({
             } if (annotationModes.editing === 'rectangle') {
               return 'Editing';
             }
+            if (loneLinePoint.value) return placingLinePoint.value ? 'Creating' : 'Editing';
             // Check if there's a geometry matching both the type AND the selectedKey
             const matchingGeometry = feature.geometry?.features.filter(
               (item) => item.geometry.type === annotationModes.editing
@@ -381,6 +424,35 @@ export default function useModeManager({
     }
   }
 
+  /**
+   * Seek to the closest frame where the track is drawn, staying put if any camera
+   * already shows it. Unlike seekNearest, this also leaves gaps between keyframes.
+   * Each camera is compared and seeked in its own local frame numbers.
+   */
+  function seekNearestVisible(trackId: TrackId) {
+    let nearest: { camera: string; frame: number; distance: number } | undefined;
+    // The selected camera goes first so that it wins ties.
+    const cameras = uniq([selectedCamera.value, ...cameraStore.camMap.value.keys()]);
+    for (let i = 0; i < cameras.length; i += 1) {
+      const camera = cameras[i];
+      const track = cameraStore.getPossibleTrack(trackId, camera);
+      if (track) {
+        const current = cameraFrame(camera);
+        const frame = track.getNearestVisibleFrame(current.frame);
+        const distance = Math.abs(frame - current.frame);
+        if (distance === 0 && current.hasFrame) {
+          return;
+        }
+        if (!nearest || distance < nearest.distance) {
+          nearest = { camera, frame, distance };
+        }
+      }
+    }
+    if (nearest) {
+      aggregateController.value.seekCameraFrame(nearest.camera, nearest.frame);
+    }
+  }
+
   // frame is selectedCamera's own local frame (e.g. FilterList.vue's
   // "jump to peak frame" derives it from selectedCamera's own trackStore) --
   // route through seekCameraFrame so this still lands correctly under an
@@ -416,12 +488,18 @@ export default function useModeManager({
   }
 
   function handleSelectFeatureHandle(i: number, key = '') {
+    selectedFeatureHandles.value = [];
     if (i !== selectedFeatureHandle.value) {
       selectedFeatureHandle.value = i;
     } else {
       selectedFeatureHandle.value = -1;
     }
     _selectKey(key);
+  }
+
+  function handleSelectFeatureHandles(indices: number[], key = '') {
+    handleSelectFeatureHandle(-1, key);
+    selectedFeatureHandles.value = [...indices];
   }
 
   function handleLassoSelect(
@@ -544,7 +622,7 @@ export default function useModeManager({
     handleSelectTrack(null, false);
   }
 
-  function handleAddTrackOrDetection(overrideTrackId?: number): TrackId {
+  function handleAddTrackOrDetection(overrideTrackId?: number, finalizeInProgress = true): TrackId {
     // If a segmentation recipe has a pending prediction, commit it permanently
     // by clearing preSegmentationFeatures. Without this, selectTrack calls
     // resetPoints → handleSegmentationReset which restores the pre-segmentation
@@ -555,11 +633,12 @@ export default function useModeManager({
     );
     if (hasSegPrediction) {
       preSegmentationFeatures.clear();
+      onStereoSegmentationFinalize?.();
     }
     // Finalize any in-progress shape (e.g., incomplete polygon) before
     // escaping and creating a new track. This commits the shape if valid
     // (3+ polygon vertices) or discards it otherwise.
-    if (finalizeCreationCallback) {
+    if (finalizeInProgress && finalizeCreationCallback) {
       finalizeCreationCallback();
     }
     // Handles adding a new track with the NewTrack Settings
@@ -608,7 +687,9 @@ export default function useModeManager({
         } else if (trackSettings.value.newTrackSettings.mode === 'Detection') {
           if (
             trackSettings.value.newTrackSettings.modeSettings.Detection.continuous) {
-            handleAddTrackOrDetection(cameraStore.getNewTrackId());
+            // The shape was just committed but is still on the edit layer:
+            // finalizing it again would commit it again and recurse forever.
+            handleAddTrackOrDetection(cameraStore.getNewTrackId(), false);
             newCreatingValue = true; // don't disable creating mode
           }
         }
@@ -999,6 +1080,9 @@ export default function useModeManager({
         }
         // Update the state of the track in the trackstore.
         if (somethingChanged) {
+          if (data.geometry.type === 'LineString') {
+            placingLinePoint.value = update.done.includes(false);
+          }
           // If there's already a keyframe at this frame, we're editing an existing annotation
           const isEditingExisting = real !== null && real.keyframe;
 
@@ -1024,6 +1108,8 @@ export default function useModeManager({
           }
 
           mirrorFeatureToAlignedCameras(track.id, frameNum);
+          // Show the options for a line that has only its first point.
+          if (placingLinePoint.value) _nudgeEditingCanary();
 
           // Emit persisted named points. Completed lines use their existing
           // whole-line transfer event instead, and the first end of a line still
@@ -1133,13 +1219,45 @@ export default function useModeManager({
     }
   }
 
+  /** Place the missing end of a line that has only its head or its tail. */
+  function handlePlaceLinePoint() {
+    if (loneLinePoint.value) placingLinePoint.value = true;
+  }
+
+  /** Finish a line with only the end it has. */
+  function handleFinishLinePoint() {
+    if (!placingLinePoint.value || !loneLinePoint.value || selectedTrackId.value === null) return;
+    placingLinePoint.value = false;
+    const track = cameraStore.getPossibleTrack(selectedTrackId.value, selectedCamera.value);
+    if (track) newTrackSettingsAfterLogic(track);
+  }
+
   /* If any recipes are active, allow them to remove a point */
   function handleRemovePoint() {
-    if (selectedTrackId.value !== null && selectedFeatureHandle.value !== -1) {
+    const lassoed = selectedFeatureHandles.value;
+    if (selectedTrackId.value !== null && (selectedFeatureHandle.value !== -1 || lassoed.length)) {
       const track = cameraStore.getPossibleTrack(selectedTrackId.value, selectedCamera.value);
       if (track) {
+        if (lassoed.length) {
+          const deleted = recipes.every((r) => !r.active.value || !r.deletePoints
+            || r.deletePoints(
+              selectedCameraFrame(),
+              track,
+              lassoed,
+              selectedKey.value,
+              annotationModes.editing,
+            ));
+          if (!deleted) {
+            // Keep the selection so it can be adjusted.
+            prompt({
+              title: 'Cannot delete points',
+              text: 'A polygon needs at least 3 points. Select fewer points, or delete the whole polygon.',
+            });
+            return;
+          }
+        }
         recipes.forEach((r) => {
-          if (r.active.value) {
+          if (r.active.value && !lassoed.length) {
             r.deletePoint(
               selectedCameraFrame(),
               track,
@@ -1265,9 +1383,7 @@ export default function useModeManager({
         return;
       }
     }
-    trackIds.forEach((trackId) => {
-      cameraStore.remove(trackId, cameraName);
-    });
+    cameraStore.removeMany(trackIds, cameraName);
 
     if (!multiSelectList.value.length) {
       editingMultiTrack.value = false;
@@ -1295,7 +1411,8 @@ export default function useModeManager({
             const lineFeature = feature.geometry.features.find(
               (f) => f.geometry.type === 'LineString',
             );
-            selectedKey.value = lineFeature?.properties?.key || '';
+            selectedKey.value = lineFeature?.properties?.key
+              || (loneHeadTailPoint(feature.geometry.features) ? HeadTailLineKey : '');
           }
         }
         // If editing type is Point (segmentation), ensure the segmentation
@@ -1325,8 +1442,7 @@ export default function useModeManager({
   }
 
   function handleTrackClick(trackId: TrackId, modifiers?: { ctrl: boolean }) {
-    const track = cameraStore.getTrackProjection(trackId);
-    seekNearest(track);
+    seekNearestVisible(trackId);
     handleSelectTrack(trackId, editingTrack.value, modifiers);
   }
 
@@ -1338,7 +1454,7 @@ export default function useModeManager({
     /** Only allow selectNext when not in group editing mode. */
     if (newTrack !== null && editingGroupId.value === null) {
       handleSelectTrack(newTrack, false);
-      seekNearest(cameraStore.getAnyTrack(newTrack));
+      seekNearestVisible(newTrack);
     }
   }
 
@@ -1356,7 +1472,7 @@ export default function useModeManager({
   }
 
   function handleSetAnnotationState({
-    visible, editing, key, recipeName,
+    visible, editing, key, recipeName, placePoint,
   }: SetAnnotationStateArgs) {
     if (visible) {
       annotationModes.visible = visible;
@@ -1379,6 +1495,7 @@ export default function useModeManager({
       }
       _selectKey(editing === 'Polygon' && !key ? existingPolygonKey() : key);
       handleSelectTrack(selectedTrackId.value, true);
+      placingLinePoint.value = !!placePoint && !!loneLinePoint.value && placePoint !== loneLinePoint.value;
       recipes.forEach((r) => {
         if (recipeName !== r.name) {
           r.deactivate();
@@ -1428,6 +1545,29 @@ export default function useModeManager({
     const confirmedId = selectedTrackId.value;
     if (confirmedId !== null) _removeIfEmpty(confirmedId);
     selectTrack(null, false);
+  }
+
+  /**
+   * Commit any pending segmentation and leave segmentation mode, unlike
+   * handleConfirmRecipe, which re-arms the recipe for the next detection.
+   * The detection stays selected but is no longer being edited.
+   */
+  function handleSegmentationConfirmAndExit() {
+    const activeSegRecipes = recipes.filter(
+      (r): r is SegmentationPointClick => r instanceof SegmentationPointClick && r.active.value,
+    );
+    if (!activeSegRecipes.length) return;
+    activeSegRecipes.forEach((r) => r.confirm());
+    // The confirmed polygons are now permanent.
+    preSegmentationFeatures.clear();
+    onStereoSegmentationFinalize?.();
+    // handleTrackEdit re-activates segmentation while the mode is Point, so
+    // fall back to the default mode for the next edit.
+    annotationModes.editing = 'rectangle';
+    _selectKey('');
+    const confirmedId = selectedTrackId.value;
+    const removed = confirmedId !== null && _removeIfEmpty(confirmedId);
+    selectTrack(removed ? null : confirmedId, false);
   }
 
   /**
@@ -1608,17 +1748,40 @@ export default function useModeManager({
    * A point-segmented mask is the first shape of a brand-new detection, so it
    * gets the same auto-populate pass (head/tail from the mask) as a drawn box,
    * again after every click that reshapes it. Refining an existing detection's
-   * mask does not.
+   * mask only lets an automatic head/tail line it already has follow the mask.
    */
-  function emitMaskGeometry(trackId: number, frameNum: number, polygons: SegmentationPolygon[]) {
-    if (!onNewAnnotationGeometry || polygons.length === 0
-      || preSegmentationFeatures.get(frameNum)?.hadFeature === true) return;
+  function emitMaskGeometry(
+    track: Track,
+    frameNum: number,
+    polygons: SegmentationPolygon[],
+    maskBounds: RectBounds,
+  ) {
+    if (!onNewAnnotationGeometry || polygons.length === 0) return;
+    const saved = preSegmentationFeatures.get(frameNum);
+    let replaces: SegmentationPolygon[] | undefined;
+    if (saved?.hadFeature === true) {
+      // An existing detection only gets its head/tail re-derived, and only
+      // when it has one; whether that line is still an automatic one is
+      // decided against the mask it is replacing.
+      const before = saved.geometryFeatures ?? [];
+      // The snapshot outlives a tool switch, so the line may be gone by now.
+      const current = track.getFeature(frameNum)[0]?.geometry?.features;
+      if (!headTailLine(before) || !headTailLine(current)) return;
+      replaces = before
+        .filter((f): f is GeoJSON.Feature<GeoJSON.Polygon> => f.geometry.type === 'Polygon')
+        .map((f) => ({
+          exterior: f.geometry.coordinates[0] as [number, number][],
+          holes: f.geometry.coordinates.slice(1) as [number, number][][],
+        }));
+    }
     onNewAnnotationGeometry({
       camera: selectedCamera.value,
-      trackId,
+      trackId: track.id,
       frameNum,
       source: 'mask',
       polygons,
+      maskBounds,
+      replaces,
     });
   }
 
@@ -1639,14 +1802,25 @@ export default function useModeManager({
         track.removeFeatureGeometry(frameNum, { key: existing.key, type: 'Polygon' });
       }
     });
-    const { interpolate } = track.canInterpolate(frameNum);
+    const { interpolate: canInterpolate } = track.canInterpolate(frameNum);
+    // A keyframe added to a new track follows the new-track setting, as when its
+    // box is drawn. A pending mask is applied again on every visit to its frame,
+    // so one that exists keeps whatever the user toggled it to since.
+    const interpolate = creating && !track.features[frameNum]
+      ? _shouldInterpolate(canInterpolate) : canInterpolate;
+    const maskBounds = bounds || componentsBounds(components);
+    // The box holds everything on the detection: a head/tail point the mask
+    // does not reach (one the user placed, say) still belongs inside it.
+    const [existing] = track.getFeature(frameNum);
+    const linePoints = headTailLine(existing?.geometry?.features) ?? [];
     track.setFeature({
       frame: frameNum,
       flick: 0,
-      bounds: bounds || componentsBounds(components),
+      bounds: linePoints.length ? boundsEnclosing(maskBounds, linePoints) : maskBounds,
       keyframe: true,
       interpolate,
     }, polygons as GeoJSON.Feature<TrackSupportedFeature>[]);
+    return maskBounds;
   }
 
   /**
@@ -1705,13 +1879,13 @@ export default function useModeManager({
       }
 
       dropOtherPolygons(track, targetFrame);
-      applySegmentationPolygons(track, targetFrame, components, result.bounds);
+      const maskBounds = applySegmentationPolygons(track, targetFrame, components, result.bounds);
 
       mirrorFeatureToAlignedCameras(track.id, targetFrame);
 
       _nudgeEditingCanary();
 
-      if (result.controlPoints) emitMaskGeometry(track.id, targetFrame, components);
+      if (result.controlPoints) emitMaskGeometry(track, targetFrame, components, maskBounds);
 
       // Interactive stereo: as soon as the left polygon is predicted, generate
       // the other-camera polygon + head/tail lines + measurement automatically,
@@ -1743,6 +1917,7 @@ export default function useModeManager({
         && trackSettings.value.newTrackSettings.modeSettings.Detection.continuous
         && recipes.some((r) => r instanceof SegmentationPointClick && r.active.value)) {
         preSegmentationFeatures.clear();
+        onStereoSegmentationFinalize?.();
         handleAddTrackOrDetection();
       }
     }
@@ -1978,7 +2153,10 @@ export default function useModeManager({
     multiSelectActive,
     visibleModes,
     selectedFeatureHandle,
+    selectedFeatureHandles,
     selectedKey,
+    placingLinePoint,
+    loneLinePoint,
     selectedCamera,
     selectNextTrack,
     segmentationPoints,
@@ -1986,6 +2164,7 @@ export default function useModeManager({
       commitMerge: handleCommitMerge,
       confirmRecipe: handleConfirmRecipe,
       segmentationFinalizePending: handleSegmentationFinalizePending,
+      segmentationConfirmAndExit: handleSegmentationConfirmAndExit,
       groupAdd: handleAddGroup,
       deleteSelectedTracks: handleDeleteSelectedTracks,
       groupEdit: handleGroupEdit,
@@ -2006,6 +2185,7 @@ export default function useModeManager({
       removeAnnotation: handleRemoveAnnotation,
       removeGroup: handleRemoveGroup,
       selectFeatureHandle: handleSelectFeatureHandle,
+      selectFeatureHandles: handleSelectFeatureHandles,
       setAnnotationState: handleSetAnnotationState,
       unstageFromMerge: handleUnstageFromMerge,
       startLinking: handleStartLinking,
@@ -2013,6 +2193,8 @@ export default function useModeManager({
       seekFrame,
       addHole: handleAddHole,
       addPolygon: handleAddPolygon,
+      placeLinePoint: handlePlaceLinePoint,
+      finishLinePoint: handleFinishLinePoint,
       cancelCreation: handleCancelCreation,
       registerFinalizeCreation,
     },

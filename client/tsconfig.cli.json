@@ -10,6 +10,7 @@
   },
   "include": [
     "platform/desktop/constants.ts",
+    "platform/desktop/pathLength.ts",
     "platform/desktop/backend/serializers/*.ts",
     "platform/desktop/backend/cli.ts",
     "platform/desktop/backend/native/*.ts",

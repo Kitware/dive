@@ -303,7 +303,13 @@ The format is a KWCOCO `categories` block and nothing else — no `images`, no `
 }
 ```
 
-This is the only species-list format DIVE reads. A file that carries media or annotations is an
+A species list can also be a [VIAME TXT or CSV file](Import-Categories.md#viame-txt-and-csv),
+imported in all the same ways. Nothing inside those files marks them as a species list, so
+outside the **Species List** field the name must be `species.txt` or `species.csv`, or end in
+`.species.txt` or `.species.csv`. Any other CSV is read as annotations. The rules below are for
+the JSON format.
+
+A file that carries media or annotations is an
 ordinary [COCO / KWCOCO](#coco-and-kwcoco) annotation import, even when its annotation list is
 empty.
 
@@ -320,15 +326,24 @@ empty.
 
 ### Importing a species list
 
-* **In the viewer**, use **Import** and choose the file, on Web and on Desktop.
+* **In the viewer**, use **Import** and choose the file, on Web and on Desktop. TXT and CSV
+  lists must be named as above.
 * **At upload**, put it in the **Species List** field on the Web upload page or the Desktop
   import dialog. On Web it may be uploaded together with an annotation file and a DIVE
-  Configuration JSON; one species list per dataset.
-* **Beside the media**, name it to end in `species.json` (for example, `rockfish.species.json`)
-  and it is picked up automatically when the folder is imported. For a Desktop multicamera
+  Configuration JSON; one species list per dataset. A file chosen in this field may have any
+  name; Web stores it as `{name}.species.{json,txt,csv}`.
+* **Beside the media**, name it to end in `species.json`, `.species.txt`, or `.species.csv` (for
+  example, `rockfish.species.csv`) and it is picked up automatically when the folder is
+  imported. When Desktop imports a single video or large image, a list named after it
+  (`reef.species.csv` for `reef.mp4`) is preferred, and one named after another media file in
+  the folder is skipped. For a Desktop multicamera
   import it is looked for in the folder the cameras share, then beside each camera; if the
   cameras carry different lists none is applied and the import dialog warns, so you can pick
   one in its Species List field.
+* **In an asset store (S3, GCS, or filesystem) import**, name it after the video, for example
+  `reef.species.json` for `reef.mp4`, or put it in the image-sequence folder. `.species.txt` and
+  `.species.csv` work here too. See
+  [Species lists](Deployment-AssetStore-Import.md#species-lists).
 
 ### Overwrite and additive imports
 
@@ -372,8 +387,12 @@ entry keyed `dataset_info`:
 # metadata,fps: 23.976,"dataset_info: {""gfishsite_id"": ""2024TXN012"", ""year"": ""2024""}", ...
 ```
 
+* `exec_time` is how long, in seconds, the pipeline that produced the annotations ran.
+  * On the web, DIVE times every pipeline that writes annotations, not counting time spent in the queue or transferring data. On desktop it is present only when VIAME reports it, which object trackers do and detectors do not.
+  * On the web it belongs to the annotation revision: it survives manual edits and clones, and importing annotations over it replaces or clears it.
+  * It is left out when unknown, for example for annotations drawn by hand or made before DIVE recorded it.
 * On import the `# metadata` line is parsed back into dataset metadata.
-  * `fps` and the `dataset_info` block are restored; other fields (such as `exported_by`) are ignored.
+  * `fps`, `exec_time` and the `dataset_info` block are restored; other fields (such as `exported_by`) are ignored.
   * **Overwrite** import (the default) replaces the existing `dataset_info` block; an additive import merges it per-key (imported values win).
   * A CSV with no `dataset_info` entry leaves existing metadata untouched.
 * This is how dataset context, for example a `gfishsite_id` used to re-link

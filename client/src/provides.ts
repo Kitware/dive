@@ -26,6 +26,7 @@ import GroupFilterControls from './GroupFilterControls';
 import CameraStore from './CameraStore';
 import CameraRegistrationStore from './alignedView/CameraRegistrationStore';
 import AlignedViewStore from './alignedView/AlignedViewStore';
+import TrackViewerSettingsStore from './components/track_3d_viewer/TrackViewerSettingsStore';
 
 /**
  * Type definitions are read only because injectors may mutate internal state,
@@ -92,6 +93,8 @@ type SelectedCameraType = Readonly<Ref<string>>;
 const SelectedKeySymbol = Symbol('selectedKey');
 type SelectedKeyType = Readonly<Ref<string>>;
 
+const PlacingLinePointSymbol = Symbol('placingLinePoint');
+
 const SelectedTrackIdSymbol = Symbol('selectedTrackId');
 const EditingGroupIdSymbol = Symbol('editingGroupId');
 type SelectedTrackIdType = Readonly<Ref<AnnotationId | null>>;
@@ -129,6 +132,7 @@ type PercentileHistogramLoadingType = Readonly<Ref<boolean>>;
 const CameraStoreSymbol = Symbol('cameraStore');
 const CameraRegistrationSymbol = Symbol('cameraRegistration');
 const AlignedViewSymbol = Symbol('alignedView');
+const TrackViewerSettingsStoreSymbol = Symbol('trackViewerSettingsStore');
 
 const TrackStyleManagerSymbol = Symbol('trackTypeStyling');
 const GroupStyleManagerSymbol = Symbol('groupTypeStyling');
@@ -199,6 +203,8 @@ export interface Handler {
   selectCamera(camera: string, editMode: boolean, preserveSelection?: boolean): void;
   /* set selectFeatureHandle and selectedKey */
   selectFeatureHandle(i: number, key: string): void;
+  /* select several vertices of the geometry being edited */
+  selectFeatureHandles(indices: number[], key: string): void;
   /* set an Attribute in the metaData */
   setAttribute({ data, oldAttribute }:
     { data: Attribute; oldAttribute?: Attribute }, updateAllTracks?: boolean): void;
@@ -273,6 +279,7 @@ function dummyHandler(handle: (name: string, args: unknown[]) => void): Handler 
     removeAnnotation(...args) { handle('removeAnnotation', args); },
     selectCamera(...args) { handle('selectCamera', args); },
     selectFeatureHandle(...args) { handle('selectFeatureHandle', args); },
+    selectFeatureHandles(...args) { handle('selectFeatureHandles', args); },
     setAttribute(...args) { handle('setAttribute', args); },
     deleteAttribute(...args) { handle('deleteAttribute', args); },
     toggleMerge(...args) { handle('toggleMerge', args); return []; },
@@ -308,6 +315,7 @@ export interface State {
   cameraStore: CameraStore;
   cameraRegistration: CameraRegistrationStore;
   alignedView: AlignedViewStore;
+  trackViewerSettingsStore: TrackViewerSettingsStore;
   datasetId: DatasetIdType;
   editingMode: EditingModeType;
   groupFilters: GroupFilterControls;
@@ -323,6 +331,8 @@ export interface State {
   segmentationCursorLoading: SegmentationCursorLoadingType;
   selectedCamera: SelectedCameraType;
   selectedKey: SelectedKeyType;
+  /** The line tool is waiting for the second point of a head/tail line */
+  placingLinePoint: Readonly<Ref<boolean>>;
   selectedTrackId: SelectedTrackIdType;
   editingGroupId: SelectedTrackIdType;
   editingMultiTrack: EditingMultiTrackType;
@@ -383,6 +393,7 @@ function dummyState(): State {
     cameraStore,
     cameraRegistration: new CameraRegistrationStore(),
     alignedView: new AlignedViewStore(),
+    trackViewerSettingsStore: new TrackViewerSettingsStore(),
     datasetId: ref(''),
     editingMode: ref(false),
     multiSelectList: ref([]),
@@ -398,6 +409,7 @@ function dummyState(): State {
     segmentationCursorLoading: ref(false),
     selectedCamera: ref('singleCam'),
     selectedKey: ref(''),
+    placingLinePoint: ref(false),
     selectedTrackId: ref(null),
     editingGroupId: ref(null),
     editingMultiTrack: ref(false),
@@ -439,6 +451,7 @@ function provideAnnotator(state: State, handler: Handler, attributesFilters: Att
   provide(CameraStoreSymbol, state.cameraStore);
   provide(CameraRegistrationSymbol, state.cameraRegistration);
   provide(AlignedViewSymbol, state.alignedView);
+  provide(TrackViewerSettingsStoreSymbol, state.trackViewerSettingsStore);
   provide(DatasetIdSymbol, state.datasetId);
   provide(EditingModeSymbol, state.editingMode);
   provide(GroupFilterControlsSymbol, state.groupFilters);
@@ -456,6 +469,7 @@ function provideAnnotator(state: State, handler: Handler, attributesFilters: Att
   provide(TrackStyleManagerSymbol, state.trackStyleManager);
   provide(SelectedCameraSymbol, state.selectedCamera);
   provide(SelectedKeySymbol, state.selectedKey);
+  provide(PlacingLinePointSymbol, state.placingLinePoint);
   provide(SelectedTrackIdSymbol, state.selectedTrackId);
   provide(EditingGroupIdSymbol, state.editingGroupId);
   provide(EditingMultiTrackSymbol, state.editingMultiTrack);
@@ -502,6 +516,9 @@ function useCameraRegistration() {
 }
 function useAlignedView() {
   return use<AlignedViewStore>(AlignedViewSymbol);
+}
+function useTrackViewerSettingsStore() {
+  return use<TrackViewerSettingsStore>(TrackViewerSettingsStoreSymbol);
 }
 function useDatasetId() {
   return use<DatasetIdType>(DatasetIdSymbol);
@@ -567,6 +584,10 @@ function useSelectedKey() {
   return use<SelectedKeyType>(SelectedKeySymbol);
 }
 
+function usePlacingLinePoint() {
+  return use<Readonly<Ref<boolean>>>(PlacingLinePointSymbol);
+}
+
 function useSelectedTrackId() {
   return use<SelectedTrackIdType>(SelectedTrackIdSymbol);
 }
@@ -628,6 +649,7 @@ export {
   useCameraStore,
   useCameraRegistration,
   useAlignedView,
+  useTrackViewerSettingsStore,
   useDatasetId,
   useEditingMode,
   useHandler,
@@ -645,6 +667,7 @@ export {
   useTrackStyleManager,
   useSelectedCamera,
   useSelectedKey,
+  usePlacingLinePoint,
   useSelectedTrackId,
   useEditingGroupId,
   useEditingMultiTrack,

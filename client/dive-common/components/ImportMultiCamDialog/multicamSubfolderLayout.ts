@@ -84,7 +84,9 @@ export function preferEoSubfolderFirst(names: string[]): string[] {
 
 /**
  * Infer import type for one camera subfolder. On web, all-TIFF folders become large-image
- * so 16-bit tiles and percentile stretch work in the viewer.
+ * so 16-bit tiles and percentile stretch work in the viewer. This is a first guess from file
+ * names: at upload the server reads each TIFF's header (`dive-common/tiff`) and makes an
+ * all-8-bit-plain TIFF camera an image sequence instead, and the camera takes that type.
  */
 export function inferSubfolderImportType(
   files: Pick<File, 'name'>[],
@@ -311,6 +313,31 @@ export function parentFolderLabelFromAbsolutePaths(paths: string[]): string {
   }
   const segments = parentPath.split('/').filter(Boolean);
   return segments[segments.length - 1] || parentPath;
+}
+
+/**
+ * Dataset name to suggest for a set of per-camera source paths.
+ *
+ * Uses the shared parent folder when there is one (desktop gives absolute paths). The web
+ * folder picker only reports each folder's own name (`left`, `right`), so there is no parent
+ * to read; fall back to the camera folder names joined together (`left_right`). Video cameras
+ * are files, so `filePaths` drops their extensions; a folder name may contain dots of its own.
+ */
+export function suggestedDatasetNameFromCameraPaths(paths: string[], filePaths = false): string {
+  const parentLabel = parentFolderLabelFromAbsolutePaths(paths);
+  if (parentLabel) {
+    return parentLabel;
+  }
+  const leafNames: string[] = [];
+  paths.forEach((path) => {
+    const name = path.trim().replace(/\\/g, '/').split('/').filter(Boolean)
+      .pop();
+    const leaf = filePaths ? name?.replace(/\.[^.]+$/, '') : name;
+    if (leaf && !leafNames.includes(leaf)) {
+      leafNames.push(leaf);
+    }
+  });
+  return leafNames.join('_');
 }
 
 function stripPathPrefix(path: string, prefix: string): string {

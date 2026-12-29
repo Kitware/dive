@@ -31,6 +31,10 @@ function getFolder(folderId: string) {
   return girderRest.get<GirderModel>(`folder/${folderId}`);
 }
 
+function getCollectionOrUser(id: string, modelType: 'collection' | 'user') {
+  return girderRest.get<GirderModel>(`${modelType}/${id}`);
+}
+
 function setUsePrivateQueue(userId: string, value = false) {
   return girderRest.put<{
     user_private_queue_enabled: boolean;
@@ -69,6 +73,7 @@ export {
   deleteItem,
   getItemsInFolder,
   getFolder,
+  getCollectionOrUser,
   setUsePrivateQueue,
   getSharedWithMeFolders,
 };

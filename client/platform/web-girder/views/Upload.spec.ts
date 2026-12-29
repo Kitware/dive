@@ -1,3 +1,5 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { mount } from 'vue-media-annotator/testing/testUtils';
 import {
   defineComponent, h, nextTick, SetupContext,
@@ -77,6 +79,12 @@ function file(name: string): File {
   return new File([name], name, { type: 'application/octet-stream' });
 }
 
+/** A File holding one of the shared TIFF fixtures in testutils/tiff. */
+function tiffFixture(fixture: string, name: string): File {
+  const bytes = readFileSync(join(__dirname, '..', '..', '..', '..', 'testutils', 'tiff', fixture));
+  return new File([bytes], name, { type: 'image/tiff' });
+}
+
 const emptyRoles: ValidatedUploadRoleMap = {
   media: [], annotations: [], datasetConfig: [], frameMetadata: [], ignored: [],
 };
@@ -86,10 +94,13 @@ function validation(overrides: {
   type?: DatasetType;
   roles?: Partial<ValidatedUploadRoleMap>;
   reasons?: Record<string, string>;
+  tiffFrames?: string[];
 } = {}): ValidationResponse {
-  const { roles, type = 'video', reasons = {} } = overrides;
+  const {
+    roles, type = 'video', reasons = {}, tiffFrames,
+  } = overrides;
   return {
-    ok: true, type, message: '', reasons, roles: { ...emptyRoles, ...roles },
+    ok: true, type, message: '', reasons, roles: { ...emptyRoles, ...roles }, tiffFrames,
   };
 }
 
@@ -340,7 +351,7 @@ describe('Upload pending rows', () => {
     const { vm } = mountUpload();
     await vm.openImport('image-sequence');
 
-    expect(openFromDisk).toHaveBeenCalledWith('image-sequence');
+    expect(openFromDisk).toHaveBeenCalledWith('image-sequence', false);
     const [row] = vm.pendingUploads;
     expect(row.name).toBe('20171027.214830.208.029135.png');
     expect(row.type).toBe('image-sequence');
@@ -348,6 +359,42 @@ describe('Upload pending rows', () => {
       '20171027.214830.208.029135.png',
       'meta.json',
     ]);
+  });
+
+  it('names a directory import after the folder, even once a rejected row is corrected', async () => {
+    const inFolder = (path: string) => {
+      const f = file(path.split('/').pop() as string);
+      Object.defineProperty(f, 'webkitRelativePath', { value: path });
+      return f;
+    };
+    pick([inFolder('scene/001.png'), inFolder('scene/002.png'), inFolder('scene/thumbs/001.png')]);
+    vi.mocked(validateUploadGroup).mockResolvedValueOnce({ data: rejection('Rejected') } as never);
+    vi.mocked(validateUploadGroup).mockResolvedValue({
+      data: validation({ type: 'image-sequence', roles: { media: ['001.png', '002.png'] } }),
+    } as never);
+    const upload = vi.fn().mockResolvedValue(undefined);
+
+    const { vm } = mountUpload(upload);
+    await vm.openImport('image-sequence', true);
+    expect(openFromDisk).toHaveBeenCalledWith('image-sequence', true);
+    await vm.prepAndUpload(upload);
+
+    const [row] = vm.pendingUploads;
+    expect(row.name).toBe('scene');
+    expect(row.uploadFiles.map((f: File) => f.name)).toEqual(['001.png', '002.png']);
+    expect(row.ignored.map((entry: { name: string }) => entry.name)).toEqual(['thumbs/']);
+  });
+
+  it('explains a directory with no files of its own instead of adding a row', async () => {
+    const nested = file('a.png');
+    Object.defineProperty(nested, 'webkitRelativePath', { value: 'scene/left/a.png' });
+    pick([nested]);
+
+    const { vm } = mountUpload();
+    await vm.openImport('image-sequence', true);
+
+    expect(vm.pendingUploads).toHaveLength(0);
+    expect(vm.preUploadErrorMessage).toContain('"scene" has no files directly inside it');
   });
 
   it('keeps a validated type hierarchy configuration in the upload package', async () => {
@@ -422,5 +469,68 @@ describe('Upload pending rows', () => {
       waitJobIds: ['job-1'],
       cameras: { left: { folderId: 'camera-folder', type: 'video' } },
     }));
+  });
+
+  it('sends what it read from each TIFF header, and revalidates when TIFF handling changes', async () => {
+    pick([file('a.jpg'), tiffFixture('geotiff.tif', 'geo.tif')]);
+    vi.mocked(validateUploadGroup).mockResolvedValueOnce({
+      data: {
+        ...validation(), ok: false, type: undefined, message: 'geo.tif is georeferenced',
+      },
+    } as never);
+
+    const { wrapper, vm } = mountUpload();
+    await vm.openImport('image-sequence');
+    await nextTick();
+
+    expect(validateUploadGroup).toHaveBeenLastCalledWith(['a.jpg', 'geo.tif'], {
+      tiffs: { 'geo.tif': { kind: 'tiled', reason: 'georeferenced' } },
+      tiffMode: 'auto',
+    });
+    const [row] = vm.pendingUploads;
+    expect(row.error).toBe('geo.tif is georeferenced');
+    expect(wrapper.find('[data-testid="upload-tiff-mode"]').exists()).toBe(true);
+
+    vi.mocked(validateUploadGroup).mockResolvedValueOnce({
+      data: validation({
+        type: 'image-sequence',
+        roles: { media: ['a.jpg', 'geo.tif'] },
+        tiffFrames: ['geo.tif'],
+      }),
+    } as never);
+    await vm.setTiffMode(row, 'frames');
+
+    expect(vi.mocked(validateUploadGroup).mock.lastCall?.[1]?.tiffMode).toBe('frames');
+    expect(row.error).toBeNull();
+    expect(row.type).toBe('image-sequence');
+    expect(row.tiffFrames).toEqual(['geo.tif']);
+    expect(vm.tiffModeHint(row)).toContain('1 TIFF will be converted to PNG frames');
+  });
+
+  it('hides TIFF handling and keeps the old request when there are no TIFFs', async () => {
+    pick([file('a.jpg'), file('b.png')]);
+    vi.mocked(validateUploadGroup).mockResolvedValue({
+      data: validation({ type: 'image-sequence', roles: { media: ['a.jpg', 'b.png'] } }),
+    } as never);
+
+    const { wrapper, vm } = mountUpload();
+    await vm.openImport('image-sequence');
+    await nextTick();
+
+    expect(validateUploadGroup).toHaveBeenLastCalledWith(['a.jpg', 'b.png'], undefined);
+    expect(wrapper.find('[data-testid="upload-tiff-mode"]').exists()).toBe(false);
+  });
+
+  it('opens TIFFs from the Tiled Image menu in the large-image viewer', async () => {
+    pick([tiffFixture('plain_8bit_gray.tif', 'a.tif')]);
+    vi.mocked(validateUploadGroup).mockResolvedValue({
+      data: validation({ type: 'large-image', roles: { media: ['a.tif'] } }),
+    } as never);
+
+    const { vm } = mountUpload();
+    await vm.openImport('large-image');
+
+    expect(vi.mocked(validateUploadGroup).mock.lastCall?.[1]?.tiffMode).toBe('tiled');
+    expect(vm.pendingUploads[0].type).toBe('large-image');
   });
 });

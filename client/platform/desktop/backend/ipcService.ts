@@ -8,7 +8,7 @@ import {
 } from 'electron';
 import { MultiCamImportArgs } from 'dive-common/apispec';
 import {
-  DesktopJobUpdate, RunPipeline, RunTraining, Settings, ExportDatasetArgs,
+  RunPipeline, RunTraining, Settings, ExportDatasetArgs,
   ExportMulticamEverythingArgs,
   DesktopMediaImportResponse,
   ExportTrainedPipeline,
@@ -19,6 +19,7 @@ import {
 } from 'platform/desktop/constants';
 import { convertMedia } from 'platform/desktop/backend/native/mediaJobs';
 import { closeChildById } from 'platform/desktop/backend/native/processManager';
+import { requestTrainingStop, trainingStopState } from 'platform/desktop/backend/native/trainingStop';
 import { updateJobFilesOnCancel } from 'platform/desktop/backend/native/utils';
 
 import type { StereoMatchMethod } from 'dive-common/use/stereo/stereoMatcher';
@@ -30,12 +31,16 @@ import beginMultiCamImport from './native/multiCamImport';
 import scanMultiCamBatch from './native/multiCollectImport';
 import scanStereoBatch from './native/stereoCollectImport';
 import settings from './state/settings';
+import { jobUpdater, listJobRecords, recordJobCancel } from './jobRegistry';
+import { deleteJobHistory, listJobHistory } from './jobHistory';
 import { cancelAddon, getAddons, installAddon } from './native/addons';
 import getViameVersion from './native/viameVersion';
 import type { AddonInstallRequest } from '../addons';
 import { listen } from './server';
+import { openLink, openPathInFileManager } from './shell';
 import {
   getInteractiveServiceManager,
+  reloadInteractiveServiceIfModelsChanged,
 } from './native/interactive';
 import * as videoSearch from './native/videoSearch';
 import {
@@ -96,7 +101,13 @@ function getDiveVersion() {
 
 export default function register() {
   ipcMain.handle('desktop:addons-list', () => getAddons(settings.get()));
-  ipcMain.handle('desktop:addons-install', (_, request: AddonInstallRequest) => installAddon(settings.get(), request));
+  // A newly installed SAM add-on replaces the models a running interactive
+  // service was launched with, so let it reload rather than wait for a restart.
+  ipcMain.handle('desktop:addons-install', (_, request: AddonInstallRequest) => installAddon(
+    settings.get(),
+    request,
+    () => reloadInteractiveServiceIfModelsChanged(settings.get()),
+  ));
   ipcMain.handle('desktop:addons-cancel', () => cancelAddon());
   /**
    * Platform-agnostic methods
@@ -120,7 +131,7 @@ export default function register() {
     return ret;
   });
   ipcMain.handle('open-link-in-browser', (_, url: string) => {
-    common.openLink(url);
+    openLink(url);
   });
   ipcMain.handle('desktop:show-open-dialog', (event, options: Electron.OpenDialogOptions) => {
     // Parent the dialog to the requesting window so it opens in front of (and
@@ -140,7 +151,7 @@ export default function register() {
   });
   ipcMain.handle('desktop:get-app-path', (_, name: Parameters<typeof app.getPath>[0]) => app.getPath(name));
   ipcMain.handle('desktop:open-path', async (_, targetPath: string) => (
-    common.openPathInFileManager(targetPath)
+    openPathInFileManager(targetPath)
   ));
   ipcMain.on('update-settings', async (_, s: Settings) => {
     settings.set(s);
@@ -174,16 +185,23 @@ export default function register() {
     return ret;
   });
 
+  ipcMain.handle('stop-training-job', (_, job: DesktopJob) => requestTrainingStop(job));
+
+  ipcMain.handle('training-stop-state', (_, job: DesktopJob) => trainingStopState(job));
+
   ipcMain.handle('cancel-job', async (event, job: DesktopJob) => {
     event.sender.send('cancel-job', {
       ...job, exitCode: -1, endTime: new Date(), cancelledJob: true,
     });
+    const pid = recordJobCancel(job);
     // Update manifest and log file if working directory is available
     if (job.workingDir) {
       await updateJobFilesOnCancel(job.workingDir);
     }
-    closeChildById(job.pid);
+    closeChildById(pid);
   });
+
+  ipcMain.handle('list-jobs', () => listJobRecords());
 
   /**
    * Platform-dependent methods
@@ -252,10 +270,13 @@ export default function register() {
     return ret;
   });
 
-  ipcMain.handle('load-detections', async (event, { datasetId }: { datasetId: string }) => {
-    const ret = await common.loadDetections(settings.get(), datasetId);
-    return ret;
-  });
+  // Annotation loads reply with a JSON string: the renderer receives IPC
+  // results through contextBridge, which copies an object value by value and
+  // takes tens of seconds for tens of thousands of tracks, while a string
+  // crosses at once and JSON.parse takes a fraction of a second.
+  ipcMain.handle('load-detections', async (event, { datasetId }: { datasetId: string }) => (
+    JSON.stringify(await common.loadDetections(settings.get(), datasetId))
+  ));
 
   ipcMain.handle('list-revisions', async (event, { datasetId }: { datasetId: string }) => (
     common.listRevisions(settings.get(), datasetId)
@@ -264,7 +285,7 @@ export default function register() {
   ipcMain.handle('load-revision', async (
     event,
     { datasetId, revision }: { datasetId: string; revision: number },
-  ) => common.loadRevision(settings.get(), datasetId, revision));
+  ) => JSON.stringify(await common.loadRevision(settings.get(), datasetId, revision)));
 
   ipcMain.handle('restore-revision', async (
     event,
@@ -276,10 +297,9 @@ export default function register() {
     { datasetId, revision, name }: { datasetId: string; revision: number; name: string },
   ) => common.cloneRevision(settings.get(), datasetId, revision, name));
 
-  ipcMain.handle('load-detections-from-file', async (event, { file }: { file: string }) => {
-    const ret = await common.loadAnnotationFile(file);
-    return ret;
-  });
+  ipcMain.handle('load-detections-from-file', async (event, { file }: { file: string }) => (
+    JSON.stringify(await common.loadAnnotationFile(file))
+  ));
 
   ipcMain.handle('load-frame-metadata', async (
     event,
@@ -360,9 +380,7 @@ export default function register() {
   ipcMain.handle('finalize-import', async (event, args: DesktopMediaImportResponse) => common.finalizeMediaImport(settings.get(), args));
 
   ipcMain.handle('convert', async (event, args: ConversionArgs) => {
-    const updater = (update: DesktopJobUpdate) => {
-      event.sender.send('job-update', update);
-    };
+    const updater = jobUpdater(event.sender);
     const currentSettings: Settings = settings.get();
     const job: DesktopJob = await convertMedia(
       currentSettings,
@@ -386,27 +404,19 @@ export default function register() {
     return ret;
   });
   ipcMain.handle('run-pipeline', async (event, args: RunPipeline) => {
-    const updater = (update: DesktopJobUpdate) => {
-      event.sender.send('job-update', update);
-    };
+    const updater = jobUpdater(event.sender);
     return currentPlatform.runPipeline(settings.get(), args, updater);
   });
   ipcMain.handle('export-trained-pipeline', async (event, args: ExportTrainedPipeline) => {
-    const updater = (update: DesktopJobUpdate) => {
-      event.sender.send('job-update', update);
-    };
+    const updater = jobUpdater(event.sender);
     return currentPlatform.exportTrainedPipeline(settings.get(), args, updater);
   });
   ipcMain.handle('run-training', async (event, args: RunTraining) => {
-    const updater = (update: DesktopJobUpdate) => {
-      event.sender.send('job-update', update);
-    };
+    const updater = jobUpdater(event.sender);
     return currentPlatform.train(settings.get(), args, updater);
   });
   ipcMain.handle('run-scoring', async (event, args: RunScoring) => {
-    const updater = (update: DesktopJobUpdate) => {
-      event.sender.send('job-update', update);
-    };
+    const updater = jobUpdater(event.sender);
     return currentPlatform.runScoring(settings.get(), args, updater);
   });
   ipcMain.handle('list-scoring-sources', async (_, { datasetId }: { datasetId: string }) => (
@@ -430,6 +440,13 @@ export default function register() {
   ipcMain.handle('discard-resumable-training', async (_event, workingDir: string) => {
     await common.discardResumableTraining(settings.get(), workingDir);
   });
+  ipcMain.handle('list-job-history', async () => listJobHistory(settings.get()));
+  ipcMain.handle('delete-job-history', async (_event, jobs: Pick<DesktopJob, 'key' | 'workingDir'>[]) => {
+    await deleteJobHistory(settings.get(), jobs);
+  });
+  ipcMain.handle('read-job-log', async (_event, workingDir: string) => (
+    common.readJobLog(settings.get(), workingDir)
+  ));
 
   /**
    * Interactive Segmentation Service
@@ -583,16 +600,21 @@ export default function register() {
   }) => {
     const stereoService = getInteractiveServiceManager();
 
-    // Forward async disparity events to the renderer. The manager is a
+    // Forward async disparity and stop events to the renderer. The manager is a
     // long-lived singleton, so clear any prior forwarders before re-adding to
     // avoid accumulating listeners across enable cycles.
     stereoService.removeAllListeners('disparity_ready');
     stereoService.removeAllListeners('disparity_error');
+    stereoService.removeAllListeners('stereo_stopped');
     stereoService.on('disparity_ready', (data) => {
       event.sender.send('stereo-disparity-ready', data);
     });
     stereoService.on('disparity_error', (data) => {
       event.sender.send('stereo-disparity-error', data);
+    });
+    stereoService.on('stereo_stopped', () => {
+      // The service can also stop because the window is closing.
+      if (!event.sender.isDestroyed()) event.sender.send('stereo-stopped');
     });
 
     const result = await stereoService.enable(
@@ -676,9 +698,7 @@ export default function register() {
   ));
 
   ipcMain.handle('video-search-build-index', async (event, args: BuildSearchIndex) => {
-    const updater = (update: DesktopJobUpdate) => {
-      event.sender.send('job-update', update);
-    };
+    const updater = jobUpdater(event.sender);
     // The build job needs the shared database to itself (and re-ingesting
     // invalidates whatever the open session has cached in memory).
     const manager = videoSearch.getQueryServiceManager();

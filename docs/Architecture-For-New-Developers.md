@@ -164,7 +164,7 @@ Authoritative JSON shapes (including `TrackData`, `Feature`, `GroupData`, and im
 |------|-----|
 | `docker-compose.yml` | Full stack definition |
 | `docker-compose.override.yml` | Dev: bind-mount `./server`, hot reload |
-| `docker-compose.prod.yml` | TLS, watchtower, backups |
+| `docker-compose.prod.yml` | TLS, [container updates](Deployment-Docker-Compose.md#updating-the-containers) (watchtower), backups |
 
 ### Services (runtime)
 

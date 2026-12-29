@@ -2,7 +2,7 @@ import { cloneDeep } from 'lodash';
 import { ref, Ref } from 'vue';
 import EventBus, { createEventBus } from 'dive-common/utils/eventBus';
 
-import { removePoint } from 'vue-media-annotator/utils';
+import { removePoint, removePoints, updateBounds } from 'vue-media-annotator/utils';
 import Track from 'vue-media-annotator/track';
 import Recipe from 'vue-media-annotator/recipe';
 import { EditAnnotationTypes } from 'vue-media-annotator/layers';
@@ -262,6 +262,30 @@ export default class PolygonBoundsExpand implements Recipe {
         track.setFeature({ frame }, [clone]);
       }
     }
+  }
+
+  /** Delete several vertices as one edit, refitting the box to what remains. */
+  // eslint-disable-next-line class-methods-use-this
+  deletePoints(
+    frame: number,
+    track: Track,
+    indices: number[],
+    key: string,
+    type: EditAnnotationTypes,
+  ): boolean {
+    if (type !== 'Polygon') return true;
+    const [feature] = track.getFeatureGeometry(frame, { type: 'Polygon', key });
+    if (!feature) return true;
+    const clone = cloneDeep(feature) as GeoJSON.Feature<GeoJSON.Polygon>;
+    if (!removePoints(clone, indices)) return false;
+    const others = track.getPolygonFeatures(frame)
+      .filter((p) => p.key !== key)
+      .map((p) => p.geometry);
+    track.setFeature({
+      frame,
+      bounds: updateBounds(undefined, others, [clone.geometry]),
+    }, [clone]);
+    return true;
   }
 
   activate() {

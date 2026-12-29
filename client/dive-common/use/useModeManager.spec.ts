@@ -23,6 +23,7 @@ import useModeManager, {
   type StereoAnnotationCompleteParams,
 } from './useModeManager';
 import HeadTail from '../recipes/headtail';
+import PolygonBase from '../recipes/polygonbase';
 import SegmentationPointClick from '../recipes/segmentationpointclick';
 import { headTailFeatures } from '../../src/headTail';
 import type Recipe from '../../src/recipe';
@@ -55,10 +56,27 @@ it('undoes a segmentation refinement without the tool reset deleting the restore
   expect(cameraStore.getTrack(id, 'left').serialize()).toEqual(before);
 });
 
+it('commits a pending mask for stereo too when a new detection is started', () => {
+  const recipe = new SegmentationPointClick();
+  const finalize = vi.fn();
+  const { cameraStore, modeManager } = makeHarness(undefined, [recipe], undefined, finalize);
+  const id = modeManager.handler.trackAdd();
+  recipe.bus.$emit('prediction-ready', {
+    frameNum: 0, polygon: [[0, 0], [10, 0], [10, 10]], bounds: null, controlPoints: { points: [[5, 5]], labels: [1] },
+  });
+  recipe.active.value = true;
+  vi.spyOn(recipe, 'hasPendingPrediction').mockReturnValue(true);
+  finalize.mockClear();
+  modeManager.handler.trackAdd();
+  expect(finalize).toHaveBeenCalled();
+  expect(cameraStore.getTrack(id, 'left').getPolygonFeatures(0)).toHaveLength(1);
+});
+
 function makeHarness(
   markChangesPending: MarkChangesPending = () => undefined,
   recipes: Recipe[] = [],
   onStereoAnnotationComplete: ((params: StereoAnnotationCompleteParams) => void) | undefined = undefined,
+  onStereoSegmentationFinalize: (() => void) | undefined = undefined,
 ) {
   const cameraStore = new CameraStore({ markChangesPending });
   cameraStore.removeCamera('singleCam');
@@ -120,12 +138,14 @@ function makeHarness(
     recipes,
     alignedView,
     onStereoAnnotationComplete,
+    onStereoSegmentationFinalize,
   });
   modeManager.selectedCamera.value = 'left';
   return {
     cameraStore,
     alignedView,
     modeManager,
+    aggregateController,
     perCamera,
     newGeometryEvents,
     readonlyState,
@@ -284,6 +304,21 @@ describe('useModeManager counterpart creation', () => {
     expect(counterpart.confidencePairs).toEqual([['root', 0.9], ['leaf', 0.8]]);
     expect(counterpart.confidencePairs).not.toBe(source.confidencePairs);
     expect(counterpart.confidencePairs[0]).not.toBe(source.confidencePairs[0]);
+  });
+});
+
+describe('useModeManager track removal', () => {
+  it('removes several tracks with one bulk removal', async () => {
+    const { cameraStore, modeManager } = makeHarness();
+    const { trackStore } = cameraStore.camMap.value.get('left')!;
+    [1, 2, 3].forEach((id) => trackStore.insert(new Track(id, {
+      confidencePairs: [['fish', 1]],
+      features: [{ frame: 0, bounds: [0, 0, 1, 1], keyframe: true }],
+    }), { imported: true }));
+    const removeMany = vi.spyOn(cameraStore, 'removeMany');
+    await modeManager.handler.removeTrack([1, 3], true);
+    expect(removeMany.mock.calls).toEqual([[[1, 3], '']]);
+    expect(trackStore.annotationIds.value).toEqual([2]);
   });
 });
 
@@ -485,6 +520,83 @@ describe('useModeManager polygon clip on box resize', () => {
   });
 });
 
+const prompt = vi.hoisted(() => vi.fn());
+vi.mock('dive-common/vue-utilities/prompt-service', () => ({ usePrompt: () => ({ prompt }) }));
+
+describe('deleting lassoed polygon points', () => {
+  const ring: GeoJSON.Position[] = [[0, 0], [50, 0], [100, 0], [100, 50], [50, 50], [0, 50], [0, 0]];
+
+  function editPolygon(extra: GeoJSON.Feature<GeoJSON.Polygon>[] = []) {
+    const recipe = new PolygonBase();
+    const { cameraStore, modeManager: manager } = makeHarness(undefined, [recipe]);
+    const id = manager.handler.trackAdd();
+    const track = cameraStore.getTrack(id, 'left');
+    track.setFeature({ frame: 0, keyframe: true, bounds: [0, 0, 100, 50] }, [
+      { type: 'Feature', properties: { key: '' }, geometry: { type: 'Polygon', coordinates: [ring, [[10, 10], [20, 10], [20, 20], [10, 10]]] } },
+      ...extra,
+    ]);
+    recipe.activate();
+    const coordinates = () => (
+      track.getFeatureGeometry(0, { type: 'Polygon', key: '' })[0].geometry.coordinates);
+    return {
+      cameraStore, manager, track, id, coordinates,
+    };
+  }
+
+  it('removes them together, closes the ring, keeps holes and refits the box', () => {
+    const { manager, track, coordinates } = editPolygon();
+    manager.handler.selectFeatureHandles([2, 3], '');
+    manager.handler.removePoint();
+    expect(coordinates()).toEqual([
+      [[0, 0], [50, 0], [50, 50], [0, 50], [0, 0]],
+      [[10, 10], [20, 10], [20, 20], [10, 10]],
+    ]);
+    expect(track.features[0].bounds).toEqual([0, 0, 50, 50]);
+    expect(manager.selectedFeatureHandles.value).toEqual([]);
+    expect(manager.editingMode.value).toBe('Polygon');
+  });
+
+  it('closes the ring on the new first point', () => {
+    const { manager, coordinates } = editPolygon();
+    manager.handler.selectFeatureHandles([0, 5], '');
+    manager.handler.removePoint();
+    expect(coordinates()[0]).toEqual([[50, 0], [100, 0], [100, 50], [50, 50], [50, 0]]);
+  });
+
+  it('keeps the box around the detection\'s other polygons', () => {
+    const { manager, track } = editPolygon([{
+      type: 'Feature', properties: { key: '1' }, geometry: { type: 'Polygon', coordinates: [[[200, 0], [210, 0], [210, 10], [200, 0]]] },
+    }]);
+    manager.handler.selectFeatureHandles([2, 3], '');
+    manager.handler.removePoint();
+    expect(track.features[0].bounds).toEqual([0, 0, 210, 50]);
+  });
+
+  it('refuses to leave fewer than 3 points, and keeps the selection', () => {
+    const { manager, coordinates } = editPolygon();
+    manager.handler.selectFeatureHandles([0, 1, 2, 3], '');
+    manager.handler.removePoint();
+    expect(coordinates()[0]).toEqual(ring);
+    expect(prompt).toHaveBeenCalledTimes(1);
+    expect(manager.selectedFeatureHandles.value).toEqual([0, 1, 2, 3]);
+  });
+
+  it('mirrors the result to aligned cameras', () => {
+    const { cameraStore, manager, id } = editPolygon();
+    manager.handler.selectFeatureHandles([2, 3], '');
+    manager.handler.removePoint();
+    expect(cameraStore.getTrack(id, 'right').features[0].bounds).toEqual([100, 0, 150, 50]);
+  });
+
+  it('forgets lassoed points when a single point is picked', () => {
+    const { manager } = editPolygon();
+    manager.handler.selectFeatureHandles([2, 3], '');
+    manager.handler.selectFeatureHandle(1, '');
+    expect(manager.selectedFeatureHandles.value).toEqual([]);
+    expect(manager.selectedFeatureHandle.value).toBe(1);
+  });
+});
+
 describe('centerline editing continuity', () => {
   it('keeps the saved line editable after deleting an interior vertex', () => {
     const recipe = new HeadTail();
@@ -580,9 +692,9 @@ describe('auto-populate of point-segmented masks', () => {
     frames: new Map([[0, { polygon, bounds: null, frameNum: 0 }]]),
   });
 
-  it('emits the mask of a brand-new detection on every click, but not on restore, confirm or a refinement of an existing one', () => {
+  it('emits the mask of a brand-new detection on every click, but not on restore, confirm or a refinement of an existing one without head/tail', () => {
     const recipe = new SegmentationPointClick();
-    const { modeManager: manager, newGeometryEvents } = makeHarness(undefined, [recipe]);
+    const { cameraStore, modeManager: manager, newGeometryEvents } = makeHarness(undefined, [recipe]);
     const fresh = manager.handler.trackAdd();
     const click = () => recipe.bus.$emit('prediction-ready', {
       polygon, bounds: null, frameNum: 0, controlPoints: { points: [[5, 5]], labels: [1] },
@@ -594,7 +706,8 @@ describe('auto-populate of point-segmented masks', () => {
     const event = {
       camera: 'left', trackId: fresh, frameNum: 0, source: 'mask', polygons: [{ exterior: polygon, holes: [] }],
     };
-    expect(newGeometryEvents).toEqual([event, event]);
+    expect(newGeometryEvents).toMatchObject([event, event]);
+    expect(newGeometryEvents).toHaveLength(2);
 
     manager.handler.trackAdd();
     manager.handler.updateRectBounds(0, 0, [0, 0, 10, 10]);
@@ -602,6 +715,50 @@ describe('auto-populate of point-segmented masks', () => {
     click();
     confirm(recipe);
     expect(newGeometryEvents).toEqual([]);
+
+    // An existing detection with a head/tail line: the line may need to follow
+    // the new mask, so the mask it replaces goes along; the box keeps the line.
+    const lined = manager.handler.trackAdd();
+    manager.handler.updateRectBounds(0, 0, [0, 0, 10, 10]);
+    cameraStore.getTrack(lined, 'left').setFeature({ frame: 0, keyframe: true }, [
+      { type: 'Feature', properties: { key: 'old' }, geometry: { type: 'Polygon', coordinates: [[[0, 0], [4, 0], [4, 4], [0, 0]]] } },
+      ...headTailFeatures([[30, 40], [1, 1]]),
+    ]);
+    newGeometryEvents.length = 0;
+    click();
+    expect(newGeometryEvents).toMatchObject([{
+      trackId: lined, source: 'mask', replaces: [{ exterior: [[0, 0], [4, 0], [4, 4], [0, 0]], holes: [] }],
+    }]);
+    const [feature] = cameraStore.getTrack(lined, 'left').getFeature(0);
+    const { maskBounds } = newGeometryEvents[0] as { maskBounds: number[] };
+    expect(feature?.bounds).toEqual([
+      Math.min(maskBounds[0], 1), Math.min(maskBounds[1], 1), Math.max(maskBounds[2], 30), Math.max(maskBounds[3], 40),
+    ]);
+  });
+
+  it('boxes every vertex of a loaded line on the first click, and leaves a deleted line deleted', () => {
+    const recipe = new SegmentationPointClick();
+    const { cameraStore, modeManager: manager, newGeometryEvents } = makeHarness(undefined, [recipe]);
+    const id = manager.handler.trackAdd();
+    manager.handler.updateRectBounds(0, 0, [0, 0, 10, 10]);
+    const track = cameraStore.getTrack(id, 'left');
+    track.setFeature({ frame: 0, keyframe: true }, headTailFeatures([[1, 1], [60, 70], [2, 2]]));
+    // As loaded from CSV: the line geometry alone, no head/tail fields.
+    delete track.features[0].head;
+    delete track.features[0].tail;
+    newGeometryEvents.length = 0;
+    const click = () => recipe.bus.$emit('prediction-ready', {
+      polygon, bounds: null, frameNum: 0, controlPoints: { points: [[5, 5]], labels: [1] },
+    });
+    click();
+    const [, , right, bottom] = track.getFeature(0)[0]!.bounds!;
+    expect(right).toBeGreaterThanOrEqual(60);
+    expect(bottom).toBeGreaterThanOrEqual(70);
+    expect(newGeometryEvents).toHaveLength(1);
+
+    new HeadTail().delete(0, track, 'HeadTails', 'LineString');
+    click();
+    expect(newGeometryEvents).toHaveLength(1);
   });
 });
 
@@ -784,6 +941,48 @@ describe('confirming a point segmentation', () => {
   });
 });
 
+describe('confirming a point segmentation and leaving segmentation mode', () => {
+  it('keeps the mask and the selection, and stays out of segmentation on the next edit', async () => {
+    const recipe = new SegmentationPointClick();
+    const polygon: [number, number][] = [[0, 0], [10, 0], [10, 10]];
+    const predictFn = vi.fn().mockResolvedValue({ success: true, polygon, bounds: [0, 0, 10, 10] });
+    recipe.initialize({ predictFn, getImagePath: () => 'image.png' });
+    const { modeManager: manager, cameraStore } = makeHarness(undefined, [recipe]);
+    recipe.activate();
+    const id = manager.selectedTrackId.value!;
+    const track = cameraStore.getTrack(id, 'left');
+    manager.handler.updateGeoJSON('editing', 0, 0, {
+      type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [5, 5] },
+    }, 'SegmentationPolygon');
+    await vi.waitFor(() => expect(track.getPolygonFeatures(0)).toHaveLength(1));
+    expect(recipe.hasPendingPrediction()).toBe(true);
+
+    manager.handler.segmentationConfirmAndExit();
+    expect(recipe.active.value).toBe(false);
+    expect(manager.selectedTrackId.value).toBe(id);
+    expect(manager.editingTrack.value).toBe(false);
+    expect(manager.segmentationPoints.value.points).toEqual([]);
+    // Nothing is left to roll back once confirmed.
+    recipe.resetPoints();
+    expect(track.getPolygonFeatures(0)).toHaveLength(1);
+
+    manager.handler.trackEdit(id);
+    expect(manager.editingMode.value).toBe('rectangle');
+    expect(recipe.active.value).toBe(false);
+  });
+
+  it('removes a detection with nothing drawn', () => {
+    const recipe = new SegmentationPointClick();
+    const { modeManager: manager, cameraStore } = makeHarness(undefined, [recipe]);
+    recipe.activate();
+    const id = manager.selectedTrackId.value!;
+    manager.handler.segmentationConfirmAndExit();
+    expect(manager.selectedTrackId.value).toBeNull();
+    expect(cameraStore.getPossibleTrack(id, 'left')).toBeUndefined();
+    expect(recipe.active.value).toBe(false);
+  });
+});
+
 describe('stereo copy of a point-segmented mask', () => {
   it('runs once per click and not again when the mask is confirmed', () => {
     const wasAutoCompute = clientSettings.stereoSettings.autoComputeOtherCamera;
@@ -848,6 +1047,57 @@ describe('a right-click that enters point segmentation editing', () => {
     press();
     manager.handler.confirmRecipe();
     expect(recipe.active.value).toBe(true);
+  });
+});
+
+describe('continuous detection creation', () => {
+  const { newTrackSettings } = clientSettings.trackSettings;
+  const { mode } = newTrackSettings;
+  const { continuous } = newTrackSettings.modeSettings.Detection;
+  beforeEach(() => {
+    newTrackSettings.mode = 'Detection';
+    newTrackSettings.modeSettings.Detection.continuous = true;
+  });
+  afterEach(() => {
+    newTrackSettings.mode = mode;
+    newTrackSettings.modeSettings.Detection.continuous = continuous;
+  });
+
+  const polygon = {
+    type: 'Feature' as const,
+    properties: {},
+    geometry: { type: 'Polygon' as const, coordinates: [[[0, 0], [10, 0], [10, 10], [0, 0]]] },
+  };
+
+  it.each(['rectangle', 'Polygon'] as const)('commits a finished %s once while it is still on the edit layer', (editing) => {
+    const recipe = new PolygonBase();
+    const { cameraStore, modeManager } = makeHarness(undefined, [recipe]);
+    const { handler } = modeManager;
+    // Like the edit layer, which holds the finished shape until it is reset.
+    const commit = vi.fn(() => {
+      if (commit.mock.calls.length > 5) return;
+      if (editing === 'rectangle') handler.updateRectBounds(0, 0, [1, 2, 10, 20]);
+      else handler.updateGeoJSON('editing', 0, 0, polygon, '');
+    });
+    const id = handler.trackAdd();
+    handler.setAnnotationState({ editing });
+    recipe.active.value = editing === 'Polygon';
+    handler.registerFinalizeCreation(commit);
+    commit();
+    expect(commit).toHaveBeenCalledOnce();
+    expect(cameraStore.getTrack(id, 'left').features[0].bounds).toBeDefined();
+    expect(modeManager.selectedTrackId.value).not.toBe(id);
+    expect(modeManager.editingMode.value).toBe(editing);
+    expect(modeManager.editingDetails.value).toBe('Creating');
+    expect(cameraStore.camMap.value.get('left')!.trackStore.annotationIds.value).toHaveLength(2);
+  });
+
+  it('still finalizes a shape in progress when the user starts another detection', () => {
+    const { modeManager } = makeHarness();
+    const finalize = vi.fn();
+    modeManager.handler.registerFinalizeCreation(finalize);
+    modeManager.handler.trackAdd();
+    expect(finalize).toHaveBeenCalledOnce();
   });
 });
 
@@ -928,6 +1178,28 @@ it.each(['Detection', 'Track'] as const)('toolbar creation uses the configured %
   }
 });
 
+it('auto-populates only the drawn keyframe, never the frames it interpolates across', () => {
+  const previous = JSON.parse(JSON.stringify(clientSettings.trackSettings.newTrackSettings));
+  try {
+    const settings = clientSettings.trackSettings.newTrackSettings;
+    settings.mode = 'Track';
+    settings.modeSettings.Track.interpolate = true;
+    const { modeManager, newGeometryEvents } = makeHarness();
+    modeManager.handler.setAnnotationState({ editing: 'rectangle' });
+    const trackId = modeManager.selectedTrackId.value!;
+    modeManager.handler.updateRectBounds(0, 0, [0, 0, 10, 10]);
+    expect(newGeometryEvents).toMatchObject([{ frameNum: 0, source: 'box' }]);
+    expect(newGeometryEvents[0].interpolated).toBeUndefined();
+    newGeometryEvents.length = 0;
+    modeManager.handler.updateRectBounds(4, 0, [40, 0, 50, 10]);
+    expect(newGeometryEvents).toEqual([{
+      camera: 'left', trackId, frameNum: 4, source: 'box', bounds: [40, 0, 50, 10],
+    }]);
+  } finally {
+    clientSettings.trackSettings.newTrackSettings = previous;
+  }
+});
+
 it('waits for segmentation initialization before creating an annotation', async () => {
   const recipe = new SegmentationPointClick();
   let initialize: () => void = () => {};
@@ -964,4 +1236,250 @@ it('cancels async segmentation activation if lasso starts before init finishes',
   expect(modeManager.selectedTrackId.value).toBeNull();
   expect(modeManager.editingMode.value).toBe(false);
   expect(recipe.active.value).toBe(false);
+});
+
+it.each([true, false])('a new track made by point segmentation follows the new-track Interpolate setting (%s)', (interpolate) => {
+  const previous = JSON.parse(JSON.stringify(clientSettings.trackSettings.newTrackSettings));
+  try {
+    const settings = clientSettings.trackSettings.newTrackSettings;
+    settings.mode = 'Track';
+    settings.modeSettings.Track.interpolate = interpolate;
+    const recipe = new SegmentationPointClick();
+    const { modeManager, cameraStore } = makeHarness(undefined, [recipe]);
+    const trackId = modeManager.handler.trackAdd();
+    [0, 4].forEach((frameNum) => recipe.bus.$emit('prediction-ready', {
+      polygon: [[0, 0], [10, 0], [10, 10]], bounds: [0, 0, 10, 10], frameNum,
+    }));
+    const track = cameraStore.getPossibleTrack(trackId, 'left')!;
+    expect(track.features[0].interpolate).toBe(interpolate);
+    expect(track.getFeature(2)[0] !== null).toBe(interpolate);
+  } finally {
+    clientSettings.trackSettings.newTrackSettings = previous;
+  }
+});
+
+it.each([true, false])('keeps an interpolation toggle when a pending mask is applied again (setting %s)', (setting) => {
+  const previous = JSON.parse(JSON.stringify(clientSettings.trackSettings.newTrackSettings));
+  try {
+    const settings = clientSettings.trackSettings.newTrackSettings;
+    settings.mode = 'Track';
+    settings.modeSettings.Track.interpolate = setting;
+    const recipe = new SegmentationPointClick();
+    const { modeManager, cameraStore } = makeHarness(undefined, [recipe]);
+    const trackId = modeManager.handler.trackAdd();
+    const show = (frameNum: number) => recipe.bus.$emit('prediction-ready', {
+      polygon: [[0, 0], [10, 0], [10, 10]], bounds: [0, 0, 10, 10], frameNum,
+    });
+    show(0);
+    show(10);
+    const track = cameraStore.getPossibleTrack(trackId, 'left')!;
+    track.toggleInterpolation(5);
+    // Going back to the frame re-emits its unconfirmed mask.
+    show(0);
+    expect(track.features[0].interpolate).toBe(!setting);
+  } finally {
+    clientSettings.trackSettings.newTrackSettings = previous;
+  }
+});
+
+describe('going to a track with gaps between keyframes', () => {
+  function setup(tracks: { camera: string; id: number; frames: number[]; interpolate?: boolean }[]) {
+    const harness = makeHarness();
+    tracks.forEach(({
+      camera, id, frames, interpolate = false,
+    }) => {
+      harness.cameraStore.camMap.value.get(camera)!.trackStore.insert(Track.fromJSON({
+        id,
+        attributes: {},
+        begin: frames[0],
+        end: frames[frames.length - 1],
+        confidencePairs: [['fish', 1]],
+        features: frames.map((frame) => ({
+          frame, interpolate, keyframe: true, bounds: [0, 0, 10, 10],
+        })),
+      }), { imported: true });
+    });
+    const seek = vi.spyOn(harness.aggregateController.value, 'seekCameraFrame');
+    return { ...harness, seek };
+  }
+
+  it('seeks to the closest keyframe when clicking the track', () => {
+    const { modeManager, perCamera, seek } = setup([{ camera: 'left', id: 1, frames: [0, 38, 200] }]);
+    perCamera.left.frame.value = 39;
+    modeManager.handler.trackSeek(1);
+    expect(seek.mock.calls).toEqual([['left', 38]]);
+    expect(modeManager.selectedTrackId.value).toBe(1);
+  });
+
+  it('seeks to the closest keyframe when stepping to the next track', () => {
+    const { modeManager, perCamera, seek } = setup([
+      { camera: 'left', id: 0, frames: [0, 100] },
+      { camera: 'left', id: 1, frames: [0, 70, 100] },
+    ]);
+    perCamera.left.frame.value = 60;
+    modeManager.handler.trackSelect(0, false);
+    modeManager.handler.trackSelectNext(1, [{ id: 0 }, { id: 1 }] as never);
+    expect(modeManager.selectedTrackId.value).toBe(1);
+    expect(seek.mock.calls).toEqual([['left', 70]]);
+  });
+
+  it('stays put on an interpolated frame', () => {
+    const { modeManager, perCamera, seek } = setup([
+      {
+        camera: 'left', id: 1, frames: [0, 100], interpolate: true,
+      },
+    ]);
+    perCamera.left.frame.value = 50;
+    modeManager.handler.trackSeek(1);
+    expect(seek).not.toHaveBeenCalled();
+  });
+
+  it('stays put when only another camera shows the track', () => {
+    const { modeManager, perCamera, seek } = setup([
+      { camera: 'left', id: 1, frames: [0, 100] },
+      { camera: 'right', id: 1, frames: [0, 50, 100] },
+    ]);
+    perCamera.left.frame.value = 50;
+    perCamera.right.frame.value = 50;
+    modeManager.handler.trackSeek(1);
+    expect(seek).not.toHaveBeenCalled();
+  });
+
+  it('seeks the camera with the closest keyframe, in its own frame numbers', () => {
+    const { modeManager, perCamera, seek } = setup([
+      { camera: 'left', id: 1, frames: [0, 100] },
+      { camera: 'right', id: 1, frames: [0, 45, 100] },
+    ]);
+    perCamera.left.frame.value = 50;
+    perCamera.right.frame.value = 47;
+    modeManager.handler.trackSeek(1);
+    expect(seek.mock.calls).toEqual([['right', 45]]);
+  });
+
+  it('does not leave the current frame when editing, so a keyframe can be added in a gap', () => {
+    const { modeManager, perCamera, seek } = setup([{ camera: 'left', id: 1, frames: [0, 100] }]);
+    perCamera.left.frame.value = 50;
+    modeManager.handler.trackEdit(1);
+    expect(seek).not.toHaveBeenCalled();
+  });
+});
+
+describe('a line with only a head or a tail', () => {
+  function setup() {
+    const recipe = new HeadTail();
+    const { cameraStore, modeManager: manager } = makeHarness(undefined, [recipe]);
+    const id = manager.handler.trackAdd();
+    const track = cameraStore.getTrack(id, 'left');
+    const click = (...coordinates: number[][]) => manager.handler.updateGeoJSON(
+      coordinates.length > 1 ? 'editing' : 'in-progress',
+      0,
+      0,
+      { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates } },
+      'HeadTails',
+    );
+    const drag = (key: string, x: number, y: number) => manager.handler.updateGeoJSON('editing', 0, 0, {
+      type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [x, y] },
+    }, key);
+    const at = (key: string) => track.getFeatureGeometry(0, { key })[0]?.geometry.coordinates;
+    return {
+      recipe, manager, id, track, click, drag, at,
+    };
+  }
+
+  it('waits for the second point until Done keeps the first one', () => {
+    const {
+      recipe, manager, click, at,
+    } = setup();
+    recipe.activate();
+    click([50, 50]);
+    expect(manager.placingLinePoint.value).toBe(true);
+    expect(manager.loneLinePoint.value).toBe('head');
+    expect(manager.editingDetails.value).toBe('Creating');
+    manager.handler.finishLinePoint();
+    expect(manager.placingLinePoint.value).toBe(false);
+    expect(manager.editingDetails.value).toBe('Editing');
+    expect(at('head')).toEqual([50, 50]);
+    expect(at('tail')).toBeUndefined();
+  });
+
+  it('moves the placeholder box with the point instead of growing it', () => {
+    const {
+      recipe, manager, track, click, drag, at,
+    } = setup();
+    recipe.activate();
+    click([50, 50]);
+    manager.handler.finishLinePoint();
+    drag('head', 200, 50);
+    drag('head', 100.4, 300);
+    expect(at('head')).toEqual([100.4, 300]);
+    expect(at('tail')).toBeUndefined();
+    expect(track.features[0].bounds).toEqual([95, 295, 105, 305]);
+  });
+
+  it('keeps a real box, growing it only to hold the point', () => {
+    const {
+      recipe, manager, track, click, drag,
+    } = setup();
+    manager.handler.updateRectBounds(0, 0, [0, 0, 100, 100]);
+    recipe.activate();
+    click([50, 50]);
+    manager.handler.finishLinePoint();
+    drag('head', 20, 20);
+    expect(track.features[0].bounds).toEqual([0, 0, 100, 100]);
+    drag('head', 120, 20);
+    expect(track.features[0].bounds).toEqual([0, 0, 120, 100]);
+  });
+
+  it('adds the missing end only on request, and boxes the finished line', () => {
+    const {
+      recipe, manager, id, track, click, at,
+    } = setup();
+    recipe.activate();
+    click([50, 50]);
+    manager.handler.trackAbort();
+    expect(manager.placingLinePoint.value).toBe(false);
+    manager.handler.trackEdit(id);
+    expect(manager.placingLinePoint.value).toBe(false);
+    expect(manager.editingDetails.value).toBe('Editing');
+    manager.handler.placeLinePoint();
+    click([150, 50]);
+    expect(at('HeadTails')).toEqual([[50, 50], [150, 50]]);
+    expect(manager.placingLinePoint.value).toBe(false);
+    expect(manager.loneLinePoint.value).toBeNull();
+    expect(track.features[0].bounds).toEqual([40, 40, 160, 60]);
+  });
+
+  it('uses the H and T keys to place only the end that is missing', () => {
+    const { recipe, manager, click } = setup();
+    const press = (key: string) => recipe.mousetrap().find((m) => m.bind === key)!.handler();
+    press('h');
+    click([50, 50]);
+    manager.handler.finishLinePoint();
+    press('h');
+    expect(manager.placingLinePoint.value).toBe(false);
+    press('t');
+    expect(manager.placingLinePoint.value).toBe(true);
+  });
+
+  it('keeps the first point as the tail when a line is started with T', () => {
+    const { recipe, click, at } = setup();
+    recipe.mousetrap().find((m) => m.bind === 't')!.handler();
+    click([50, 50]);
+    click([50, 50], [150, 50]);
+    expect(at('tail')).toEqual([50, 50]);
+    expect(at('head')).toEqual([150, 50]);
+  });
+
+  it('deletes the only point when its handle is selected', () => {
+    const {
+      recipe, manager, track, click,
+    } = setup();
+    recipe.activate();
+    click([50, 50]);
+    manager.handler.finishLinePoint();
+    manager.handler.selectFeatureHandle(0, 'HeadTails');
+    manager.handler.removePoint();
+    expect(track.getFeatureGeometry(0, {})).toEqual([]);
+    expect(manager.loneLinePoint.value).toBeNull();
+  });
 });

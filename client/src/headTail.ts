@@ -8,6 +8,17 @@ export const isHeadTailPoint = (key: string) => key === 'head' || key === 'tail'
 
 type Shape = GeoJSON.Point | GeoJSON.LineString | GeoJSON.Polygon;
 
+export type HeadTailEnd = 'head' | 'tail';
+export const otherEnd = (end: HeadTailEnd): HeadTailEnd => (end === 'head' ? 'tail' : 'head');
+
+/** The end a detection has when it has only a head or only a tail, and no line. */
+export function loneHeadTailPoint(features: GeoJSON.Feature[] | undefined): HeadTailEnd | null {
+  if (!features || headTailLine(features)) return null;
+  const has = (end: HeadTailEnd) => features.some((f) => f.geometry.type === 'Point' && f.properties?.key === end);
+  if (has('head') === has('tail')) return null;
+  return has('head') ? 'head' : 'tail';
+}
+
 function vertexName(index: number, count: number): string {
   if (index === 0) return 'head';
   if (index === count - 1) return 'tail';
@@ -36,6 +47,12 @@ export function orderedHeadTail(features: GeoJSON.Feature<Shape>[]): GeoJSON.Pos
   const spine = [...points.entries()].filter(([k]) => spineIndex(k) !== null)
     .sort(([a], [b]) => (spineIndex(a) as number) - (spineIndex(b) as number));
   return [head, ...spine.map(([, p]) => p), tail];
+}
+
+/** Every vertex of the stored head/tail line, spine points included; null when there is none. */
+export function headTailLine(features: GeoJSON.Feature[] | undefined): [number, number][] | null {
+  const line = features?.find((f) => f.properties?.key === 'HeadTails' && f.geometry.type === 'LineString');
+  return line?.geometry.type === 'LineString' ? line.geometry.coordinates as [number, number][] : null;
 }
 
 /** Line geometry is authoritative when present; otherwise reconstruct from points. */

@@ -236,12 +236,24 @@ const pipelineCreatesDatasetMarkers = ['transcode', 'filter'];
 
 const JsonConfigRegEx = /^.*\.?(meta|config)\.json$/;
 /**
- * A KWCOCO species list: the classes a dataset may use, travelling beside the media as
+ * A species list: the classes a dataset may use, travelling beside the media as
  * configuration rather than annotations. Deliberately not folded into JsonConfigRegEx,
  * which also names the portable config.json that identifies an exported dataset
  * directory and supplies a dataset's own metadata on import.
  */
 const JsonSpeciesRegEx = /^.*\.?species\.json$/i;
+/**
+ * The VIAME TXT/CSV spellings of a species list. Nothing inside these files tells them from
+ * annotations, so ".species" must be its own name segment: "allspecies.csv" is not a list.
+ * Mirrors speciesTextRegex in server/dive_utils/constants.py.
+ */
+const TextSpeciesRegEx = /(^|[./\\])species\.(txt|csv)$/i;
+const speciesListFileTypes = ['json', 'txt', 'csv'];
+
+/** Whether a file name or path declares a species list in any supported format. */
+function isSpeciesListName(name: string) {
+  return JsonSpeciesRegEx.test(name) || TextSpeciesRegEx.test(name);
+}
 
 function simplifyTrainingName(item: string) {
   return item.replace('.conf', '');
@@ -287,6 +299,8 @@ export {
   multiCamPipelineMarkers,
   pipelineCreatesDatasetMarkers,
   JsonConfigRegEx,
-  JsonSpeciesRegEx,
+  TextSpeciesRegEx,
+  speciesListFileTypes,
+  isSpeciesListName,
   simplifyTrainingName,
 };

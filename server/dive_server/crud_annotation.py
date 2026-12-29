@@ -2,13 +2,14 @@ from typing import Callable, Generator, Iterable, List, Optional, Tuple
 
 from girder.constants import AccessType
 from girder.models.folder import Folder
-from pydantic import Field
-from pydantic.main import BaseModel
+from pydantic import ConfigDict, Field
 import pymongo
 from pymongo.cursor import Cursor
 
 from dive_server import crud, crud_dataset
+from dive_server.annotation_response_cache import annotation_response_cache, encode_json_gzip
 from dive_utils import constants, fromMeta, models, types
+from dive_utils.base_model import DiveModel, LaxInt
 from dive_utils.serializers import viame
 
 DATASET = 'dataset'
@@ -69,7 +70,7 @@ class BaseItem(crud.PydanticModel):
 class TrackItem(BaseItem):
     PROJECT_FIELDS = {
         **{'_id': 0},
-        **{key: 1 for key in models.Track.schema()['properties'].keys()},
+        **{key: 1 for key in models.Track.model_fields.keys()},
     }
     NAME = 'trackItem'
     MODEL = models.TrackItemSchema
@@ -78,7 +79,7 @@ class TrackItem(BaseItem):
 class GroupItem(BaseItem):
     PROJECT_FIELDS = {
         **{'_id': 0},
-        **{key: 1 for key in models.Group.schema()['properties'].keys()},
+        **{key: 1 for key in models.Group.model_fields.keys()},
     }
     NAME = 'groupItem'
     MODEL = models.GroupItemSchema
@@ -95,11 +96,38 @@ class RevisionLogItem(crud.PydanticModel):
         super().initialize("revisionLogItem", models.RevisionLog)
 
     def latest(self, dsFolder: types.GirderModel, set: Optional[str] = None) -> int:
-        query = {DATASET: dsFolder['_id']}
-        if set:
+        return (self.entry(dsFolder, set=set) or {}).get(
+            REVISION, 0
+        )  # Revision 0 is always the empty revision
+
+    def entry(
+        self,
+        dsFolder: types.GirderModel,
+        revision: Optional[int] = None,
+        set: Optional[str] = None,
+    ) -> Optional[dict]:
+        """The log entry of a revision (default latest), or None for the empty revision"""
+        query: dict = {DATASET: dsFolder['_id']}
+        if revision is not None:
+            # Revision numbers are unique per dataset across sets.
+            query[REVISION] = revision
+        elif set:
             query[SET] = set
-        result = self.findOne(query, sort=[[REVISION, pymongo.DESCENDING]]) or {}
-        return result.get(REVISION, 0)  # Revision 0 is always the empty revision
+        return self.findOne(query, sort=[[REVISION, pymongo.DESCENDING]])
+
+    def exec_time(
+        self,
+        dsFolder: types.GirderModel,
+        revision: Optional[int] = None,
+        set: Optional[str] = None,
+    ) -> Optional[float]:
+        """Seconds the pipeline behind a revision (default latest) of a set ran for, if known"""
+        # The default set is logged as either None or an empty string.
+        query: dict = {DATASET: dsFolder['_id'], SET: set or {'$in': [None, '']}}
+        if revision is not None:
+            query[REVISION] = {'$lte': revision}
+        entry = self.findOne(query, sort=[[REVISION, pymongo.DESCENDING]])
+        return (entry or {}).get('execTime')
 
     def list(
         self,
@@ -198,6 +226,30 @@ def track_authors(
     return tracks, total
 
 
+def annotation_list_gzip(
+    model: BaseItem,
+    dsFolder: types.GirderModel,
+    revision: Optional[int] = None,
+    set: Optional[str] = None,
+) -> bytes:
+    """
+    Every annotation of the model visible at a revision (default latest), as a
+    gzip-compressed JSON array, cached per revision log entry.
+    """
+    entry = RevisionLogItem().entry(dsFolder, revision=revision, set=set)
+    if entry is None:
+        # The empty revision, or one that does not exist: nothing to key a cache on.
+        head = 0 if revision is None else revision
+        return encode_json_gzip(model.list(dsFolder, revision=head, set=set))
+    head = entry[REVISION]
+    # The entry's ObjectId changes if a rollback removes this revision and a later
+    # save issues the number again, so a cached body can never outlive its data.
+    key = (model.name, str(dsFolder['_id']), set or '', head, str(entry['_id']))
+    return annotation_response_cache.get_or_create(
+        key, lambda: encode_json_gzip(model.list(dsFolder, revision=head, set=set))
+    )
+
+
 def rollback(dsFolder: types.GirderModel, revision: int):
     """Reset to previous revision."""
     # TODO implement immutabble forward-rollback (like git revert)
@@ -251,6 +303,7 @@ def get_annotation_csv_generator(
             typeFilter=typeFilter,
             revision=revision,
             datasetInfo=datasetInfo,
+            execTime=RevisionLogItem().exec_time(folder, revision=revision, set=set),
         ):
             yield data
 
@@ -258,23 +311,22 @@ def get_annotation_csv_generator(
     return filename, downloadGenerator
 
 
-class TrackUpdateArgs(BaseModel):
-    delete: List[int] = Field(default_factory=list)
+class TrackUpdateArgs(DiveModel):
+    delete: List[LaxInt] = Field(default_factory=list)
     upsert: List[models.Track] = Field(default_factory=list)
 
 
-class GroupUpdateArgs(BaseModel):
-    delete: List[int] = Field(default_factory=list)
+class GroupUpdateArgs(DiveModel):
+    delete: List[LaxInt] = Field(default_factory=list)
     upsert: List[models.Group] = Field(default_factory=list)
 
 
-class AnnotationUpdateArgs(BaseModel):
+class AnnotationUpdateArgs(DiveModel):
     tracks: TrackUpdateArgs = Field(default_factory=TrackUpdateArgs)
     groups: GroupUpdateArgs = Field(default_factory=GroupUpdateArgs)
-    set: Optional[str]
+    set: Optional[str] = None
 
-    class Config:
-        extra = 'ignore'
+    model_config = ConfigDict(extra='ignore')
 
 
 def save_annotations(
@@ -287,9 +339,13 @@ def save_annotations(
     description="save",
     overwrite=False,
     set='',
+    exec_time: Optional[float] = None,
 ):
     """
     Annotations are lazy-deleted by marking their staleness property as true.
+
+    :param exec_time: seconds the pipeline that produced the annotations ran for. An edit
+        (``overwrite=False``) that gives none keeps the value of the revision it edits.
     """
     datasetId = dsFolder['_id']
     new_revision = RevisionLogItem().latest(dsFolder) + 1
@@ -372,6 +428,8 @@ def save_annotations(
     deletions = track_deletions + group_deletions
 
     if additions or deletions:
+        if exec_time is None and not overwrite:
+            exec_time = RevisionLogItem().exec_time(dsFolder, set=set)
         # Write the revision to the log
         log_entry = models.RevisionLog(
             dataset=datasetId,
@@ -382,6 +440,7 @@ def save_annotations(
             deletions=deletions,
             description=description,
             set=set,
+            execTime=exec_time,
         )
         RevisionLogItem().create(log_entry)
 
@@ -402,6 +461,7 @@ def clone_annotations(
         upsert_tracks=track_iter,
         upsert_groups=group_iter,
         description="initialize clone",
+        exec_time=RevisionLogItem().exec_time(source, revision=revision),
     )
 
 
@@ -417,10 +477,10 @@ def get_annotations(
         'version': constants.AnnotationsCurrentVersion,
     }
     for t in tracks:
-        serialized = models.Track(**t).dict(exclude_none=True)
+        serialized = models.Track(**t).model_dump(exclude_none=True)
         annotations['tracks'][serialized['id']] = serialized
     for g in groups:
-        serialized = models.Group(**g).dict(exclude_none=True)
+        serialized = models.Group(**g).model_dump(exclude_none=True)
         annotations['groups'][serialized['id']] = serialized
     return annotations
 
@@ -440,7 +500,7 @@ def add_annotations(
     }
     max_track_id = -1
     for t in tracks:
-        serialized = models.Track(**t).dict(exclude_none=True)
+        serialized = models.Track(**t).model_dump(exclude_none=True)
         annotations['tracks'][serialized['id']] = serialized
         max_track_id = max(max_track_id, serialized['id'])
     # Now add in the new tracks while renaming them

@@ -4,15 +4,15 @@ import {
   defineComponent, ref, Ref,
 } from 'vue';
 import type { DataTableHeader } from 'vuetify';
-import { getAddons, postAddons } from 'platform/web-girder/api/configuration.service';
+import { AddOns, getAddons, postAddons } from 'platform/web-girder/api/configuration.service';
 
 export default defineComponent({
   name: 'AddOns',
   emits: ['addon-job-run'],
   setup(props, { emit }) {
-    const table: Ref<[string, string, string, boolean][]> = ref([]);
+    const table: Ref<AddOns> = ref([]);
     const forceDownload = ref(false);
-    const selected: Ref<{Name: string; Description: string; Installed: boolean}[]> = ref([]);
+    const selected: Ref<{Name: string; Description: string; Installed: boolean; UpdateAvailable: boolean}[]> = ref([]);
     const headers: Ref<DataTableHeader[]> = ref([
       { title: 'Name', key: 'Name' },
       { title: 'Description', key: 'Description' },
@@ -23,7 +23,9 @@ export default defineComponent({
       table.value = (await getAddons()).data;
     };
     const data = computed(() => table.value.map(
-      (item) => ({ Name: item[0], Description: item[2], Installed: item[3] }),
+      (item) => ({
+        Name: item[0], Description: item[2], Installed: item[3], UpdateAvailable: item[4],
+      }),
     ));
     getData();
 
@@ -62,8 +64,12 @@ export default defineComponent({
       <v-card-text>
         <p>
           Below is a list of the available configuration addons for working with VIAME.
-          Select the addons you want to download and install. If an addon is already installed
-          and you want to install again you must use the 'Force Download' switch
+          Select the addons you want to download and install. Addons that are already up to date
+          are not downloaded again unless you use the 'Force Download' switch.
+        </p>
+        <p>
+          Only the selected addons are enabled after the job runs, so when updating one,
+          also select the others you want to keep.
         </p>
         <v-data-table
           v-model="selected"
@@ -78,7 +84,15 @@ export default defineComponent({
           class="elevation-1"
         >
           <template #[`item.Installed`]="{ item }">
+            <v-chip
+              v-if="item.UpdateAvailable"
+              size="small"
+              color="warning"
+            >
+              Update available
+            </v-chip>
             <v-icon
+              v-else
               size="large"
               :color="item.Installed ? 'success' : 'error'"
             >

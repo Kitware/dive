@@ -29,6 +29,10 @@ const headers: DataTableHeader[] = [
     title: 'Actions', key: 'actions', sortable: false, align: 'center',
   },
 ];
+function statusColor(status: ViameAddon['status']) {
+  if (status === 'installed') return 'success';
+  return status === 'update available' ? 'warning' : undefined;
+}
 async function refresh(silent = false) {
   if (!viamePathValid.value) {
     catalog.value = null;
@@ -160,7 +164,7 @@ onBeforeUnmount(() => {
           data-testid="desktop-addons-table"
         >
           <template #[`item.status`]="{ item }">
-            <v-chip size="small" :color="item.status === 'installed' ? 'success' : undefined">
+            <v-chip size="small" :color="statusColor(item.status)">
               {{ item.status }}
             </v-chip>
           </template>
@@ -168,7 +172,7 @@ onBeforeUnmount(() => {
             <div class="addon-actions" :data-testid="'desktop-addons-row-' + index">
               <div>
                 <v-btn size="small" block :disabled="!canInstall" @click="install(item)">
-                  Download and Install
+                  {{ item.status === 'update available' ? 'Download Update' : 'Download and Install' }}
                 </v-btn>
               </div>
               <div>

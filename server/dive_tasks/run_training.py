@@ -2,12 +2,13 @@ from contextlib import suppress
 from pathlib import Path
 import shlex
 import tempfile
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from girder_client import GirderClient
 from girder_worker.app import app
 from girder_worker.task import Task
 from girder_worker.utils import JobManager, JobStatus
+import requests
 
 from dive_tasks import utils
 from dive_tasks.gpu_slots import LEASE_LOST_MESSAGE, gpu_memory_slot
@@ -15,6 +16,40 @@ from dive_tasks.manager import patch_manager
 from dive_tasks.viame_config import Config
 from dive_utils import constants
 from dive_utils.types import ExportTrainedPipelineJob, TrainingJob
+
+
+class TrainingStopRelay:
+    """
+    Connects a training job to the stop file that VIAME trainers watch.
+
+    Tells the server once the trainer reports that it honours the file, and
+    writes the file when the server has a stop request for the job.
+    """
+
+    def __init__(self, train_dir: Path, manager: JobManager):
+        # The job URL is <api root>/job/<job id>
+        api_url, _, job_id = str(manager.url).rstrip('/').rpartition('/job/')
+        self.url = f'{api_url}/dive_rpc/train/{job_id}/stop_supported'
+        # The job's own token: the server refuses this call from users
+        self.headers = dict(manager.headers or {})
+        self.stop_file = train_dir / constants.TrainingStopFileName
+        self.supported_file = train_dir / constants.TrainingStopSupportedFileName
+
+    def poll(self) -> Optional[str]:
+        """Relay both ways, and return a message for the job log once a stop is relayed."""
+        if not self.supported_file.exists() or self.stop_file.exists():
+            return None
+        # A hung server must not hold up the monitor thread for long: it also
+        # watches for cancels and a lost GPU lease.
+        response = requests.put(self.url, headers=self.headers, timeout=30)
+        response.raise_for_status()
+        if not response.json().get('stopRequested'):
+            return None
+        self.stop_file.touch()
+        return (
+            "Stop requested: training will end after its current step "
+            "and keep the best model so far.\n"
+        )
 
 
 @app.task(bind=True, acks_late=True, ignore_results=True)
@@ -222,6 +257,13 @@ def train_pipeline(self: Task, params: TrainingJob):
                 command.append("--init-weights")
                 command.append(shlex.quote(str(model_path)))
 
+        timeout_seconds = params.get('timeout_seconds')
+        if timeout_seconds:
+            command.append("--timeout")
+            command.append(str(int(timeout_seconds)))
+
+        stop_relay = TrainingStopRelay(output_path / constants.TrainingDirectoryName, manager)
+
         popen_kwargs = {
             'args': " ".join(command),
             'shell': True,
@@ -243,6 +285,7 @@ def train_pipeline(self: Task, params: TrainingJob):
                 popen_kwargs,
                 abort_event=lease_lost,
                 abort_message=LEASE_LOST_MESSAGE,
+                poll_callback=stop_relay.poll,
             )
 
         # Check that there are results in the output path

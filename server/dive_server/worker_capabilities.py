@@ -6,6 +6,7 @@ from girder.exceptions import RestException
 from girder.models.setting import Setting
 import requests
 
+from dive_server import container_updates
 from dive_utils import asbool, constants
 
 
@@ -58,10 +59,33 @@ def get_worker_capabilities() -> Dict[str, bool]:
         # If queue status cannot be checked, default to disabled for safety.
         pass
 
+    # Workers paused for an update are still there. Users see why jobs are disabled instead.
+    paused = container_updates.paused_queue_names()
+    capabilities['pipelinesEnabled'] |= 'pipelines' in paused
+    capabilities['trainingEnabled'] |= 'training' in paused
+
     return capabilities
 
 
+def get_max_training_hours() -> float | None:
+    """
+    The admin-set cap on a training job's time limit, or None for no cap.
+
+    The clock starts when the job reaches the front of the queue and training
+    begins, not when it is submitted. With a cap, every training job carries a
+    time limit: the one entered in the training dialog, which must not exceed
+    it, or the cap itself when none is entered.
+    """
+    stored = Setting().get(constants.MAX_TRAINING_HOURS_CONFIG)
+    if stored is None:
+        return constants.DEFAULT_MAX_TRAINING_HOURS
+    return stored['maxTrainingHours']
+
+
 def get_jobs_disabled_config() -> Dict[str, Any]:
+    if container_updates.is_pending():
+        # The admin's own setting is left as it is, and applies again after the update
+        return {'disabled': True, 'message': container_updates.PENDING_MESSAGE}
     stored = Setting().get(constants.JOBS_DISABLED_CONFIG) or {}
     message = stored.get('message') or constants.DEFAULT_JOBS_DISABLED_MESSAGE
     return {

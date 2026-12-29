@@ -342,3 +342,59 @@ def test_species_list_on_one_camera_declares_types_on_the_multicam_parent(
     }
     # The hierarchy for a multicamera dataset lives only on the parent.
     assert 'typeHierarchy' not in camera['meta']
+
+
+@pytest.mark.parametrize(
+    'name,raw',
+    [
+        (
+            'reef.species.txt',
+            b'Sebastes\n"Sebastes melanops" :parent=Sebastes\n'
+            b'"Sebastes flavidus" :parent=Sebastes\n',
+        ),
+        (
+            'reef.species.csv',
+            b'Sebastes\nSebastes melanops,:parent=Sebastes\nSebastes flavidus,:parent=Sebastes\n',
+        ),
+    ],
+)
+@patch('dive_server.crud_rpc.File')
+@patch('dive_server.crud_rpc.Item')
+@patch('dive_server.crud_rpc.Folder')
+def test_text_species_list_imports_beside_annotations(
+    folder_cls, item_cls, file_cls, name, raw, dataset, _girder_stubs
+):
+    annotations = b'0,frame.png,0,1,2,3,4,1.0,-1,Sebastes,1.0\n'
+    with patch(
+        'dive_server.crud_rpc.crud_dataset.update_metadata',
+        side_effect=_record_metadata_writes([]),
+    ):
+        warnings = _run(
+            item_cls, file_cls, folder_cls, dataset, {name: raw, 'reef.csv': annotations}
+        )
+
+    # The list comes first, so a species CSV taken for annotations would push reef.csv out.
+    assert not any('skipped' in warning for warning in warnings)
+    _girder_stubs.assert_called_once()
+    assert list(dataset['meta']['customTypeStyling']) == [
+        'Sebastes',
+        'Sebastes melanops',
+        'Sebastes flavidus',
+    ]
+    assert dataset['meta']['typeHierarchy'] == {
+        'Sebastes melanops': 'Sebastes',
+        'Sebastes flavidus': 'Sebastes',
+    }
+
+
+@patch('dive_server.crud_rpc.File')
+@patch('dive_server.crud_rpc.Item')
+@patch('dive_server.crud_rpc.Folder')
+def test_malformed_text_species_list_names_the_file(
+    folder_cls, item_cls, file_cls, dataset, _girder_stubs
+):
+    with pytest.raises(RestException) as error:
+        _run(item_cls, file_cls, folder_cls, dataset, {'reef.species.csv': b'"unterminated'})
+    assert 'reef.species.csv' in str(error.value)
+    assert 'frame metadata' not in str(error.value)
+    assert 'customTypeStyling' not in dataset['meta']

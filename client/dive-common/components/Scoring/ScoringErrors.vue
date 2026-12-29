@@ -212,6 +212,7 @@ export default defineComponent({
           :tooltip="frameTooltip"
           :x-format="(v) => String(Math.round(v))"
           :y-format="(v) => String(Math.round(v))"
+          integer-y
           :height="150"
           step
         />

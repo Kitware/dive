@@ -6,6 +6,7 @@ import UserRecents from './Admin/UserRecents.vue';
 import AdminJobs from './Admin/AdminJobs.vue';
 import AdminBranding from './Admin/AdminBranding.vue';
 import AdminStats from './Admin/AdminStats.vue';
+import AdminTrainingLimit from './Admin/AdminTrainingLimit.vue';
 import AdminUpdate from './Admin/AdminUpdate.vue';
 
 export default {
@@ -17,6 +18,7 @@ export default {
     AdminJobs,
     AdminBranding,
     AdminStats,
+    AdminTrainingLimit,
     AdminUpdate,
   },
   props: {
@@ -94,6 +96,7 @@ export default {
           <UserRecents />
         </v-tabs-window-item>
         <v-tabs-window-item :value="2">
+          <AdminTrainingLimit />
           <AdminJobs />
         </v-tabs-window-item>
         <v-tabs-window-item :value="3">

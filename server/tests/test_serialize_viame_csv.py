@@ -716,3 +716,33 @@ def test_centerline_json_csv_roundtrip():
     )
     assert line['geometry']['coordinates'] == coords
     assert '(kp) spine_001 20 30.987654321' in row
+
+
+def test_exec_time_round_trips_on_metadata_line():
+    csv_text = ''.join(viame.export_tracks_as_csv([], header=True, fps=5, execTime=12.345))
+    fields = _metadata_fields(csv_text)
+    assert fields is not None
+    assert 'exec_time: 12.345' in fields
+    assert viame.load_exec_time(csv_text.splitlines()) == 12.345
+
+
+def test_exec_time_absent_when_unknown():
+    csv_text = ''.join(viame.export_tracks_as_csv([], header=True, fps=5))
+    assert 'exec_time' not in csv_text
+    assert viame.load_exec_time(csv_text.splitlines()) is None
+
+
+@pytest.mark.parametrize(
+    'line,expected',
+    [
+        # As written by VIAME's write_object_track_set_viame_csv
+        ('# metadata, fps: 5, exec_time: 42, exported_by: write_object_track_set_viame_csv', 42),
+        ('# metadata,exec_time: 0', None),
+        ('# metadata,exec_time: NaN', None),
+        ('# metadata,exec_time: true', None),
+        ('# metadata,exec_time: soon', None),
+        ('# metadata', None),
+    ],
+)
+def test_exec_time_from_metadata_line(line, expected):
+    assert viame.load_exec_time(['# 1: Detection or Track-id', line]) == expected

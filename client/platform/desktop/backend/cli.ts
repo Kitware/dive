@@ -11,7 +11,8 @@ import OS from 'os';
 import npath from 'path';
 import { Writable } from 'stream';
 import { stdout, stderr } from 'process';
-import yargs from 'yargs';
+import yargs, { Argv } from 'yargs';
+import { hideBin } from 'yargs/helpers';
 import fs from 'fs-extra';
 
 import Track from 'vue-media-annotator/track';
@@ -78,16 +79,16 @@ async function convertJSONtoNist(filepath: string, meta: string) {
   stdout.write(JSON.stringify(output));
 }
 
-function settingsArgs() {
-  yargs.option('datapath', {
+function settingsArgs(y: Argv) {
+  y.option('datapath', {
     describe: 'path to DIVA data',
   });
-  yargs.option('viamepath', {
+  y.option('viamepath', {
     describe: 'path to VIAME install',
   });
 }
 
-const { argv } = yargs
+const cli = yargs(hideBin(process.argv))
   .scriptName('divecli')
   .command('viame2json [file]', 'Convert VIAME CSV to JSON', (y) => {
     y.positional('file', {
@@ -95,16 +96,16 @@ const { argv } = yargs
       type: 'string',
     }).demandOption('file');
   })
-  .command('json2viame [file] [meta]', 'Convert JSON to VIAME CSV', () => {
-    yargs.positional('file', {
+  .command('json2viame [file] [meta]', 'Convert JSON to VIAME CSV', (y) => {
+    y.positional('file', {
       description: 'The file to parse',
       type: 'string',
     });
-    yargs.positional('meta', {
+    y.positional('meta', {
       description: 'The metadata to parse',
       type: 'string',
     });
-    yargs.demandOption(['file', 'meta']);
+    y.demandOption(['file', 'meta']);
   })
   .command('kpf2json [activityFile] [geometryFile] [typeFile]', 'Convert KPF to JSON', (y) => {
     y.positional('activityFile', {
@@ -119,73 +120,74 @@ const { argv } = yargs
       description: 'Type File',
       type: 'string',
     });
-    yargs.demandOption(['activityFile', 'geometryFile', 'typeFile']);
+    y.demandOption(['activityFile', 'geometryFile', 'typeFile']);
   })
-  .command('nist2json [file] [video]', 'Convert NIST to JSON', () => {
-    yargs.positional('file', {
+  .command('nist2json [file] [video]', 'Convert NIST to JSON', (y) => {
+    y.positional('file', {
       description: 'NIST JSON file to parse',
       type: 'string',
     });
-    yargs.positional('video', {
+    y.positional('video', {
       description: 'Video file associated with NIST',
       type: 'string',
     });
-    yargs.demandOption(['file', 'video']);
+    y.demandOption(['file', 'video']);
   })
-  .command('json2nist [file] [meta]', 'Convert JSON to NIST', () => {
-    yargs.positional('file', {
+  .command('json2nist [file] [meta]', 'Convert JSON to NIST', (y) => {
+    y.positional('file', {
       description: 'JSON file to parse',
       type: 'string',
     });
-    yargs.positional('meta', {
+    y.positional('meta', {
       description: 'meta file to get video file name',
       type: 'string',
     });
-    yargs.demandOption(['file', 'meta']);
+    y.demandOption(['file', 'meta']);
   })
-  .command('checkmedia [file]', 'Run checkMedia', () => {
-    yargs.positional('file', {
+  .command('checkmedia [file]', 'Run checkMedia', (y) => {
+    y.positional('file', {
       description: 'The video to check',
       type: 'string',
     }).demandOption('file');
   })
   .command('list-config', 'List viame pipeline configuration', settingsArgs)
-  .command('run-pipeline', 'Run a pipeline', () => {
-    settingsArgs();
-    yargs.option('id', {
+  .command('run-pipeline', 'Run a pipeline', (y) => {
+    settingsArgs(y);
+    y.option('id', {
       describe: 'dataset id',
     });
-    yargs.option('pipe', {
+    y.option('pipe', {
       describe: 'pipe filename',
     });
-    yargs.option('type', {
+    y.option('type', {
       describe: 'Pipeline type',
     });
-    yargs.demandOption(['type', 'pipe', 'id']);
+    y.demandOption(['type', 'pipe', 'id']);
   })
-  .command('run-training', 'Run training', () => {
-    settingsArgs();
-    yargs.option('id', {
+  .command('run-training', 'Run training', (y) => {
+    settingsArgs(y);
+    y.option('id', {
       describe: 'One or more dataset IDs to train on',
     }).array('id');
-    yargs.option('config', {
+    y.option('config', {
       describe: 'Training configuration file',
     });
-    yargs.option('name', {
+    y.option('name', {
       describe: 'New pipeline name created by training',
     });
-    yargs.option('annotatedFramesOnly', {
+    y.option('annotatedFramesOnly', {
       describe: 'Train only on annotated frames',
       type: 'boolean',
       default: false,
     });
-    yargs.demandOption(['id', 'config', 'name']);
+    y.demandOption(['id', 'config', 'name']);
   })
-  .command('stats', 'Show stats on existing data', () => {
-    settingsArgs();
+  .command('stats', 'Show stats on existing data', (y) => {
+    settingsArgs(y);
   })
   .demandCommand()
   .help();
+const argv = cli.parseSync();
 
 function getSettings() {
   const platform = getCurrentPlatform();
@@ -306,5 +308,5 @@ if (argv._.includes('viame2json')) {
   run();
 } else {
   stdout.write(`Invalid command: ${argv._}\n`);
-  yargs.showHelp();
+  cli.showHelp();
 }

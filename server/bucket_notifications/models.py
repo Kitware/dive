@@ -1,22 +1,21 @@
-from pydantic import BaseModel
-
 from dive_server.crud import PydanticAccessControlModel
+from dive_utils.base_model import DiveModel
 
 
-class GCSObjectFinalizeNotification(BaseModel):
+class GCSObjectFinalizeNotification(DiveModel):
     bucketId: str
     objectId: str
     eventType: str
 
 
-class GCSPushNotificationMessage(BaseModel):
+class GCSPushNotificationMessage(DiveModel):
     attributes: GCSObjectFinalizeNotification
     data: str
     messageId: str
     publishTime: str
 
 
-class GCSPushNotificationPayload(BaseModel):
+class GCSPushNotificationPayload(DiveModel):
     """
     https://cloud.google.com/pubsub/docs/push#receiving_messages
     https://cloud.google.com/storage/docs/pubsub-notifications
@@ -32,5 +31,5 @@ class GCSNotificationRecord(PydanticAccessControlModel):
         return super().initialize("gcsnotification", GCSPushNotificationMessage)
 
 
-class NotificationRouterRule(BaseModel):
+class NotificationRouterRule(DiveModel):
     folderId: str

@@ -124,6 +124,7 @@ function makePairFixture(
   const filters = new TrackFilterControls({
     sorted: cameraStore.sortedTracks,
     remove: (id) => cameraStore.removeTracks(id),
+    removeMany: (ids) => cameraStore.removeMany(ids),
     markChangesPending: markPending,
     groupFilterControls,
     lookupGroups: cameraStore.lookupGroups.bind(cameraStore),
@@ -1470,6 +1471,14 @@ describe('type management deletion', () => {
     expect(filters.deleteTypesWithTracks(['typo', 'used'], 'unused')).toBe(false);
     expect(filters.configuredTypes.value).toContain('typo');
     expect(cameraStore.getTrack(0).confidencePairs).toEqual([['used', 1]]);
+  });
+
+  it('deletes every track of the types in one bulk removal', () => {
+    const { filters, cameraStore } = makePairFixture([[['a', 1]], [['b', 1]], [['keep', 1]]]);
+    const removeMany = vi.spyOn(cameraStore, 'removeMany');
+    expect(filters.deleteTypesWithTracks(['a', 'b'], 'delete')).toBe(true);
+    expect(removeMany.mock.calls).toEqual([[[0, 1]]]);
+    expect(cameraStore.camMap.value.get('singleCam')!.trackStore.annotationIds.value).toEqual([2]);
   });
 
   it('transfers several types per camera and promotes children past every removed ancestor', () => {
