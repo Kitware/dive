@@ -10,6 +10,7 @@ DIVE supports **multicamera** and **stereo** datasets on both the [web version](
 | Timestamp-aligned multicam playback | ✔️ | ✔️ |
 | View and annotate across cameras | ✔️ | ✔️ |
 | MultiCamera Tools (link/unlink tracks) | ✔️ | ✔️ |
+| [Camera Registration](Camera-Registration.md) and Aligned View | ✔️ | ✔️ |
 | Run stereo / multicam VIAME pipelines | ✔️ | ✔️ |
 | Run single-camera pipelines on one view | ✔️ | ✔️ |
 | Glob / keyword pattern import | ❌ | ✔️ |

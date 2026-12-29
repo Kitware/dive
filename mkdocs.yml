@@ -84,6 +84,7 @@ nav:
       - Large Image Support: Large-Image-Support.md
       - TIFF Files: TIFF-Files.md
       - Multicamera and Stereo Data: Multicamera-data.md
+      - Camera Registration: Camera-Registration.md
       - Stereo Length Measurement: Stereo-Measurement.md
       - Track 3D Viewer: UI-Track-3D-Viewer.md
       - Interactive Annotation (Desktop): Interactive-Annotation.md
