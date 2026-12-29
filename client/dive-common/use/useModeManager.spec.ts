@@ -4,7 +4,7 @@
  * track on one camera while the aligned view is active re-projects the
  * geometry onto every other aligned camera under the same track id.
  */
-import { ref, shallowRef } from 'vue';
+import { ref, shallowRef, type Ref } from 'vue';
 import CameraStore from 'vue-media-annotator/CameraStore';
 import { AnnotationHistory } from 'dive-common/use/annotationUndo';
 import AlignedViewStore from 'vue-media-annotator/alignedView/AlignedViewStore';
@@ -77,6 +77,7 @@ function makeHarness(
   recipes: Recipe[] = [],
   onStereoAnnotationComplete: ((params: StereoAnnotationCompleteParams) => void) | undefined = undefined,
   onStereoSegmentationFinalize: (() => void) | undefined = undefined,
+  isStereoscopicDataset: Ref<boolean> | undefined = undefined,
 ) {
   const cameraStore = new CameraStore({ markChangesPending });
   cameraStore.removeCamera('singleCam');
@@ -137,6 +138,7 @@ function makeHarness(
     onNewAnnotationGeometry: (params) => newGeometryEvents.push(params),
     recipes,
     alignedView,
+    isStereoscopicDataset,
     onStereoAnnotationComplete,
     onStereoSegmentationFinalize,
   });
@@ -618,6 +620,43 @@ describe('centerline editing continuity', () => {
     }, manager.selectedKey.value);
     expect(track.getFeatureGeometry(0, { key: 'HeadTails' })[0].geometry.coordinates).toEqual([[20, 20], [90, 10]]);
     expect(track.features[0].bounds).toEqual([0, 0, 100, 100]);
+  });
+});
+
+describe('length of a line moved without automatic updates', () => {
+  const { updateLengthsOnModify, autoComputeOtherCamera } = clientSettings.stereoSettings;
+  beforeEach(() => {
+    clientSettings.stereoSettings.updateLengthsOnModify = false;
+    clientSettings.stereoSettings.autoComputeOtherCamera = false;
+  });
+  afterEach(() => {
+    Object.assign(clientSettings.stereoSettings, { updateLengthsOnModify, autoComputeOtherCamera });
+  });
+
+  it.each([[true, undefined], [false, 42]])('stereo dataset %s: the other camera has length %s', (stereo, expected) => {
+    const { cameraStore, alignedView, modeManager: manager } = makeHarness(
+      undefined,
+      [new HeadTail()],
+      undefined,
+      undefined,
+      ref(stereo),
+    );
+    alignedView.setEnabled(false); // it mirrors edits to the other camera itself
+    ['left', 'right'].forEach((camera) => {
+      const track = new Track(0, { confidencePairs: [['fish', 1]], begin: 0, end: 0 });
+      track.setFeature({
+        frame: 0, keyframe: true, bounds: [0, 0, 100, 100], fishLength: 42, attributes: { length: 42 },
+      }, headTailFeatures([[10, 10], [90, 10]]));
+      cameraStore.camMap.value.get(camera)?.trackStore.insert(track);
+    });
+    manager.selectedCamera.value = 'left';
+    manager.handler.trackEdit(0);
+    manager.handler.setAnnotationState({ editing: 'LineString', key: 'HeadTails' });
+    manager.handler.updateGeoJSON('editing', 0, 0, {
+      type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [[20, 20], [90, 10]] },
+    }, 'HeadTails');
+    expect(cameraStore.getTrack(0, 'left').features[0].attributes?.length).toBeUndefined();
+    expect(cameraStore.getTrack(0, 'right').features[0].attributes?.length).toBe(expected);
   });
 });
 
