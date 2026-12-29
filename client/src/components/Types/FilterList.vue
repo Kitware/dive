@@ -24,6 +24,7 @@ import TrackFilterControls from '../../TrackFilterControls';
 import Track from '../../track';
 import Group from '../../Group';
 import StyleManager from '../../StyleManager';
+import { peakFrame, PeakTrackView, visibleFrames } from '../../visibleFrames';
 import {
   createRegionSuppressionTester, getSuppressedTrackIds, hasSuppressionAttribute,
   suppressionTypeResolver,
@@ -317,8 +318,8 @@ export default defineComponent({
       if (camMap.size === 0) {
         return [];
       }
-      // Union across cameras: a logical track counts if any camera has an
-      // unsuppressed keyframe on this frame (multicam lists are shared).
+      // Union across cameras: a logical track counts if any camera draws an
+      // unsuppressed box on this frame, interpolated or not (multicam lists are shared).
       const idsOnFrame = new Set<number>();
       const suppType = clientSettings.typeSettings.suppressionType;
       const suppThreshold = clientSettings.typeSettings.suppressionThreshold;
@@ -348,8 +349,8 @@ export default defineComponent({
           if (realTrack && hasSuppressionAttribute(realTrack, targetFrame, suppType)) {
             return;
           }
-          const keyframe = realTrack?.getFeature(targetFrame)[0];
-          if (keyframe?.keyframe) {
+          // Null in a gap between keyframes that do not interpolate.
+          if (realTrack?.getFeature(targetFrame)[0]) {
             idsOnFrame.add(id);
           }
         });
@@ -629,7 +630,7 @@ export default defineComponent({
         handler.seekFrame(-1);
         return;
       }
-      /* Peak matches displayed frame counts: union of unsuppressed keyframes across cameras. */
+      /* Peak of the detections drawn, interpolated ones included, less the suppressed ones. */
       const suppType = clientSettings.typeSettings.suppressionType;
       const suppThreshold = clientSettings.typeSettings.suppressionThreshold;
       const suppressionResolver = suppressionResolutionRef.value;
@@ -640,37 +641,21 @@ export default defineComponent({
           createRegionSuppressionTester(store, suppType, suppThreshold, suppressionResolver),
         );
       });
-      const countByFrame = new Map<number, number>();
-      tracksFilteredByType.forEach(({ annotation }) => {
-        // One credit per logical track per frame, even if several cameras share it.
-        const framesForTrack = new Set<number>();
+      handler.seekFrame(peakFrame(tracksFilteredByType.map(({ annotation }) => {
+        const views: PeakTrackView[] = [];
         camMap.forEach(({ trackStore: store }, cameraName) => {
           const realTrack = store.getPossible(annotation.id);
-          const isRegionSuppressed = regionTesters.get(cameraName);
-          realTrack?.features
-            .filter((item) => item?.keyframe)
-            .forEach((item) => {
-              if (hasSuppressionAttribute(realTrack, item.frame, suppType)
-                || isRegionSuppressed?.(realTrack, item.frame)) {
-                return;
-              }
-              framesForTrack.add(item.frame);
-            });
+          if (!realTrack) return;
+          views.push({
+            spans: visibleFrames(realTrack),
+            suppressed: (candidateFrame) => (
+              hasSuppressionAttribute(realTrack, candidateFrame, suppType)
+              || !!regionTesters.get(cameraName)?.(realTrack, candidateFrame)
+            ),
+          });
         });
-        framesForTrack.forEach((candidateFrame) => {
-          countByFrame.set(candidateFrame, (countByFrame.get(candidateFrame) || 0) + 1);
-        });
-      });
-
-      let maxFrame = -1;
-      let maxCount = 0;
-      countByFrame.forEach((count, candidateFrame) => {
-        if (count > maxCount) {
-          maxCount = count;
-          maxFrame = candidateFrame;
-        }
-      });
-      handler.seekFrame(maxFrame);
+        return views;
+      })));
     };
 
     const showMaxFrameButton = computed(() => clientSettings.typeSettings.maxCountButton);
