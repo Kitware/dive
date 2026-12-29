@@ -547,8 +547,20 @@ describe('CameraStore classification divergence', () => {
 
     expect(store.divergentClassificationTrackIds()).toEqual([2, 4]);
     expect(store.divergentClassifications()).toEqual([
-      { trackId: 2, cameras: [{ camera: 'left', type: 'fish' }, { camera: 'right', type: 'fish' }] },
-      { trackId: 4, cameras: [{ camera: 'left', type: 'fish' }, { camera: 'right', type: 'bird' }] },
+      {
+        trackId: 2,
+        cameras: [
+          { camera: 'left', type: 'fish', confidence: expect.any(Number) },
+          { camera: 'right', type: 'fish', confidence: expect.any(Number) },
+        ],
+      },
+      {
+        trackId: 4,
+        cameras: [
+          { camera: 'left', type: 'fish', confidence: expect.any(Number) },
+          { camera: 'right', type: 'bird', confidence: expect.any(Number) },
+        ],
+      },
     ]);
   });
 
@@ -573,9 +585,17 @@ describe('CameraStore classification divergence', () => {
     expect(warning).toBe(
       '1 track has divergent per-camera classifications (track 14). The same track id has a '
       + 'different type or confidence on each camera: track 14 (left: Flatfish, right: no type). '
-      + 'The track list and labels show the first camera listed (left). To reconcile, select the '
-      + 'track and set its type; that writes the same classification to every camera.',
+      + 'The track list shows the type from the first camera listed; the labels on each image show '
+      + 'that camera\'s own type. To reconcile, select the track and set a different type, which '
+      + 'writes it to every camera. To keep the type in the track list, set another type first, '
+      + 'then set it back.',
     );
+    expect(formatDivergentClassificationWarning([{
+      trackId: 2,
+      cameras: [
+        { camera: 'left', type: 'fish', confidence: 0.9 }, { camera: 'right', type: 'fish', confidence: 0.4 },
+      ],
+    }])).toContain('track 2 (left: fish 0.90, right: fish 0.40)');
     const many = formatDivergentClassificationWarning([5, 4, 3, 2, 1].map((trackId) => ({
       trackId,
       cameras: [{ camera: 'left', type: 'a' }, { camera: 'right', type: 'b' }],

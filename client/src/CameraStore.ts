@@ -40,8 +40,17 @@ function confidencePairsEqual(
 /** One track whose cameras disagree, with each camera's top type. */
 export interface DivergentClassification {
   trackId: AnnotationId;
-  /** In camera order; the first entry is the classification DIVE displays. */
-  cameras: { camera: string; type: string }[];
+  /** In camera order; the first entry is the classification the track list shows. */
+  cameras: { camera: string; type: string; confidence?: number }[];
+}
+
+/** What each camera holds, adding confidences only when the types alone look the same. */
+function describeDivergentCameras({ cameras }: DivergentClassification): string {
+  const sameType = cameras.every(({ type }) => type === cameras[0].type);
+  return cameras.map(({ camera, type, confidence }) => {
+    const score = sameType && confidence !== undefined ? ` ${confidence.toFixed(2)}` : '';
+    return `${camera}: ${type || 'no type'}${score}`;
+  }).join(', ');
 }
 
 const DIVERGENT_IDS_SHOWN = 10;
@@ -71,16 +80,14 @@ export function formatDivergentClassificationWarning(
   if (detailed.length === 0) {
     return summary;
   }
-  const details = detailed.slice(0, DIVERGENT_DETAILS_SHOWN).map((entry) => {
-    const perCamera = entry.cameras
-      .map(({ camera, type }) => `${camera}: ${type || 'no type'}`).join(', ');
-    return `track ${entry.trackId} (${perCamera})`;
-  }).join('; ');
+  const details = detailed.slice(0, DIVERGENT_DETAILS_SHOWN)
+    .map((entry) => `track ${entry.trackId} (${describeDivergentCameras(entry)})`).join('; ');
   const more = detailed.length > DIVERGENT_DETAILS_SHOWN ? '; …' : '';
   return `${summary}. The same track id has a different type or confidence on each camera: `
-    + `${details}${more}. The track list and labels show the first camera listed `
-    + `(${detailed[0].cameras[0].camera}). To reconcile, select the track and set its type; `
-    + 'that writes the same classification to every camera.';
+    + `${details}${more}. The track list shows the type from the first camera listed; the labels `
+    + 'on each image show that camera\'s own type. To reconcile, select the track and set a different '
+    + 'type, which writes it to every camera. To keep the type in the track list, set another type '
+    + 'first, then set it back.';
 }
 
 /**
@@ -234,7 +241,9 @@ export default class CameraStore {
         && replicas.slice(1).some(({ pairs }) => !confidencePairsEqual(replicas[0].pairs, pairs)))
       .map(([trackId, replicas]) => ({
         trackId,
-        cameras: replicas.map(({ camera, pairs }) => ({ camera, type: pairs[0]?.[0] ?? '' })),
+        cameras: replicas.map(({ camera, pairs }) => ({
+          camera, type: pairs[0]?.[0] ?? '', confidence: pairs[0]?.[1],
+        })),
       }))
       .sort((a, b) => a.trackId - b.trackId);
   }
