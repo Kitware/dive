@@ -374,9 +374,17 @@ class RpcResource(Resource):
         return ''
 
     def get_marked_for_postprocess(self, folder, user, datasets, limit):
+        """
+        Collect marked folders below ``folder`` that the user may change.
+
+        Folders the user can only read are walked, since something below them may be
+        writable, but not collected: write access to ``folder`` does not extend to them.
+        """
         subFolders = list(Folder().childFolders(folder, 'folder', user))
         for child in subFolders:
-            if child.get('meta', {}).get(MarkForPostProcess, False):
+            if child.get('meta', {}).get(MarkForPostProcess, False) and Folder().hasAccess(
+                child, user, AccessType.WRITE
+            ):
                 if len(datasets) < limit:
                     datasets.append(child)
                 else:
