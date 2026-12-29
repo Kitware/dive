@@ -877,8 +877,8 @@ export default defineComponent({
     const lassoMode = useLassoMode();
     provide(LassoModeSymbol, lassoMode);
 
-    // Auto-register job bridge for the Camera Registration panel: proposes a
-    // stratified candidate spread, launches the utility_align_cameras pipe
+    // Auto-register job bridge for the Camera Registration panel: picks an
+    // even spread of frames, launches the utility_align_cameras pipe
     // over exactly those frames, and refreshes the registration store when
     // the merged result lands in the dataset meta. Availability is "is the
     // align pipe in the pipeline list" -- truthful on both platforms because

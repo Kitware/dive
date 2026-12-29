@@ -1,4 +1,11 @@
-/** Even frame spread for auto-register; skew filter because RANSAC can't reject desync. */
+/**
+ * Frame selection for the auto-register pipeline: an even spread, so a single
+ * scene-rich stretch can't supply every frame.
+ *
+ * Out-of-sync frames are excluded where timestamps exist: on a survey aircraft
+ * at ~100 kt, 100 ms of desync is ~5 m of ground motion baked straight into the
+ * points, and RANSAC cannot reject it because it is consistent within the frame.
+ */
 
 export interface ProposalOptions {
   /** Per-camera usable frame counts; the proposal spans [0, min(counts)). */

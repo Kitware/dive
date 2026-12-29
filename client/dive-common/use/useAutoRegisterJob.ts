@@ -5,7 +5,17 @@ import type CameraRegistrationStore from 'vue-media-annotator/alignedView/Camera
 import proposeRegistrationFrames from 'dive-common/autoRegisterSelection';
 import type { AlignedSlot } from 'dive-common/alignedTimeline';
 
-/** Auto-register job bridge; availability is pipe presence, which implies weights. */
+/**
+ * Auto-register job bridge for the Camera Registration panel.
+ *
+ * Registration is computed from many image pairs by the
+ * `utility_align_cameras_{2,3}-cam` pipeline (one job per rig; a triplet
+ * registers in one job). DIVE picks frames for spread and synchronization; the
+ * VIAME process judges each one per camera pair. The store is refreshed when the
+ * job's output lands in the dataset. Availability is "is the align pipe in the
+ * pipeline list" -- the add-on installs the pipes together with the matcher
+ * weights, so no separate weights probe exists (and none could work on web).
+ */
 
 /** Minimal pipe shape from the pipeline list (see apispec Pipe). */
 export interface AlignPipe {
@@ -127,7 +137,14 @@ export function createAutoRegisterJobService(deps: AutoRegisterJobDeps): AutoReg
     skipped: Record<string, number>;
   }
 
-  /** Skip counts take the worst pair, not the sum: every pair sees the same frames. */
+  /**
+   * Summarize the run from the merged registration, so a run that rejected every
+   * frame doesn't report the same "complete" as one that fitted the whole rig.
+   *
+   * Skip counts take the worst pair rather than the sum. Every pair sees the
+   * same frames, so summing would report a 14-frame run as 42 rejections on a
+   * triplet.
+   */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   function summarizeRun(meta: any): RunSummary {
     const homographies = meta?.cameraHomographies ?? {};
@@ -403,7 +420,11 @@ export function createAutoRegisterJobService(deps: AutoRegisterJobDeps): AutoReg
           registration.markSaved();
         }
       }
-      const kwiverParams: Record<string, string> = {};
+      const kwiverParams: Record<string, string> = {
+        // Current VIAME matches every frame and ignores this. Builds before
+        // VIAME/VIAME#311 keep one frame per bin, so ask for a bin per frame.
+        'register:max_frames': String(frames.length),
+      };
       if (options.minInliers !== undefined) {
         kwiverParams['register:min_inliers'] = String(options.minInliers);
       }

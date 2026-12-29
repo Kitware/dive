@@ -135,6 +135,11 @@ describe('auto-register candidate selection', () => {
     });
   });
 
+  /**
+   * Without the timeline, skew is read off raw local indices: every index is a
+   * full 1s cadence out, so the 0.5s filter drops all of them on a flight whose
+   * captures are in fact 271-deep.
+   */
   it('proposes nothing without a timeline, and never launches', async () => {
     const { service, sent } = buildService(null);
     await service.refreshAvailability();
@@ -145,6 +150,11 @@ describe('auto-register candidate selection', () => {
   });
 });
 
+/**
+ * The user has already chosen these captures, so every one is matched. Only
+ * captures a camera is missing get dropped, because the pipeline reads image
+ * lists off disk and a gap has no path to send.
+ */
 describe('running an explicitly queued frame set', () => {
   const timeline = buildAlignedTimeline(IMAGES);
   const { slots } = (timeline as { aligned: true; slots: AlignedSlot[] });
@@ -175,7 +185,8 @@ describe('running an explicitly queued frame set', () => {
     });
 
     expect((sent.imagePairs as Record<string, string[]>).rgb).toHaveLength(3);
-    expect(sent.kwiverParams?.['register:max_frames']).toBeUndefined();
+    // Older VIAME builds would otherwise prune the queue to their default of 12.
+    expect(sent.kwiverParams?.['register:max_frames']).toBe('3');
   });
 
   it('drops queued captures a camera is missing', async () => {
