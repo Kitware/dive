@@ -8,6 +8,17 @@ export const isHeadTailPoint = (key: string) => key === 'head' || key === 'tail'
 
 type Shape = GeoJSON.Point | GeoJSON.LineString | GeoJSON.Polygon;
 
+export type HeadTailEnd = 'head' | 'tail';
+export const otherEnd = (end: HeadTailEnd): HeadTailEnd => (end === 'head' ? 'tail' : 'head');
+
+/** The end a detection has when it has only a head or only a tail, and no line. */
+export function loneHeadTailPoint(features: GeoJSON.Feature[] | undefined): HeadTailEnd | null {
+  if (!features || headTailLine(features)) return null;
+  const has = (end: HeadTailEnd) => features.some((f) => f.geometry.type === 'Point' && f.properties?.key === end);
+  if (has('head') === has('tail')) return null;
+  return has('head') ? 'head' : 'tail';
+}
+
 function vertexName(index: number, count: number): string {
   if (index === 0) return 'head';
   if (index === count - 1) return 'tail';

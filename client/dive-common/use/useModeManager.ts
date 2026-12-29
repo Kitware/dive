@@ -1,5 +1,5 @@
 import {
-  computed, Ref, reactive, ref, onBeforeUnmount, toRef,
+  computed, Ref, reactive, ref, onBeforeUnmount, toRef, watch,
 } from 'vue';
 import {
   cloneDeep, uniq, flatMapDeep, flattenDeep,
@@ -18,7 +18,7 @@ import {
   clipPolygonToBounds,
   ROTATION_ATTRIBUTE_NAME,
 } from 'vue-media-annotator/utils';
-import { headTailLine } from 'vue-media-annotator/headTail';
+import { HeadTailEnd, headTailLine, loneHeadTailPoint } from 'vue-media-annotator/headTail';
 import type AlignedViewStore from 'vue-media-annotator/alignedView/AlignedViewStore';
 import {
   mapBounds, mapRotatedBounds, mapGeoJSONFeatures,
@@ -36,6 +36,7 @@ import type { SegmentationPolygon } from 'dive-common/apispec';
 import GroupFilterControls from 'vue-media-annotator/GroupFilterControls';
 import CameraStore from 'vue-media-annotator/CameraStore';
 import { SortedAnnotation } from 'vue-media-annotator/BaseAnnotationStore';
+import { HeadTailLineKey } from 'dive-common/recipes/headtail';
 import SegmentationPointClick, {
   SegmentationPolygonKey,
   SegmentationPredictionResult,
@@ -79,6 +80,8 @@ interface SetAnnotationStateArgs {
   editing?: EditAnnotationTypes;
   key?: string;
   recipeName?: string;
+  /** Place this end of a head/tail line if the detection has only the other one */
+  placePoint?: HeadTailEnd;
 }
 
 export type NewAnnotationGeometryParams = {
@@ -231,6 +234,10 @@ export default function useModeManager({
   //The Key of the selected type, for now mostly ''
   const selectedKey = ref('');
 
+  // The line tool is waiting for the second point of a head/tail line. While
+  // this is false, a lone head or tail is edited as a point of its own.
+  const placingLinePoint = ref(false);
+
   // the currently selected Track
   const selectedTrackId = ref(null as AnnotationId | null);
 
@@ -321,6 +328,7 @@ export default function useModeManager({
     ) {
       _removeIfEmpty(selectedTrackId.value);
     }
+    if (trackId !== selectedTrackId.value || !edit) placingLinePoint.value = false;
     selectedTrackId.value = trackId;
     if (edit && readonlyState.value) {
       prompt({ title: 'Read Only Mode', text: 'This Dataset is in Read Only mode, no edits can be made.' });
@@ -337,6 +345,15 @@ export default function useModeManager({
     editingCanary.value = !editingCanary.value;
   }
 
+  /** The only end of the line being edited, when it has just a head or a tail. */
+  const loneLinePoint = computed((): HeadTailEnd | null => {
+    _depend();
+    if (editingMode.value !== 'LineString' || selectedTrackId.value === null) return null;
+    const track = cameraStore.getPossibleTrack(selectedTrackId.value, selectedCamera.value);
+    return loneHeadTailPoint(track?.getFeature(selectedCameraFrame())[0]?.geometry?.features);
+  });
+  watch(() => aggregateController.value.frame.value, () => { placingLinePoint.value = false; }, { flush: 'sync' });
+
   // What is occuring in editing mode
   const editingDetails = computed(() => {
     _depend();
@@ -352,6 +369,7 @@ export default function useModeManager({
             } if (annotationModes.editing === 'rectangle') {
               return 'Editing';
             }
+            if (loneLinePoint.value) return placingLinePoint.value ? 'Creating' : 'Editing';
             // Check if there's a geometry matching both the type AND the selectedKey
             const matchingGeometry = feature.geometry?.features.filter(
               (item) => item.geometry.type === annotationModes.editing
@@ -1062,6 +1080,9 @@ export default function useModeManager({
         }
         // Update the state of the track in the trackstore.
         if (somethingChanged) {
+          if (data.geometry.type === 'LineString') {
+            placingLinePoint.value = update.done.includes(false);
+          }
           // If there's already a keyframe at this frame, we're editing an existing annotation
           const isEditingExisting = real !== null && real.keyframe;
 
@@ -1087,6 +1108,8 @@ export default function useModeManager({
           }
 
           mirrorFeatureToAlignedCameras(track.id, frameNum);
+          // Show the options for a line that has only its first point.
+          if (placingLinePoint.value) _nudgeEditingCanary();
 
           // Emit persisted named points. Completed lines use their existing
           // whole-line transfer event instead, and the first end of a line still
@@ -1194,6 +1217,19 @@ export default function useModeManager({
     } else {
       throw new Error('Cannot call handleUpdateGeojson without a selected Track ID');
     }
+  }
+
+  /** Place the missing end of a line that has only its head or its tail. */
+  function handlePlaceLinePoint() {
+    if (loneLinePoint.value) placingLinePoint.value = true;
+  }
+
+  /** Finish a line with only the end it has. */
+  function handleFinishLinePoint() {
+    if (!placingLinePoint.value || !loneLinePoint.value || selectedTrackId.value === null) return;
+    placingLinePoint.value = false;
+    const track = cameraStore.getPossibleTrack(selectedTrackId.value, selectedCamera.value);
+    if (track) newTrackSettingsAfterLogic(track);
   }
 
   /* If any recipes are active, allow them to remove a point */
@@ -1375,7 +1411,8 @@ export default function useModeManager({
             const lineFeature = feature.geometry.features.find(
               (f) => f.geometry.type === 'LineString',
             );
-            selectedKey.value = lineFeature?.properties?.key || '';
+            selectedKey.value = lineFeature?.properties?.key
+              || (loneHeadTailPoint(feature.geometry.features) ? HeadTailLineKey : '');
           }
         }
         // If editing type is Point (segmentation), ensure the segmentation
@@ -1435,7 +1472,7 @@ export default function useModeManager({
   }
 
   function handleSetAnnotationState({
-    visible, editing, key, recipeName,
+    visible, editing, key, recipeName, placePoint,
   }: SetAnnotationStateArgs) {
     if (visible) {
       annotationModes.visible = visible;
@@ -1458,6 +1495,7 @@ export default function useModeManager({
       }
       _selectKey(editing === 'Polygon' && !key ? existingPolygonKey() : key);
       handleSelectTrack(selectedTrackId.value, true);
+      placingLinePoint.value = !!placePoint && !!loneLinePoint.value && placePoint !== loneLinePoint.value;
       recipes.forEach((r) => {
         if (recipeName !== r.name) {
           r.deactivate();
@@ -2117,6 +2155,8 @@ export default function useModeManager({
     selectedFeatureHandle,
     selectedFeatureHandles,
     selectedKey,
+    placingLinePoint,
+    loneLinePoint,
     selectedCamera,
     selectNextTrack,
     segmentationPoints,
@@ -2153,6 +2193,8 @@ export default function useModeManager({
       seekFrame,
       addHole: handleAddHole,
       addPolygon: handleAddPolygon,
+      placeLinePoint: handlePlaceLinePoint,
+      finishLinePoint: handleFinishLinePoint,
       cancelCreation: handleCancelCreation,
       registerFinalizeCreation,
     },

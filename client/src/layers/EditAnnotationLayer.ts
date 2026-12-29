@@ -13,6 +13,7 @@ import {
   areRectangleSidesParallel,
   pointInRing,
 } from '../utils';
+import type { HeadTailEnd } from '../headTail';
 import { FrameDataTrack } from './LayerTypes';
 import BaseLayer, { BaseLayerParams, LayerStyle } from './BaseLayer';
 
@@ -71,6 +72,9 @@ export default class EditAnnotationLayer extends BaseLayer<GeoJSON.Feature> {
   styleType?: string;
 
   selectedKey?: string;
+
+  /** In LineString mode, the only end of the line that exists: it is edited as a point. */
+  lonePoint: HeadTailEnd | null = null;
 
   selectedPolygonIndex: number;
 
@@ -509,7 +513,7 @@ export default class EditAnnotationLayer extends BaseLayer<GeoJSON.Feature> {
 
   /** Insert at the clicked position along an open line, in screen pixels. */
   insertLineVertex(e: GeoEvent): boolean {
-    if (this.type !== 'LineString' || this.getMode() !== 'editing' || !e.buttonsDown.left) return false;
+    if (this.type !== 'LineString' || this.lonePoint || this.getMode() !== 'editing' || !e.buttonsDown.left) return false;
     const annotation = this.featureLayer.annotations()[0];
     if (!annotation || annotation.state() !== 'edit') return false;
     const map = this.annotator.geoViewerRef.value;
@@ -621,6 +625,16 @@ export default class EditAnnotationLayer extends BaseLayer<GeoJSON.Feature> {
   }
 
   /**
+   * Edit the only end of a head/tail line, or null for whole lines. Unless a
+   * line is still waiting for its second point, a leftover first point is
+   * dropped so that the next click cannot complete a line from it.
+   */
+  setLonePoint(end: HeadTailEnd | null, drawing: boolean) {
+    this.lonePoint = end;
+    if (this.type === 'LineString' && !drawing) this.shapeInProgress = null;
+  }
+
+  /**
    * Provides whether the user is creating a new annotation or editing one
    */
   getMode(): 'creation' | 'editing' | 'disabled' {
@@ -722,7 +736,8 @@ export default class EditAnnotationLayer extends BaseLayer<GeoJSON.Feature> {
     // Handle GeoJS-managed annotations (rectangles, completed shapes)
     // Skip Point mode — segmentation manages its own polygon via the recipe,
     // not through the edit layer's GeoJS annotation.
-    if (this.featureLayer && this.type !== 'Point') {
+    // A lone line end is committed by each drag, so there is nothing to finalize.
+    if (this.featureLayer && this.type !== 'Point' && !this.lonePoint) {
       // For LineString in creation mode, the native GeoJS annotation is a
       // garbage trace: the real feature is managed in shapeInProgress (handled
       // above). Emitting it would commit a bogus line to the track.
@@ -840,14 +855,16 @@ export default class EditAnnotationLayer extends BaseLayer<GeoJSON.Feature> {
     polygonIndex?: number,
   ): GeoJSON.Point | GeoJSON.Polygon | GeoJSON.LineString | undefined {
     let geoJSONData: GeoJSON.Point | GeoJSON.Polygon | GeoJSON.LineString | undefined;
+    const type = this.lonePoint ? 'Point' : this.type;
+    const key = this.lonePoint ?? this.selectedKey;
     if (track && track.features && track.features.geometry) {
       const matchingFeatures: (GeoJSON.Point | GeoJSON.Polygon | GeoJSON.LineString)[] = [];
       track.features.geometry.features.forEach((feature) => {
         if (feature.geometry
-            && feature.geometry.type.toLowerCase() === this.type.toLowerCase()) {
+            && feature.geometry.type.toLowerCase() === type.toLowerCase()) {
           // Get the feature key, defaulting to '' for undefined/null keys
           const featureKey = feature.properties?.key ?? '';
-          if (featureKey === this.selectedKey) {
+          if (featureKey === key) {
             matchingFeatures.push(
               feature.geometry as GeoJSON.Point | GeoJSON.Polygon | GeoJSON.LineString,
             );
@@ -974,7 +991,7 @@ export default class EditAnnotationLayer extends BaseLayer<GeoJSON.Feature> {
             type: 'Feature',
             geometry: geoJSONData,
             properties: {
-              annotationType: typeMapper.get(this.type),
+              annotationType: this.lonePoint ? 'point' : typeMapper.get(this.type),
               // Preserve rotation in properties
               ...(getRotationFromAttributes(track.features.attributes) !== undefined
                 ? { [ROTATION_ATTRIBUTE_NAME]: getRotationFromAttributes(track.features.attributes) }
@@ -1184,7 +1201,7 @@ export default class EditAnnotationLayer extends BaseLayer<GeoJSON.Feature> {
             this.getMode() === 'creation',
             this.formattedData[0],
             this.type,
-            this.selectedKey,
+            this.lonePoint ?? this.selectedKey,
             this.skipNextFunc(),
           );
         }
@@ -1228,7 +1245,7 @@ export default class EditAnnotationLayer extends BaseLayer<GeoJSON.Feature> {
    */
   createStyle(): LayerStyle<GeoJSON.Feature> {
     const baseStyle = super.createStyle();
-    if (this.type === 'rectangle' || this.type === 'Polygon' || this.type === 'LineString') {
+    if (!this.lonePoint && (this.type === 'rectangle' || this.type === 'Polygon' || this.type === 'LineString')) {
       return {
         ...baseStyle,
         fill: false,
@@ -1275,7 +1292,8 @@ export default class EditAnnotationLayer extends BaseLayer<GeoJSON.Feature> {
       return {
         handles: {
           rotate: false,
-          edge: true,
+          edge: !this.lonePoint,
+          ...(this.lonePoint && { resize: false }),
           // A two-point line's center handle obscures its insertion handle.
           center: this.type !== 'LineString',
         },

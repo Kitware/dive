@@ -980,6 +980,8 @@ export default defineComponent({
       editingDetails,
       visibleModes,
       selectedKey,
+      placingLinePoint,
+      loneLinePoint,
       selectedCamera,
       editingTrack,
       segmentationPoints,
@@ -2691,6 +2693,7 @@ export default defineComponent({
         segmentationCursorLoading,
         selectedCamera,
         selectedKey,
+        placingLinePoint,
         selectedTrackId,
         editingMultiTrack,
         editingGroupId,
@@ -2989,6 +2992,8 @@ export default defineComponent({
       selectedTrackId,
       editingGroupId,
       selectedKey,
+      placingLinePoint,
+      loneLinePoint,
       trackFilters,
       videoUrl,
       nativeVideoPath,
@@ -3248,6 +3253,8 @@ export default defineComponent({
             recipes,
             multiSelectActive,
             editingDetails,
+            loneLinePoint,
+            placingLinePoint,
             groupEditActive: editingGroupId !== null,
             lassoModeActive: !readonlyState && lassoModeActive,
             lassoDrawing: !readonlyState && lassoDrawing,
@@ -3313,12 +3320,20 @@ export default defineComponent({
           </template>
           <template #delete-controls>
             <delete-controls
-              v-bind="{ editingMode, selectedFeatureHandle, selectedPointCount: selectedFeatureHandles.length }"
+              v-bind="{
+                editingMode,
+                selectedFeatureHandle,
+                selectedPointCount: selectedFeatureHandles.length,
+                loneLinePoint,
+                placingLinePoint,
+              }"
               class="mr-2"
               @delete-point="handler.removePoint"
               @delete-annotation="handler.removeAnnotation"
               @add-hole="handler.addHole"
               @add-polygon="handler.addPolygon"
+              @place-line-point="handler.placeLinePoint"
+              @finish-line-point="handler.finishLinePoint"
             />
           </template>
           <template

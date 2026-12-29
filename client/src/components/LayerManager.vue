@@ -37,6 +37,7 @@ import {
   useEditingMode,
   useVisibleModes,
   useSelectedKey,
+  usePlacingLinePoint,
   useMultiSelectList,
   useAnnotatorPreferences,
   useGroupStyleManager,
@@ -57,6 +58,7 @@ import useLayerRefresh from './layerManager/useLayerRefresh';
 import useSegmentationPointsLayer from './layerManager/useSegmentationPointsLayer';
 import useAnnotationClickHandling from './layerManager/useAnnotationClickHandling';
 import { cameraAwaitingGeometry, isCreatingNewDetection } from './layerManager/multicamCreation';
+import { loneHeadTailPoint } from '../headTail';
 import lineBoxCompanionTracks from './layerManager/lineBoxCompanion';
 
 /** LayerManager is a component intended to be used as a child of an Annotator.
@@ -135,6 +137,7 @@ export default defineComponent({
     const editingModeRef = useEditingMode();
     const visibleModesRef = useVisibleModes();
     const selectedKeyRef = useSelectedKey();
+    const placingLinePointRef = usePlacingLinePoint();
     const trackStyleManager = useTrackStyleManager();
     const groupStyleManager = useGroupStyleManager();
     const annotatorPrefs = useAnnotatorPreferences();
@@ -610,6 +613,10 @@ export default defineComponent({
           if (editingTrack) {
             editAnnotationLayer.setType(editingTrack);
             editAnnotationLayer.setKey(selectedKey);
+            const placing = placingLinePointRef.value;
+            const lonePoint = editingTrack === 'LineString' && !placing
+              ? loneHeadTailPoint(editingTracks[0].features?.geometry?.features) : null;
+            editAnnotationLayer.setLonePoint(lonePoint, placing);
             // The edit layer works in display space: hand it display-space
             // copies of the feature so its handles land on warped imagery
             // (identity when this camera renders unwarped).
@@ -641,6 +648,7 @@ export default defineComponent({
           // update:geojson handler below.
           editAnnotationLayer.setType(editingTrack);
           editAnnotationLayer.setKey(selectedKey);
+          editAnnotationLayer.setLonePoint(null, placingLinePointRef.value);
           editAnnotationLayer.changeData([]);
         } else {
           editAnnotationLayer.disable();
@@ -726,6 +734,7 @@ export default defineComponent({
         toRef(props, 'colorBy'),
         selectedCamera,
         selectedKeyRef,
+        placingLinePointRef,
         // re-render when the suppression-region type or threshold is changed
         () => clientSettings.typeSettings.suppressionType,
         () => clientSettings.typeSettings.suppressionThreshold,

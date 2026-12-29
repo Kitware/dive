@@ -1,5 +1,5 @@
 import {
-  headTailFeatures, orderedHeadTail, syncHeadTail, sampleHeadTail,
+  headTailFeatures, loneHeadTailPoint, orderedHeadTail, syncHeadTail, sampleHeadTail,
 } from './headTail';
 import Track from './track';
 import HeadTail from '../dive-common/recipes/headtail';
@@ -83,4 +83,15 @@ describe('centerline box preservation', () => {
     apply('editing', [[20, 15], [80, 25]]);
     expect(track.features[0].bounds).toEqual(initialBounds);
   });
+});
+
+it('finds a head or tail that has no other end', () => {
+  const point = (key: string) => ({
+    type: 'Feature' as const, properties: { key }, geometry: { type: 'Point' as const, coordinates: [1, 2] },
+  });
+  expect(loneHeadTailPoint([point('head')])).toBe('head');
+  expect(loneHeadTailPoint([point('tail'), point('other')])).toBe('tail');
+  expect(loneHeadTailPoint([point('head'), point('tail')])).toBeNull();
+  expect(loneHeadTailPoint(headTailFeatures([[0, 0], [1, 1]]))).toBeNull();
+  expect(loneHeadTailPoint(undefined)).toBeNull();
 });

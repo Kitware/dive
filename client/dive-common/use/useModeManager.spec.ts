@@ -1363,3 +1363,123 @@ describe('going to a track with gaps between keyframes', () => {
     expect(seek).not.toHaveBeenCalled();
   });
 });
+
+describe('a line with only a head or a tail', () => {
+  function setup() {
+    const recipe = new HeadTail();
+    const { cameraStore, modeManager: manager } = makeHarness(undefined, [recipe]);
+    const id = manager.handler.trackAdd();
+    const track = cameraStore.getTrack(id, 'left');
+    const click = (...coordinates: number[][]) => manager.handler.updateGeoJSON(
+      coordinates.length > 1 ? 'editing' : 'in-progress',
+      0,
+      0,
+      { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates } },
+      'HeadTails',
+    );
+    const drag = (key: string, x: number, y: number) => manager.handler.updateGeoJSON('editing', 0, 0, {
+      type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [x, y] },
+    }, key);
+    const at = (key: string) => track.getFeatureGeometry(0, { key })[0]?.geometry.coordinates;
+    return {
+      recipe, manager, id, track, click, drag, at,
+    };
+  }
+
+  it('waits for the second point until Done keeps the first one', () => {
+    const {
+      recipe, manager, click, at,
+    } = setup();
+    recipe.activate();
+    click([50, 50]);
+    expect(manager.placingLinePoint.value).toBe(true);
+    expect(manager.loneLinePoint.value).toBe('head');
+    expect(manager.editingDetails.value).toBe('Creating');
+    manager.handler.finishLinePoint();
+    expect(manager.placingLinePoint.value).toBe(false);
+    expect(manager.editingDetails.value).toBe('Editing');
+    expect(at('head')).toEqual([50, 50]);
+    expect(at('tail')).toBeUndefined();
+  });
+
+  it('moves the placeholder box with the point instead of growing it', () => {
+    const {
+      recipe, manager, track, click, drag, at,
+    } = setup();
+    recipe.activate();
+    click([50, 50]);
+    manager.handler.finishLinePoint();
+    drag('head', 200, 50);
+    drag('head', 100.4, 300);
+    expect(at('head')).toEqual([100.4, 300]);
+    expect(at('tail')).toBeUndefined();
+    expect(track.features[0].bounds).toEqual([95, 295, 105, 305]);
+  });
+
+  it('keeps a real box, growing it only to hold the point', () => {
+    const {
+      recipe, manager, track, click, drag,
+    } = setup();
+    manager.handler.updateRectBounds(0, 0, [0, 0, 100, 100]);
+    recipe.activate();
+    click([50, 50]);
+    manager.handler.finishLinePoint();
+    drag('head', 20, 20);
+    expect(track.features[0].bounds).toEqual([0, 0, 100, 100]);
+    drag('head', 120, 20);
+    expect(track.features[0].bounds).toEqual([0, 0, 120, 100]);
+  });
+
+  it('adds the missing end only on request, and boxes the finished line', () => {
+    const {
+      recipe, manager, id, track, click, at,
+    } = setup();
+    recipe.activate();
+    click([50, 50]);
+    manager.handler.trackAbort();
+    expect(manager.placingLinePoint.value).toBe(false);
+    manager.handler.trackEdit(id);
+    expect(manager.placingLinePoint.value).toBe(false);
+    expect(manager.editingDetails.value).toBe('Editing');
+    manager.handler.placeLinePoint();
+    click([150, 50]);
+    expect(at('HeadTails')).toEqual([[50, 50], [150, 50]]);
+    expect(manager.placingLinePoint.value).toBe(false);
+    expect(manager.loneLinePoint.value).toBeNull();
+    expect(track.features[0].bounds).toEqual([40, 40, 160, 60]);
+  });
+
+  it('uses the H and T keys to place only the end that is missing', () => {
+    const { recipe, manager, click } = setup();
+    const press = (key: string) => recipe.mousetrap().find((m) => m.bind === key)!.handler();
+    press('h');
+    click([50, 50]);
+    manager.handler.finishLinePoint();
+    press('h');
+    expect(manager.placingLinePoint.value).toBe(false);
+    press('t');
+    expect(manager.placingLinePoint.value).toBe(true);
+  });
+
+  it('keeps the first point as the tail when a line is started with T', () => {
+    const { recipe, click, at } = setup();
+    recipe.mousetrap().find((m) => m.bind === 't')!.handler();
+    click([50, 50]);
+    click([50, 50], [150, 50]);
+    expect(at('tail')).toEqual([50, 50]);
+    expect(at('head')).toEqual([150, 50]);
+  });
+
+  it('deletes the only point when its handle is selected', () => {
+    const {
+      recipe, manager, track, click,
+    } = setup();
+    recipe.activate();
+    click([50, 50]);
+    manager.handler.finishLinePoint();
+    manager.handler.selectFeatureHandle(0, 'HeadTails');
+    manager.handler.removePoint();
+    expect(track.getFeatureGeometry(0, {})).toEqual([]);
+    expect(manager.loneLinePoint.value).toBeNull();
+  });
+});
