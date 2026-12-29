@@ -1,6 +1,6 @@
 !!! info
 
-    **VIAME Web is automatically updated at 2AM EST/EDT every Thursday.**  If you are running a pipeline or training workflow during update, it will be interrupted and restarted.
+    **VIAME Web is updated from time to time.**  New pipeline and training jobs are disabled while an update is pending. Jobs that are already queued run after it. An update normally waits for running jobs. If it can't, they are interrupted and start over afterwards.
 
     Also note that pipelines and training jobs on our public server are **limited to 3 days of execution** time on 1 GPU.  If you have a job that needs more time, please run it with the Desktop version, your own cloud environment like GCP, or [contact us for support](Support.md).
 
