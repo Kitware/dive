@@ -48,3 +48,6 @@ transcoding_requirements.json
 
 # uv script virtual environments
 .venv/
+
+# cameraRegistration — generated rig (default: ./sample)
+scripts/cameraRegistration/sample/
