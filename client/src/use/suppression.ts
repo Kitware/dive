@@ -14,6 +14,10 @@
  * eye-off tag, and is excluded from its own type's counts (it is not credited
  * to the suppression type either).
  *
+ * A detection carrying a truthy `best_view` attribute is never suppressed by
+ * a region: the pipeline found that this view is the one to count although
+ * an earlier frame covers it (see dive-common/sightings).
+ *
  * Overlap uses whichever geometry each side actually has: the region's polygon
  * if it has one, else its bounding box; likewise for the detection. The overlap
  * fraction (area of the detection covered by the union of regions, divided by
@@ -27,6 +31,7 @@ import type Track from 'vue-media-annotator/track';
 import type { Feature } from 'vue-media-annotator/track';
 import { clientSettings } from 'dive-common/store/settings';
 import { selectFlatPairIndex } from 'dive-common/typeHierarchy';
+import { isBestView } from 'dive-common/sightings';
 
 export const DEFAULT_SUPPRESSION_THRESHOLD = 0.99;
 
@@ -217,6 +222,45 @@ function isShapeSuppressed(
   return overlapFraction(shape, regions) >= threshold;
 }
 
+/**
+ * Whether a detection lies under suppression regions, from plain features:
+ * for callers that hold track data and not an annotation store (Review).
+ * `regions` are the suppression-type annotations' features on the same frame.
+ */
+export function isFeatureSuppressedByRegions(
+  detection: Feature | null | undefined,
+  regions: readonly (Feature | null | undefined)[],
+  thresholdPercent?: number,
+): boolean {
+  return createFeatureRegionTester(regions, thresholdPercent)(detection);
+}
+
+/**
+ * A reusable form of {@link isFeatureSuppressedByRegions} for many
+ * detections against the same regions: the regions are prepared once.
+ */
+export function createFeatureRegionTester(
+  regions: readonly (Feature | null | undefined)[],
+  thresholdPercent?: number,
+): (detection: Feature | null | undefined) => boolean {
+  const prepared = regions
+    .map((region) => featureShape(region ?? null))
+    .filter((region): region is Shape => region !== null)
+    .map(prepareRegion);
+  if (prepared.length === 0) return () => false;
+  const threshold = normalizeSuppressionThreshold(thresholdPercent);
+  return (detection) => {
+    const shape = featureShape(detection ?? null);
+    return !!shape && isShapeSuppressed(shape, prepared, threshold);
+  };
+}
+
+/** True when the detection is marked as the view to count despite any region over it. */
+export function hasBestViewAttribute(track: Track, frame: number): boolean {
+  const [real, lower] = track.getFeature(frame);
+  return isBestView(track, real?.attributes ? real : lower);
+}
+
 interface SuppressionCacheEntry {
   revision: number;
   type: string;
@@ -357,6 +401,7 @@ export function createRegionSuppressionTester(
     if (regionTrackIds.has(track.id)) return false;
     const shape = featureShape(track.getFeature(frame)[0]);
     if (!shape) return false;
+    if (hasBestViewAttribute(track, frame)) return false;
     const regions = regionsAt(frame);
     return regions.length > 0 && isShapeSuppressed(shape, regions, threshold);
   };
@@ -417,7 +462,7 @@ export function getSuppressedTrackIds(
     if (!shape) return;
     if ((resolver ? resolver.displayType(track) : track.confidencePairs[0]?.[0]) === suppressionType) {
       regions.push(prepareRegion(shape));
-    } else {
+    } else if (!hasBestViewAttribute(track, frame)) {
       candidates.push({ id, shape });
     }
   });

@@ -394,3 +394,118 @@ describe('LayerManager pipeline reload lifecycle', () => {
     }
   });
 });
+
+describe('LayerManager suppression regions and sightings', () => {
+  function fixture() {
+    const cameraStore = new CameraStore({ markChangesPending: () => undefined });
+    const store = cameraStore.camMap.value.get('singleCam')?.trackStore;
+    const detection = (
+      id: number,
+      type: string,
+      bounds: [number, number, number, number],
+      attributes: Record<string, unknown> = {},
+    ) => store?.insert(new Track(id, {
+      confidencePairs: [[type, 0.9]],
+      features: [{
+        frame: 0, bounds, keyframe: true, attributes,
+      }],
+    }));
+    detection(1, 'Suppressed', [0, 0, 100, 100]);
+    detection(2, 'pup', [10, 10, 20, 20], { sighting_id: 7 });
+    detection(3, 'pup', [200, 200, 210, 210], { sighting_id: 7 });
+    detection(4, 'pup', [300, 300, 310, 310], { sighting_id: 8 });
+    store?.setEnableSorting();
+    const groupFilterControls = new GroupFilterControls({
+      sorted: cameraStore.sortedGroups,
+      remove: () => undefined,
+      markChangesPending: () => undefined,
+      setGroupType: () => undefined,
+      removeTypes: () => [],
+    });
+    const trackFilters = new TrackFilterControls({
+      sorted: cameraStore.sortedTracks,
+      remove: () => undefined,
+      markChangesPending: () => undefined,
+      lookupGroups: cameraStore.lookupGroups.bind(cameraStore),
+      getTracks: (id: AnnotationId) => cameraStore.getTrackAll(id),
+      renameTrackPair: (id, currentType, newType) => (
+        cameraStore.renameTrackPair(id, currentType, newType)
+      ),
+      groupFilterControls,
+      removeTypes: () => [],
+    });
+    return { cameraStore, trackFilters };
+  }
+
+  function render(suppressionDisplay: Record<string, unknown>, selected: number | null) {
+    const { cameraStore, trackFilters } = fixture();
+    const annotator = {
+      frame: ref(0),
+      flick: ref(0),
+      hasFrame: ref(true),
+      imageRevision: ref(0),
+      geoViewerRef: ref({}),
+      transition: vi.fn(),
+    };
+    provided.values = {
+      aggregateController: ref({
+        getController: vi.fn(() => annotator),
+        resizeTrigger: ref(0),
+      }),
+      handler: {},
+      selectedTrackId: ref(selected),
+      trackFilters,
+      trackStyleManager: {
+        stateStyles: {},
+        typeStyling: ref({ color: vi.fn(() => '#000000') }),
+      },
+      editingMode: ref(false),
+      visibleModes: ref(['rectangle']),
+      selectedKey: ref('bounds'),
+      multiSelectList: ref([]),
+      annotatorPreferences: ref({
+        lockedCamera: { enabled: false },
+        suppressionDisplay,
+        trackTails: { before: 0, after: 0 },
+      }),
+      groupStyleManager: {
+        stateStyles: {},
+        typeStyling: ref({ color: vi.fn(() => '#000000') }),
+      },
+      cameraStore,
+      selectedCamera: ref('singleCam'),
+      attributes: ref([]),
+      comparisonSets: ref([]),
+      segmentationPoints: ref({ points: [], labels: [], frameNum: 0 }),
+      pendingSaveCount: ref(0),
+    };
+    layerMocks.rectangleChangeData.mockClear();
+    const wrapper = mountLayerManager();
+    const { calls } = layerMocks.rectangleChangeData.mock;
+    const frameData = calls[calls.length - 1][0] as {
+      track: Track; suppressed?: string; counterpart?: boolean; selected: boolean;
+    }[];
+    wrapper.unmount();
+    return new Map(frameData.map((data) => [data.track.id, data]));
+  }
+
+  it('hides a detection under a region by default', () => {
+    const drawn = render({}, null);
+    expect([...drawn.keys()].sort()).toEqual([1, 3, 4]);
+  });
+
+  it('draws it with the suppressed styling when the display asks for it', () => {
+    const drawn = render({ showRegionSuppressed: true }, null);
+    expect([...drawn.keys()].sort()).toEqual([1, 2, 3, 4]);
+    expect(drawn.get(2)?.suppressed).toBe('Suppressed');
+    expect(drawn.get(3)?.suppressed).toBeUndefined();
+  });
+
+  it('marks the other views of the selected detection\'s sighting', () => {
+    const drawn = render({ showRegionSuppressed: true }, 3);
+    expect(drawn.get(3)).toMatchObject({ selected: true, counterpart: false });
+    expect(drawn.get(2)?.counterpart).toBe(true);
+    expect(drawn.get(4)?.counterpart).toBe(false);
+    expect(drawn.get(1)?.counterpart).toBe(false);
+  });
+});

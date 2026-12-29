@@ -584,3 +584,154 @@ describe('discarding and deleting tracks by id', () => {
     service.dispose();
   });
 });
+
+describe('sightings in review', () => {
+  function detection(
+    id: number,
+    frame: number,
+    pairs: [string, number][],
+    attributes: Record<string, unknown> = {},
+    bounds: [number, number, number, number] = [0, 0, 10, 10],
+  ): TrackData {
+    return {
+      id,
+      begin: frame,
+      end: frame,
+      confidencePairs: pairs,
+      attributes: {},
+      features: [{
+        frame, keyframe: true, bounds, attributes,
+      }],
+    };
+  }
+
+  async function rig() {
+    const api = makeApi({
+      'm/left': [
+        detection(1, 0, [['pup', 0.9]], { sighting_id: 5 }),
+        detection(5, 1, [['pup', 0.7]]),
+      ],
+      'm/right': [
+        detection(3, 0, [['bull', 0.6]], { sighting_id: 5, sighting_offset: 14 }),
+        // A suppression region over the whole right image on frame 0.
+        detection(4, 0, [['Suppressed', 1]], {}, [0, 0, 100, 100]),
+      ],
+    }, {
+      loadConfig: vi.fn(async (id: string) => (id === 'm'
+        ? config(id, {
+          type: 'multi',
+          multiCamMedia: {
+            defaultDisplay: 'left',
+            cameras: {
+              left: { type: 'image-sequence', imageData: [], videoUrl: '' },
+              right: { type: 'image-sequence', imageData: [], videoUrl: '' },
+            },
+          },
+        })
+        : config(id))),
+    });
+    const service = createReviewService({ api });
+    await service.addDataset('m', { id: 'm', name: 'Rig' });
+    return { api, service };
+  }
+
+  const sightingOf = (service: ReturnType<typeof createReviewService>) => (
+    service.entries.value.find((entry) => entry.sighting !== undefined)
+  );
+
+  it('offers grouping only when a dataset carries sighting ids', async () => {
+    const plain = createReviewService({ api: makeApi({ a: [track(1, [['fish', 0.9]], [0])] }) });
+    await plain.addDataset('a');
+    expect(plain.hasSightings.value).toBe(false);
+    plain.dispose();
+    const { service } = await rig();
+    expect(service.hasSightings.value).toBe(true);
+    service.dispose();
+  });
+
+  it('shows one entry per animal with the views of every camera, and which one is counted', async () => {
+    const { service } = await rig();
+    service.groupBySighting.value = true;
+    await nextTick();
+    const entry = sightingOf(service)!;
+    expect(entry.sighting).toBe('5');
+    expect(entry.items.map((item) => [item.datasetId, item.trackId])).toEqual([['m/left', 1], ['m/right', 3]]);
+    expect(entry.labels).toEqual(['left f0', 'right f0']);
+    expect(entry.items.map((item) => service.viewState(item))).toEqual([
+      {
+        type: 'pup', confidence: 0.9, counted: true, bestView: false, offset: null,
+      },
+      {
+        type: 'bull', confidence: 0.6, counted: false, bestView: false, offset: 14,
+      },
+    ]);
+    // Detections without a sighting stay entries of their own; regions are left out.
+    expect(service.entries.value.filter((e) => e.sighting === undefined).map((e) => e.items[0].trackId))
+      .toEqual([5]);
+    service.dispose();
+  });
+
+  it('brings in the other views of a sighting the query matched, and sorts doubtful sightings first', async () => {
+    const { service } = await rig();
+    service.groupBySighting.value = true;
+    service.query.type = 'pup';
+    service.runQuery();
+    expect(sightingOf(service)!.items.map((item) => item.trackId)).toEqual([1, 3]);
+    service.sort.value = 'sighting-concern';
+    await nextTick();
+    expect(service.entries.value[0].sighting).toBe('5');
+    service.dispose();
+  });
+
+  it('moves the count to another view through the attributes the annotator honours', async () => {
+    const { api, service } = await rig();
+    service.groupBySighting.value = true;
+    await nextTick();
+    const entry = sightingOf(service)!;
+    service.countView(entry, entry.items[1]);
+    expect(sightingOf(service)!.items.map((item) => service.viewState(item).counted)).toEqual([false, true]);
+    expect(service.trackOf('m/left', 1)!.features[0].attributes).toMatchObject({ Suppressed: true });
+    expect(service.trackOf('m/right', 3)!.features[0].attributes).toMatchObject({ best_view: true });
+    expect(service.pendingCount.value).toBe(2);
+    await service.save();
+    expect(api.saveDetections).toHaveBeenCalledTimes(2);
+    service.dispose();
+  });
+
+  it('splits a view off as its own counted animal', async () => {
+    const { service } = await rig();
+    service.groupBySighting.value = true;
+    await nextTick();
+    const entry = sightingOf(service)!;
+    service.splitView(entry.items[1]);
+    const right = service.trackOf('m/right', 3)!;
+    expect(right.features[0].attributes).not.toHaveProperty('sighting_id');
+    expect(right.features[0].attributes).not.toHaveProperty('sighting_offset');
+    expect(right.features[0].attributes).toMatchObject({ best_view: true });
+    expect(sightingOf(service)!.items.map((item) => item.trackId)).toEqual([1]);
+    const split = service.entries.value.find((e) => e.items[0].trackId === 3)!;
+    expect(split.sighting).toBeUndefined();
+    expect(service.viewState(split.items[0]).counted).toBe(true);
+    service.dispose();
+  });
+
+  it('merges entries into one sighting that is counted once', async () => {
+    const { service } = await rig();
+    service.groupBySighting.value = true;
+    await nextTick();
+    const lone = service.entries.value.find((e) => e.items[0].trackId === 5)!;
+    service.mergeEntries(lone, [sightingOf(service)!]);
+    const merged = sightingOf(service)!;
+    expect(merged.sighting).toBe('6');
+    expect(merged.items.map((item) => item.trackId).sort()).toEqual([1, 3, 5]);
+    const counted = merged.items.filter((item) => service.viewState(item).counted).map((item) => item.trackId);
+    expect(counted).toEqual([5]);
+    service.dispose();
+  });
+
+  it('leaves track entries alone while grouping is off', async () => {
+    const { service } = await rig();
+    expect(service.entries.value.every((entry) => entry.sighting === undefined)).toBe(true);
+    service.dispose();
+  });
+});

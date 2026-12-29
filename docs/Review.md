@@ -128,3 +128,18 @@ Type assignment, acceptance, and deletion apply across the entry's cameras. Geom
 edits and adding a missing box affect only the chosen camera. Saves target the
 individual camera folders; if one save fails, its edits remain pending for retry.
 Opening an entry in the viewer opens the whole rig at the selected frame and track.
+
+## Sightings
+
+When a dataset carries [sighting ids](UI-Suppression.md#sightings), a **Sightings** button appears in the toolbar. With it on, the grid shows one entry per animal instead of one per detection: every detection sharing the sighting id, across frames and cameras, side by side.
+
+* Each view is labelled with its camera and frame, and the strip under it shows the type and confidence that view got. The view that is counted is outlined in green; the others are dimmed.
+* An entry is outlined in red when its views disagree on the type, or when the animal is counted more than once or not at all. Only views at or above **Min confidence** are considered for this.
+* **Sightings, most in doubt first** sorts those entries to the front, then the least confident ones.
+* The type field sets the type of every view of the animal at once.
+* The circle in front of a view counts the animal in that view and in no other.
+* The split button after a view takes it out of the sighting: it is a different animal and is counted on its own.
+* To join entries that are the same animal, tick them and press **Merge picked**. They become one sighting, counted once, in the first entry ticked.
+* A query matches a sighting when any of its views matches; the other views are shown with it. Suppression regions are left out of the grid.
+
+Counting is changed through the attributes the annotator already honours: the suppression attribute stops a view from being counted, and `best_view` keeps one counted under a suppression region.

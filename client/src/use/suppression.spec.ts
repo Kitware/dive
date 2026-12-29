@@ -3,7 +3,8 @@ import { clientSettings } from '../../dive-common/store/settings';
 import {
   isSuppressedAttributeValue, hasSuppressionAttribute,
   getSuppressedTrackIds, normalizeSuppressionThreshold, DEFAULT_SUPPRESSION_THRESHOLD,
-  suppressionTypeResolver,
+  suppressionTypeResolver, createRegionSuppressionTester, isFeatureSuppressedByRegions,
+  createFeatureRegionTester,
 } from './suppression';
 
 function makeTrack(overrides: Partial<TrackData> = {}): Track {
@@ -381,5 +382,59 @@ describe('polygon detection vs bbox prefilter', () => {
   it('still suppresses a polygon fully covered even when bbox overlap is low', () => {
     const store = makeStore([region, thinStrip]);
     expect(getSuppressedTrackIds(store, 0, 'Suppressed')).toEqual(new Set([2]));
+  });
+});
+
+describe('best_view detections', () => {
+  const region = makeTrack({
+    id: 10,
+    confidencePairs: [['Suppressed', 1]],
+    features: [{
+      frame: 0, bounds: [0, 0, 100, 100], keyframe: true, interpolate: false,
+    }],
+  });
+  const covered = makeTrack({ id: 11 });
+  const kept = makeTrack({
+    id: 12,
+    features: [{
+      frame: 0, bounds: [0, 0, 10, 10], keyframe: true, interpolate: false, attributes: { best_view: 'true' },
+    }],
+  });
+
+  it('are not suppressed by a region that covers them', () => {
+    const ids = getSuppressedTrackIds(makeStore([region, covered, kept]), 0, 'Suppressed');
+    expect(ids.has(11)).toBe(true);
+    expect(ids.has(12)).toBe(false);
+  });
+
+  it('are spared by the peak-count tester too', () => {
+    const store = {
+      annotationMap: new Map([[10, region], [11, covered], [12, kept]]),
+    } as unknown as Parameters<typeof createRegionSuppressionTester>[0];
+    const suppressed = createRegionSuppressionTester(store, 'Suppressed');
+    expect(suppressed(covered, 0)).toBe(true);
+    expect(suppressed(kept, 0)).toBe(false);
+  });
+});
+
+describe('feature region tests', () => {
+  const region = {
+    frame: 0, bounds: [0, 0, 100, 100] as [number, number, number, number],
+  };
+  const inside = { frame: 0, bounds: [10, 10, 20, 20] as [number, number, number, number] };
+  const outside = { frame: 0, bounds: [200, 200, 220, 220] as [number, number, number, number] };
+
+  it('tests plain features against plain regions', () => {
+    expect(isFeatureSuppressedByRegions(inside, [region])).toBe(true);
+    expect(isFeatureSuppressedByRegions(outside, [region])).toBe(false);
+    expect(isFeatureSuppressedByRegions(inside, [])).toBe(false);
+    expect(isFeatureSuppressedByRegions(undefined, [region])).toBe(false);
+  });
+
+  it('prepares the regions once for many detections', () => {
+    const test = createFeatureRegionTester([region, null]);
+    expect(test(inside)).toBe(true);
+    expect(test(outside)).toBe(false);
+    expect(createFeatureRegionTester([])(inside)).toBe(false);
   });
 });

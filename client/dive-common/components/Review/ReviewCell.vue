@@ -19,6 +19,15 @@ export interface ReviewCellView {
   frameCount: number;
   /** Camera name, empty for single-camera entries. */
   label: string;
+  /**
+   * Sighting entries: whether this view is the one counted. Counted views
+   * are outlined; the others are dimmed.
+   */
+  counted?: boolean;
+  /** Sighting entries: this view's own type and confidence, shown under it. */
+  caption?: string;
+  /** This view's own colour, when the views of an entry differ in type. */
+  color?: string;
 }
 
 export type ReviewCellGeometryEdit = ReviewChipGeometryEdit;
@@ -147,13 +156,30 @@ export default defineComponent({
       type: String,
       default: '#00e5ff',
     },
+    /**
+     * Show a strip under the chips with each view's caption and the actions
+     * on one view of a sighting: count it here, or split it off.
+     */
+    viewActions: {
+      type: Boolean,
+      default: false,
+    },
+    /** Offer a checkbox to pick the entry (e.g. for merging sightings). */
+    selectable: {
+      type: Boolean,
+      default: false,
+    },
+    selected: {
+      type: Boolean,
+      default: false,
+    },
     /** Outline the cell as accepted or rejected (e.g. search adjudication). */
     highlight: {
       type: String as PropType<'' | 'positive' | 'negative'>,
       default: '',
     },
   },
-  emits: ['accept', 'add-box', 'assign', 'delete', 'edit-geometry', 'hover-change', 'open'],
+  emits: ['accept', 'add-box', 'assign', 'count-view', 'delete', 'edit-geometry', 'hover-change', 'open', 'split-view', 'toggle-select'],
   setup(props, { emit }) {
     /** Chips currently in edit mode, to outline the whole entry. */
     const editingCount = ref(0);
@@ -270,6 +296,7 @@ export default defineComponent({
       'cell-editing': editingCount > 0,
       'cell-positive': highlight === 'positive',
       'cell-negative': highlight === 'negative',
+      'cell-selected': selected,
     }"
     :style="{ '--cell-scale': scale }"
     @mouseenter="onHoverChange(true)"
@@ -280,6 +307,7 @@ export default defineComponent({
         v-for="(view, index) in viewList"
         :key="view.key"
         :data-testid="'review-chip-' + index"
+        :class="{ 'chip-counted': view.counted === true, 'chip-uncounted': view.counted === false }"
         :src="view.src"
         :srcs="view.srcs"
         :transform="view.transform"
@@ -298,7 +326,7 @@ export default defineComponent({
         :editable="editable"
         :deletable="deletable"
         :show-geometry="showGeometry"
-        :color="color"
+        :color="view.color || color"
         :controlled-slot="shared ? sharedSlot : null"
         :controlled-paused="sharedPaused"
         :controlled-view="shared ? sharedView : null"
@@ -327,7 +355,62 @@ export default defineComponent({
         </template>
       </ReviewChip>
     </div>
+    <div
+      v-if="viewActions"
+      data-testid="review-view-strip"
+      class="cell-view-strip"
+    >
+      <div
+        v-for="(view, index) in viewList"
+        :key="view.key"
+        class="view-strip-item"
+        :class="{ 'view-uncounted': view.counted === false }"
+      >
+        <button
+          type="button"
+          class="view-strip-button"
+          :data-testid="'review-count-view-' + index"
+          :disabled="!editable"
+          :title="view.counted ? 'This view is counted. Click another view\'s mark to count the animal there instead.' : 'Count the animal in this view (and in no other)'"
+          @click.stop="$emit('count-view', index)"
+        >
+          <v-icon
+            size="x-small"
+            :color="view.counted ? 'success' : 'grey'"
+          >
+            {{ view.counted ? 'mdi-check-circle' : 'mdi-circle-outline' }}
+          </v-icon>
+        </button>
+        <span
+          class="view-strip-caption"
+          :title="view.caption"
+        >{{ view.caption }}</span>
+        <button
+          v-if="viewList.length > 1"
+          type="button"
+          class="view-strip-button"
+          :data-testid="'review-split-view-' + index"
+          :disabled="!editable"
+          title="Not the same animal: take this view out of the sighting and count it on its own"
+          @click.stop="$emit('split-view', index)"
+        >
+          <v-icon size="x-small">
+            mdi-call-split
+          </v-icon>
+        </button>
+      </div>
+    </div>
     <div class="cell-footer">
+      <input
+        v-if="selectable"
+        type="checkbox"
+        class="cell-select"
+        data-testid="review-cell-select"
+        :checked="selected"
+        title="Pick this entry, then merge the picked entries into one sighting"
+        @click.stop
+        @change="$emit('toggle-select')"
+      >
       <slot name="footer">
         <ReviewTypeField
           :value="type"
@@ -374,6 +457,68 @@ export default defineComponent({
   &.cell-negative {
     border-color: #f44336;
   }
+
+  &.cell-selected {
+    border-color: #ce93d8;
+    box-shadow: inset 0 0 0 1px #ce93d8;
+  }
+}
+
+// Sighting entries: the counted view is outlined, the others step back.
+.chip-counted {
+  outline: 2px solid #4caf50;
+  outline-offset: -2px;
+}
+
+.chip-uncounted {
+  opacity: 0.7;
+}
+
+.cell-view-strip {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 2px;
+  min-width: 0;
+  background: #161616;
+}
+
+.view-strip-item {
+  display: flex;
+  align-items: center;
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: calc(10.5px * var(--cell-scale));
+  line-height: calc(18px * var(--cell-scale));
+
+  &.view-uncounted .view-strip-caption {
+    color: #9e9e9e;
+  }
+}
+
+.view-strip-caption {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.view-strip-button {
+  flex: 0 0 auto;
+  padding: 0 2px;
+  background: none;
+  border: none;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+}
+
+.cell-select {
+  float: left;
+  margin: calc(4px * var(--cell-scale)) 4px 0 0;
 }
 
 .cell-views {
