@@ -60,6 +60,8 @@ Two query modes are available in the toolbar:
 * **Type**: pick a type (or *Any type*) and a minimum confidence. The list shows how many entries each type has at that confidence or above, and updates as you move the slider; types with none are left out. Sort it by **Count** (most first, the default) or **Name**; the choice is remembered per browser. A track seen by several cameras counts once. Counts cover the datasets loaded so far. Every track whose matching type meets the threshold is listed once.
 * **Attribute**: pick an attribute key, optionally a value, and whether to look at track attributes, detection (per-frame) attributes, or both. Matches on detection attributes show the frames that carry the attribute.
 
+![Type dropdown with entry counts](images/Review/TypeCounts.png)
+
 Changes to the query take effect as soon as they settle. The grid otherwise keeps its entries, so editing a type never reshuffles the page you are working on.
 
 The gear next to **Save** opens settings: a **Review** section (load and animate extra track frames on hover, on by default—the primary frame of every chip still loads) and chip playback in frames per second (1 by default; 0 = real-time from the dataset), plus the same annotator options as elsewhere, including the auto-save switch and delay.
@@ -135,6 +137,8 @@ Choose **Review → Statistics** to summarize every selected sequence. Queued
 sequences load when this tab opens; partial results are labelled while loading
 or if a sequence fails. Retry failed loads on Datasets.
 
+![Category counts](images/Review/StatisticsCategories.png)
+
 **Categories** counts each track once per category whose confidence meets that
 sequence's saved type-specific threshold (or its default threshold). Without
 saved filters, the viewer default of 0.1 applies. Unclassified tracks have their
@@ -154,6 +158,8 @@ Choose **By dataset**, or click a category in the **Categories** table to jump
 there with that type already selected. Each row is one dataset, with its number of
 tracks, its **Max N** (the most tracks visible in one frame), and a chip per type
 reading *tracks : Max N*.
+
+![Statistics by dataset, with one timeline open](images/Review/StatisticsByDataset.png)
 
 * **Filter by type** limits the rows, the counts and the timelines to the chosen
   types. A track carrying several of them counts once in the row's totals.

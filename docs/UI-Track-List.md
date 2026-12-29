@@ -18,6 +18,8 @@ In the bottom layout, click a track’s type to choose from the dataset types or
 
 ![Editing a type in the bottom track list](images/UIView/BottomTrackType.png)
 
+Turn on **Filter detections by frame** in the ==:material-cog:== settings to list only the tracks with a box on the current frame, interpolated ones included. Deleting all listed tracks then acts on those tracks only.
+
 When [suppression](UI-Suppression.md) is enabled, detections covered by a suppression region on the current frame are omitted from this list (attribute-flagged detections remain listed).
 
 <div style="clear: both;"/>
