@@ -1,15 +1,17 @@
 import type { Attribute } from 'vue-media-annotator/use/AttributeTypes';
+import { headTailFeatures } from '../../headTail';
 import Track from '../../track';
 import { FrameDataTrack } from '../LayerTypes';
 import { STALE_LENGTH_TEXT, getDisplayedAttributeValue } from './AttributeLayer';
 
-function makeAnnotation(attributes: Record<string, unknown>): FrameDataTrack {
+function makeAnnotation(attributes: Record<string, unknown>, hasLine = true): FrameDataTrack {
   const track = new Track(1, {
     confidencePairs: [['fish', 1]],
     features: [{
       frame: 0, bounds: [0, 0, 10, 10], keyframe: true, attributes,
     }],
   });
+  if (hasLine) track.setFeature({ frame: 0 }, headTailFeatures([[1, 1], [9, 9]]));
   return {
     selected: false,
     editing: false,
@@ -43,6 +45,11 @@ describe('AttributeLayer stale length', () => {
     expect(getDisplayedAttributeValue(annotation, attribute('length'), '')).toBe(STALE_LENGTH_TEXT);
     expect(getDisplayedAttributeValue(makeAnnotation({ measurement_stale: 'true' }), attribute('length'), ''))
       .toBe(STALE_LENGTH_TEXT);
+  });
+
+  it('says nothing once the line itself is deleted', () => {
+    const annotation = makeAnnotation({ measurement_stale: true }, false);
+    expect(getDisplayedAttributeValue(annotation, attribute('length'), '')).toBeUndefined();
   });
 
   it('leaves other empty attributes and unmeasured detections empty', () => {

@@ -43,6 +43,20 @@ interface TrackParams extends BaseAnnotationParams {
   set?: string;
 }
 
+/** Values that stereo measurement writes on a detection. */
+const MeasurementAttributes = [
+  'curved_length', 'straight_length', 'curvature_ratio', 'avg_length', 'midpoint_x', 'midpoint_range',
+  'stereo_rms', 'stereo3d_x', 'head_x', 'tail_x', 'measurement_stale',
+];
+
+/** Whether a detection holds, or held, a measurement that an edit can make stale. */
+function hasMeasurement({ fishLength, attributes }: Feature): boolean {
+  // VIAME writes -1 for a detection it did not measure.
+  return Number(fishLength) > 0
+    || Number(attributes?.length) > 0
+    || MeasurementAttributes.some((key) => attributes?.[key] !== undefined);
+}
+
 /**
  * Track manages the state of a track, its
  * frame data, and all metadata.
@@ -339,7 +353,10 @@ export default class Track extends BaseAnnotation {
         current.tail = [...line.geometry.coordinates[line.geometry.coordinates.length - 1]] as [number, number];
       }
       if (oldLine && oldCoordinates !== JSON.stringify(line?.geometry)) {
-        current.attributes = { ...current.attributes, measurement_stale: true };
+        // A line that was never measured has nothing to become stale.
+        current.attributes = {
+          ...current.attributes, ...(hasMeasurement(current) && { measurement_stale: true }),
+        };
         delete this.attributes.avg_length;
         // Keep explicitly user-entered lengths; derived results must be recomputed.
         if (current.attributes.length_method !== 'user_set') {
@@ -372,6 +389,10 @@ export default class Track extends BaseAnnotation {
   invalidateMeasurement(frame: number) {
     const feature = this.features[frame];
     if (!feature) return;
+    if (!hasMeasurement(feature)) {
+      delete this.attributes.avg_length;
+      return;
+    }
     const attributes = { ...feature.attributes, measurement_stale: true } as StringKeyObject;
     const locked = attributes.length_method === 'user_set';
     ['curved_length', 'straight_length', 'curvature_ratio', 'avg_length',

@@ -67,7 +67,8 @@ export const STALE_LENGTH_TEXT = 'line moved, re-run measurement';
 /**
  * Moving a measured head/tail line clears the detection's length and flags the
  * measurement stale (Track.setFeature). Say so where the length was drawn,
- * instead of the label silently disappearing.
+ * instead of the label silently disappearing. Deleting the line also flags it
+ * stale, but then there is nothing left to measure.
  */
 export function getDisplayedAttributeValue(
   annotation: FrameDataTrack,
@@ -80,7 +81,9 @@ export function getDisplayedAttributeValue(
   }
   if (attr.belongs === 'detection' && attr.name === 'length') {
     const stale = annotation.features?.attributes?.measurement_stale;
-    if (stale === true || stale === 'true') {
+    const hasLine = annotation.features?.geometry?.features
+      .some(({ geometry }) => geometry.type === 'LineString');
+    if (hasLine && (stale === true || stale === 'true')) {
       return STALE_LENGTH_TEXT;
     }
   }
