@@ -1,6 +1,8 @@
 import types as pytypes
 from unittest.mock import patch
 
+import pytest
+
 from dive_server import event
 from dive_utils.assetstore_import import annotation_media_stem
 from dive_utils.constants import (
@@ -94,6 +96,10 @@ def test_annotation_media_stem():
     assert annotation_media_stem('reef_detections.CSV') == 'reef'
     assert annotation_media_stem('path/to/clip_tracks.json') == 'clip'
     assert annotation_media_stem('clip_metadata.csv') == 'clip_metadata'
+    assert annotation_media_stem('reef.species.json') == 'reef'
+    assert annotation_media_stem('reef.Species.TXT') == 'reef'
+    assert annotation_media_stem('reef.species.csv') == 'reef'
+    assert annotation_media_stem('species.json') == 'species'
 
 
 @patch('dive_server.event.User')
@@ -472,3 +478,73 @@ def test_dangling_moves_detections_annotation_to_video_folder(item_cls, folder_c
 
     assert item['meta'][AnnotationFileFutureProcessMarker] is False
     item_model.move.assert_called_once_with(item, video_folder)
+
+
+@pytest.mark.parametrize('ext', ['json', 'txt', 'csv'])
+@patch('dive_server.event.User')
+@patch('dive_server.event.Folder')
+@patch('dive_server.event.Item')
+def test_assetstore_import_moves_species_list_to_video_folder(item_cls, folder_cls, user_cls, ext):
+    name = f'reef.species.{ext}'
+    item = {'_id': 'i1', 'name': name, 'meta': {}, 'folderId': 'parent'}
+    item_model = item_cls.return_value
+    item_model.findOne.return_value = item
+    parent_folder = {'_id': 'parent', 'creatorId': _OWNER_ID, 'baseParentId': None, 'meta': {}}
+    video_folder = {'_id': 'video', 'name': 'reef', 'meta': {TypeMarker: VideoType}}
+
+    def find_one(query):
+        if query == {'_id': 'parent'}:
+            return parent_folder
+        if query == {'parentId': 'parent', 'name': 'reef'}:
+            return video_folder
+        return None
+
+    folder_cls.return_value.findOne.side_effect = find_one
+    user_cls.return_value.findOne.return_value = {'_id': _OWNER_ID}
+
+    event.process_assetstore_import(
+        _event({'type': 'item', 'importPath': f'/data/{name}', 'id': 'i1'}), {}
+    )
+
+    item_model.move.assert_called_once_with(item, video_folder)
+
+
+@pytest.mark.parametrize('ext', ['json', 'txt', 'csv'])
+@patch('dive_server.event.User')
+@patch('dive_server.event.Folder')
+@patch('dive_server.event.Item')
+def test_species_list_indexed_before_its_video_is_relocated_after_import(
+    item_cls, folder_cls, user_cls, ext
+):
+    name = f'reef.species.{ext}'
+    item = {'_id': 'i1', 'name': name, 'meta': {}, 'folderId': 'parent'}
+    item_model = item_cls.return_value
+    item_model.findOne.return_value = item
+    parent_folder = {'_id': 'parent', 'creatorId': _OWNER_ID, 'baseParentId': None, 'meta': {}}
+    video_folder = {'_id': 'video', 'name': 'reef', 'meta': {TypeMarker: VideoType}}
+    folder_model = folder_cls.return_value
+    folder_model.findOne.side_effect = lambda query: (
+        parent_folder if query == {'_id': 'parent'} else None
+    )
+    user_cls.return_value.findOne.return_value = {'_id': _OWNER_ID}
+
+    event.process_assetstore_import(
+        _event({'type': 'item', 'importPath': f'/data/{name}', 'id': 'i1'}), {}
+    )
+    assert item['meta'][AnnotationFileFutureProcessMarker] is True
+    item_model.move.assert_not_called()
+
+    def find_one(query):
+        if query == {'_id': 'parent'}:
+            return parent_folder
+        if query == {'parentId': 'parent', 'name': 'reef', f'meta.{TypeMarker}': VideoType}:
+            return video_folder
+        return None
+
+    folder_model.findOne.side_effect = find_one
+    folder_model.childFolders.return_value = []
+    item_model.find.return_value = [item]
+    event.process_dangling_annotation_files(parent_folder, {'_id': _OWNER_ID})
+
+    item_model.move.assert_called_once_with(item, video_folder)
+    assert item['meta'][AnnotationFileFutureProcessMarker] is False

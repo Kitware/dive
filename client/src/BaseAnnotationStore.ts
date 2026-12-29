@@ -1,5 +1,7 @@
-import { ref, Ref, computed } from 'vue';
-import IntervalTree, { NumericTuple } from '@flatten-js/interval-tree';
+import {
+  ref, Ref, computed, shallowReactive,
+} from 'vue';
+import IntervalTree from '@flatten-js/interval-tree';
 import type Track from './track';
 import type Group from './Group';
 import type { AnnotationId, ConfidencePair, NotifierFuncParams } from './BaseAnnotation';
@@ -52,18 +54,23 @@ export default abstract class BaseAnnotationStore<T extends Track | Group> {
    */
   annotationMap: Map<AnnotationId, OneOf<T, [Group, Track]>>;
 
-  intervalTree: IntervalTree;
+  intervalTree: IntervalTree<string>;
 
   /* Reactive state
    *
    * annotationIds is a list of ID keys into annotationMap.  Used to watch for add and remove
    * events that change the quantity of annotations
    *
+   * members holds the same IDs as annotationIds.  Use members.has(id) to depend on whether
+   * one annotation exists without depending on the rest of the list.
+   *
    * canary is updated whenever an annotation being watched changes.  Used to watch for
    * update events on existing annotations.  If your computed function relies on a property
    * of an annotation, it must depend() on the canary.
    */
   annotationIds: Ref<AnnotationId[]>;
+
+  members: Set<AnnotationId>;
 
   sorted: Ref<SortedAnnotation<Track | Group>[]>;
 
@@ -79,7 +86,8 @@ export default abstract class BaseAnnotationStore<T extends Track | Group> {
     this.cameraName = cameraName;
     this.annotationMap = new Map();
     this.annotationIds = ref([]);
-    this.intervalTree = new IntervalTree();
+    this.members = shallowReactive(new Set<AnnotationId>());
+    this.intervalTree = new IntervalTree<string>();
     this.canary = ref(0);
     this.enableSorting = ref(false);
     this.sorted = computed(() => {
@@ -165,6 +173,7 @@ export default abstract class BaseAnnotationStore<T extends Track | Group> {
       this.notify(params);
     });
     this.annotationMap.set(value.id, value);
+    this.members.add(value.id);
     this.intervalTree.insert([value.begin, value.end], value.id.toString());
     if (args && args.afterId) {
       /* Insert specifically after another annotationId */
@@ -183,18 +192,42 @@ export default abstract class BaseAnnotationStore<T extends Track | Group> {
   }
 
   remove(annotationId: AnnotationId, disableNotifications = false): void {
-    const value = this.get(annotationId);
-    const range = [value.begin, value.end];
-    if (!this.intervalTree.remove(range as NumericTuple, annotationId.toString())) {
-      throw new Error(`AnnotationId ${annotationId} with range ${range} not found in tree.`);
+    this.removeMany([annotationId], disableNotifications);
+  }
+
+  /**
+   * Remove a set of annotations with a single annotationIds update.  Splicing the reactive
+   * array instead would notify everything that reads the list once per shifted index, for
+   * every removed ID, which can hang the browser on a large set.
+   *
+   * Throws before changing anything if an annotation is missing from one of the indexes.
+   */
+  removeMany(annotationIds: readonly AnnotationId[], disableNotifications = false): void {
+    const removed = new Set(annotationIds);
+    if (removed.size === 0) {
+      return;
     }
+    const values = Array.from(removed, (id) => this.get(id));
+    const remaining = this.annotationIds.value.filter((id) => !removed.has(id));
+    if (this.annotationIds.value.length - remaining.length !== removed.size) {
+      throw new Error(`Some of AnnotationIds ${Array.from(removed)} not found in annotationIds.`);
+    }
+    values.forEach(({ id, begin, end }) => {
+      if (!this.intervalTree.exist([begin, end], id.toString())) {
+        throw new Error(`AnnotationId ${id} with range ${begin},${end} not found in tree.`);
+      }
+    });
+    // Update the list before the map so that it never refers to a missing annotation.
+    this.annotationIds.value = remaining;
+    values.forEach((value) => this.detach(value, disableNotifications));
+  }
+
+  /** Drop an annotation already taken out of annotationIds from the remaining indexes. */
+  protected detach(value: OneOf<T, [Group, Track]>, disableNotifications: boolean): void {
+    this.intervalTree.remove([value.begin, value.end], value.id.toString());
     value.setNotifier(undefined);
-    this.annotationMap.delete(annotationId);
-    const listIndex = this.annotationIds.value.findIndex((v) => v === annotationId);
-    if (listIndex === -1) {
-      throw new Error(`AnnotationId ${annotationId} not found in annotationIds.`);
-    }
-    this.annotationIds.value.splice(listIndex, 1);
+    this.annotationMap.delete(value.id);
+    this.members.delete(value.id);
     if (!disableNotifications) {
       if (isTrack(value)) {
         this.markChangesPending({ action: 'delete', track: value, cameraName: this.cameraName });
@@ -206,6 +239,7 @@ export default abstract class BaseAnnotationStore<T extends Track | Group> {
 
   clearAll() {
     this.annotationMap.clear();
+    this.members.clear();
     this.intervalTree.clear();
     this.annotationIds.value = [];
   }

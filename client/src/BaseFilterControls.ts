@@ -36,6 +36,8 @@ export interface FilterControlsParams<T extends Track | Group> {
   sorted: Ref<SortedAnnotation<T>[]>;
   markChangesPending: MarkChangesPendingFilter;
   remove: (id: AnnotationId) => void;
+  /** Bulk form of remove; defaults to calling remove for each ID */
+  removeMany?: (ids: AnnotationId[]) => void;
   removeTypes: (id: AnnotationId, types: string[]) => ConfidencePair[];
   getTrack?: (trackId: Readonly<AnnotationId>, cameraName?: string) => T;
 }
@@ -83,6 +85,8 @@ export default abstract class BaseFilterControls<T extends Track | Group> {
 
   remove: (id: AnnotationId) => void;
 
+  removeMany: (ids: AnnotationId[]) => void;
+
   removeTypes: (id: AnnotationId, types: string[]) => ConfidencePair[];
 
   disableAnnotationFilters: Ref<boolean>;
@@ -99,6 +103,8 @@ export default abstract class BaseFilterControls<T extends Track | Group> {
     this.sorted = params.sorted;
 
     this.remove = params.remove;
+
+    this.removeMany = params.removeMany ?? ((ids) => ids.forEach((id) => this.remove(id)));
 
     this.removeTypes = params.removeTypes;
 

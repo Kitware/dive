@@ -38,6 +38,8 @@ from dive_utils.constants import (
     largeImageRegEx,
     metadataFileRegex,
     possibleAnnotationRegex,
+    speciesTextRegex,
+    tiffSequenceRegex,
     videoRegex,
 )
 
@@ -205,8 +207,11 @@ def process_assetstore_import(event, meta: dict):
             # layout. Fall through so csv/json can follow the plain annotation path
             # (process_items / dangling) instead of being silently dropped.
 
-        # Plain annotations are json/csv only; .txt that is not frame metadata is ignored.
-        if not possibleAnnotationRegex.search(importPath):
+        # Plain annotations are json/csv only; .txt that is neither frame metadata nor a
+        # species list is ignored.
+        if not (
+            possibleAnnotationRegex.search(importPath) or speciesTextRegex.search(item['name'])
+        ):
             return
 
         # Look for parent folder with same name
@@ -242,6 +247,14 @@ def process_assetstore_import(event, meta: dict):
         Item().save(item)
         folder = Folder().findOne({"_id": item["folderId"]})
         root, _ = os.path.split(importPath)
+        # A TIFF beside regular images is a frame, so it never turns an image-sequence folder
+        # back into a large image; postprocess converts it. Items arrive in any order.
+        if (
+            dataset_type == LargeImageType
+            and tiffSequenceRegex.search(importPath)
+            and fromMeta(folder, TypeMarker) == ImageSequenceType
+        ):
+            dataset_type = ImageSequenceType
         # if the parent folder is not marked as a DIVE Dataset, Mark it.
         if not asbool(fromMeta(folder, DatasetMarker)):
             folder["meta"].update(

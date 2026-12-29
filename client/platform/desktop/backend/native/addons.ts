@@ -58,23 +58,51 @@ export async function parseAddonCatalog(text: string, platform = process.platfor
       && !(row[4].trim() === 'LINUX-ONLY' && platform !== 'linux')
       && !(row[4].trim() === 'WINDOWS-ONLY' && platform !== 'win32'))
     .map((row): ViameAddon => {
-      const [name, url, description, , , dependencies, marker = ''] = row.map((field) => field.trim());
+      const [name, url, description, md5, , dependencies, marker = ''] = row.map((field) => field.trim());
       if (!name || names.has(name.toLowerCase())) throw new Error(`Invalid or duplicate add-on name: ${name}`);
       names.add(name.toLowerCase());
       return {
-        name, url, description, marker, requires: dependencies.split(',').map((item) => item.trim()).filter(Boolean), status: 'unknown',
+        name,
+        url,
+        description,
+        md5: md5.toLowerCase(),
+        marker,
+        requires: dependencies.split(',').map((item) => item.trim()).filter(Boolean),
+        status: 'unknown',
       };
     });
 }
 
-/** Check on every request, including add-ons installed outside DIVE. */
-async function withInstallStatus(addons: ViameAddon[], installDir: string): Promise<ViameAddon[]> {
-  return Promise.all(addons.map(async (addon) => {
-    if (addon.marker) {
-      const status = (await fs.pathExists(markerPath(installDir, addon.marker))) ? 'installed' : 'not installed';
-      return { ...addon, status } as ViameAddon;
-    }
-    return addon;
+/** Archives DIVE installed, by add-on name. Written by the add-on runner. */
+type InstallRecords = Record<string, { md5: string; size: number; mtime: number } | undefined>;
+
+export function installRecordsPath(installDir: string): string {
+  return path.join(installDir, 'configs', 'dive_addons.json');
+}
+
+async function readInstallRecords(installDir: string): Promise<InstallRecords> {
+  try {
+    return (await fs.readJSON(installRecordsPath(installDir))) || {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Check on every request, including add-ons installed outside DIVE. Only the
+ * latest catalog can reveal updates: a bundled one may be older than the add-on.
+ */
+async function withInstallStatus(addons: ViameAddon[], installDir: string, latestKnown = false): Promise<ViameAddon[]> {
+  const records = await readInstallRecords(installDir);
+  return Promise.all(addons.map(async (addon): Promise<ViameAddon> => {
+    if (!addon.marker) return addon;
+    const marker = await fs.stat(markerPath(installDir, addon.marker)).catch(() => null);
+    if (!marker) return { ...addon, status: 'not installed' };
+    const record = records[addon.name];
+    // A marker changed since DIVE's install came from elsewhere, so the recorded MD5 no longer describes it.
+    const current = !!record && record.size === marker.size && record.mtime === Math.floor(marker.mtimeMs / 1000);
+    const outdated = latestKnown && current && !!addon.md5 && record.md5 !== addon.md5;
+    return { ...addon, status: outdated ? 'update available' : 'installed' };
   }));
 }
 
@@ -135,7 +163,7 @@ interface LoadedCatalog {
 async function loadCatalog(installDir: string, platform = process.platform): Promise<LoadedCatalog> {
   const online = await latestCatalog();
   if (online) {
-    return { csvPath: online.csvPath, addons: await withInstallStatus(await parseAddonCatalog(online.text, platform), installDir), source: 'online' };
+    return { csvPath: online.csvPath, addons: await withInstallStatus(await parseAddonCatalog(online.text, platform), installDir, true), source: 'online' };
   }
   const csvPath = path.join(installDir, 'bin', CSV_NAME);
   let text: string;
@@ -209,6 +237,12 @@ export function progressOutput(jobState: AddonJob) {
         }
       } catch { /* Retain malformed output in the log for diagnosis. */ }
     }
+    // The installer prints the source URL on an indented line of its own. Keep
+    // it on the "Downloading" line so the pair reads as one wrapping sentence.
+    if (/^\s+from\s/.test(value) && /(?:^|\n)Downloading [^\n]*\n$/.test(current.log)) {
+      current.log = `${current.log.slice(0, -1)} ${value.trim()}\n`.slice(-65536);
+      return;
+    }
     if (value.startsWith('Downloading ')) current.phase = 'download';
     if (value.startsWith('Installing ')) {
       current.phase = 'install';
@@ -230,7 +264,11 @@ export function progressOutput(jobState: AddonJob) {
 }
 
 /** Start one installation in the main process so navigating away does not stop it. */
-export async function installAddon(settings: Settings, request: AddonInstallRequest): Promise<AddonJob> {
+export async function installAddon(
+  settings: Settings,
+  request: AddonInstallRequest,
+  onInstalled?: () => unknown,
+): Promise<AddonJob> {
   if (starting || job?.running) throw new Error('An add-on installation is already running.');
   if (settings.readonlyMode) throw new Error('Add-on installation is disabled in read-only mode.');
   if (!request || typeof request.name !== 'string' || !request.name
@@ -284,6 +322,15 @@ export async function installAddon(settings: Settings, request: AddonInstallRequ
     cleanupJob = cleanup;
     const runner = path.join(cancelDirectory, 'runner.py');
     await fs.writeFile(runner, addonRunner);
+    if (addon.marker && addon.md5) {
+      // The installer refuses an archive that does not match this MD5, so success means it is what was installed.
+      await fs.writeJSON(path.join(cancelDirectory, 'record.json'), {
+        file: installRecordsPath(catalog.installDir),
+        name: addon.name,
+        md5: addon.md5,
+        marker: markerPath(catalog.installDir, addon.marker),
+      });
+    }
     args.splice(1, 0, runner);
     if (cancelDuringStart) {
       current.running = false;
@@ -304,6 +351,12 @@ export async function installAddon(settings: Settings, request: AddonInstallRequ
       } else if (code === 0) {
         current.phase = 'complete'; current.installProgress = 100;
         if (!current.localArchive) current.downloadProgress = 100;
+        // Let the caller pick up what the pack added; never fail the install over it.
+        if (onInstalled) {
+          Promise.resolve().then(onInstalled).catch((error) => {
+            console.warn(`[Add-ons] Follow-up after installing ${current.name} failed:`, error);
+          });
+        }
       } else if (!current.error) {
         if (code === 1223) current.error = 'Administrator permission was canceled. Try again and approve the Windows permission prompt.';
         else {

@@ -232,7 +232,7 @@ function createScopedSearchReview(
 
   /** Results the next save would write or update, for the toolbar. */
   const changeCount = computed(() => {
-    review.dataRevision.value; // eslint-disable-line no-unused-expressions
+    review.dataRevision.value; // eslint-disable-line @typescript-eslint/no-unused-expressions
     return scopedResults().filter((result) => {
       if (removed.value[result.ref]) return false;
       const item = adopted.value[result.ref];

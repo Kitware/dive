@@ -1,6 +1,6 @@
 !!! info
 
-    **VIAME Web is automatically updated at 2AM EST/EDT every Thursday.**  If you are running a pipeline or training workflow during update, it will be interrupted and restarted.
+    **VIAME Web is updated from time to time.**  New pipeline and training jobs are disabled while an update is pending. Jobs that are already queued run after it. An update normally waits for running jobs. If it can't, they are interrupted and start over afterwards.
 
     Also note that pipelines and training jobs on our public server are **limited to 3 days of execution** time on 1 GPU.  If you have a job that needs more time, please run it with the Desktop version, your own cloud environment like GCP, or [contact us for support](Support.md).
 
@@ -26,14 +26,16 @@ A user account is required to store data and run pipelines on viame.kitware.com.
 * Click the ==:material-file-upload: Upload== button that appears in the toolbar.
 * Select a video or multi-select a group of image frames.
     * Use ++ctrl++ or ++shift++ to click every file you want to upload.
+    * To upload a whole folder of images, open the ==:material-chevron-down:== dropdown on ==Add Image Sequence== and choose ==:material-folder-open: Directory==. The dataset is named after the folder. Files in its subfolders are not uploaded.
     * If you already have `annotations.csv` or an annotation or configuration JSON select that too.
-    * Optionally select a **Species List**: a [KWCOCO Species List](DataFormats.md#kwcoco-species-list) declaring the classes readers pick from. It has its own slot, so it can be uploaded together with an annotation file and a configuration file. A file named to end in `species.json` lands there automatically.
+    * Optionally select a **Species List**: a [species list](DataFormats.md#kwcoco-species-list) (KWCOCO JSON, or [VIAME TXT or CSV](Import-Categories.md#viame-txt-and-csv)) declaring the classes readers pick from. It has its own slot, so it can be uploaded together with an annotation file and a configuration file. A file named to end in `species.json`, `.species.txt`, or `.species.csv` lands there automatically.
     * Optionally select a **Metadata File** (`.json`, `.txt`, or `.csv`) such as a flight log. This is separate from the DIVE **Configuration File** JSON; pipelines that declare `# Metadata File:` use it, and matching CSV/TXT rows also appear as [Frame Metadata](Frame-Metadata.md) on image-sequence and video datasets. See [Metadata File vs Configuration File](Pipeline-Import-Export.md#metadata-file-vs-configuration-file).
-    * Uploads that contain only `.tif` / `.tiff` files are classified as [large-image](Large-Image-Support.md) datasets rather than image sequences.
+    * `.tif` / `.tiff` files can be mixed with `.jpg` / `.png`: DIVE reads each TIFF's header and converts plain TIFFs to PNG frames. Uploads of only 16-bit, tiled or georeferenced TIFFs become [large-image](Large-Image-Support.md) datasets. A row with TIFFs has a **TIFF handling** menu to override this. See [TIFF Files](TIFF-Files.md).
 * Choose a name for the dataset and enter the optional playback frame rate or select other optional files.
 * Press ==Start Upload==
 * In the data browser, a new ==Launch Annotator== button will appear next to your data
     * If you uploaded a video, it may need to transcode first
+* When you return from the annotator, the data browser opens on the page you left. ==Shared With Me== also keeps its page and sort order. Refreshing the browser starts again at the first page.
 
 !!! info
 
@@ -140,6 +142,8 @@ You can view data shared with you by selecting the ==:material-share-variant: Sh
 ![Shared With Me Tab](images/Sharing/ShareTab.png)
 
 This tab lists **private** datasets and folders that another user granted you access to through [Access Control](#granting-access-to-others). It is a shortcut to data you can open but do not own.
+
+A dataset can be shared with you without its parent folder. It still opens in the annotator, and the ==Data== tab then leads to the dataset's own folder.
 
 !!! note
 

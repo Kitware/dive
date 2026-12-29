@@ -13,7 +13,7 @@ from girder.models.folder import Folder
 from girder.models.item import Item
 from girder.models.token import Token
 from girder.utility import ziputil
-from pydantic.main import BaseModel
+from pydantic import ConfigDict
 import pymongo
 
 from dive_server import crud, crud_annotation
@@ -28,9 +28,13 @@ from dive_utils import (
     fromMeta,
     models,
     multicam_camera_order,
+    tiff_kind,
     types,
 )
+from dive_utils.base_model import DiveModel
+from dive_utils.private_queue import private_queue_name
 from dive_utils.serializers import kwcoco
+from dive_utils.stereo3d import has_stereo3d_attributes, with_stereo3d_attributes
 from dive_utils.type_hierarchy import (
     HierarchyWrite,
     TypeHierarchyError,
@@ -729,8 +733,7 @@ def _load_multicam_frame_metadata_sources(
 class MetadataMutableUpdateArgs(models.MetadataMutable):
     """Update schema for mutable metadata fields"""
 
-    class Config:
-        extra = 'forbid'
+    model_config = ConfigDict(extra='forbid')
 
 
 def validate_metadata_shape(data: dict) -> MetadataMutableUpdateArgs:
@@ -768,7 +771,7 @@ def update_metadata(
     crud.refresh_folder_document(dsFolder)
     hierarchy_write = validate_type_hierarchy_update(dsFolder, data, hierarchy_mode)
     validated = validate_metadata_shape(data)
-    validated_data = validated.dict(exclude_none=True)
+    validated_data = validated.model_dump(exclude_none=True)
     validated_data.pop('typeHierarchy', None)
     for name, value in validated_data.items():
         dsFolder['meta'][name] = value
@@ -834,12 +837,11 @@ def type_hierarchy_for_export(
         raise crud.hierarchy_rest_error(error, f'No {artifact} was exported.') from error
 
 
-class AttributeUpdateArgs(BaseModel):
+class AttributeUpdateArgs(DiveModel):
     upsert: List[models.Attribute] = []
     delete: List[str] = []
 
-    class Config:
-        extra = 'forbid'
+    model_config = ConfigDict(extra='forbid')
 
 
 def update_attributes(dsFolder: types.GirderModel, data: dict):
@@ -851,7 +853,7 @@ def update_attributes(dsFolder: types.GirderModel, data: dict):
     for attribute_id in validated.delete:
         attributes_dict.pop(str(attribute_id), None)
     for attribute in validated.upsert:
-        attributes_dict[str(attribute.key)] = attribute.dict(exclude_none=True)
+        attributes_dict[str(attribute.key)] = attribute.model_dump(exclude_none=True)
 
     upserted_len = len(validated.delete)
     deleted_len = len(validated.upsert)
@@ -865,12 +867,11 @@ def update_attributes(dsFolder: types.GirderModel, data: dict):
     }
 
 
-class AttributeTrackFiltersUpdateArgs(BaseModel):
+class AttributeTrackFiltersUpdateArgs(DiveModel):
     upsert: List[models.AttributeTrackFilter] = []
     delete: List[str] = []
 
-    class Config:
-        extra = 'forbid'
+    model_config = ConfigDict(extra='forbid')
 
 
 def update_attribute_track_filters(dsFolder: types.GirderModel, data: dict):
@@ -884,7 +885,7 @@ def update_attribute_track_filters(dsFolder: types.GirderModel, data: dict):
     for filter_id in validated.delete:
         attributesfilters_dict.pop(str(filter_id), None)
     for filter in validated.upsert:
-        attributesfilters_dict[str(filter.name)] = filter.dict(exclude_none=True)
+        attributesfilters_dict[str(filter.name)] = filter.model_dump(exclude_none=True)
 
     upserted_len = len(validated.delete)
     deleted_len = len(validated.upsert)
@@ -1154,13 +1155,13 @@ def _yield_single_dataset_export(
         meta = get_dataset(dsFolder, user)
         media = get_media(dsFolder, user)
         hierarchy = type_hierarchy_for_export(dsFolder, user) if includeHierarchy else None
-        meta_json = meta.dict(exclude_none=True)
+        meta_json = meta.model_dump(exclude_none=True)
         meta_json.pop('typeHierarchy', None)
         if hierarchy is not None:
             meta_json['typeHierarchy'] = hierarchy
         output = {
             **meta_json,
-            **media.dict(exclude_none=True),
+            **media.model_dump(exclude_none=True),
         }
         # Attachment locators never travel in an archive: a server-local item id means
         # nothing there, and the name is already carried by metadata/<originalName>, which
@@ -1402,7 +1403,7 @@ def get_dataset_query(
     return base_query
 
 
-class CreateMulticamArgs(BaseModel):
+class CreateMulticamArgs(DiveModel):
     name: str
     fps: float
     type: str
@@ -1413,8 +1414,7 @@ class CreateMulticamArgs(BaseModel):
     calibrationFileId: Optional[str] = None
     metadataFileId: Optional[str] = None
 
-    class Config:
-        extra = 'forbid'
+    model_config = ConfigDict(extra='forbid')
 
 
 def _child_media_names_for_role_inference(
@@ -1933,7 +1933,7 @@ def create_multicam(
         metadata_file_item_id = str(md_item['_id'])
         metadata_file_name = md_item['name']
 
-    mutable_keys = models.MetadataMutable.schema()['properties'].keys()
+    mutable_keys = models.MetadataMutable.model_fields.keys()
     mutable_meta = {
         key: value
         for key, value in parent_folder_doc.get('meta', {}).items()
@@ -1982,6 +1982,17 @@ def create_multicam(
         constants.ConfidenceFiltersMarker,
         {'default': 0.1},
     )
+    if validated.subType == 'stereo' and any(
+        has_stereo3d_attributes(fromMeta(child, 'attributes', required=False))
+        for child in loaded_children.values()
+    ):
+        # The viewer reads attribute definitions from the parent, but the ones
+        # inferred from each camera's annotation file stay on the camera folders.
+        # When a camera's annotations carry stereo3d_x/y/z values, give the
+        # parent their definitions so the Track 3D Viewer can plot them.
+        parent_folder_doc['meta']['attributes'] = with_stereo3d_attributes(
+            parent_folder_doc['meta'].get('attributes')
+        )
     Folder().save(parent_folder_doc)
     # The parent is now the durable canonical owner.  Do not remove the only hierarchy
     # copies from camera folders until every fallible validation above has succeeded.
@@ -2001,8 +2012,7 @@ class FinalizeMulticamArgs(CreateMulticamArgs):
     waitJobIds: Optional[List[str]] = None
     registration: Optional[Dict[str, Any]] = None
 
-    class Config:
-        extra = 'forbid'
+    model_config = ConfigDict(extra='forbid')
 
 
 def schedule_finalize_multicam(
@@ -2028,9 +2038,9 @@ def schedule_finalize_multicam(
             f'Dataset folder name "{parent_folder["name"]}" does not match "{validated.name}"',
             code=400,
         )
-    create_args = validated.dict(exclude={'waitJobIds', 'registration'}, exclude_none=True)
+    create_args = validated.model_dump(exclude={'waitJobIds', 'registration'}, exclude_none=True)
     wait_job_ids = [str(jid) for jid in (validated.waitJobIds or [])]
-    token = Token().createToken(user=user, days=2)
+    token = Token().createToken(user=user, days=constants.JOB_TOKEN_LEASE_DAYS)
     async_result = finalize_multicam.apply_async(
         kwargs=dict(
             params={
@@ -2057,7 +2067,11 @@ def schedule_finalize_multicam(
 UNSUPPORTED_SIDE_FILE_REASON = "Unsupported side file"
 
 
-def validate_files(files: List[str]):
+def validate_files(
+    files: List[str],
+    tiffs: Optional[Dict[str, Dict[str, str]]] = None,
+    tiff_mode: str = 'auto',
+):
     """
     Given a collection of filenames, classify each into a semantic upload role.
 
@@ -2069,6 +2083,11 @@ def validate_files(files: List[str]):
     whole-archive gate and then uploads every extracted file.
 
     ``type`` is present only when ``ok``: a rejected selection has no single media type.
+
+    TIFFs are decided by ``tiff_kind.decide_tiff_batch``: ``tiffs`` maps a TIFF name to the
+    ``{kind, reason}`` the caller read from its header (the browser upload and the zip import
+    send it) and ``tiff_mode`` is the user's override. TIFFs that become image frames are
+    listed in ``tiffFrames``; post-process converts them to PNG for display.
     """
     # Partition frame-metadata sidecars first so they never trip the
     # generic csv/txt classification below.
@@ -2082,24 +2101,44 @@ def validate_files(files: List[str]):
     ]
     media = images + videos + large_images
 
+    tiff_info = tiffs or {}
+    tiff_names = [f for f in large_images if tiff_kind.is_tiff_name(f)]
+    other_large_images = [f for f in large_images if f not in set(tiff_names)]
+    tiff_decision = tiff_kind.decide_tiff_batch(
+        tiff_names,
+        has_regular_images=bool(images),
+        kinds={name: (info or {}).get('kind', '') for name, info in tiff_info.items()},
+        mode=tiff_mode if tiff_mode in tiff_kind.TIFF_MODES else 'auto',
+    )
+    if not other_large_images:
+        # Plain TIFFs join the image sequence. Beside nitf/vrt/... they all stay large images.
+        images = images + tiff_decision.frames
+        large_images = tiff_decision.tiled
+        tiff_frames = tiff_decision.frames
+    else:
+        tiff_frames = []
+
     # Keep dataset config filename detection aligned with the client's JsonMetaRegEx.
     dataset_config = [
         f for f in files if constants.jsonRegex.search(f) and constants.metaRegex.search(f)
     ]
-    # A KWCOCO species list is configuration too: it declares the classes a dataset may use.
+    # A species list is configuration too: it declares the classes a dataset may use.
     # It rides the configuration slot rather than the annotation slot so a dataset can be
     # uploaded with both its annotations and the list the reader picks from.
     species_lists = [
         f
         for f in files
-        if constants.jsonRegex.search(f)
-        and constants.speciesRegex.search(f)
+        if (constants.speciesRegex.search(f) or constants.speciesTextRegex.search(f))
         and f not in set(dataset_config)
     ]
     dataset_config = dataset_config + species_lists
     dataset_config_set = set(dataset_config)
 
-    annotation_csvs = [f for f in files if constants.csvRegex.search(f) and f not in frame_meta_set]
+    annotation_csvs = [
+        f
+        for f in files
+        if constants.csvRegex.search(f) and f not in dataset_config_set and f not in frame_meta_set
+    ]
     annotation_ymls = [f for f in files if constants.ymlRegex.search(f)]
     annotation_jsons = [
         f
@@ -2122,6 +2161,20 @@ def validate_files(files: List[str]):
     if len(videos) and (len(images) or len(large_images)):
         ok = False
         message = "Do not upload images and videos in the same batch."
+    elif tiff_decision.conflicts and not other_large_images and len(images):
+        ok = False
+        listed = ', '.join(
+            f"{name} ({tiff_kind.REASON_TEXT.get(reason, 'tiled')})"
+            for name, reason in (
+                (name, (tiff_info.get(name) or {}).get('reason', ''))
+                for name in tiff_decision.conflicts
+            )
+        )
+        message = (
+            "These TIFFs are georeferenced, tiled or multi-page and can't be mixed with regular"
+            f" images: {listed}. Upload them as a separate large-image dataset, or choose"
+            " \"Image frames\" for TIFF handling to convert them anyway."
+        )
     elif len(large_images) and len(images):
         ok = False
         message = "Do not upload images and tile images in the same batch."
@@ -2133,7 +2186,7 @@ def validate_files(files: List[str]):
         message = "More than one metadata file was selected. Choose one file and try again."
     elif len(species_lists) > 1:
         ok = False
-        message = "Can only upload a single species list JSON per import"
+        message = "Can only upload a single species list per import"
     elif len(dataset_config) - len(species_lists) > 1:
         ok = False
         message = "Can only upload a single configuration JSON per import"
@@ -2176,6 +2229,8 @@ def validate_files(files: List[str]):
             "ignored": ignored,
         },
         "reasons": {f: UNSUPPORTED_SIDE_FILE_REASON for f in ignored},
+        # TIFFs that join the image sequence and are converted to PNG for display.
+        "tiffFrames": tiff_frames if ok else [],
     }
 
 
@@ -2248,8 +2303,8 @@ def enqueue_calibration_conversion(
     """
     job_is_private = user.get(constants.UserPrivateQueueEnabledMarker, False)
     # the VIAME convert tool lives on pipeline workers (VIAME image), not celery workers.
-    queue = f'{user["login"]}@private' if job_is_private else 'pipelines'
-    token = Token().createToken(user=user, days=1)
+    queue = private_queue_name(user['login']) if job_is_private else 'pipelines'
+    token = Token().createToken(user=user, days=constants.JOB_TOKEN_LEASE_DAYS)
     title = f"Converting calibration {item_name}"
     job_type = "private" if job_is_private else "pipelines"
     task_kwargs = dict(itemId=item_id, girder_client_token=str(token["_id"]))

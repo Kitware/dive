@@ -415,3 +415,64 @@ def test_noisy_orphan_cannot_extend_drain_deadline(monkeypatch):
     start = time.monotonic()
     run_command(['bash', '-c', '(for i in {1..150}; do echo tick; sleep .02; done) & exit 0'])
     assert time.monotonic() - start < 2
+
+
+def test_poll_callback_can_end_the_subprocess_cleanly(monkeypatch, tmp_path):
+    """
+    Training relays a stop request by writing a file the trainer watches for.
+
+    The callback runs on the cancel poll; the process then exits by itself and
+    the run counts as a success, so its output is still collected.
+    """
+    monkeypatch.setattr(utils, 'CANCEL_MONITOR_INTERVAL', 0.1)
+    stop_file = tmp_path / 'stop_training'
+    task = MagicMock()
+    task.canceled = False
+    manager = MagicMock()
+    manager.status = None
+    stream_subprocess(
+        task,
+        {},
+        manager,
+        {'args': ['bash', '-c', f'until [ -e {stop_file} ]; do sleep 0.1; done']},
+        poll_callback=stop_file.touch,
+    )
+    assert stop_file.exists()
+
+
+def _run_with_poll(monkeypatch, poll, seconds):
+    """Run a sleeping process and return what was written to the job log, by thread."""
+    monkeypatch.setattr(utils, 'CANCEL_MONITOR_INTERVAL', 0.1)
+    task = MagicMock()
+    task.canceled = False
+    manager = MagicMock()
+    manager.status = None
+    written = []
+    manager.write.side_effect = lambda text, **_kwargs: written.append(
+        (threading.current_thread(), text)
+    )
+    stream_subprocess(
+        task, {}, manager, {'args': ['bash', '-c', f'sleep {seconds}']}, poll_callback=poll
+    )
+    return written
+
+
+def test_poll_callback_failures_are_logged_once_and_do_not_stop_the_run(monkeypatch):
+    calls = []
+
+    def poll():
+        calls.append(1)
+        if len(calls) <= 3:
+            raise RuntimeError('server unreachable')
+
+    text = ''.join(line for _thread, line in _run_with_poll(monkeypatch, poll, 1))
+    assert len(calls) > 3
+    assert text.count('server unreachable') == 1
+    assert text.count('working again') == 1
+
+
+def test_poll_callback_messages_are_logged_by_the_main_thread(monkeypatch):
+    """The job manager's log buffer is not thread safe."""
+    messages = ['Stop requested\n']
+    written = _run_with_poll(monkeypatch, lambda: messages.pop() if messages else None, 0.5)
+    assert [t for t, line in written if line == 'Stop requested\n'] == [threading.current_thread()]

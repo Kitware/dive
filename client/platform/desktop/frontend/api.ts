@@ -18,13 +18,13 @@ import { watch } from 'vue';
 
 import {
   fileVideoTypes, calibrationFileTypes,
-  inputAnnotationFileTypes, listFileTypes,
+  inputAnnotationFileTypes, isSpeciesListName, listFileTypes, speciesListFileTypes,
   largeImageDesktopTypes, transformFileTypes,
   metadataFileTypes,
 } from 'dive-common/constants';
 import {
   JsonConfig, DesktopConfig, NvidiaSmiReply,
-  RunPipeline, RunTraining, ExportTrainedPipeline, ExportDatasetArgs, ExportConfigurationArgs,
+  RunPipeline, RunTraining, TrainingStopState, ExportTrainedPipeline, ExportDatasetArgs, ExportConfigurationArgs,
   ExportMulticamEverythingArgs,
   DesktopMediaImportResponse, ConversionArgs, JobType,
   DesktopJob,
@@ -35,6 +35,7 @@ import {
 } from 'platform/desktop/constants';
 
 import type { StereoMatchMethod } from 'dive-common/use/stereo/stereoMatcher';
+import type { TrainingCameras } from 'dive-common/trainingCameras';
 import { gpuJobQueue, cpuJobQueue, jobHistory } from './store/jobs';
 import { invoke as ipcInvoke } from './ipc';
 
@@ -95,7 +96,8 @@ async function openFromDisk(datasetType: DatasetType | 'bulk' | 'calibration' | 
   }
   if (datasetType === 'annotation') {
     filters = [
-      { name: 'annotation', extensions: inputAnnotationFileTypes },
+      // A species list may be imported from the same dialog, and may be TXT.
+      { name: 'annotation', extensions: [...inputAnnotationFileTypes, 'txt'] },
       allFiles,
     ];
   }
@@ -107,7 +109,7 @@ async function openFromDisk(datasetType: DatasetType | 'bulk' | 'calibration' | 
   }
   if (datasetType === 'species') {
     filters = [
-      { name: 'species list', extensions: ['json'] },
+      { name: 'species list', extensions: speciesListFileTypes },
       allFiles,
     ];
   }
@@ -137,9 +139,9 @@ async function openFromDisk(datasetType: DatasetType | 'bulk' | 'calibration' | 
   if (datasetType === 'annotation') {
     const allowed = new Set(inputAnnotationFileTypes.map((ext) => ext.toLowerCase()));
     if (!results.filePaths.every(
-      (item) => allowed.has(getExtension(item)),
+      (item) => allowed.has(getExtension(item)) || isSpeciesListName(item),
     )) {
-      throw Error('File Types did not match JSON or CSV');
+      throw Error('File Types did not match JSON or CSV. A TXT species list must be named to end in .species.txt');
     }
   }
   if (datasetType === 'config') {
@@ -148,8 +150,8 @@ async function openFromDisk(datasetType: DatasetType | 'bulk' | 'calibration' | 
     }
   }
   if (datasetType === 'species') {
-    if (!results.filePaths.every((item) => getExtension(item) === 'json')) {
-      throw Error('Species List must be KWCOCO JSON');
+    if (!results.filePaths.every((item) => speciesListFileTypes.includes(getExtension(item)))) {
+      throw Error('Species List must be a JSON, TXT, or CSV file');
     }
   }
   if (datasetType === 'large-image') {
@@ -287,6 +289,8 @@ async function runTraining(
     path?: string;
     folderId?: string;
   },
+  trainingCameras?: TrainingCameras,
+  timeLimitHours?: number,
 ): Promise<void> {
   const args: RunTraining = {
     type: JobType.RunTraining,
@@ -296,6 +300,8 @@ async function runTraining(
     annotatedFramesOnly,
     labelText,
     fineTuneModel,
+    ...(trainingCameras ? { trainingCameras } : {}),
+    timeLimitHours,
   };
   gpuJobQueue.enqueue(args);
 }
@@ -353,6 +359,10 @@ async function resumeTraining(job: DesktopJob): Promise<void> {
 
 async function discardResumableTraining(job: DesktopJob): Promise<void> {
   return invoke<void>('discard-resumable-training', job.workingDir);
+}
+
+function readJobLog(job: DesktopJob): Promise<{ text: string; truncated: boolean; path: string }> {
+  return invoke('read-job-log', job.workingDir);
 }
 
 function importMedia(path: string): Promise<DesktopMediaImportResponse> {
@@ -526,6 +536,16 @@ async function exportMulticamEverything(
     return invoke<string>('export-multicam-everything', args);
   }
   return '';
+}
+
+/** Ask a running training job to stop and keep the best model it has. */
+async function stopTrainingJob(job: DesktopJob): Promise<void> {
+  return invoke<void>('stop-training-job', job);
+}
+
+/** Whether a training job's trainer can stop early and keep its model, and was asked to. */
+async function trainingStopState(job: DesktopJob): Promise<TrainingStopState> {
+  return invoke<TrainingStopState>('training-stop-state', job);
 }
 
 async function cancelJob(job: DesktopJob): Promise<void> {
@@ -880,6 +900,11 @@ function onStereoDisparityError(callback: (data: unknown) => void): () => void {
   return window.diveDesktop.on('stereo-disparity-error', (data: unknown) => callback(data));
 }
 
+/** The service hosting interactive stereo stopped, so stereo must be enabled again. */
+function onStereoStopped(callback: () => void): () => void {
+  return window.diveDesktop.on('stereo-stopped', () => callback());
+}
+
 /**
  * REST api for larger-body messages
  */
@@ -970,14 +995,17 @@ function cloneRevision(datasetId: string, revision: number, name: string) {
 async function loadDetections(datasetId: string, revision?: number) {
   const previewFile = scoringAnnotationPreviewFile;
   scoringAnnotationPreviewFile = null;
-  let annotations: AnnotationSchema;
+  // The backend replies with JSON text rather than an object: see 'load-detections'
+  // in ipcService.ts for why.
+  let json: string;
   if (previewFile) {
-    annotations = await invoke<AnnotationSchema>('load-detections-from-file', { file: previewFile });
+    json = await invoke<string>('load-detections-from-file', { file: previewFile });
   } else if (revision !== undefined) {
-    annotations = await invoke<AnnotationSchema>('load-revision', { datasetId, revision });
+    json = await invoke<string>('load-revision', { datasetId, revision });
   } else {
-    annotations = await invoke<AnnotationSchema>('load-detections', { datasetId });
+    json = await invoke<string>('load-detections', { datasetId });
   }
+  const annotations: AnnotationSchema = JSON.parse(json);
   return {
     version: annotations.version,
     tracks: Object.values(annotations.tracks),
@@ -1095,6 +1123,7 @@ export {
   listResumableTrainingJobs,
   resumeTraining,
   discardResumableTraining,
+  readJobLog,
   runScoring,
   watchScoringJob,
   listScoringSources,
@@ -1132,6 +1161,8 @@ export {
   openLink,
   nvidiaSmi,
   cancelJob,
+  stopTrainingJob,
+  trainingStopState,
   getLastCalibration,
   saveCalibration,
   loadGlobalStyleSettings,
@@ -1187,4 +1218,5 @@ export {
   stereoIsEnabled,
   onStereoDisparityReady,
   onStereoDisparityError,
+  onStereoStopped,
 };

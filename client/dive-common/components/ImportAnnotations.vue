@@ -1,9 +1,12 @@
 <script lang="ts">
 import {
-  computed, defineComponent, ref, PropType, onMounted, mergeProps,
+  computed, defineComponent, ref, PropType, onMounted, mergeProps, watch,
 } from 'vue';
 import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
 import { useApi } from 'dive-common/apispec';
+import type { LastAnnotationImport } from 'dive-common/apispec';
+import { annotationImportNotice, cameraCopyResult } from 'dive-common/annotationImportNotice';
+import type { CameraCopyResult } from 'dive-common/annotationImportNotice';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 import { clientSettings, isStereoInteractiveModeEnabled } from 'dive-common/store/settings';
 import isFrameMetadataSourceName from 'dive-common/frameMetadata/naming';
@@ -19,6 +22,9 @@ import { parentDatasetId } from 'dive-common/compositeDatasetId';
 
 export default defineComponent({
   name: 'ImportAnnotations',
+  // The template has two roots (the menu, and the import notice that must
+  // outlive the menu's content), so attributes are forwarded to the menu by hand.
+  inheritAttrs: false,
   props: {
     datasetId: {
       type: String,
@@ -87,12 +93,15 @@ export default defineComponent({
         if (!props.calibrationFile) {
           return 'Requires a camera calibration';
         }
-        return 'Warps imported detections to the other camera';
+        return 'Also places each imported detection on the other camera, using the camera calibration.'
+          + ' Unchecked, only the active camera receives the file.';
       }
       const progress = alignedView.registrationProgress.value;
+      const explanation = 'Also places each imported detection on every other camera, using the camera registration.'
+        + ' Unchecked, only the active camera receives the file.';
       return progress
-        ? `${progress.registered}/${progress.total} cameras ready`
-        : '';
+        ? `${explanation} ${progress.registered}/${progress.total} cameras ready.`
+        : explanation;
     });
     const activeCameraName = computed(() => {
       if (!isMulticamDataset.value) {
@@ -185,8 +194,62 @@ export default defineComponent({
     const menuOpen = ref(false);
     const additive = ref(false);
     const additivePrepend = ref('');
+    // Which file each import target last received. Platforms that keep a
+    // record (web: the revision log) are asked when the menu opens; imports
+    // made in this session are remembered here for the ones that do not.
+    const sessionImports = ref<Record<string, LastAnnotationImport>>({});
+    const recordedImport = ref<LastAnnotationImport | null>(null);
+    const importTargetKey = computed(() => {
+      // No dataset yet (the button is disabled): nothing to key on.
+      const target = props.datasetId ? importDatasetId.value : '';
+      return `${target}|${currentSet.value || 'default'}`;
+    });
+    const lastImport = computed(
+      () => recordedImport.value ?? sessionImports.value[importTargetKey.value] ?? null,
+    );
+    const lastImportWhen = computed(() => {
+      const created = lastImport.value?.created;
+      if (!created) {
+        return '';
+      }
+      const date = new Date(created);
+      return Number.isNaN(date.getTime()) ? '' : date.toLocaleString();
+    });
+    let lookupSequence = 0;
+    const refreshLastImport = async (sequence: number) => {
+      if (!api.getLastAnnotationImport || !props.datasetId) {
+        return;
+      }
+      const key = importTargetKey.value;
+      const set = currentSet.value === 'default' ? undefined : currentSet.value;
+      try {
+        const found = await api.getLastAnnotationImport(importDatasetId.value, set);
+        // The camera or set may have changed while the request was in flight.
+        if (sequence === lookupSequence && key === importTargetKey.value) {
+          recordedImport.value = found;
+        }
+      } catch {
+        // Provenance is informational; the import menu works without it.
+      }
+    };
+    watch([menuOpen, importTargetKey], ([open]) => {
+      lookupSequence += 1;
+      recordedImport.value = null;
+      if (open) {
+        refreshLastImport(lookupSequence);
+      }
+    });
+    const importNotice = ref('');
+    const importNoticeOpen = ref(false);
     const openUpload = async () => {
       try {
+        const set = currentSet.value === 'default' ? undefined : currentSet.value;
+        // Capture the target now: the active camera can change while the
+        // import and any warp are running.
+        const targetKey = importTargetKey.value;
+        const targetCamera = activeCameraName.value;
+        const copyRequested = !!targetCamera && warpToAllCameras.value && canWarpToAllCameras.value;
+        const targetId = importDatasetId.value;
         const ret = await openFromDisk('annotation');
         if (!ret.canceled) {
           menuOpen.value = false;
@@ -209,26 +272,15 @@ export default defineComponent({
           }
           let importFile: boolean | string[] = false;
           processing.value = true;
-          const set = currentSet.value === 'default' ? undefined : currentSet.value;
-          if (ret.fileList?.length) {
-            importFile = await importAnnotationFile(
-              importDatasetId.value,
-              path,
-              ret.fileList[0],
-              additive.value,
-              additivePrepend.value,
-              set,
-            );
-          } else {
-            importFile = await importAnnotationFile(
-              importDatasetId.value,
-              path,
-              undefined,
-              additive.value,
-              additivePrepend.value,
-              set,
-            );
-          }
+          let copyResult: CameraCopyResult = 'none';
+          importFile = await importAnnotationFile(
+            targetId,
+            path,
+            ret.fileList?.[0],
+            additive.value,
+            additivePrepend.value,
+            set,
+          );
           if (Array.isArray(importFile) && importFile.length) {
             const text = ['There were warnings when importing. While the data imported properly please double check your annotations',
               'Below is a list of information that can help with debugging',
@@ -242,30 +294,40 @@ export default defineComponent({
 
           if (importFile) {
             await reloadAnnotations();
-            if (
-              warpToAllCameras.value
-              && canWarpToAllCameras.value
-              && activeCameraName.value
-            ) {
+            if (copyRequested && targetCamera) {
               if (isStereoDataset.value) {
                 // The platform (desktop) performs the warp through the
                 // interactive stereo service, one detection at a time.
                 // Await completion via resolve callback so processing stays
                 // true until warp + save finish (emit alone is fire-and-forget).
-                await new Promise<void>((resolve) => {
-                  emit('stereo-warp-imported', activeCameraName.value, resolve);
+                copyResult = await new Promise<CameraCopyResult>((resolve) => {
+                  emit('stereo-warp-imported', targetCamera, resolve);
                 });
               } else if (alignedView.toReference.value) {
-                const warped = warpAnnotationsAcrossCameras(
+                const warpResult = warpAnnotationsAcrossCameras(
                   cameraStore,
                   alignedView.toReference.value,
-                  activeCameraName.value,
+                  targetCamera,
                 );
-                if (warped.tracks > 0) {
-                  await save();
+                if (warpResult.tracks > 0) {
+                  let saved = true;
+                  try {
+                    await save();
+                  } catch {
+                    // save() already showed the error, and the import itself succeeded.
+                    saved = false;
+                  }
+                  copyResult = cameraCopyResult(warpResult.tracks, 0, saved);
                 }
               }
             }
+            const fileName = name.replace(/^.*[\\/]/, '');
+            sessionImports.value = {
+              ...sessionImports.value,
+              [targetKey]: { fileName, created: new Date().toISOString() },
+            };
+            importNotice.value = annotationImportNotice(fileName, targetCamera, copyResult);
+            importNoticeOpen.value = true;
           }
           processing.value = false;
         }
@@ -437,6 +499,10 @@ export default defineComponent({
       currentSet,
       isMulticamDataset,
       activeCameraName,
+      lastImport,
+      lastImportWhen,
+      importNotice,
+      importNoticeOpen,
       canWarpToAllCameras,
       warpToAllCameras,
       warpToAllCamerasHint,
@@ -449,7 +515,7 @@ export default defineComponent({
   <v-menu
     v-model="menuOpen"
     :close-on-content-click="false"
-    v-bind="menuOptions"
+    v-bind="{ ...$attrs, ...menuOptions }"
     max-width="280"
   >
     <template #activator="{ props: menuProps }">
@@ -509,7 +575,27 @@ export default defineComponent({
             </v-icon>
             {{ activeCameraName }}
           </div>
+          <div
+            class="active-camera-label mt-2 mb-0"
+            data-testid="topbar-import-menu-other-cameras"
+          >
+            {{ warpToAllCameras && canWarpToAllCameras
+              ? 'Imported detections are also copied to the other cameras.'
+              : 'Other cameras keep the annotations they already have.' }}
+          </div>
         </v-alert>
+      </v-card-text>
+      <v-card-text
+        v-if="lastImport"
+        class="pb-0 text-body-small"
+        data-testid="topbar-import-menu-last-import"
+      >
+        Last file imported<span v-if="activeCameraName"> into {{ activeCameraName }}</span>:
+        <strong>{{ lastImport.fileName }}</strong>
+        <span v-if="lastImportWhen"> ({{ lastImportWhen }})</span>
+        <div v-if="lastImport.changedSince">
+          The annotations have been edited or regenerated since.
+        </div>
       </v-card-text>
       <v-card-text>
         Multiple Data types can be imported:
@@ -561,13 +647,10 @@ export default defineComponent({
               </template>
             </v-combobox>
           </v-row>
-          <v-row
-            class="flex-nowrap align-center"
-          >
+          <div class="mt-2">
             <v-checkbox
               :model-value="!additive"
               label="Overwrite"
-              class="mt-2"
               density="compact"
               hide-details
               @update:model-value="additive = !$event"
@@ -583,8 +666,7 @@ export default defineComponent({
                   <v-checkbox
                     v-model="warpToAllCameras"
                     :disabled="!canWarpToAllCameras"
-                    label="Warp to All"
-                    class="mt-2 ml-2"
+                    label="Copy to other cameras"
                     density="compact"
                     hide-details
                   />
@@ -592,7 +674,7 @@ export default defineComponent({
               </template>
               <span>{{ warpToAllCamerasHint }}</span>
             </v-tooltip>
-          </v-row>
+          </div>
           <div v-if="additive">
             <div
               v-if="additive"
@@ -703,6 +785,15 @@ export default defineComponent({
       </template>
     </v-card>
   </v-menu>
+  <!-- Outside the menu: its content is unmounted once the import closes it. -->
+  <v-snackbar
+    v-model="importNoticeOpen"
+    :timeout="8000"
+    location="bottom"
+    data-testid="topbar-import-notice"
+  >
+    {{ importNotice }}
+  </v-snackbar>
 </template>
 
 <style scoped>

@@ -4,7 +4,7 @@
  */
 
 import { parse as csvparser } from 'csv-parse';
-import csvstringify from 'csv-stringify';
+import { stringify as csvstringify } from 'csv-stringify';
 import fs from 'fs-extra';
 import moment from 'moment';
 import { cloneDeep, flattenDeep, isEmpty } from 'lodash';
@@ -414,6 +414,9 @@ async function parse(input: Readable, imageMap?: Map<string, number>): Promise<[
     delimiter: ',',
     // comment lines may not have the correct number of columns
     relaxColumnCount: true,
+    // VIAME quotes only the value of a metadata entry (exported_at: "Tue Apr 29"),
+    // which puts a quote inside an unquoted field
+    relaxQuotes: true,
   });
   let fps: number | undefined;
   let execTime: number | undefined;

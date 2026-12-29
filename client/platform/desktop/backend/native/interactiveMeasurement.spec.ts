@@ -2,7 +2,7 @@ import { InteractiveServiceManager } from './interactive';
 
 vi.mock('./linux', () => ({ default: {} }));
 vi.mock('./windows', () => ({ default: {} }));
-vi.mock('./processManager', () => ({ observeChild: vi.fn() }));
+vi.mock('./processManager', () => ({ observeChild: vi.fn(), processTreeOptions: (options: unknown) => options }));
 
 it('preserves video-frame identity when forwarding a multi-point measurement', async () => {
   const manager = new InteractiveServiceManager();

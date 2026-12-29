@@ -1,5 +1,6 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timezone
 import json
+import os
 from typing import Dict, List, Literal, NamedTuple, Optional, Set, Tuple, TypedDict, cast
 
 from girder.constants import AccessType
@@ -9,14 +10,16 @@ from girder.models.folder import Folder
 from girder.models.item import Item
 from girder.models.setting import Setting
 from girder.models.token import Token
+from girder.models.user import User
 from girder.notification import Notification
 from girder_jobs.models.job import Job, JobStatus
 from girder_plugin_worker.status import CustomJobStatus
-from pydantic import BaseModel, Field
+from pydantic import ConfigDict, Field
 import pymongo
 from typing_extensions import NotRequired
 
-from dive_server import crud, crud_annotation, crud_dataset
+from dive_server import crud, crud_annotation, crud_dataset, worker_capabilities
+from dive_server.job_liveness import renew_job_tokens
 from dive_tasks import tasks
 from dive_tasks.multicam_pipeline import (
     build_registration_pairs,
@@ -36,9 +39,11 @@ from dive_utils import (
     models,
     types,
 )
+from dive_utils.base_model import DiveModel, LaxInt
 from dive_utils.constants import TrainingModelExtensions
+from dive_utils.private_queue import private_queue_name
 from dive_utils.scoring import DEFAULT_SCORING_PARAMS
-from dive_utils.serializers import dive, kpf, kwcoco, viame
+from dive_utils.serializers import dive, kpf, kwcoco, species, viame
 from dive_utils.type_hierarchy import (
     HierarchyWrite,
     TypeHierarchyError,
@@ -48,24 +53,27 @@ from dive_utils.type_hierarchy import (
 )
 
 
-class RunTrainingArgs(BaseModel):
+class RunTrainingArgs(DiveModel):
     folderIds: List[str]
-    labelText: Optional[str]
-    fineTuneModel: Optional[types.TrainingModelTuneArgs]
+    labelText: Optional[str] = None
+    fineTuneModel: Optional[types.TrainingModelTuneArgs] = None
+    # Cameras of stereo and multicamera datasets to train on
+    trainingCameras: Literal['all', 'left', 'right'] = 'all'
+    # Training stops and keeps its best model after this many hours
+    timeLimitHours: Optional[models.TrainingHours] = None
 
 
-class ScoringSourceModel(BaseModel):
+class ScoringSourceModel(DiveModel):
     datasetId: str
-    set: Optional[str]
-    revision: Optional[int]
-    file: Optional[str]
-    label: Optional[str]
+    set: Optional[str] = None
+    revision: Optional[LaxInt] = None
+    file: Optional[str] = None
+    label: Optional[str] = None
 
-    class Config:
-        extra = 'ignore'
+    model_config = ConfigDict(extra='ignore')
 
 
-class ScoringParamsModel(BaseModel):
+class ScoringParamsModel(DiveModel):
     iouThreshold: float = DEFAULT_SCORING_PARAMS['iouThreshold']
     confidenceThreshold: float = DEFAULT_SCORING_PARAMS['confidenceThreshold']
     matchMode: Literal['box', 'polygon'] = DEFAULT_SCORING_PARAMS['matchMode']
@@ -75,34 +83,32 @@ class ScoringParamsModel(BaseModel):
     tracking: bool = DEFAULT_SCORING_PARAMS['tracking']
     keypointThreshold: float = DEFAULT_SCORING_PARAMS['keypointThreshold']
     sweep: bool = DEFAULT_SCORING_PARAMS['sweep']
-    sweepInterval: int = DEFAULT_SCORING_PARAMS['sweepInterval']
+    sweepInterval: LaxInt = DEFAULT_SCORING_PARAMS['sweepInterval']
     filterEstimator: Literal['none', 'min', 'avg', 'avg_minus_1p', 'idf1', 'mota'] = (
         DEFAULT_SCORING_PARAMS['filterEstimator']
     )
     defaultLabel: Optional[str] = DEFAULT_SCORING_PARAMS['defaultLabel']
     labelSynonyms: Optional[str] = DEFAULT_SCORING_PARAMS['labelSynonyms']
 
-    class Config:
-        extra = 'ignore'
+    model_config = ConfigDict(extra='ignore')
 
 
-class ScoringPairModel(BaseModel):
+class ScoringPairModel(DiveModel):
     computed: ScoringSourceModel
     truth: ScoringSourceModel
 
-    class Config:
-        extra = 'ignore'
+    model_config = ConfigDict(extra='ignore')
 
 
-class RunScoringArgs(BaseModel):
-    pairs: List[ScoringPairModel] = Field(..., min_items=1)
+class RunScoringArgs(DiveModel):
+    pairs: List[ScoringPairModel] = Field(..., min_length=1)
     params: ScoringParamsModel = Field(default_factory=ScoringParamsModel)
-    title: Optional[str]
+    title: Optional[str] = None
 
 
 def _get_queue_name(user: types.GirderUserModel, default="celery") -> str:
     if user.get(constants.UserPrivateQueueEnabledMarker, False):
-        return f'{user["login"]}@private'
+        return private_queue_name(user['login'])
     return default
 
 
@@ -129,6 +135,9 @@ def _persist_async_job_metadata(
             other_fields['access'] = job['access']
     job = Job().updateJob(job, otherFields=other_fields, notify=False)
     job = Job().load(job['_id'], force=True)
+    # Girder gives the job's own token 7 days from now; lease it instead, so a
+    # long wait in the queue cannot leave the task unable to report.
+    renew_job_tokens(Token(), job, datetime.now(timezone.utc))
     async_result._job = job
     return job
 
@@ -221,6 +230,7 @@ def _load_dynamic_pipelines(user: types.GirderUserModel) -> Dict[str, types.Pipe
                     "ownerLogin": folder["ownerLogin"],
                     "ownerId": folder["creatorId"],
                     "onnxConvertible": onnx_convertible,
+                    "requiresInput": asbool(fromMeta(folder, "requires_input")),
                 }
             )
     return pipelines
@@ -344,7 +354,7 @@ def run_pipeline(
             )
         )
 
-    token = Token().createToken(user=user, days=14)
+    token = Token().createToken(user=user, days=constants.JOB_TOKEN_LEASE_DAYS)
 
     dataset_type = fromMeta(folder, "type", required=True)
     stereo_or_multicam = is_stereo_or_multicam_pipeline(pipeline)
@@ -617,7 +627,7 @@ def export_trained_pipeline(
 ) -> types.GirderModel:
     model_folder_id_str = str(model_folder["_id"])
     export_folder_id_str = str(export_folder['_id'])
-    token = Token().createToken(user=user, days=14)
+    token = Token().createToken(user=user, days=constants.JOB_TOKEN_LEASE_DAYS)
 
     job_is_private = user.get(constants.UserPrivateQueueEnabledMarker, False)
 
@@ -678,6 +688,23 @@ def training_output_folder(user: types.GirderUserModel) -> types.GirderModel:
     )
 
 
+def resolve_training_time_limit(
+    requested_hours: Optional[float], max_hours: Optional[float]
+) -> Optional[int]:
+    """
+    Seconds a training job may run once started, or None for no limit.
+
+    With a server maximum the job always gets a limit: the requested one,
+    which may not exceed the maximum, or the maximum itself.
+    """
+    if requested_hours is not None and max_hours is not None and requested_hours > max_hours:
+        raise RestException(
+            f'The training time limit cannot exceed {max_hours:g} hours on this server'
+        )
+    hours = requested_hours if requested_hours is not None else max_hours
+    return max(1, int(hours * 3600)) if hours is not None else None
+
+
 def run_training(
     user: types.GirderUserModel,
     token: types.GirderModel,
@@ -696,12 +723,25 @@ def run_training(
         folder = Folder().load(folderId, level=AccessType.READ, user=user)
         if folder is None:
             raise RestException(f"Cannot access folder {folderId}")
-        crud.assert_training_allowed_folder(user, folder)
-        crud.getCloneRoot(user, folder)
-        dataset_input_list.append((folderId, crud_annotation.RevisionLogItem().latest(folder)))
-        split = fromMeta(folder, 'trainingSplit')
-        if split in constants.TrainingSplits:
-            dataset_splits[folderId] = split
+        # A stereo or multicamera dataset trains as its selected cameras, each
+        # a dataset of its own; a camera takes the split labeled on its dataset.
+        dataset_split = fromMeta(folder, 'trainingSplit')
+        multicam_owner = crud.get_multicam_owner_folder(folder)
+        if dataset_split not in constants.TrainingSplits and multicam_owner is not None:
+            dataset_split = fromMeta(multicam_owner, 'trainingSplit')
+        for dataset in crud.training_camera_folders(user, folder, bodyParams.trainingCameras):
+            dataset_id = str(dataset['_id'])
+            crud.getCloneRoot(user, dataset)
+            dataset_input_list.append(
+                (dataset_id, crud_annotation.RevisionLogItem().latest(dataset))
+            )
+            split = (
+                dataset_split
+                if dataset_split in constants.TrainingSplits
+                else fromMeta(dataset, 'trainingSplit')
+            )
+            if split in constants.TrainingSplits:
+                dataset_splits[dataset_id] = split
 
     if dataset_input_list and all(
         dataset_splits.get(folderId, 'train') != 'train' for folderId, _ in dataset_input_list
@@ -710,6 +750,10 @@ def run_training(
             'Every selected dataset is labeled validation or test; '
             'at least one must be available for training'
         )
+
+    timeout_seconds = resolve_training_time_limit(
+        bodyParams.timeLimitHours, worker_capabilities.get_max_training_hours()
+    )
 
     # Ensure the folder to upload results to exists
     results_folder = training_output_folder(user)
@@ -731,6 +775,7 @@ def run_training(
         'annotated_frames_only': annotatedFramesOnly,
         'label_txt': bodyParams.labelText,
         'model': fineTuneModel,
+        'timeout_seconds': timeout_seconds,
         'user_id': user.get('_id', 'unknown'),
         'user_login': user.get('login', 'unknown'),
         'force_transcoded': force_transcoded,
@@ -755,10 +800,47 @@ def run_training(
     )
 
 
+def stop_training(job: types.GirderModel) -> dict:
+    """Ask a running training job to stop and keep the best model it has."""
+    if 'pipeline_name' not in (job.get(constants.JOBCONST_PARAMS) or {}):
+        raise RestException('Only training jobs can be stopped early')
+    if job.get('status') != JobStatus.RUNNING:
+        raise RestException('Only a running training job can be stopped early')
+    if not job.get(constants.JOBCONST_STOP_SUPPORTED):
+        raise RestException(
+            'This job cannot be stopped early: its trainer has not started or '
+            'does not support stopping and keeping its model'
+        )
+    # updateJob sets only this field, so a concurrent worker status update survives
+    Job().updateJob(job, otherFields={constants.JOBCONST_STOP_TRAINING: True}, notify=False)
+    return {'stopRequested': True}
+
+
+def set_training_stop_supported(job: types.GirderModel) -> dict:
+    """
+    Record that a training job's trainer honours a stop request, and return
+    whether there is one. The worker repeats this call to wait for a request.
+    """
+    if 'pipeline_name' not in (job.get(constants.JOBCONST_PARAMS) or {}):
+        raise RestException('Only training jobs can be stopped early')
+    if not job.get(constants.JOBCONST_STOP_SUPPORTED):
+        job = Job().updateJob(
+            job, otherFields={constants.JOBCONST_STOP_SUPPORTED: True}, notify=False
+        )
+        # Job lists reload on job_status only, and updateJob sends none for otherFields
+        owner = User().load(job['userId'], force=True) if job.get('userId') else None
+        if owner is not None:
+            filtered = Job().filter(job, owner)
+            filtered.pop('kwargs', None)
+            filtered.pop('log', None)
+            Notification(type='job_status', data=filtered, user=owner).flush()
+    return {'stopRequested': bool(job.get(constants.JOBCONST_STOP_TRAINING))}
+
+
 def _scoring_source_dict(source: ScoringSourceModel) -> types.ScoringSourceJob:
     return cast(
         types.ScoringSourceJob,
-        {key: value for key, value in source.dict().items() if value is not None},
+        {key: value for key, value in source.model_dump().items() if value is not None},
     )
 
 
@@ -841,7 +923,7 @@ def run_scoring(
             title += f" (+{len(pairs) - 1} more)"
     params: types.ScoringJob = {
         'pairs': pairs,
-        'params': args.params.dict(),
+        'params': args.params.model_dump(),
         'title': title,
         'results_folder_id': storage_id,
         'user_id': str(user['_id']),
@@ -885,6 +967,7 @@ GetDataReturnType = TypedDict(
         'hierarchy': NotRequired[Optional[Dict[str, str]]],
         'species': NotRequired[List[str]],
         'has_rle': NotRequired[bool],
+        'exec_time': NotRequired[Optional[float]],
     },
 )
 
@@ -916,6 +999,17 @@ def _get_data_by_type(
     warnings = None
 
     # Discover the type of the mystery file
+    if constants.speciesTextRegex.search(file.get('name', '')):
+        # Declared by name: a TXT/CSV species list has no header to tell it from annotations.
+        listed = species.load_species_text(file_string, csv=file['exts'][-1].lower() == 'csv')
+        return {
+            'annotations': None,
+            'meta': None,
+            'attributes': None,
+            'type': crud.FileType.COCO_SPECIES_LIST,
+            'hierarchy': listed.hierarchy,
+            'species': listed.names,
+        }, listed.warnings
     if file['exts'][-1] == 'csv':
         as_type = crud.FileType.VIAME_CSV
     elif file['exts'][-1] == 'json':
@@ -942,7 +1036,7 @@ def _get_data_by_type(
             raw_hierarchy = data_dict.get('typeHierarchy')
             if hierarchy_present:
                 normalize_type_hierarchy(raw_hierarchy)
-            data_dict = models.MetadataMutable(**data_dict).dict(exclude_none=True)
+            data_dict = models.MetadataMutable(**data_dict).model_dump(exclude_none=True)
             if hierarchy_present:
                 # Pydantic drops explicit null. Preserve the raw instruction so additive
                 # import can distinguish an empty no-op from an explicit deletion.
@@ -964,13 +1058,14 @@ def _get_data_by_type(
 
     # Parse the file as the now known type
     if as_type == crud.FileType.VIAME_CSV:
+        rows = file_string.splitlines()
         (
             converted,
             attributes,
             warnings,
             fps,
             datasetInfo,
-        ) = viame.load_csv_as_tracks_and_attributes(file_string.splitlines(), image_map)
+        ) = viame.load_csv_as_tracks_and_attributes(rows, image_map)
         meta = {
             **({'fps': fps} if fps is not None else {}),
             **({'datasetInfo': datasetInfo} if datasetInfo else {}),
@@ -980,6 +1075,7 @@ def _get_data_by_type(
             'meta': meta,
             'attributes': attributes,
             'type': as_type,
+            'exec_time': viame.load_exec_time(rows),
         }, warnings
     if as_type == crud.FileType.MEVA_KPF:
         converted, attributes = kpf.convert(kpf.load(file_string))
@@ -1107,6 +1203,7 @@ def _unprocessed_data_items(folder: types.GirderModel) -> list:
                             {"lowerName": {"$regex": constants.csvRegex}},
                             {"lowerName": {"$regex": constants.jsonRegex}},
                             {"lowerName": {"$regex": constants.ymlRegex}},
+                            {"lowerName": {"$regex": constants.speciesTextRegex}},
                             # Reserved sidecar names include .txt, which no annotation
                             # extension covers. Sweeping them keeps all six behaving
                             # identically instead of leaving .txt undiscovered.
@@ -1146,6 +1243,8 @@ def _has_competing_annotation_imports(
         if item_id in rle_item_ids or is_declared_sidecar(item):
             continue
         name = item['name']
+        if constants.speciesTextRegex.search(name):
+            continue
         if constants.csvRegex.search(name) or constants.ymlRegex.search(name):
             return True
         cached = parsed_json_items.get(item_id)
@@ -1194,6 +1293,7 @@ def _parse_data_item(
                 'in the "Metadata File (Optional)" field on the upload page, or rename '
                 'it to frame-metadata.csv and re-upload.'
                 if constants.csvRegex.search(file['name'])
+                and not constants.speciesTextRegex.search(file['name'])
                 else ''
             )
             raise RestException(f'Failed to import {file["name"]}: {error}{hint}') from error
@@ -1298,16 +1398,17 @@ def _prepare_configuration_imports(
         # would let a frame-metadata.json contribute a typeHierarchy instruction.
         if is_declared_sidecar(item):
             continue
-        if not file.get('exts') or file['exts'][-1] != 'json':
+        is_json = bool(file.get('exts')) and file['exts'][-1] == 'json'
+        if not is_json and not constants.speciesTextRegex.search(file.get('name', '')):
             continue
         results, warnings = _parse_data_item(item, file, configuration_only=True)
         if results is None:
             continue
         parsed_json_items[str(item['_id'])] = (file, results, warnings)
         if results['type'] == crud.FileType.COCO_SPECIES_LIST:
-            species = results.get('species') or []
-            if species:
-                species_declarations.append(species)
+            declared_names = results.get('species') or []
+            if declared_names:
+                species_declarations.append(declared_names)
             # A species list is imported for its classes, so an unusable hierarchy fails the
             # import outright rather than degrading to a flat list the way the category block
             # of an annotation file does. A list that declares no supercategory sends an empty
@@ -1536,7 +1637,9 @@ def process_items(
     annotation_csv_items = [
         item
         for item in unprocessed_items
-        if constants.csvRegex.search(item['name']) and not is_declared_sidecar(item)
+        if constants.csvRegex.search(item['name'])
+        and not constants.speciesTextRegex.search(item['name'])
+        and not is_declared_sidecar(item)
     ]
     skipped_csv_items = annotation_csv_items[1:]
     if skipped_csv_items:
@@ -1604,14 +1707,26 @@ def process_items(
                     folder, results['annotations']['tracks'], additivePrepend
                 )
                 updated_tracks = tracks.values()
+            pipeline = item['meta'].get('pipeline')
+            if isinstance(pipeline, dict):  # set by the pipeline job on the output it uploads
+                description = f'Pipeline {pipeline.get("name", "")} wrote {file["name"]}'
+            else:
+                description = f'Import {results["type"].name} from {file["name"]}'
+            # The pipeline job times every run; VIAME itself only reports it for trackers.
+            exec_time = viame.valid_exec_time(item['meta'].get('exec_time')) or results.get(
+                'exec_time'
+            )
+            if exec_time is None and additive:
+                exec_time = crud_annotation.RevisionLogItem().exec_time(folder, set=annotation_set)
             crud_annotation.save_annotations(
                 folder,
                 user,
                 upsert_tracks=updated_tracks,
                 upsert_groups=results['annotations']['groups'].values(),
                 overwrite=True,
-                description=f'Import {results["type"].name} from {file["name"]}',
+                description=description,
                 set=annotation_set,
+                exec_time=exec_time,
             )
         if results['attributes']:
             crud.saveImportAttributes(folder, results['attributes'], user)
@@ -1744,7 +1859,7 @@ def _postprocess(
     rle_job_token = None
 
     if not skipJobs and not isClone:
-        token = Token().createToken(user=user, days=2)
+        token = Token().createToken(user=user, days=constants.JOB_TOKEN_LEASE_DAYS)
 
         # extract ZIP Files if not already completed
         for item in zipItems:
@@ -1873,20 +1988,58 @@ def _postprocess(
             },
         )
 
+        # In an image sequence, TIFFs are frames: each converts to a PNG of the same stem (the
+        # TIFF is kept), so one still needs converting while it has no such PNG.
+        is_image_sequence = fromMeta(dsFolder, constants.TypeMarker) == constants.ImageSequenceType
+        if is_image_sequence and not stitchedSide:
+            safe_stems = {
+                os.path.splitext(item['name'])[0]
+                for item in Item().find(
+                    {
+                        'folderId': dsFolder['_id'],
+                        'lowerName': {'$regex': constants.safeImageRegex},
+                    },
+                    fields=['name'],
+                )
+            }
+            tiffs_to_convert = any(
+                os.path.splitext(item['name'])[0] not in safe_stems
+                for item in Item().find(
+                    {
+                        'folderId': dsFolder['_id'],
+                        'lowerName': {'$regex': constants.tiffSequenceRegex},
+                    },
+                    fields=['name'],
+                )
+            )
+        else:
+            tiffs_to_convert = False
+
+        defer_annotation_import = False
         if stitchedSide:
             pass
-        elif imageItems.count() > safeImageItems.count():
+        elif imageItems.count() > safeImageItems.count() or tiffs_to_convert:
             convert_params = {
                 'user_id': str(user["_id"]),
                 'user_login': str(user["login"]),
                 'input_folder': str(dsFolder["_id"]),
             }
+            # Annotations name and order frames, and the converted frames don't exist yet
+            # (nor is the folder marked a dataset), so import them once conversion is done:
+            # leave them unprocessed and let the job re-enter postprocess.
+            defer_annotation_import = bool(configuration_plan['unprocessed_items'])
+            if defer_annotation_import:
+                configuration_plan['unprocessed_items'] = []
             newjob = tasks.convert_images.apply_async(
                 queue=_get_queue_name(user),
                 kwargs=dict(
                     folderId=dsFolder["_id"],
                     user_id=str(user["_id"]),
                     user_login=str(user["login"]),
+                    import_annotations=defer_annotation_import,
+                    additive=additive,
+                    additivePrepend=additivePrepend,
+                    set=annotation_set,
                     girder_client_token=str(token["_id"]),
                     girder_job_title=(f"Converting {dsFolder['name']} to a web friendly format"),
                     girder_job_type="private" if job_is_private else "convert",
@@ -1903,7 +2056,7 @@ def _postprocess(
             )
             created_job_ids.append(job['_id'])
 
-        elif untiledLargeImageItems.count() > 0:
+        elif not is_image_sequence and untiledLargeImageItems.count() > 0:
             # auto_set is off, so large images get their tiles here.
             tiles_params = {
                 'user_id': str(user["_id"]),
@@ -1950,9 +2103,11 @@ def _postprocess(
             ].items()
             if results.get('has_rle')
         }
-        if rle_item_ids and _has_competing_annotation_imports(
-            configuration_plan, rle_item_ids, dsFolder, user
+        if defer_annotation_import or (
+            rle_item_ids
+            and _has_competing_annotation_imports(configuration_plan, rle_item_ids, dsFolder, user)
         ):
+            # A deferred import (image conversion) handles the RLE files when it re-enters.
             rle_item_ids = set()
         if rle_item_ids:
             rle_names = [
@@ -2038,7 +2193,7 @@ def convert_large_image(
     isClone = dsFolder.get(constants.ForeignMediaIdMarker, None) is not None
 
     if not isClone:
-        token = Token().createToken(user=user, days=2)
+        token = Token().createToken(user=user, days=constants.JOB_TOKEN_LEASE_DAYS)
         convert_params = {
             'user_id': str(user["_id"]),
             'user_login': str(user["login"]),
@@ -2064,9 +2219,8 @@ def convert_large_image(
                 constants.JOBCONST_CREATOR: str(user['_id']),
             },
         )
-        Notification().createNotification(
+        Notification(
             type='job_status',
             data=job,
             user=user,
-            expires=datetime.now() + timedelta(seconds=30),
-        )
+        ).flush()

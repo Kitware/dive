@@ -107,7 +107,7 @@ def convert(kpf_data: KPFData) -> Tuple[types.DIVEAnnotationSchema, dict]:
                 'name': 'srcStatus',
                 'key': 'srcStatus',
             }
-        ).dict(),
+        ).model_dump(),
         'activityIds': models.Attribute(
             **{
                 'belongs': 'track',
@@ -115,7 +115,7 @@ def convert(kpf_data: KPFData) -> Tuple[types.DIVEAnnotationSchema, dict]:
                 'name': 'activityIds',
                 'key': 'activityIds',
             }
-        ).dict(),
+        ).model_dump(),
     }
 
     for actorId in kpf_data['actor_geom_map'].keys():
@@ -154,7 +154,7 @@ def convert(kpf_data: KPFData) -> Tuple[types.DIVEAnnotationSchema, dict]:
                 'confidencePairs': confidencePairs,
                 'features': sorted(features, key=lambda f: f['frame']),
             }
-        ).dict(exclude_none=True)
+        ).model_dump(exclude_none=True)
 
         for activity in kpf_data['activities']:
             all_ranges = list(flatten([a['tsr0'] for a in activity['timespan']]))
@@ -173,7 +173,7 @@ def convert(kpf_data: KPFData) -> Tuple[types.DIVEAnnotationSchema, dict]:
                 id=activity['id2'],
                 confidencePairs=confidence_pairs,
                 attributes={},
-            ).dict(exclude_none=True)
+            ).model_dump(exclude_none=True)
 
     return {
         'tracks': dict(sorted(tracks.items())),

@@ -96,7 +96,7 @@ When developing with `docker-compose.override.yml`, the same service mounts your
 
 If you have a server with a **public-facing IP address** and a **domain name** that points to it, you should be able to use our production deployment configuration.  This is the way we deploy viame.kitware.com.
 
-* `containrrr/watchtower` updates the running containers on a schedule using automated image builds from docker hub (above).
+* [`nickfedor/watchtower`](https://watchtower.nickfedor.com/), the maintained fork of `containrrr/watchtower`, updates the running containers from docker hub (above) when an administrator [asks for it](#updating-the-containers).
 * `linuxserver/duplicati` is included to schedule nightly backups, but must be manually configured.
 
 You should scale the girder web server up to an appropriate number.  This stack will automatically load-balance across however many instances you bring up. Keep **`localworker`** running as well (one instance is enough; it is not scaled with `--scale girder`).
@@ -111,6 +111,33 @@ docker-compose -f docker-compose.yml -f docker-compose.prod.yml pull
 # scale the web service up
 docker-compose -f docker-compose.yml -f docker-compose.prod.yml up -d --scale girder=4
 ```
+
+### Updating the containers
+
+Administrators update a production deployment from the ==Admin== page, on the ==Update== tab. It lists the image, hash and build date of the Girder, CPU worker and GPU worker containers on this server. The build date is looked up on Docker Hub, so it is not shown for images you built yourself. The ==Update== column shows which containers have a newer image. Looking that up takes several seconds and installs nothing.
+
+![Update tab of the Admin page](images/Admin/container-update.png)
+
+1. Click ==Update==. If no jobs are running, the update starts right away.
+1. If jobs are running, choose what to do with them:
+    * ==Wait for Jobs== queues the update. New pipeline and training jobs are disabled, and the workers stop taking queued jobs. The update starts when the running jobs have finished. Until then you can cancel it, or start it anyway with ==Update Now==.
+    * ==Update Now== doesn't wait. Running jobs whose worker has a new image are interrupted, and start over from the beginning after the update.
+1. The tab shows whether the update is waiting (and for which jobs) or running, and then what was updated or what went wrong. You can leave the page meanwhile.
+
+![An update that waits for a running job](images/Admin/container-update-waiting.png)
+
+Queued jobs, including uploads that still have to be converted, run after the update. Jobs on users' [private workers](#running-the-gpu-job-runner-in-standalone-mode) are not waited for, since the update doesn't touch those.
+
+Things to know:
+
+* **There are no scheduled updates.** Earlier versions updated the CPU worker every Thursday at 2 AM.
+* Only containers with the label `com.centurylinklabs.watchtower.enable=true` are updated. In `docker-compose.yml` these are `girder`, `localworker` and the workers. MongoDB, RabbitMQ and the other services are not updated.
+* Images that an update replaces are removed from the server, so they don't fill the disk.
+* Watchtower only sees the server it runs on. If you [split services](#splitting-services), update the worker VM with `docker-compose pull` and `docker-compose up -d` there.
+* Set `WATCHTOWER_API_TOKEN` in `.env` to a value of your own. Girder uses it to talk to Watchtower.
+* The change to this version needs one manual update, because the labels and the Watchtower service are part of the compose files: get the new files with `git pull`, then run the `pull` and `up` commands above.
+
+If an update fails, the tab shows the reason for each container. `docker logs watchtower` has the details.
 
 ## Splitting services
 
@@ -225,9 +252,12 @@ After initial deployment, DIVE Server will require an addon upgrade in order to 
 
 * Whether you `force` or not, only those pipelines from addons from the exact urls passed will be enabled on the server.
 * An old addon can be disabled by simply omitting its download from the upgrade payload.
+* Cached zipfiles are compared with the MD5 listed in the addon catalog, and are downloaded again only when they differ. The Admin page shows **Update available** for these addons. Servers upgraded from an older DIVE version must run one addon upgrade before updates can be detected.
+* Each download is checked against the catalog MD5 before it replaces the cached zipfile. If it fails, the existing zipfile is kept.
 * `force` should be used to force re-download of all URLs in the payload even if their zipfiles have been cached.
 * An upgrade run is always required if the "common" pipelines in the base image change.  These are updated for every run, and do not require `force`.
-* See the job log to verify the exact actions taken by an upgrade job.
+* See the job log to verify the exact actions taken by an upgrade job. Download progress for each addon is written there, and to the progress field of the Girder job. Canceling the job stops the current download within about 30 seconds.
+* New pipelines are extracted beside the enabled ones and swapped in at the end, so a canceled or failed job leaves the enabled pipelines unchanged. The addons volume needs room for both copies during an upgrade.
 * Optional patches are updated occasionally and you can find the [latest urls here](https://github.com/VIAME/VIAME/blob/main/cmake/download_viame_addons.csv).
 
 ![Upgrade Pipelines Swagger](images/UpgradePipelinesSwagger.png)
@@ -283,6 +313,8 @@ There is additional configuration for the RabbitMQ Management plugin. It only ma
 
 | Variable | Default | Description |
 |----------|---------|-------------|
+| GCS_PUSH_SERVICE_ACCOUNT | null | Service account of the Pub/Sub subscription allowed to send [bucket notifications](Deployment-Storage.md#pubsub-notifications) |
+| GCS_PUSH_AUDIENCE | null | Audience of that subscription. Notifications are refused unless both are set |
 | RABBITMQ_MANAGEMENT_USERNAME | `guest` | Management API username |
 | RABBITMQ_MANAGEMENT_PASSWORD | `guest` | Management API password |
 | RABBITMQ_MANAGEMENT_VHOST | `default` | Virtual host should match `GIRDER_WORKER_BROKER` |
@@ -337,4 +369,10 @@ docker run --rm --name dive_worker \
   -e "DIVE_API_URL=https://viame.kitware.com/api/v1" \
   kitware/viame-worker:latest
 ```
+
+A standalone worker can only reach its own user's queue and control channel in RabbitMQ.
+
+!!! warning "Update standalone workers together with the server"
+
+    Worker images from before this restriction use the control channel shared by all workers, which the server no longer allows. Run `docker pull kitware/viame-worker` and restart the worker after the server is updated. The server applies the restriction to existing accounts each time it starts; check its log for `Private queues:`.
 

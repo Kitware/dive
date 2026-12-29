@@ -1,3 +1,4 @@
+import { watch } from 'vue';
 import { compileHierarchy } from 'dive-common/typeHierarchy';
 import CameraStore, { formatDivergentClassificationWarning } from './CameraStore';
 import Group from './Group';
@@ -472,6 +473,19 @@ describe('CameraStore projection cache', () => {
     expect(after.features[3]?.bounds).toEqual([3, 3, 1, 1]);
   });
 
+  it('keeps other projections when a track is added or removed', () => {
+    const { store } = makeTwoCameraStore();
+    const before = store.getTrackProjection(TRACK_ID);
+    const { trackStore } = store.camMap.value.get('left')!;
+    trackStore.insert(new Track(99, {
+      confidencePairs: confidencePairs([['crab', 1]]),
+      features: features(),
+    }), { imported: true });
+    expect(store.getTrackProjection(TRACK_ID)).toBe(before);
+    store.remove(99);
+    expect(store.getTrackProjection(TRACK_ID)).toBe(before);
+  });
+
   it('serves a replacement track after removal', () => {
     const { store } = makeTwoCameraStore();
     store.getTrackProjection(TRACK_ID);
@@ -654,5 +668,106 @@ describe('enableSorting', () => {
     // What the Group Manager lists: every camera's groups.
     expect(store.sortedGroups.value.map((g) => g.id)).toEqual([3, 3]);
     expect(store.sortedGroups.value[0].getType()).toBe('school');
+  });
+});
+
+describe('CameraStore bulk removal', () => {
+  function makeBulkStore(count: number) {
+    const { store, markChangesPending } = makeTwoCameraStore();
+    const { trackStore, groupStore } = store.camMap.value.get('left')!;
+    trackStore.remove(TRACK_ID);
+    const ids = Array.from({ length: count }, (_, i) => 100 + i);
+    ids.forEach((id) => trackStore.insert(new Track(id, {
+      begin: 0, end: 0, confidencePairs: confidencePairs([['fish', 1]]), features: features(),
+    }), { imported: true }));
+    const addGroup = (id: number, members: number[]) => groupStore.insert(new Group(id, {
+      begin: 0,
+      end: 0,
+      confidencePairs: [['school', 1]],
+      members: Object.fromEntries(members.map((m) => [m, { ranges: [[0, 0]] as [number, number][] }])),
+    }), { imported: true });
+    store.enableSorting();
+    markChangesPending.mockClear();
+    return {
+      store, trackStore, groupStore, ids, addGroup, markChangesPending,
+    };
+  }
+
+  it('notifies list dependents once however many tracks are removed', () => {
+    const { store, trackStore, ids } = makeBulkStore(20);
+    const updates = vi.fn();
+    const stop = watch(trackStore.annotationIds, updates, { deep: true, flush: 'sync' });
+    store.removeMany(ids.slice(0, 15));
+    expect(updates).toHaveBeenCalledTimes(1);
+    store.remove(ids[15]);
+    expect(updates).toHaveBeenCalledTimes(2);
+    stop();
+    expect(trackStore.annotationIds.value).toEqual(ids.slice(16));
+    expect(store.sortedTracks.value.map(({ id }) => id)).toEqual([...ids.slice(16), TRACK_ID]);
+    expect(trackStore.intervalTree.search([0, 0])).toHaveLength(4);
+  });
+
+  it('marks every removed track as deleted and ignores duplicate or missing IDs', () => {
+    const { store, ids, markChangesPending } = makeBulkStore(3);
+    store.removeMany([ids[0], ids[1], ids[0], 9999]);
+    expect(markChangesPending.mock.calls.map(([{ action, track, cameraName }]) => (
+      [action, track.id, cameraName]))).toEqual([
+      ['delete', ids[0], 'left'], ['delete', ids[1], 'left'],
+    ]);
+  });
+
+  it('updates groups and deletes the ones left empty', () => {
+    const {
+      store, groupStore, ids, addGroup,
+    } = makeBulkStore(4);
+    addGroup(1, [ids[0], ids[1]]);
+    addGroup(2, [ids[1], ids[2]]);
+    store.removeMany([ids[0], ids[1]]);
+    expect(groupStore.annotationIds.value).toEqual([2]);
+    expect(groupStore.get(2).memberIds).toEqual([ids[2]]);
+    expect(store.lookupGroups(ids[1])).toEqual([]);
+  });
+
+  it('removes from every camera, or only the named one', () => {
+    const { store } = makeTwoCameraStore();
+    store.removeMany([TRACK_ID], 'left');
+    expect(store.getTrackAll(TRACK_ID)).toHaveLength(1);
+    expect(store.getPossibleTrack(TRACK_ID, 'right')).toBeDefined();
+    const both = makeTwoCameraStore().store;
+    both.removeMany([TRACK_ID]);
+    expect(both.getTrackAll(TRACK_ID)).toEqual([]);
+  });
+
+  it('leaves the store untouched when one range is missing from the interval tree', () => {
+    const { trackStore, ids, markChangesPending } = makeBulkStore(4);
+    // Moving a bound without notifying leaves the tree holding the old range.
+    trackStore.get(ids[1]).end = 5;
+    expect(() => trackStore.removeMany(ids.slice(0, 3))).toThrow('not found in tree');
+    expect(trackStore.annotationIds.value).toEqual(ids);
+    expect([...trackStore.annotationMap.keys()]).toEqual(ids);
+    expect([...trackStore.members]).toEqual(ids);
+    expect(markChangesPending).not.toHaveBeenCalled();
+  });
+
+  it('keeps a group whose only member is replaced', () => {
+    const {
+      store, groupStore, ids, addGroup,
+    } = makeBulkStore(3);
+    addGroup(1, [ids[0]]);
+    groupStore.get(1).replaceMember(ids[0], {
+      [ids[1]]: { ranges: [[0, 2]] },
+      [ids[2]]: { ranges: [[3, 4]] },
+    });
+    expect(groupStore.get(1).memberIds).toEqual([ids[1], ids[2]]);
+    expect([groupStore.get(1).begin, groupStore.get(1).end]).toEqual([0, 4]);
+    expect(store.lookupGroups(ids[0])).toEqual([]);
+    expect(store.lookupGroups(ids[2]).map(({ id }) => id)).toEqual([1]);
+  });
+
+  it('leaves the store untouched when an ID is missing from it', () => {
+    const { trackStore, ids } = makeBulkStore(2);
+    expect(() => trackStore.removeMany([ids[0], 9999])).toThrow('Annotation ID 9999 not found');
+    expect(trackStore.annotationIds.value).toEqual(ids);
+    expect(trackStore.getPossible(ids[0])).toBeDefined();
   });
 });

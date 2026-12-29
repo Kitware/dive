@@ -1,5 +1,5 @@
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -41,13 +41,14 @@ def test_addon_zip_path_keeps_http_path_naming(tmp_path: Path):
     assert _addon_zip_path_for_url(url, tmp_path) == expected
 
 
-def test_download_google_drive_zip_uses_gdown(tmp_path: Path):
-    dest = tmp_path / 'addon.zip'
+def test_download_google_drive_zip_uses_gdown():
+    output, progress = MagicMock(), MagicMock()
     url = 'https://www.drive.google.com/file/d/abc123XYZ/view?usp=sharing'
     with patch('dive_tasks.upgrade_pipelines.gdown.download') as mock_download:
-        download_google_drive_zip(url, dest)
+        download_google_drive_zip(url, output, progress)
     mock_download.assert_called_once_with(
         url='https://drive.google.com/file/d/abc123XYZ/view?usp=sharing',
-        output=str(dest),
+        output=output,
         quiet=True,
+        progress=progress,
     )

@@ -71,9 +71,11 @@ export default function useLineChart({
      * For each begin time, push a 1, for each end time, push a -1.
      * Then iterate each histogram and generate its accumulation at each point.
      */
+    // Read the settings once rather than through the reactive proxy per track.
+    const { defaultView, totalCount } = clientSettings.timelineCountSettings;
     enabledTracks.value.forEach((filtered) => {
       const { annotation: track } = filtered;
-      if (clientSettings.timelineCountSettings.defaultView === 'detections') {
+      if (defaultView === 'detections') {
         const trackObj = getTrackProjection(track.id);
         const frames = trackObj.features
           .filter((item) => item?.keyframe)
@@ -82,7 +84,7 @@ export default function useLineChart({
         segments.forEach((segment) => {
           const ibegin = segment[0];
           const iend = segment[1] > segment[0] ? segment[1] : segment[0] + 1;
-          if (clientSettings.timelineCountSettings.totalCount) {
+          if (totalCount) {
             const totalArr = histograms.get('total') as number[];
             [totalArr[ibegin], totalArr[iend]] = updateHistogram(ibegin, iend, totalArr);
           }
@@ -94,7 +96,7 @@ export default function useLineChart({
         const ibegin = track.begin;
         const iend = track.end > track.begin ? track.end : track.begin + 1;
 
-        if (clientSettings.timelineCountSettings.totalCount) {
+        if (totalCount) {
           const totalArr = histograms.get('total') as number[];
           [totalArr[ibegin], totalArr[iend]] = updateHistogram(ibegin, iend, totalArr);
         }

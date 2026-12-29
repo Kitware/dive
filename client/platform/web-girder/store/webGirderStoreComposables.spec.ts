@@ -47,6 +47,7 @@ function resetAllStoreState() {
     trainingEnabled: false,
     jobsDisabled: false,
     jobsDisabledMessage: 'Updates will be happening soon, we are disabling jobs until after the updates',
+    maxTrainingHours: null,
   });
 
   const dataset = useDataset();
@@ -467,6 +468,132 @@ describe('web-girder store composables', () => {
       expect(browseLocation._id).toBe('p1');
       expect(browseLocation.name).toBe('Parent');
     });
+
+    describe('when only the dataset is shared', () => {
+      const denied = (id: string) => Object.assign(
+        new Error(`Read access denied for folder ${id}`),
+        { isAxiosError: true, response: { status: 403 } },
+      );
+      const folders: Record<string, Record<string, unknown>> = {
+        ds1: {
+          _id: 'ds1', _modelType: 'folder', name: 'Shared', parentId: 'private', parentCollection: 'folder',
+        },
+        rig: {
+          _id: 'rig', _modelType: 'folder', name: 'Rig', parentId: 'private', parentCollection: 'folder',
+        },
+        left: {
+          _id: 'left', _modelType: 'folder', name: 'left', parentId: 'rig', parentCollection: 'folder',
+        },
+        inCollection: {
+          _id: 'inCollection', _modelType: 'folder', name: 'Top', parentId: 'c1', parentCollection: 'collection',
+        },
+      };
+
+      beforeEach(() => {
+        vi.spyOn(api, 'resolveDatasetFolderId').mockImplementation(async (id: string) => (
+          id === 'rig/left'
+            ? { folderId: 'left', compositeId: id }
+            : { folderId: id, compositeId: null }
+        ));
+        vi.spyOn(api, 'getFolder').mockImplementation(async (id: string) => {
+          if (!folders[id]) {
+            throw denied(id);
+          }
+          return { data: folders[id] } as never;
+        });
+        vi.spyOn(api, 'getDataset').mockImplementation(async (id: string) => ({
+          data: { id, type: id === 'rig' ? MultiType : VideoType, subType: null },
+        }) as never);
+        vi.spyOn(api, 'getDatasetMedia').mockResolvedValue({ data: { imageData: [] } } as never);
+      });
+
+      it.each([
+        ['a dataset', 'ds1', 'ds1'],
+        ['a multicam dataset', 'rig', 'rig'],
+        ['a single camera of a multicam dataset', 'rig/left', 'rig'],
+      ])('opens %s and browses to its own folder', async (_, datasetId, browseId) => {
+        const loaded = await useDataset().loadDataset(datasetId);
+        expect(loaded.id).toBe(datasetId);
+        expect(useLocation().getLocation()).toEqual(folders[browseId]);
+        expect(useLocation().locationRoute.value).toBe(`/folder/${browseId}`);
+      });
+
+      it('opens a dataset at the top of a private collection', async () => {
+        vi.spyOn(api, 'getCollectionOrUser').mockRejectedValue(denied('c1'));
+        await useDataset().loadDataset('inCollection');
+        expect(useLocation().getLocation()).toEqual(folders.inCollection);
+      });
+
+      it('browses to the collection when it is readable', async () => {
+        const collection = { _id: 'c1', _modelType: 'collection', name: 'Surveys' };
+        vi.spyOn(api, 'getCollectionOrUser').mockResolvedValue({ data: collection } as never);
+        await useDataset().loadDataset('inCollection');
+        expect(useLocation().getLocation()).toEqual(collection);
+      });
+
+      it.each(['getFolder', 'getDataset', 'getDatasetMedia'] as const)(
+        'still fails when %s is denied for the dataset itself',
+        async (method) => {
+          vi.spyOn(api, method).mockRejectedValue(denied('ds1'));
+          await expect(useDataset().loadDataset('ds1')).rejects.toThrow('Read access denied for folder ds1');
+          expect(useLocation().getLocation()).toBeNull();
+        },
+      );
+    });
+
+    describe('switching from a stereo dataset', () => {
+      const stereoMeta = { id: 'stereo1', type: MultiType, subType: 'stereo' };
+      const videoMeta = { id: 'video1', type: VideoType, subType: null };
+
+      beforeEach(() => {
+        vi.spyOn(api, 'resolveDatasetFolderId').mockImplementation(
+          async (id: string) => ({ folderId: id, compositeId: null }),
+        );
+        vi.spyOn(api, 'getFolder').mockImplementation(async (id: string) => ({
+          data: {
+            _id: id, _modelType: 'folder', parentId: 'p1', parentCollection: 'folder',
+          },
+        }) as never);
+        vi.spyOn(api, 'getDatasetMedia').mockResolvedValue({ data: { imageData: [] } } as never);
+      });
+
+      it('drops the stereo meta before the next dataset has loaded', async () => {
+        vi.spyOn(api, 'getDataset').mockImplementation(
+          async (id: string) => ({ data: id === 'stereo1' ? stereoMeta : videoMeta }) as never,
+        );
+        const { loadDataset, meta } = useDataset();
+        await loadDataset('stereo1');
+        expect(meta.value?.subType).toBe('stereo');
+
+        const pending = loadDataset('video1');
+        // Synchronous: the viewer's first render must not see the stereo subType.
+        expect(meta.value).toBeNull();
+        await pending;
+        expect(meta.value?.id).toBe('video1');
+      });
+
+      it('keeps the meta while the same dataset reloads', async () => {
+        vi.spyOn(api, 'getDataset').mockResolvedValue({ data: stereoMeta } as never);
+        const { loadDataset, meta } = useDataset();
+        await loadDataset('stereo1');
+        const pending = loadDataset('stereo1');
+        expect(meta.value?.subType).toBe('stereo');
+        await pending;
+      });
+
+      it('ignores a stereo response that arrives after the switch', async () => {
+        let finishStereo: (value: unknown) => void = () => {};
+        vi.spyOn(api, 'getDataset').mockImplementation((id: string) => (id === 'stereo1'
+          ? new Promise((resolve) => { finishStereo = resolve; })
+          : Promise.resolve({ data: videoMeta })) as never);
+        const { loadDataset, meta } = useDataset();
+        const stereo = loadDataset('stereo1');
+        await loadDataset('video1');
+        finishStereo({ data: stereoMeta });
+        await stereo;
+        expect(meta.value?.id).toBe('video1');
+      });
+    });
   });
 
   describe('useJobs', () => {
@@ -481,7 +608,7 @@ describe('web-girder store composables', () => {
     it('getDatasetRunningState returns job link while running', () => {
       const jobs = useJobs();
       jobs.setDatasetStatus({ datasetId: 'd1', status: 2, jobId: 'job99' });
-      expect(jobs.getDatasetRunningState('d1')).toBe('/girder/#job/job99');
+      expect(jobs.getDatasetRunningState('d1')).toBe('/#/jobs/job99');
     });
 
     it('keeps Processing while a sibling parent-scoped job is still running', () => {
@@ -496,7 +623,7 @@ describe('web-girder store composables', () => {
       expect(jobs.datasetStatus.value.parent.jobId).not.toBe('split-left');
 
       jobs.setDatasetStatus({ datasetId: 'parent', status: 3, jobId: 'split-right' });
-      expect(jobs.getDatasetRunningState('parent')).toBe('/girder/#job/finalize');
+      expect(jobs.getDatasetRunningState('parent')).toBe('/#/jobs/finalize');
       expect(jobs.datasetStatus.value.parent).toEqual({ jobId: 'finalize', status: 2 });
 
       jobs.setDatasetStatus({ datasetId: 'parent', status: 3, jobId: 'finalize' });
@@ -519,7 +646,7 @@ describe('web-girder store composables', () => {
         title: 'Splitting left',
       } as never);
       expect(useJobs().getDatasetCompleteJobs('parent')).toBe(false);
-      expect(useJobs().getDatasetRunningState('parent')).toBe('/girder/#job/finalize');
+      expect(useJobs().getDatasetRunningState('parent')).toBe('/#/jobs/finalize');
 
       updateJobFromMessage({
         _id: 'finalize',
@@ -532,6 +659,21 @@ describe('web-girder store composables', () => {
         type: 'convert',
         title: 'Finalizing multicam',
         success: true,
+      });
+    });
+
+    it('records the job id and whether a finished job was canceled', () => {
+      updateJobFromMessage({
+        _id: 'failed-job', status: 4, dataset_id: 'd-failed', type: 'pipelines', title: 'P',
+      } as never);
+      expect(useJobs().getDatasetCompleteJobs('d-failed')).toMatchObject({
+        success: false, jobId: 'failed-job', canceled: false,
+      });
+      updateJobFromMessage({
+        _id: 'canceled-job', status: 5, dataset_id: 'd-canceled', type: 'pipelines', title: 'P',
+      } as never);
+      expect(useJobs().getDatasetCompleteJobs('d-canceled')).toMatchObject({
+        success: false, jobId: 'canceled-job', canceled: true,
       });
     });
 

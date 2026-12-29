@@ -4,8 +4,6 @@
 
 import npath from 'path';
 import fs from 'fs-extra';
-import { spawn } from 'child_process';
-import { shell } from 'electron';
 import mime from 'mime-types';
 import moment from 'moment';
 import lockfile from 'proper-lockfile';
@@ -38,7 +36,9 @@ import {
   METADATA_ATTACHMENT_UNAVAILABLE, isFrameMetadataReadableName,
 } from 'dive-common/frameMetadata/readability';
 import { parentDatasetId, parseCompositeDatasetId } from 'dive-common/compositeDatasetId';
+import { parseCategoryFile } from 'dive-common/categoryImport';
 import declareSpeciesTypes from 'dive-common/speciesList';
+import { isStereo3dReady, withStereo3dAttributes } from 'vue-media-annotator/stereo3dAttributes';
 import type {
   ScoringDatasetSummary, ScoringResultFile, ScoringResultSummary,
   ScoringSource, ScoringSourceOptions,
@@ -53,7 +53,7 @@ import kpf from 'platform/desktop/backend/serializers/kpf';
 import { checkMedia } from 'platform/desktop/backend/native/mediaJobs';
 import {
   websafeImageTypes, websafeVideoTypes, otherImageTypes, otherVideoTypes, fileVideoTypes,
-  MultiType, JsonConfigRegEx, JsonSpeciesRegEx, largeImageDesktopTypes, metadataFileTypes,
+  MultiType, JsonConfigRegEx, TextSpeciesRegEx, isSpeciesListName, largeImageDesktopTypes, metadataFileTypes,
 } from 'dive-common/constants';
 import {
   JsonConfig, Settings, JsonConfigCurrentVersion, DesktopConfig,
@@ -65,6 +65,7 @@ import {
 import {
   cleanString, filterByGlob, makeid, strNumericCompare,
 } from 'platform/desktop/sharedUtils';
+import { assertWindowsPathLength } from 'platform/desktop/pathLength';
 import { parseFrameTimestamp } from 'dive-common/frameTimestamp';
 import {
   HierarchyWrite,
@@ -77,12 +78,15 @@ import processTrackAttributes from './attributeProcessor';
 import { upgrade } from './migrations';
 // TODO:  Check to Refactor this
 import { getMultiCamUrls, transcodeMultiCam } from './multiCamUtils';
+import { resolveSequenceFrames } from './imageSequenceFrames';
+import { assertTiffsCanMix } from './tiffMixCheck';
 import {
   loadRegistrationFiles, referenceCameraName, saveRegistrationToDatasetDir,
 } from './cameraRegistration';
 import { prepareDatasetCalibration } from './calibrationConvert';
 import { realCalibrationName } from './datasetCalibration';
-import { splitExt } from './utils';
+import { isChildRunning } from './processManager';
+import { splitExt, writeFileAtomic } from './utils';
 
 const AuxFolderName = 'auxiliary';
 // Where an export archive stores each dataset scope's metadata attachment.
@@ -323,6 +327,13 @@ async function extractPipeMetadata(filePath: string): Promise<PipeMetadata> {
         }
       }
 
+      const nameMatch = line.match(/^#\s*Name:\s*(.*)/i);
+      if (nameMatch) {
+        inDescription = false;
+        metadata.name = metadata.name || nameMatch[1].trim() || undefined;
+        return;
+      }
+
       // --- Description extraction (Multiline) ---
       if (/^#\s*Description:\s*/i.test(line)) {
         inDescription = true;
@@ -432,7 +443,8 @@ async function _loadAsJson(abspath: string) {
  */
 async function findImagesInFolder(path: string, glob?: string) {
   const filteredImagePaths: string[] = [];
-  let requiresTranscoding = false;
+  /* Only the images the browser can't show are converted; JPG/PNG frames stay as they are. */
+  const transcodePaths: string[] = [];
   let imagePaths: string[];
   const stat = await fs.stat(path);
   let source: 'directory' | 'image-list' = 'directory';
@@ -478,7 +490,7 @@ async function findImagesInFolder(path: string, glob?: string) {
       ) {
         filteredImagePaths.push(absPath);
         if (otherImageTypes.includes(mimetype)) {
-          requiresTranscoding = true;
+          transcodePaths.push(absPath);
         }
       } else if (source === 'image-list') {
         /* A non-image was found in an image list */
@@ -490,7 +502,7 @@ async function findImagesInFolder(path: string, glob?: string) {
   return {
     imagePaths: filteredImagePaths,
     imageNames: filteredImagePaths.map((absPath) => npath.basename(absPath)),
-    mediaConvertList: requiresTranscoding ? filteredImagePaths : [],
+    mediaConvertList: transcodePaths,
     source,
   };
 }
@@ -517,11 +529,10 @@ async function _findCSVTrackFiles(searchPath: string) {
  * @returns object containing trackAbsPath and metaPath if it exists
  */
 async function _findJsonAndMetaTrackFile(basePath: string): Promise<
-  {trackFileAbsPath: string; configFileAbsPath?: string; speciesFileAbsPath?: string}> {
+  {trackFileAbsPath: string; configFileAbsPath?: string}> {
   const contents = await fs.readdir(basePath);
   const jsonFileCandidates: { fullPath: string; mtimeMs: number }[] = [];
   let configFileAbsPath: undefined | string;
-  let speciesFileAbsPath: undefined | string;
   await Promise.all(contents.map(async (name) => {
     const fullPath = npath.join(basePath, name);
     if (JsonTrackFileName.test(name)) {
@@ -544,10 +555,6 @@ async function _findJsonAndMetaTrackFile(basePath: string): Promise<
       } else if (!configFileAbsPath) {
         configFileAbsPath = fullPath;
       }
-    } else if (JsonSpeciesRegEx.test(name) && !speciesFileAbsPath) {
-      // A species list beside the media is applied after the dataset is created, the same
-      // way a discovered config.json is.
-      speciesFileAbsPath = fullPath;
     }
   }));
   if (jsonFileCandidates.length > 0) {
@@ -559,11 +566,9 @@ async function _findJsonAndMetaTrackFile(basePath: string): Promise<
     jsonFileCandidates.sort((a, b) => (
       b.mtimeMs - a.mtimeMs || b.fullPath.localeCompare(a.fullPath)
     ));
-    return {
-      trackFileAbsPath: jsonFileCandidates[0].fullPath, configFileAbsPath, speciesFileAbsPath,
-    };
+    return { trackFileAbsPath: jsonFileCandidates[0].fullPath, configFileAbsPath };
   }
-  return { trackFileAbsPath: '', configFileAbsPath, speciesFileAbsPath };
+  return { trackFileAbsPath: '', configFileAbsPath };
 }
 
 /**
@@ -713,23 +718,16 @@ async function loadConfig(
       videoUrl = makeMediaUrl(video);
     }
   } else if (projectMetaData.type === 'image-sequence') {
-    if (projectMetaData.transcodedImageFiles && projectMetaData.transcodedImageFiles.length) {
-      imageData = projectMetaData.transcodedImageFiles.map((filename: string) => ({
-        url: makeMediaUrl(npath.join(projectDirData.basePath, filename)),
-        filename,
-        timestamp: parseFrameTimestamp(filename),
-      }));
-    } else {
-      imageData = projectMetaData.originalImageFiles.map((pathOrFilename: string) => {
-        const absPath = npath.join(projectMetaData.originalBasePath, pathOrFilename);
-        const filename = npath.basename(absPath);
-        return {
-          url: makeMediaUrl(absPath),
-          filename,
-          timestamp: parseFrameTimestamp(filename),
-        };
-      });
-    }
+    imageData = resolveSequenceFrames(
+      projectMetaData.originalImageFiles,
+      projectMetaData.transcodedImageFiles,
+      projectMetaData.originalBasePath,
+      projectDirData.basePath,
+    ).map(({ path, filename }) => ({
+      url: makeMediaUrl(path),
+      filename,
+      timestamp: parseFrameTimestamp(filename),
+    }));
   } else if (projectMetaData.type === 'large-image' && projectMetaData.originalLargeImageFile) {
     const tiffPath = npath.join(projectMetaData.originalBasePath, projectMetaData.originalLargeImageFile);
     imageData = [{
@@ -942,7 +940,7 @@ async function restoreRevision(settings: Settings, datasetId: string, revision: 
         // eslint-disable-next-line no-await-in-loop
         await fs.ensureDir(projectInfo.auxDirAbsPath);
         // eslint-disable-next-line no-await-in-loop
-        await _writeFileAtomic(tempPath, JSON.stringify(todo[i].data));
+        await writeFileAtomic(tempPath, JSON.stringify(todo[i].data));
         staged.push({
           tempPath,
           finalPath: npath.join(projectInfo.basePath, finalName),
@@ -1057,7 +1055,7 @@ async function cloneRevision(
     await Promise.all(written.map(async ({ id, data }) => {
       const dir = npath.join(dest.basePath, id.slice(datasetId.length));
       await fs.ensureDir(dir);
-      await _writeFileAtomic(npath.join(dir, `result_${time}.json`), JSON.stringify(data));
+      await writeFileAtomic(npath.join(dir, `result_${time}.json`), JSON.stringify(data));
     }));
     // Any path into the source project folder (calibration, transcoded media, ...) must
     // point at the copy, or the clone would still read from, and depend on, the original.
@@ -1217,13 +1215,33 @@ async function discoverMetadataAttachment(directory: string): Promise<string | u
 }
 
 /**
- * The KWCOCO species list beside a dataset's media, if any: the first file in `directory`
- * whose name ends in `species.json`, in name order so the pick is stable. The single-dataset
- * import finds its list while it scans for a track file; the multicam import has no such
- * scan, so it asks here for the directory its cameras share.
+ * The species list beside a dataset's media, if any: the first file in `directory` named as
+ * one, in name order so the pick is stable.
+ *
+ * `mediaName` is given when the dataset is a single file that may share its folder with
+ * others. A list named after it (`reef.species.csv` for `reef.mp4`) then comes first, and one
+ * named after another media file there belongs to that dataset instead.
  */
-async function discoverSpeciesList(directory: string): Promise<string | undefined> {
-  const names = (await fs.readdir(directory)).filter((name) => JsonSpeciesRegEx.test(name)).sort();
+async function discoverSpeciesList(
+  directory: string,
+  mediaName?: string,
+): Promise<string | undefined> {
+  const contents = await fs.readdir(directory);
+  let names = contents.filter((name) => isSpeciesListName(name)).sort();
+  if (mediaName !== undefined) {
+    const listStem = (name: string) => name.replace(/\.?species\.[^.]+$/i, '').toLowerCase();
+    const mediaStem = (name: string) => npath.parse(name).name.toLowerCase();
+    const own = mediaStem(mediaName);
+    const others = new Set(contents
+      .filter((name) => [...fileVideoTypes, ...largeImageDesktopTypes]
+        .includes(npath.extname(name).slice(1).toLowerCase()))
+      .map(mediaStem)
+      .filter((stem) => stem !== own));
+    names = [
+      ...names.filter((name) => listStem(name) === own),
+      ...names.filter((name) => listStem(name) !== own && !others.has(listStem(name))),
+    ];
+  }
   const files = await Promise.all(names.map(async (name) => {
     const fullPath = npath.join(directory, name);
     return (await fs.stat(fullPath)).isFile() ? fullPath : undefined;
@@ -1419,6 +1437,10 @@ async function loadFrameMetadata(
  */
 async function autodiscoverData(settings: Settings): Promise<JsonConfig[]> {
   const dspath = npath.join(settings.dataPath, ProjectsFolderName);
+  // The folder is only created by the first import.
+  if (!(await fs.pathExists(dspath))) {
+    return [];
+  }
   const dsids = await fs.readdir(dspath);
   const metas: JsonConfig[] = [];
   /* eslint-disable no-await-in-loop */
@@ -1572,8 +1594,8 @@ async function getTrainingConfigs(settings: Settings): Promise<TrainingConfigs> 
 
   const configs: TrainingConfig[] = await Promise.all(configNames.map(async (name) => {
     const configFilePath = npath.join(pipelinePath, name);
-    const { description } = (await extractPipeMetadata(configFilePath));
-    return { name, description };
+    const { name: displayName, description } = await extractPipeMetadata(configFilePath);
+    return { name, displayName, description };
   }));
 
   // Get Model files in the pipeline directory
@@ -1603,36 +1625,6 @@ async function deleteTrainedPipeline(pipeline: Pipe): Promise<void> {
 
   const parent = npath.parse(pipeline.pipe).dir;
   await fs.remove(parent);
-}
-
-/**
- * Write a file so that the path either still holds its previous contents or
- * holds the complete new contents, never a partial write. The data goes to a
- * temporary name in the same directory first; a full disk or a crash leaves
- * at most a stray .tmp file, and the live file is untouched. The temporary
- * name ends in .tmp so no *.json discovery picks it up.
- */
-async function _writeFileAtomic(absPath: string, contents: string) {
-  const tempPath = npath.join(
-    npath.dirname(absPath),
-    `.${npath.basename(absPath)}.${process.pid}.tmp`,
-  );
-  try {
-    await fs.writeFile(tempPath, contents);
-    const fd = await fs.open(tempPath, 'r+');
-    try {
-      // Push the data to the device before the rename makes it the live file,
-      // so a power loss right after a save cannot leave an empty file behind.
-      // Some network filesystems reject fsync; the write itself still happened.
-      await fs.fsync(fd).catch(() => undefined);
-    } finally {
-      await fs.close(fd);
-    }
-    await fs.rename(tempPath, absPath);
-  } catch (err) {
-    await fs.remove(tempPath).catch(() => undefined);
-    throw err;
-  }
 }
 
 /**
@@ -1703,7 +1695,7 @@ async function _writeAnnotationFile(
   const time = moment().format('YYYY-MM-DD_HH-mm-ss.SSS');
   const newFileName = `result_${time}.json`;
   await fs.ensureDir(projectInfo.auxDirAbsPath);
-  await _writeFileAtomic(npath.join(projectInfo.basePath, newFileName), JSON.stringify(data));
+  await writeFileAtomic(npath.join(projectInfo.basePath, newFileName), JSON.stringify(data));
   const retired = (await fs.readdir(projectInfo.basePath))
     .filter((name) => name !== newFileName && JsonTrackFileName.test(name));
   for (let i = 0; i < retired.length; i += 1) {
@@ -1756,7 +1748,7 @@ async function saveDetections(settings: Settings, datasetId: string, args: SaveD
  */
 async function _saveAsJson(absPath: string, data: unknown) {
   const serialized = JSON.stringify(data, null, 2);
-  await _writeFileAtomic(absPath, serialized);
+  await writeFileAtomic(absPath, serialized);
 }
 
 /**
@@ -2131,6 +2123,7 @@ async function preflightIngestFiles(
   multiCamResults: Record<string, string> | undefined,
   additive: boolean,
   additivePrepend: string,
+  speciesList: boolean,
 ): Promise<IngestFilePlan[]> {
   let hierarchyCandidate = await loadCanonicalHierarchy(settings, datasetId);
   // Read lazily: only a species list needs the dataset's declared styling, and most
@@ -2150,10 +2143,57 @@ async function preflightIngestFiles(
       additivePrepend: '',
     })),
   ];
+  const stageSpeciesList = async (
+    entry: IngestFilePlan,
+    names: string[],
+    hierarchy: Record<string, string> | null | undefined,
+  ) => {
+    if (stylingCandidate === undefined) {
+      stylingCandidate = await loadCanonicalTypeStyling(settings, datasetId);
+    }
+    const write = resolveTypeHierarchy(
+      hierarchyCandidate,
+      true,
+      // A list that declares no parents sends an empty map: Overwrite clears the stored
+      // hierarchy along with the types it replaces, while an additive import leaves it
+      // alone. A species list is imported for its classes, so an unusable hierarchy fails
+      // the import rather than degrading to a flat list the way the category block of an
+      // annotation file does.
+      hierarchy ?? {},
+      additive ? 'additive' : 'overwrite',
+    );
+    const configMeta: StagedConfigImport = {};
+    if (write.action === 'set') {
+      hierarchyCandidate = write.hierarchy;
+      configMeta.typeHierarchy = { ...write.hierarchy };
+    } else if (write.action === 'delete') {
+      hierarchyCandidate = null;
+      configMeta.typeHierarchy = null;
+    }
+    stylingCandidate = declareSpeciesTypes(stylingCandidate, names, additive);
+    // eslint-disable-next-line no-param-reassign
+    entry.speciesStyling = { ...stylingCandidate };
+    // eslint-disable-next-line no-param-reassign
+    entry.configMeta = configMeta;
+  };
   for (let index = 0; index < plan.length; index += 1) {
     const entry = plan[index];
     const { path } = entry;
-    if (fs.existsSync(path) && fs.statSync(path).size > 0 && JsonFileName.test(path)) {
+    if (fs.existsSync(path) && fs.statSync(path).size > 0 && !JsonFileName.test(path)
+      && (speciesList || TextSpeciesRegEx.test(path))) {
+      // A TXT or CSV list is known by its name, or by the import slot it was chosen in.
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        const listed = parseCategoryFile(await fs.readFile(path, 'utf8'), npath.basename(path));
+        entry.configWarnings = listed.warnings;
+        // eslint-disable-next-line no-await-in-loop
+        await stageSpeciesList(entry, listed.types, listed.typeHierarchy);
+      } catch (error) {
+        throw new Error(error instanceof TypeHierarchyError
+          ? invalidHierarchyMessage(error.reason)
+          : `Failed to import ${npath.basename(path)}: ${(error as Error).message}`);
+      }
+    } else if (fs.existsSync(path) && fs.statSync(path).size > 0 && JsonFileName.test(path)) {
       // Configuration entries keep their parsed, fully resolved metadata in this
       // plan so execution cannot re-read the source or repeat hierarchy policy.
       let jsonObject;
@@ -2180,34 +2220,9 @@ async function preflightIngestFiles(
         }
         const { hierarchy, warnings } = coco.typeHierarchyFromCategories(jsonObject);
         entry.configWarnings = warnings;
-        const names = coco.speciesListFromCategories(jsonObject);
-        if (stylingCandidate === undefined) {
-          // eslint-disable-next-line no-await-in-loop
-          stylingCandidate = await loadCanonicalTypeStyling(settings, datasetId);
-        }
         try {
-          const write = resolveTypeHierarchy(
-            hierarchyCandidate,
-            true,
-            // A list that declares no supercategory sends an empty map: Overwrite clears the
-            // stored hierarchy along with the types it replaces, while an additive import
-            // leaves it alone. A species list is imported for its classes, so an unusable
-            // hierarchy fails the import rather than degrading to a flat list the way the
-            // category block of an annotation file does.
-            hierarchy ?? {},
-            additive ? 'additive' : 'overwrite',
-          );
-          const configMeta: StagedConfigImport = {};
-          if (write.action === 'set') {
-            hierarchyCandidate = write.hierarchy;
-            configMeta.typeHierarchy = { ...write.hierarchy };
-          } else if (write.action === 'delete') {
-            hierarchyCandidate = null;
-            configMeta.typeHierarchy = null;
-          }
-          stylingCandidate = declareSpeciesTypes(stylingCandidate, names, additive);
-          entry.speciesStyling = { ...stylingCandidate };
-          entry.configMeta = configMeta;
+          // eslint-disable-next-line no-await-in-loop
+          await stageSpeciesList(entry, coco.speciesListFromCategories(jsonObject), hierarchy);
         } catch (error) {
           if (error instanceof TypeHierarchyError) {
             throw new Error(invalidHierarchyMessage(error.reason));
@@ -2297,6 +2312,7 @@ async function ingestDataFiles(
   imageMap?: Map<string, number>,
   additive = false,
   additivePrepend = '',
+  speciesList = false,
 ): Promise<{
   processedFiles: string[];
   /**
@@ -2326,6 +2342,7 @@ async function ingestDataFiles(
     multiCamResults,
     additive,
     additivePrepend,
+    speciesList,
   );
   const importedConfigCopies: string[] = [];
   try {
@@ -2396,9 +2413,9 @@ async function processTrainedPipeline(settings: Settings, args: RunTraining, wor
   return folderContents;
 }
 
-function processIsRunning(pid: number): boolean {
+function signalTargetExists(target: number): boolean {
   try {
-    process.kill(pid, 0);
+    process.kill(target, 0);
     return true;
   } catch (err) {
     // ESRCH: no such process. EPERM/EACCES: process exists but we cannot signal it
@@ -2406,6 +2423,14 @@ function processIsRunning(pid: number): boolean {
     const { code } = err as NodeJS.ErrnoException;
     return code === 'EPERM' || code === 'EACCES';
   }
+}
+
+/**
+ * The manifest pid is the job's shell, which leads the job's process group on
+ * POSIX. The trainer can outlive that shell, so the group counts as running too.
+ */
+function processIsRunning(pid: number): boolean {
+  return signalTargetExists(pid) || (process.platform !== 'win32' && signalTargetExists(-pid));
 }
 
 /**
@@ -2430,6 +2455,8 @@ async function findResumableTrainingJobs(settings: Settings): Promise<DesktopJob
       if (manifest.jobType !== 'training') return;
       if (manifest.exitCode === 0) return;
       if (manifest.endTime === undefined && processIsRunning(manifest.pid)) return;
+      // A cancel records its end at once, while the trainer may still be saving
+      if (isChildRunning(manifest.pid)) return;
       // The trainer's intermediate state and the original input lists must survive
       const required = ['deep_training', 'input_folder_list.txt', 'input_truth_list.txt'];
       if (!required.every((f) => fs.existsSync(npath.join(workingDir, f)))) return;
@@ -2457,6 +2484,36 @@ async function discardResumableTraining(settings: Settings, workingDir: string):
     throw new Error(`${workingDir} is not a job working directory`);
   }
   await fs.remove(resolved);
+}
+
+const JobLogTailBytes = 4 * 1024 * 1024;
+
+/** The end of a job's runlog.txt, up to `JobLogTailBytes`. */
+async function readJobLog(settings: Settings, workingDir: string):
+Promise<{ text: string; truncated: boolean; path: string }> {
+  const resolved = npath.resolve(workingDir);
+  const parent = npath.dirname(resolved);
+  if (![JobsFolderName, JobsOutputFolderName].some((name) => parent === npath.resolve(settings.dataPath, name))) {
+    throw new Error(`${workingDir} is not a job working directory`);
+  }
+  const logPath = npath.join(resolved, 'runlog.txt');
+  if (!(await fs.pathExists(logPath))) {
+    return { text: '', truncated: false, path: logPath };
+  }
+  const { size } = await fs.stat(logPath);
+  const start = Math.max(0, size - JobLogTailBytes);
+  const handle = await fs.open(logPath, 'r');
+  try {
+    const buffer = Buffer.alloc(size - start);
+    await fs.read(handle, buffer, 0, buffer.length, start);
+    let text = buffer.toString('utf-8');
+    if (start > 0) {
+      text = text.slice(text.indexOf('\n') + 1);
+    }
+    return { text, truncated: start > 0, path: logPath };
+  } finally {
+    await fs.close(handle);
+  }
 }
 
 async function _initializeAppDataDir(settings: Settings) {
@@ -2585,15 +2642,19 @@ async function checkDataset(
   return true;
 }
 
-async function findTrackandMetaFileinFolder(path: string) {
+async function findTrackandMetaFileinFolder(path: string, mediaName?: string) {
   const results = await _findJsonAndMetaTrackFile(path);
   let { trackFileAbsPath } = results;
-  const { configFileAbsPath, speciesFileAbsPath } = results;
+  const { configFileAbsPath } = results;
+  // A species list beside the media is applied after the dataset is created, the same way a
+  // discovered config.json is.
+  const speciesFileAbsPath = await discoverSpeciesList(path, mediaName);
   if (!trackFileAbsPath) {
     // Declared frame metadata sidecars stay in place for read-time discovery; the first
-    // remaining CSV is unconditionally the annotation track file.
+    // remaining CSV that is not a species list is unconditionally the annotation track file.
     const csvFileCandidates = (await _findCSVTrackFiles(path))
-      .filter((candidate) => !isFrameMetadataSourceName(candidate));
+      .filter((candidate) => !isFrameMetadataSourceName(candidate)
+        && !isSpeciesListName(candidate));
     if (csvFileCandidates.length) {
       [trackFileAbsPath] = csvFileCandidates;
     }
@@ -2909,7 +2970,10 @@ async function beginMediaImport(path: string): Promise<DesktopMediaImportRespons
   }
 
   const { trackFileAbsPath, configFileAbsPath, speciesFileAbsPath } = await
-  findTrackandMetaFileinFolder(relatedDataSearchPath);
+  findTrackandMetaFileinFolder(
+    relatedDataSearchPath,
+    jsonConfig.type === 'image-sequence' ? undefined : npath.basename(path),
+  );
   // The discovered attachment is a suggestion the import dialog shows and the user can clear or
   // replace, so it travels on the response rather than on jsonConfig.
   const metadata = await suggestMetadataAttachment(relatedDataSearchPath);
@@ -2947,7 +3011,8 @@ function validImageNamesMap(jsonConfig: JsonConfig) {
   return undefined;
 }
 
-async function dataFileImport(settings: Settings, id: string, path: string, additive = false, additivePrepend = '') {
+/** `speciesList` marks a file chosen as a species list, whatever its name. */
+async function dataFileImport(settings: Settings, id: string, path: string, additive = false, additivePrepend = '', speciesList = false) {
   const projectDirData = await getValidatedProjectDir(settings, id);
   const jsonConfig = await loadJsonConfig(projectDirData.datasetFileAbsPath);
   const existingDatasetInfo = jsonConfig.datasetInfo;
@@ -2959,6 +3024,7 @@ async function dataFileImport(settings: Settings, id: string, path: string, addi
     validImageNamesMap(jsonConfig),
     additive,
     additivePrepend,
+    speciesList,
   );
   const { parentId, cameraName } = parseCompositeDatasetId(id);
   const cameraMeta = { ...result.meta };
@@ -3086,7 +3152,7 @@ export async function completeConversion(settings: Settings, datasetId: string, 
   if (meta.transcodingJobKey === transcodingJobKey) {
     // eslint-disable-next-line no-param-reassign
     meta.transcodingJobKey = undefined;
-    saveConfig(settings, datasetId, meta);
+    await saveConfig(settings, datasetId, meta);
   }
 }
 
@@ -3094,7 +3160,28 @@ export async function failConversion(settings: Settings, datasetId: string, meta
   await getValidatedProjectDir(settings, datasetId);
   // eslint-disable-next-line no-param-reassign
   meta.error = errorMessage;
-  saveConfig(settings, datasetId, meta);
+  await saveConfig(settings, datasetId, meta);
+}
+
+/**
+ * Apply the TIFF mixing rule (see tiffMixCheck.ts) to an image sequence and to every
+ * image-sequence camera of a multi-camera import.
+ */
+async function assertSequenceTiffsCanMix(jsonConfig: JsonConfig) {
+  const absolute = (basePath: string, files: string[]) => files.map(
+    (entry) => (npath.isAbsolute(entry) ? entry : npath.join(basePath, entry)),
+  );
+  if (jsonConfig.type === 'image-sequence') {
+    await assertTiffsCanMix(absolute(jsonConfig.originalBasePath, jsonConfig.originalImageFiles));
+  } else if (jsonConfig.type === MultiType && jsonConfig.multiCam?.cameras) {
+    const cameras = Object.entries(jsonConfig.multiCam.cameras)
+      .filter(([, camera]) => camera.type === 'image-sequence');
+    for (let i = 0; i < cameras.length; i += 1) {
+      const [cameraName, camera] = cameras[i];
+      // eslint-disable-next-line no-await-in-loop -- one camera's TIFFs at a time
+      await assertTiffsCanMix(absolute(camera.originalBasePath, camera.originalImageFiles), cameraName);
+    }
+  }
 }
 
 /**
@@ -3107,6 +3194,26 @@ async function finalizeMediaImport(
   const { jsonConfig, globPattern } = args;
   let { mediaConvertList } = args;
   const { type: datasetType } = jsonConfig;
+
+  // Filter all parts of the input based on glob pattern
+  if (globPattern && jsonConfig.type === 'image-sequence') {
+    const searchPath = jsonConfig.imageListPath || jsonConfig.originalBasePath;
+    const found = await findImagesInFolder(searchPath, globPattern);
+    if (found.imageNames.length === 0) {
+      throw new Error(`no images in ${searchPath} matched pattern ${globPattern}`);
+    }
+    if (found.source === 'directory') {
+      jsonConfig.originalImageFiles = found.imageNames;
+    } else if (found.source === 'image-list') {
+      jsonConfig.originalImageFiles = found.imagePaths;
+    }
+    mediaConvertList = found.mediaConvertList;
+  }
+
+  // Refuse a GeoTIFF/COG/multi-page TIFF mixed into a sequence of regular images before
+  // anything is written, so a rejected import leaves no project folder behind.
+  await assertSequenceTiffsCanMix(jsonConfig);
+
   jsonConfig.id = `${cleanString(jsonConfig.name).substr(0, 20)}_${makeid(10)}`;
   const projectDirAbsPath = await _initializeProjectDir(settings, jsonConfig);
 
@@ -3176,21 +3283,6 @@ async function finalizeMediaImport(
     }
   }
 
-  // Filter all parts of the input based on glob pattern
-  if (globPattern && jsonConfig.type === 'image-sequence') {
-    const searchPath = jsonConfig.imageListPath || jsonConfig.originalBasePath;
-    const found = await findImagesInFolder(searchPath, globPattern);
-    if (found.imageNames.length === 0) {
-      throw new Error(`no images in ${searchPath} matched pattern ${globPattern}`);
-    }
-    if (found.source === 'directory') {
-      jsonConfig.originalImageFiles = found.imageNames;
-    } else if (found.source === 'image-list') {
-      jsonConfig.originalImageFiles = found.imagePaths;
-    }
-    mediaConvertList = found.mediaConvertList;
-  }
-
   if (jsonConfig.type === 'video') {
     // Verify that the user didn't choose an FPS value higher than originalFPS
     // This shouldn't be possible in the UI, but we should still prevent it here.
@@ -3230,6 +3322,10 @@ async function finalizeMediaImport(
           jsonConfig.transcodedImageFiles.push(npath.basename(destAbsPath));
         }
       }
+      // Storage folder + video/image name can exceed Windows MAX_PATH once
+      // DIVE_Projects/<id>/ is prepended; fail with a clear message instead of
+      // a silent conversion/pipeline breakdown later.
+      assertWindowsPathLength(destAbsPath, 'Transcoded media path');
       srcDstList.push([absPath, destAbsPath]);
     });
   }
@@ -3239,6 +3335,7 @@ async function finalizeMediaImport(
     ? { ...jsonConfig.typeHierarchy }
     : undefined;
   const importWarnings: string[] = [];
+  let cameraHasStereo3d = false;
   if (datasetType === MultiType && jsonConfig.multiCam?.cameras) {
     const { cameras } = jsonConfig.multiCam;
     const orderedCameraNames = orderedMultiCamCameraNames(jsonConfig.multiCam);
@@ -3279,6 +3376,9 @@ async function finalizeMediaImport(
         true,
       );
       importWarnings.push(...imported.warnings);
+      if (isStereo3dReady(Object.values(imported.jsonConfig.attributes ?? {}))) {
+        cameraHasStereo3d = true;
+      }
       if (imported.typeHierarchy) {
         const merged = mergeCameraTypeHierarchy(
           promotedTypeHierarchy,
@@ -3295,6 +3395,13 @@ async function finalizeMediaImport(
   if (promotedTypeHierarchy && Object.keys(promotedTypeHierarchy).length > 0) {
     jsonConfig.typeHierarchy = promotedTypeHierarchy;
   }
+  // The viewer reads attribute definitions from the parent dataset, but the ones
+  // inferred from each camera's annotation file stay on that camera. When a
+  // camera's annotations carry stereo3d_x/y/z values, give the parent their
+  // definitions so the Track 3D Viewer can plot them.
+  if (jsonConfig.subType === 'stereo' && cameraHasStereo3d) {
+    jsonConfig.attributes = withStereo3dAttributes(jsonConfig.attributes);
+  }
   const finalImport = await _importTrackFile(
     settings,
     jsonConfig.id,
@@ -3310,7 +3417,7 @@ async function finalizeMediaImport(
   // After the configuration file, so a species list always declares against the styling that
   // file brought rather than the other way around.
   if (args.speciesFileAbsPath) {
-    await dataFileImport(settings, jsonConfig.id, args.speciesFileAbsPath);
+    await dataFileImport(settings, jsonConfig.id, args.speciesFileAbsPath, false, '', true);
   }
   const conversionJobArgs: ConversionArgs = {
     type: JobType.Conversion,
@@ -3376,49 +3483,6 @@ async function getDisplayImagePath(
     console.warn(`[display] getDisplayImagePath: error for dataset "${datasetId}":`, err);
     return null;
   }
-}
-
-async function openLink(url: string) {
-  shell.openExternal(url);
-}
-
-/**
- * Open a file or folder in the system file manager.
- * Returns an empty string on success or an error message on failure.
- *
- * shell.openPath can hang indefinitely on Linux (never resolving its promise),
- * which breaks ipcMain.handle callers. Files use showItemInFolder; directories
- * use a detached platform opener so the IPC handler always replies promptly.
- */
-async function openPathInFileManager(targetPath: string): Promise<string> {
-  if (!targetPath?.trim()) {
-    return 'No path specified';
-  }
-  const resolved = npath.resolve(targetPath.trim());
-  if (!(await fs.pathExists(resolved))) {
-    return `Path does not exist: ${resolved}`;
-  }
-
-  const stat = await fs.stat(resolved);
-  if (stat.isFile()) {
-    shell.showItemInFolder(resolved);
-    return '';
-  }
-
-  if (process.platform === 'linux') {
-    spawn('xdg-open', [resolved], { detached: true, stdio: 'ignore' }).unref();
-    return '';
-  }
-  if (process.platform === 'win32') {
-    spawn('explorer', [resolved], { detached: true, stdio: 'ignore' }).unref();
-    return '';
-  }
-  if (process.platform === 'darwin') {
-    spawn('open', [resolved], { detached: true, stdio: 'ignore' }).unref();
-    return '';
-  }
-
-  return shell.openPath(resolved);
 }
 
 async function exportDataset(settings: Settings, args: ExportDatasetArgs) {
@@ -3642,8 +3706,6 @@ export {
   frameMetadataSourceDirectories,
   discoverMetadataAttachment,
   discoverSpeciesList,
-  openLink,
-  openPathInFileManager,
   ingestDataFiles,
   saveDetections,
   saveConfig,
@@ -3651,6 +3713,7 @@ export {
   processTrainedPipeline,
   findResumableTrainingJobs,
   discardResumableTraining,
+  readJobLog,
   saveAttributes,
   saveAttributeTrackFilters,
   findImagesInFolder,

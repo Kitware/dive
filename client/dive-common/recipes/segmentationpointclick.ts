@@ -24,7 +24,9 @@
  *   "Latest point rejected by segmentation method"
  */
 
-import { ref, Ref } from 'vue';
+import {
+  ref, shallowReactive, shallowRef, Ref,
+} from 'vue';
 import EventBus, { createEventBus } from 'dive-common/utils/eventBus';
 
 import Track from 'vue-media-annotator/track';
@@ -142,7 +144,16 @@ export default class SegmentationPointClick implements Recipe {
   private lastLowResMask: number[][] | null = null;
 
   /** Pending polygon from async prediction */
-  private pendingPolygon: [number, number][] | null = null;
+  private pendingPolygonRef = shallowRef<[number, number][] | null>(null);
+
+  // Reactive, so controls can follow whether there is a segment to confirm.
+  private get pendingPolygon(): [number, number][] | null {
+    return this.pendingPolygonRef.value;
+  }
+
+  private set pendingPolygon(polygon: [number, number][] | null) {
+    this.pendingPolygonRef.value = polygon;
+  }
 
   /** Every component of the pending mask */
   private pendingPolygons: SegmentationPolygon[] | null = null;
@@ -174,7 +185,7 @@ export default class SegmentationPointClick implements Recipe {
   private currentFrame: number = 0;
 
   /** Per-frame segmentation data for multi-frame support */
-  private frameData: Map<number, FrameSegmentationData> = new Map();
+  private frameData: Map<number, FrameSegmentationData> = shallowReactive(new Map());
 
   /** Whether the recipe is currently loading (initializing the service) */
   loading: Ref<boolean>;

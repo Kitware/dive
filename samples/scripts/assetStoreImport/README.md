@@ -2,7 +2,7 @@
 
 This folder contains scripts to generate sample video and image sequence data, and to host it in a SeaweedFS S3 bucket suitable for importing into DIVE using the AssetStore Importing Tool.
 
-For the product documentation on bucket layout, annotations, and frame-metadata pairing, see [AssetStore Importing and Data Structure](../../../docs/Deployment-AssetStore-Import.md).
+For the product documentation on bucket layout, annotations, species lists, and frame-metadata pairing, see [AssetStore Importing and Data Structure](../../../docs/Deployment-AssetStore-Import.md).
 
 Prerequisites
 
@@ -24,6 +24,9 @@ The script generateSampleData.py creates a folder structure containing:
 - Frame metadata:
     - Videos: a sibling sidecar named `{videoStem}_metadata.{csv|json|txt}` or `{videoStem}-metadata.{csv|json|txt}`. Assetstore import moves it into the video folder as `frame_metadata.{ext}` and postprocess links it as the dataset metadata file.
     - Image sequences: a reserved `frame_metadata.{csv|json|txt}` or `frame-metadata.{csv|json|txt}` file inside the sequence folder (already in place for postprocess attachment).
+- Species lists: each dataset gets one random list of types, as KWCOCO JSON, VIAME TXT, or VIAME CSV. The content is a flat list or a hierarchy; TXT and CSV lists may also use synonyms. One or two listed species are used by the sample annotations and at least one is left empty; every dataset also has a track whose type is a random word that is not in the list. The script prints each file, its style, and which species are annotated or empty.
+    - Videos: a sibling named `{videoStem}.species.{json|txt|csv}`, which import moves into the video folder.
+    - Image sequences: `species.{json|txt|csv}` or `{folder}.species.{json|txt|csv}` inside the sequence folder.
 
 Usage
 ```bash
@@ -37,11 +40,17 @@ uv run --script generateSampleData.py
 - --videos (-v): Maximum videos per folder (default: 2)  
 - --total (-t): Total number of datasets (videos or image sequences) to create (default: 10)
 - --annotation-formats: Comma-separated formats (`dive-json`, `viame-csv`, `coco-json`). Default mixes `coco-json,viame-csv`. Use `viame-csv` alone to focus on CSV FPS import testing.
+- --species-formats: Comma-separated species list formats (`json`, `txt`, `csv`). Default mixes all three. Pass `""` to write no species lists.
 
 Example focused on CSV FPS testing:
 ```bash
 uv run --script generateSampleData.py --annotation-formats viame-csv --total 8
 uv run --script seaweedFSConfig.py
+```
+
+Example focused on CSV species lists:
+```bash
+uv run --script generateSampleData.py --species-formats csv --total 8
 ```
 
 The script will randomly generate videos or image sequences with annotations inside the output directory.  The output directory defaults to ./sample
@@ -105,6 +114,7 @@ Example Output
     - You should be able to open DIVE Datasets and they should have random annotations in them.
     - Video datasets with VIAME CSV should keep the annotation FPS from the CSV `# metadata` line (see `_annfps{N}` in the filename). Other videos use video FPS. Image sequences should default to 1FPS.
     - Video and image-sequence datasets should show an attached frame-metadata file (`frame_metadata` / `frame-metadata` with `.csv`/`.json`/`.txt`). Videos get it via the paired `{stem}_metadata` / `{stem}-metadata` sidecar; image sequences already include the reserved name in-folder.
+    - Every dataset should list the types from its species list. The Type List shows the annotated species and one or more random, unlisted types; turn on **Show Empty** in its settings to also see the empty species. Sample confidences are random, so a track below the default 0.1 threshold is hidden until you lower the confidence filter.
 
 
 Notes

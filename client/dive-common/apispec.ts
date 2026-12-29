@@ -12,6 +12,7 @@ import type {
   CameraHomographies, CameraObservations, CameraTransformTypes, RegistrationSource,
 } from 'vue-media-annotator/alignedView/CameraRegistrationStore';
 import type { CameraRole } from 'dive-common/pipelineCameraOrder';
+import type { TrainingCameras } from 'dive-common/trainingCameras';
 import type { TrainingSplit } from 'dive-common/trainingSplit';
 import type { PercentileStretch } from 'vue-media-annotator/use/useImageEnhancements';
 import type {
@@ -67,6 +68,8 @@ interface DiveParam {
 }
 
 interface PipeMetadata {
+  /** Title shown in pipeline lists, from a `# Name:` header. */
+  name?: string;
   description?: string;
   inputType?: string;
   outputType?: string;
@@ -162,6 +165,8 @@ interface Pipe {
   ownerLogin?: string;
   /** True when the pack has a top-level .weights/.ckpt/.pth for ONNX conversion. */
   onnxConvertible?: boolean;
+  /** Web trained packs: the pack's `requires_input` setting. Read it through `pipelineRequiresInput`. */
+  requiresInput?: boolean;
 }
 
 interface Category {
@@ -171,6 +176,8 @@ interface Category {
 
 interface TrainingConfig {
   name: string;
+  /** Title shown in config lists, from a `# Name:` header. */
+  displayName?: string;
   description?: string;
 }
 
@@ -188,6 +195,15 @@ interface TrainingConfigs {
 }
 
 type Pipelines = Record<string, Category>;
+
+/** The annotation file a dataset (or one camera of it) last had imported. */
+interface LastAnnotationImport {
+  fileName: string;
+  /** ISO timestamp of the import, when known. */
+  created?: string;
+  /** Annotations were saved or regenerated after this file was imported. */
+  changedSince?: boolean;
+}
 
 interface SaveDetectionsArgs {
   tracks: {
@@ -477,6 +493,10 @@ interface Api {
       path?: string;
       folderId?: string;
     },
+    /** Cameras of stereo and multicamera datasets to train on; default all. */
+    trainingCameras?: TrainingCameras,
+    /** Hours after which the run stops and keeps its best model so far. */
+    timeLimitHours?: number,
   ): Promise<unknown>;
 
   /**
@@ -587,6 +607,12 @@ interface Api {
   }): Promise<unknown>;
   importAnnotationFile(id: string, path: string, file?: File,
     additive?: boolean, additivePrepend?: string, set?: string): Promise<boolean | string[]>;
+  /**
+   * The annotation file most recently imported into a dataset (for a composite
+   * multicam id, into that camera), when the platform keeps a record of it.
+   * Web reads its revision log; desktop keeps no such record.
+   */
+  getLastAnnotationImport?(id: string, set?: string): Promise<LastAnnotationImport | null>;
   // Desktop-only calibration persistence functions
   getLastCalibration?(): Promise<string | null>;
   saveCalibration?(path: string): Promise<{ savedPath: string; updatedDatasetIds: string[] }>;
@@ -950,6 +976,7 @@ export type {
   NewDatasetJobConfig,
   PipeMetadata,
   Pipelines,
+  LastAnnotationImport,
   SaveDetectionsArgs,
   SaveAttributeArgs,
   SaveAttributeTrackFilterArgs,
