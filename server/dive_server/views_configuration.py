@@ -17,7 +17,7 @@ from girder.utility import setting_utilities
 from girder_jobs.models.job import Job
 import requests
 
-from dive_server import crud, crud_rpc, worker_capabilities
+from dive_server import container_updates, crud, crud_rpc, worker_capabilities
 from dive_tasks import tasks
 from dive_utils import TRUTHY_META_VALUES, addons, constants, models, stereo_models, types
 
@@ -93,7 +93,10 @@ class ConfigurationResource(Resource):
         self.route("PUT", ("jobs_disabled",), self.update_jobs_disabled)
         self.route("PUT", ("max_training_hours",), self.update_max_training_hours)
         self.route("POST", ("upgrade_pipelines",), self.upgrade_pipelines)
+        self.route("GET", ("update_containers",), self.get_container_updates)
+        self.route("GET", ("update_containers", "check"), self.check_container_updates)
         self.route("POST", ("update_containers",), self.update_containers)
+        self.route("DELETE", ("update_containers",), self.cancel_container_update)
         self.route("GET", ("stats",), self.get_dataset_stats)
         self.route("GET", ("annotation_stats",), self.get_annotation_stats)
         self.route("POST", ("annotation_stats",), self.start_annotation_stats)
@@ -110,6 +113,7 @@ class ConfigurationResource(Resource):
             **capabilities,
             'jobsDisabled': jobs_disabled['disabled'],
             'jobsDisabledMessage': jobs_disabled['message'],
+            'updatePending': container_updates.is_pending(),
             'maxTrainingHours': worker_capabilities.get_max_training_hours(),
         }
 
@@ -335,27 +339,50 @@ class ConfigurationResource(Resource):
 
     @access.admin
     @autoDescribeRoute(
-        Description(
-            "Force an update to the docker containers through watchtower using http interface"
-        )
+        Description("Get the container versions and the progress of a container update")
     )
-    def update_containers(self):
+    def get_container_updates(self):
+        return container_updates.get_status()
+
+    @access.admin
+    @autoDescribeRoute(
+        Description("Check which containers have a newer image, without updating them")
+        .notes("Watchtower asks the registry, which takes several seconds.")
+        .errorResponse("Watchtower is not available.", 502)
+    )
+    def check_container_updates(self):
         try:
-            print('Sending Post Request')
-            url = "http://watchtower:8080/v1/update"
-            token = os.environ.get("WATCHTOWER_API_TOKEN", "mytoken")
-            headers = {"Authorization": f"Bearer {token}"}
-            req = requests.get(url, headers=headers)
-            req.raise_for_status()
-            return "Update Successful"
-        except requests.exceptions.HTTPError as err:
-            return f"HTTP error occurred: {err}"
-        except requests.exceptions.ConnectionError as err:
-            return f"Error Connecting: {err}"
-        except requests.exceptions.Timeout as err:
-            return f"Timeout Error: {err}"
-        except requests.exceptions.RequestException as err:
-            return f"Something went wrong: {err}"
+            return container_updates.check_for_updates()
+        except container_updates.WatchtowerError as err:
+            raise RestException(str(err), code=502)
+
+    @access.admin
+    @autoDescribeRoute(
+        Description("Update the DIVE containers through Watchtower once no jobs are running")
+        .notes("New jobs are refused, and queued ones held, until the update has finished.")
+        .param(
+            "force",
+            "Do not wait for running jobs. They are interrupted and start over after the update.",
+            dataType="boolean",
+            default=False,
+            required=False,
+        )
+        .errorResponse("Watchtower is not available.", 502)
+    )
+    def update_containers(self, force: bool):
+        try:
+            container_updates.request_update(self.getCurrentUser(), force)
+        except container_updates.WatchtowerError as err:
+            raise RestException(str(err), code=502)
+        return container_updates.get_status()
+
+    @access.admin
+    @autoDescribeRoute(
+        Description("Cancel a waiting container update, or stop following a started one")
+    )
+    def cancel_container_update(self):
+        container_updates.cancel_update()
+        return container_updates.get_status()
 
     @access.admin
     @autoDescribeRoute(

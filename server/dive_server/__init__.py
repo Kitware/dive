@@ -14,6 +14,7 @@ from girder_large_image.constants import PluginSettings as LargeImageSettings
 
 from dive_utils import constants
 
+from .container_updates import start_updater
 from .crud_annotation import GroupItem, RevisionLogItem, TrackItem
 from .event import send_new_user_email
 from .job_liveness import job_heartbeat, start_reaper
@@ -51,6 +52,7 @@ class GirderPlugin(plugin.GirderPlugin):
         info['apiRoot'].job.route("GET", ("queued",), countJobs)
         info['apiRoot'].job.route("PUT", (":id", "dive_heartbeat"), job_heartbeat)
         start_reaper()
+        start_updater()
         info["apiRoot"].user.route("PUT", (":id", "use_private_queue"), use_private_queue)
         info["apiRoot"].folder.route("GET", ("shared-folders",), list_shared_folders)
         info["apiRoot"].folder.route(

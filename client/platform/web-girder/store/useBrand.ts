@@ -27,8 +27,7 @@ const defaultBrandData: BrandData = {
   favicon: undefined,
   logo: defaultLogo,
   name: 'DIVE',
-  loginMessage: `DIVE is automatically updated
-        at 2AM EST/EDT on Thursdays. Downtime is typically
+  loginMessage: `DIVE is updated from time to time. Downtime is typically
         less than 10 minutes.`,
   alertMessage: '',
   trainingMessage: `Training Jobs depending on the configuration and the size/number of datasets can
