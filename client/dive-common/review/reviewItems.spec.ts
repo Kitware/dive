@@ -5,6 +5,7 @@ import {
   collectAttributeKeys,
   collectTypes,
   chipCycleIntervalMs,
+  countTypeEntries,
   cycleIntervalFor,
   frameGeometry,
   groupReviewItems,
@@ -12,6 +13,7 @@ import {
   matchTypePair,
   sampleFrames,
   sortReviewItems,
+  sortTypeCounts,
   tracksOverlapping,
 } from './reviewItems';
 import { DEFAULT_REVIEW_QUERY } from './types';
@@ -161,12 +163,44 @@ describe('vocabularies', () => {
       },
     ];
     expect(collectTypes(tracks)).toEqual(['alpha', 'beta', 'zeta']);
-    expect(collectTypes(tracks, 0.5)).toEqual(['alpha', 'beta']);
     expect(collectAttributeKeys(tracks, {
       defined: {
         belongs: 'track', datatype: 'text', name: 'defined', key: 'track_defined',
       },
     })).toEqual(['defined', 'detAttr', 'trackAttr']);
+  });
+});
+
+describe('type counts', () => {
+  const tracks = [
+    track(0, [['a', 0.9], ['b', 0.4]], [0]),
+    track(1, [['b', 0.8]], [0, 1]),
+    track(2, [['b', 0.7]], [0]),
+    track(3, [], [0]),
+    track(4, [['a', 1]], [0], { features: [{ frame: 0, keyframe: true }] }),
+  ];
+
+  it.each([0, 0.5, 0.75, 1])('counts what each type query lists at %s', (threshold) => {
+    const counts = countTypeEntries([[tracks]], threshold);
+    ['', 'a', 'b'].forEach((type) => {
+      const listed = buildReviewItems('d', tracks, { ...DEFAULT_REVIEW_QUERY, type, threshold }, 8).length;
+      expect(counts.find((row) => row.type === type)?.count ?? 0).toBe(listed);
+    });
+  });
+
+  it('counts a track shared by cameras once, but not across sequences', () => {
+    const left = [track(0, [['a', 0.9]], [0])];
+    const right = [track(0, [['a', 0.2], ['b', 0.9]], [0])];
+    expect(countTypeEntries([[left, right]], 0.5)).toEqual([
+      { type: '', count: 1 }, { type: 'a', count: 1 }, { type: 'b', count: 1 },
+    ]);
+    expect(countTypeEntries([[left], [left]], 0.5)).toEqual([{ type: '', count: 2 }, { type: 'a', count: 2 }]);
+  });
+
+  it('sorts by count or name, keeping any type first', () => {
+    const counts = [{ type: 'c', count: 2 }, { type: 'b', count: 2 }, { type: 'd', count: 5 }, { type: '', count: 1 }];
+    expect(sortTypeCounts(counts, 'count').map(({ type }) => type)).toEqual(['', 'd', 'b', 'c']);
+    expect(sortTypeCounts(counts, 'name').map(({ type }) => type)).toEqual(['', 'b', 'c', 'd']);
   });
 });
 

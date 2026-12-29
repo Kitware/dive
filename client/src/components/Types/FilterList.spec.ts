@@ -19,6 +19,7 @@ vi.mock('dive-common/vue-utilities/prompt-service', () => ({
 
 const provideMocks = vi.hoisted(() => ({
   seekFrame: vi.fn(),
+  frame: 0,
   intervalSearch: vi.fn<(range: [number, number]) => string[]>(() => []),
   getPossible: vi.fn(),
   annotationMap: new Map<number, unknown>(),
@@ -74,7 +75,7 @@ vi.mock('../../provides', () => ({
     return datasetId;
   },
   useReadOnlyMode: () => ref(false),
-  useTime: () => ({ frame: ref(0) }),
+  useTime: () => ({ frame: ref(provideMocks.frame) }),
   usePendingSaveCount: () => ref(0),
 }));
 
@@ -185,6 +186,7 @@ describe('FilterList hierarchy members', () => {
   beforeEach(() => typeListViewStore.clear());
   beforeEach(() => {
     provideMocks.seekFrame.mockReset();
+    provideMocks.frame = 0;
     provideMocks.intervalSearch.mockReset().mockReturnValue([]);
     provideMocks.getPossible.mockReset();
     provideMocks.annotationMap.clear();
@@ -856,6 +858,52 @@ describe('FilterList hierarchy members', () => {
 
     expect(provideMocks.seekFrame).toHaveBeenCalledWith(5);
     expect(provideMocks.intervalSearch).toHaveBeenCalledTimes(intervalSearchCalls);
+  });
+
+  it('jumps to a peak that lies between keyframes', () => {
+    clientSettings.typeSettings.suppressionType = 'Suppressed';
+    const tracks = [[0, 50], [20, 60], [40, 70]].map(([begin, end], id) => {
+      const features = featuresAt([begin, end]);
+      features[begin].interpolate = true;
+      return new Track(id, { confidencePairs: [['leaf', 1]], features });
+    });
+    const { filterControls, styleManager } = makeCountHierarchyFixture({
+      tracks, hierarchy: null, checkedTypes: ['leaf'],
+    });
+    provideMocks.getPossible.mockImplementation((id: number) => (
+      tracks.find((track) => track.id === id)
+    ));
+    const { vm } = mountFilterList({
+      filterControls, styleManager, showEmptyTypes: false, height: 240, headerHeight: 80,
+    });
+
+    vm.goToPeakTrackFrame('leaf');
+
+    expect(provideMocks.seekFrame).toHaveBeenCalledWith(40);
+  });
+
+  it('counts interpolated boxes on the frame, but not tracks in a gap', () => {
+    clientSettings.typeSettings.filterTypesByFrame = false;
+    clientSettings.typeSettings.suppressionType = '';
+    provideMocks.intervalSearch.mockReturnValue(['1', '2']);
+    provideMocks.frame = 3;
+    const tracks = [true, false].map((interpolate, index) => {
+      const features = featuresAt([0, 5]);
+      features[0].interpolate = interpolate;
+      return new Track(index + 1, {
+        begin: 0, end: 5, confidencePairs: [['leaf', 1]], features,
+      });
+    });
+    const { filterControls, styleManager } = makeCountHierarchyFixture({
+      tracks, hierarchy: null, checkedTypes: ['leaf'],
+    });
+    provideMocks.getPossible.mockImplementation((id: number) => (
+      tracks.find((track) => track.id === id)
+    ));
+    const { vm } = mountFilterList({
+      filterControls, styleManager, showEmptyTypes: false, height: 240, headerHeight: 80,
+    });
+    expect(vm.virtualTypes[0].displayText).toBe('1 / 2\u00A0 leaf');
   });
 
   it('finds a region-suppression-aware peak without rescanning each frame', () => {

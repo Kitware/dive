@@ -51,3 +51,6 @@ transcoding_requirements.json
 
 # cameraRegistration — generated rig (default: ./sample)
 scripts/cameraRegistration/sample/
+
+# reviewStatistics — generated datasets (default: ./sample)
+scripts/reviewStatistics/sample/

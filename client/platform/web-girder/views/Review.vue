@@ -3,6 +3,7 @@ import { computed, defineComponent } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useGirderRest } from 'platform/web-girder/plugins/girder';
 import ReviewPage from 'dive-common/components/Review/ReviewPage.vue';
+import { onSavedInAnotherTab } from 'platform/web-girder/annotationSaves';
 import { reviewViewerLocation, ViewerFocus } from 'dive-common/review/viewerNavigation';
 
 export default defineComponent({
@@ -23,12 +24,14 @@ export default defineComponent({
 
     const fallbackDatasetId = computed(() => (typeof route.query.fromDataset === 'string' ? route.query.fromDataset : ''));
 
-    function openViewer(datasetId: string, focus: ViewerFocus) {
-      router.push(reviewViewerLocation(datasetId, focus));
+    function openViewer(datasetId: string, focus: ViewerFocus, newTab = false) {
+      const location = reviewViewerLocation(datasetId, focus);
+      if (newTab) window.open(router.resolve(location).href, '_blank', 'noopener');
+      else router.push(location);
     }
 
     return {
-      initialDatasetIds, fallbackDatasetId, openViewer, owner, retainSession,
+      initialDatasetIds, fallbackDatasetId, openViewer, onSavedInAnotherTab, owner, retainSession,
     };
   },
 });
@@ -40,6 +43,8 @@ export default defineComponent({
     :fallback-dataset-id="fallbackDatasetId"
     :session-owner="owner"
     :retain-session="retainSession"
+    viewer-tabs
+    :watch-other-saves="onSavedInAnotherTab"
     @open-viewer="openViewer"
   />
 </template>

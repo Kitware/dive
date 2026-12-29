@@ -2476,14 +2476,24 @@ export default defineComponent({
 
     /**
      * Apply a deep link (initialFrame / initialTrackId) once: after the
-     * annotations are loaded and the media controller reports its frame
-     * range, so the seek is not swallowed by the annotator's own init seek.
+     * annotations are loaded and every camera shows its first frame. Annotators
+     * ignore seeks before then, and an image camera reports its frame range
+     * well before it is ready.
      */
     let initialFocusApplied = false;
+    const mediaReady = computed(() => {
+      const { getController } = aggregateController.value;
+      try {
+        return multiCamList.value.every((camera) => getController(camera).ready.value);
+      } catch {
+        // A camera of the dataset has not mounted yet.
+        return false;
+      }
+    });
     watch(
-      () => [progress.loaded, aggregateController.value.maxFrame.value] as const,
-      ([loaded, maxFrame]) => {
-        if (initialFocusApplied || !loaded) return;
+      () => [progress.loaded, mediaReady.value, aggregateController.value.maxFrame.value] as const,
+      ([loaded, ready, maxFrame]) => {
+        if (initialFocusApplied || !loaded || !ready) return;
         if (props.initialFrame === undefined && props.initialTrackId === undefined) return;
         if (props.initialFrame !== undefined && maxFrame <= 0) return;
         initialFocusApplied = true;

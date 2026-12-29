@@ -1,4 +1,6 @@
 import { orderedMultiCamCameraNames } from 'dive-common/multicamDisplay';
+import { buildReviewStatistics, ReviewStatistics } from 'dive-common/review/statistics';
+import { clientSettings } from 'dive-common/store/settings';
 import { orderedHeadTail } from 'vue-media-annotator/headTail';
 /**
  * State behind the Review page: the datasets under review (with their
@@ -22,7 +24,7 @@ import { createFrameSource, FrameSource } from 'dive-common/review/frameSource';
 import createReviewRequestQueue from 'dive-common/review/requestQueue';
 import { createChipStore, ChipStore } from 'dive-common/review/chipStore';
 import {
-  buildReviewItems, CameraMembership, collectAttributeKeys, collectTypes, findTrackAt as findTrackIn,
+  buildReviewItems, CameraMembership, collectAttributeKeys, collectTypes, countTypeEntries, findTrackAt as findTrackIn,
   frameRefFor, groupReviewItems, sortReviewItems,
 } from 'dive-common/review/reviewItems';
 import { usePersistentGridSettings } from 'dive-common/review/gridSettings';
@@ -36,6 +38,7 @@ import {
   ReviewQuery,
   ReviewSettings,
   ReviewSortOrder,
+  ReviewTypeCount,
 } from 'dive-common/review/types';
 
 const CHIP_OUTLINE = '#00e5ff';
@@ -71,7 +74,20 @@ export interface ReviewDataset {
   croppable: boolean;
 }
 
+/** What the Statistics view shows; kept with the session so returning from the viewer restores it. */
+export interface ReviewStatisticsView {
+  table: 'categories' | 'attributes' | 'datasets';
+  /** Types the by-dataset table is limited to; all when empty. */
+  types: string[];
+  showEmpty: boolean;
+  sortBy: { key: string; order?: boolean | 'asc' | 'desc' }[];
+  /** Datasets whose timeline is open. */
+  expanded: string[];
+}
+
 export interface ReviewService {
+  statisticsView: ReviewStatisticsView;
+  statistics: Readonly<Ref<ReviewStatistics>>;
   datasets: Readonly<Ref<ReviewDataset[]>>;
   available: Readonly<Ref<ScoringDatasetSummary[]>>;
   query: ReviewQuery;
@@ -87,7 +103,8 @@ export interface ReviewService {
   stale: Readonly<Ref<boolean>>;
   /** Bumps each time the query runs, so grids can return to their first page. */
   queryGeneration: Readonly<Ref<number>>;
-  types: Readonly<Ref<string[]>>;
+  /** Entries each type query would list at the current threshold, '' (any type) included. */
+  typeCounts: Readonly<Ref<ReviewTypeCount[]>>;
   knownTypes: Readonly<Ref<string[]>>;
   attributeKeys: Readonly<Ref<string[]>>;
   pendingCount: Readonly<Ref<number>>;
@@ -138,6 +155,10 @@ export interface ReviewService {
   save(): Promise<void>;
   discardChanges(): Promise<boolean>;
   refreshOnResume(): Promise<boolean>;
+  /** Whether this dataset (`rig/camera` for one camera) has been read, or is being read. */
+  isRead(id: string): boolean;
+  /** Reload these camera datasets from storage; refused (false) while edits are pending. */
+  refreshDatasets(ids: string[]): Promise<boolean>;
   clearError(): void;
   dispose(): void;
 }
@@ -530,10 +551,34 @@ function createScopedReviewService(deps: ReviewServiceDeps): ReviewService {
     return dataRevision.value;
   }
 
-  /** Types the query can ask for: present on the selected datasets at the current threshold. */
-  const types = computed(() => {
+  const statisticsView = reactive<ReviewStatisticsView>({
+    table: 'categories', types: [], showEmpty: false, sortBy: [], expanded: [],
+  });
+
+  const statistics = computed(() => {
     dependOnData();
-    return collectTypes(allTracks(), query.threshold);
+    return buildReviewStatistics([...loaded.entries()]
+      .filter(([id]) => entry(id)?.status === 'ready')
+      .sort(([a], [b]) => (memberships.get(a)?.rank ?? 0) - (memberships.get(b)?.rank ?? 0))
+      .map(([id, dataset]) => ({
+        config: dataset.config,
+        tracks: dataset.tracks.values(),
+        sequenceId: parentOf(id),
+        sequenceName: datasetName(parentOf(id)),
+      })), {
+      type: clientSettings.typeSettings.suppressionType,
+      threshold: clientSettings.typeSettings.suppressionThreshold,
+    });
+  });
+
+  const typeCounts = computed(() => {
+    dependOnData();
+    const sequences = new Map<string, Iterable<TrackData>[]>();
+    loaded.forEach((dataset, id) => {
+      const sequence = parentOf(id);
+      sequences.set(sequence, [...(sequences.get(sequence) ?? []), dataset.tracks.values()]);
+    });
+    return countTypeEntries(sequences.values(), query.threshold);
   });
 
   /** Every type on the selected datasets, offered when assigning a type. */
@@ -859,18 +904,27 @@ function createScopedReviewService(deps: ReviewServiceDeps): ReviewService {
   }
 
   /** Reload clean snapshots before the resumed page can edit them. */
-  async function refreshOnResume() {
+  async function refreshDatasets(ids: string[]) {
     if (pendingCount.value > 0 || saving.value) {
       error.value = 'Save or discard pending changes before refreshing the review session.';
       return false;
     }
-    const ids = datasets.value.filter((dataset) => dataset.status !== 'queued').map((dataset) => dataset.id);
+    // Dropped first, so nothing can be edited and then lost to the reload.
     ids.forEach((id) => dropLoaded(id));
     chipStore.reset();
     dataRevision.value += 1;
     runQuery();
     await Promise.all(ids.map((id) => reloadDataset(id)));
     return ids.every((id) => entry(id)?.status === 'ready');
+  }
+
+  function refreshOnResume() {
+    return refreshDatasets(datasets.value.filter((dataset) => dataset.status !== 'queued').map((dataset) => dataset.id));
+  }
+
+  function isRead(id: string) {
+    const dataset = entry(id);
+    return !!dataset && dataset.status !== 'queued';
   }
 
   function clearError() {
@@ -896,10 +950,12 @@ function createScopedReviewService(deps: ReviewServiceDeps): ReviewService {
     sort,
     items,
     entries,
+    statistics,
+    statisticsView,
     dataRevision,
     stale,
     queryGeneration,
-    types,
+    typeCounts,
     knownTypes,
     attributeKeys,
     pendingCount,
@@ -936,6 +992,8 @@ function createScopedReviewService(deps: ReviewServiceDeps): ReviewService {
     save,
     discardChanges,
     refreshOnResume,
+    refreshDatasets,
+    isRead,
     clearError,
     dispose,
   };
