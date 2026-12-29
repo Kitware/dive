@@ -43,7 +43,13 @@ export interface Correspondence extends CorrespondencePoint {
   source: string;
 }
 
-/** Free-form producer stats (incl. `skipped` reason); preserved verbatim, never interpreted. */
+/**
+ * Free-form per-observation quality statistics, written by a producer (the
+ * align_cameras pipeline reports numMatches / numInliers / inlierRatio /
+ * rmsPx / coverage, and `skipped` with a machine-readable reason for rejected
+ * frames). Never interpreted structurally by the store -- preserved verbatim
+ * through round trips and surfaced by the review UI.
+ */
 export type ObservationStats = Record<string, unknown>;
 
 /**
@@ -217,14 +223,6 @@ function pseudoImageName(frame: number): string {
   return `frame://${frame}`;
 }
 
-/** Key-sorted JSON, so string snapshot comparison ignores map key order. */
-function canonicalJson(value: unknown): string {
-  return JSON.stringify(value, (_key, item) => (
-    item && typeof item === 'object' && !Array.isArray(item)
-      ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b)))
-      : item));
-}
-
 /**
  * Shared, reactive store for camera-registration data (per-image-pair
  * correspondence observations, fitted/loaded homographies, transform-type
@@ -346,11 +344,17 @@ export default class CameraRegistrationStore {
     this.dirty = computed(() => this.registrationSnapshot() !== this.savedSnapshot.value);
   }
 
-  /** Serialize the saved-to-dataset calibration state (observations, transforms, provenance). */
+  /**
+   * Serialize the saved-to-dataset calibration state (observations, transforms,
+   * provenance). A pair whose points were all undone keeps an empty list, which
+   * must compare equal to a pair that was never picked.
+   */
   private registrationSnapshot(): string {
-    return canonicalJson({
+    return JSON.stringify({
       homographies: this.homographies.value,
-      observations: this.observations.value,
+      observations: Object.fromEntries(
+        Object.entries(this.observations.value).filter(([, list]) => list.length > 0),
+      ),
       transformTypes: this.transformTypes.value,
       source: this.source.value,
     });
@@ -380,79 +384,12 @@ export default class CameraRegistrationStore {
   /**
    * True when the saved baseline (last hydrate/save/load) already holds
    * registration data -- i.e. saving now would overwrite a persisted
-   * registration rather than create a fresh one. Empty observation lists
-   * don't count: clearing a pair leaves `[]` behind.
+   * registration rather than create a fresh one.
    */
   hasSavedRegistration(): boolean {
     const saved = this.savedRegistrationValues();
     return Object.keys(saved.homographies).length > 0
       || Object.values(saved.observations).some((list) => list.length > 0);
-  }
-
-  private static pairState(
-    values: {
-      homographies: CameraHomographies;
-      observations: CameraObservations;
-      transformTypes: CameraTransformTypes;
-    },
-    key: string,
-  ): string {
-    return canonicalJson({
-      homography: values.homographies[key] ?? null,
-      // A cleared pair keeps an empty list.
-      observations: values.observations[key] ?? [],
-      transformType: values.transformTypes[key] ?? null,
-    });
-  }
-
-  pairDirty(key: string): boolean {
-    const current = {
-      homographies: this.homographies.value,
-      observations: this.observations.value,
-      transformTypes: this.transformTypes.value,
-    };
-    return CameraRegistrationStore.pairState(current, key)
-      !== CameraRegistrationStore.pairState(this.savedRegistrationValues(), key);
-  }
-
-  /** Saved baseline with only this pair replaced; other unsaved edits stay pending. */
-  valuesSavingPair(key: string): {
-    homographies: CameraHomographies;
-    observations: CameraObservations;
-    transformTypes: CameraTransformTypes;
-    source: RegistrationSource | null;
-    } {
-    const saved = JSON.parse(this.savedSnapshot.value);
-    const current = JSON.parse(canonicalJson({
-      homography: this.homographies.value[key],
-      observations: this.observations.value[key],
-      transformType: this.transformTypes.value[key],
-      source: this.source.value,
-    }));
-    function withPair<T>(map: Record<string, T>, value: T | undefined): Record<string, T> {
-      const next = { ...map };
-      if (value === undefined) {
-        delete next[key];
-      } else {
-        next[key] = value;
-      }
-      return next;
-    }
-    return {
-      homographies: withPair(saved.homographies, current.homography),
-      observations: withPair(saved.observations, current.observations),
-      transformTypes: withPair(saved.transformTypes, current.transformType),
-      source: current.source ?? null,
-    };
-  }
-
-  /** Rebaselines only this pair so other pairs' edits stay dirty. */
-  markPairSaved(key: string) {
-    this.savedSnapshot.value = canonicalJson(this.valuesSavingPair(key));
-  }
-
-  dirtyOutsidePair(key: string): boolean {
-    return canonicalJson(this.valuesSavingPair(key)) !== this.registrationSnapshot();
   }
 
   /**
@@ -911,24 +848,9 @@ export default class CameraRegistrationStore {
   }
 
   /**
-   * Drop all observations, the pending point, and any homography
-   * (fitted or file-loaded) for the active pair.
+   * Remove a pair's points, transform (fitted or file-loaded) and transform
+   * type. The keys go too, so saving drops the pair from its file.
    */
-  clearPair() {
-    const key = this.activePairKey();
-    this.pendingPoint.value = null;
-    this.selectedCorrespondenceId.value = null;
-    if (!key) {
-      return;
-    }
-    this.setObservationsForPair(key, []);
-    // Clearing is explicit: a file-loaded homography goes too. Dropping the
-    // 'loaded' mark lets maybeFitPair remove it through the normal path.
-    delete this.homographySources[key];
-    this.maybeFitPair(key);
-  }
-
-  /** Unlike clearPair, removes the keys so saving drops the pair from its file. */
   deletePair(key: string) {
     function without<T>(map: Record<string, T>): Record<string, T> {
       const next = { ...map };

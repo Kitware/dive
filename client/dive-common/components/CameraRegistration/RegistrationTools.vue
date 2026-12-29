@@ -17,6 +17,7 @@ import { MANUAL_SOURCE } from 'vue-media-annotator/alignedView/CameraRegistratio
 import TooltipBtn from 'vue-media-annotator/components/TooltipButton.vue';
 import { injectAggregateController } from 'vue-media-annotator/components/annotators/useMediaController';
 import { useApi } from 'dive-common/apispec';
+import isDesktopRuntime from 'dive-common/isDesktopRuntime';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 import { AutoRegisterRunOptions, useAutoRegisterJob } from 'dive-common/use/useAutoRegisterJob';
 import { loopClosureResidual, Matrix3 } from 'vue-media-annotator/alignedView/homography';
@@ -493,9 +494,6 @@ export default defineComponent({
       return Boolean(key && registration.homographies.value[key]
         && registration.isRefinedFromSource(key));
     });
-    const canClearPair = computed(
-      () => correspondences.value.length > 0 || hasLoadedTransform.value,
-    );
 
     // Short L/R labels keep the toggle from overflowing on long camera
     // names; the full names stay available as the button tooltip.
@@ -572,47 +570,44 @@ export default defineComponent({
       return `${here} -> ${shortCameraLabel(other.camera)}: (${ox.toFixed(1)}, ${oy.toFixed(1)})`;
     });
 
-    const fileReference = computed(
-      () => alignedView.reference.value ?? cameras.value[0] ?? null,
-    );
     const pairLabel = computed(() => `${camLeft.value ?? 'A'} ↔ ${camRight.value ?? 'B'}`);
-    const pairDirty = computed(
-      () => (activeKey.value ? registration.pairDirty(activeKey.value) : false),
-    );
-    const otherPairsDirty = computed(
-      () => (activeKey.value ? registration.dirtyOutsidePair(activeKey.value) : false),
-    );
-    /** Falls back to the saved baseline because a deleted pair is only there. */
-    const pairFileName = computed(() => {
-      const key = activeKey.value;
-      if (!key) {
-        return null;
-      }
-      const [left, right] = key.split('::');
-      const holdsPair = (file: ReturnType<typeof buildPerCameraRegistrationFiles>[number]) => (
-        file.body.pairs.some((pair) => pair.left === left && pair.right === right));
-      const reference = fileReference.value;
-      const next = buildPerCameraRegistrationFiles(registration.valuesSavingPair(key), reference);
-      const saved = buildPerCameraRegistrationFiles(registration.savedRegistrationValues(), reference);
-      return (next.find(holdsPair) ?? saved.find(holdsPair))?.name ?? null;
-    });
-
-    /** Persist the selected pair's file, confirming first if it overwrites a changed saved file. */
+    /**
+     * Persist the registration (all pairs) with the dataset: it is written as
+     * the project's per-camera <camera>_to_<reference>_registration.json files and restored
+     * on every dataset load (so the Align button works across sessions).
+     * Deliberately not gated on the
+     * active pair having correspondences: saving must also be able to persist
+     * a cleared state (so stale saved registration doesn't survive Clear All /
+     * per-row deletes) and state belonging to non-active pairs. Portable
+     * copies for sharing come from the Export menu's per-camera registration
+     * downloads, which read this saved state.
+     *
+     * Overwriting an existing saved registration (e.g. one imported from a
+     * producer like KAMERA) is confirmed first, naming only the per-camera
+     * file(s) whose content this save actually changes -- pairs the user
+     * didn't touch are rewritten byte-identical, which isn't an overwrite
+     * worth warning about.
+     */
     async function save() {
-      const key = activeKey.value;
-      if (!key) {
-        return;
-      }
       // Fit before diffing so the comparison reflects what will be written.
       registration.maybeFitActivePair();
-      // Group into per-camera files exactly as the persistence layer does.
+      // Group the saved baseline and the current state into per-camera files
+      // exactly the way the persistence layer writes them, against the same
+      // reference camera the backend uses (the dataset's Reference Camera
+      // choice, published by the viewer).
+      const reference = alignedView.reference.value ?? cameras.value[0] ?? null;
       const savedFiles = buildPerCameraRegistrationFiles(
         registration.savedRegistrationValues(),
-        fileReference.value,
+        reference,
       );
       const nextFiles = new Map(buildPerCameraRegistrationFiles(
-        registration.valuesSavingPair(key),
-        fileReference.value,
+        {
+          homographies: registration.homographies.value,
+          observations: registration.observations.value,
+          transformTypes: registration.transformTypes.value,
+          source: registration.source.value,
+        },
+        reference,
       ).map((file) => [file.name, file]));
       // Existing files this save replaces with different content (or removes,
       // for a cleared pair) -- the actual overwrites.
@@ -624,7 +619,10 @@ export default defineComponent({
         .map((file) => file.name);
       if (overwritten.length) {
         const text = [
-          `Saving will overwrite ${overwritten.join(', ')}.`,
+          // Only desktop keeps registrations in files; web stores them with the dataset.
+          isDesktopRuntime()
+            ? `Saving will overwrite ${overwritten.join(', ')}.`
+            : 'Saving will overwrite the registration saved with this dataset.',
         ];
         if (sourceReadout.value) {
           text.push(`Existing registration source: ${sourceReadout.value}`);
@@ -640,21 +638,15 @@ export default defineComponent({
           return;
         }
       }
-      await persistPair(key);
-    }
-
-    /** Other pairs are sent at their saved state so their files and pending edits are kept. */
-    async function persistPair(key: string) {
-      const values = registration.valuesSavingPair(key);
       saving.value = true;
       try {
         await saveConfig(datasetId.value, {
-          cameraHomographies: values.homographies,
-          cameraCorrespondences: values.observations,
-          cameraTransformTypes: values.transformTypes,
-          cameraRegistrationSource: values.source,
+          cameraHomographies: registration.homographies.value,
+          cameraCorrespondences: registration.observations.value,
+          cameraTransformTypes: registration.transformTypes.value,
+          cameraRegistrationSource: registration.source.value,
         });
-        registration.markPairSaved(key);
+        registration.markSaved();
       } finally {
         saving.value = false;
       }
@@ -662,29 +654,24 @@ export default defineComponent({
 
     const canDeletePair = computed(() => {
       const key = activeKey.value;
-      if (!key) {
-        return false;
-      }
-      const saved = registration.savedRegistrationValues();
-      return [
-        registration.homographies.value, registration.observations.value,
-        registration.transformTypes.value,
-        saved.homographies, saved.observations, saved.transformTypes,
-      ].some((map) => key in map);
+      return !!key && (key in registration.homographies.value
+        || key in registration.transformTypes.value
+        || registration.observationsForPair(key).length > 0);
     });
 
-    /** Disables the aligned view when no transform is left, so it can't re-enable itself later. */
+    /**
+     * Remove the pair as an ordinary unsaved edit. Disables the aligned view when
+     * no transform is left, so it can't re-enable itself later.
+     */
     async function deletePair() {
       const key = activeKey.value;
       if (!key) {
         return;
       }
-      const file = pairFileName.value;
       const confirmed = await prompt({
         title: `Delete ${pairLabel.value} Registration?`,
-        text: `Remove the ${pairLabel.value} points and transform`
-          + `${file ? `, and its entry in ${file}` : ''}? Other camera pairs are `
-          + 'not affected. This cannot be undone.',
+        text: `Remove all ${pairLabel.value} points and the transform? Other camera pairs `
+          + 'are not affected. The saved registration changes when you save.',
         positiveButton: 'Delete',
         negativeButton: 'Cancel',
         confirm: true,
@@ -696,7 +683,6 @@ export default defineComponent({
       if (!Object.keys(registration.homographies.value).length) {
         alignedView.setEnabled(false);
       }
-      await persistPair(key);
     }
 
     /** Auto Register: one align_cameras job over evenly spread frames; hidden without the align pipes. */
@@ -845,7 +831,6 @@ export default defineComponent({
       alignmentModeItems,
       hasTransform,
       refinedFromSource,
-      canClearPair,
       canClearLast,
       canFit,
       fitQualityColor,
@@ -853,9 +838,7 @@ export default defineComponent({
       setLinkedNav,
       linkedNav: registration.linkedNav,
       pairLabel,
-      pairDirty,
-      otherPairsDirty,
-      pairFileName,
+      dirty: registration.dirty,
       saving,
       sourceReadout,
       setTransformType,
@@ -984,7 +967,7 @@ export default defineComponent({
           Refined since the source registration
         </div>
       </template>
-      {{ pairDirty ? 'Save, then download' : 'Download' }} the camera's registration
+      {{ dirty ? 'Save, then download' : 'Download' }} the camera's registration
       from the Export menu to hand the refinement (and its points) back to the
       producer.
     </v-tooltip>
@@ -1278,13 +1261,6 @@ export default defineComponent({
                 tooltip-text="Undo the pending point, or the last completed pair"
                 @click="registration.clearLast()"
               />
-              <tooltip-btn
-                color="error"
-                icon="mdi-delete-sweep"
-                :disabled="!canClearPair"
-                tooltip-text="Clear all correspondences and any loaded transform for this pair"
-                @click="registration.clearPair()"
-              />
             </div>
             <v-table
               v-if="frameCorrespondences.length"
@@ -1399,35 +1375,17 @@ export default defineComponent({
       class="mt-2"
     />
 
-    <v-tooltip
-      location="bottom"
-      :disabled="!pairFileName"
+    <v-btn
+      block
+      :color="dirty ? 'success' : undefined"
+      :disabled="!dirty || saving"
+      size="small"
+      :loading="saving"
+      class="mt-3 mb-2"
+      @click="save"
     >
-      <template #activator="{ props }">
-        <div
-          class="mt-3 mb-2"
-          v-bind="props"
-        >
-          <v-btn
-            block
-            :color="pairDirty ? 'success' : undefined"
-            :disabled="!pairDirty || saving"
-            size="small"
-            :loading="saving"
-            @click="save"
-          >
-            {{ pairDirty ? `Save ${pairLabel}` : `${pairLabel} saved` }}
-          </v-btn>
-        </div>
-      </template>
-      Writes {{ pairFileName }}
-    </v-tooltip>
-    <span
-      v-if="otherPairsDirty"
-      class="text-body-small text-warning d-block mb-2"
-    >
-      Other camera pairs have unsaved changes; select a pair to save it.
-    </span>
+      {{ dirty ? 'Save registration' : 'Registration saved' }}
+    </v-btn>
     <v-btn
       block
       variant="outlined"
