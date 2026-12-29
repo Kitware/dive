@@ -201,6 +201,14 @@ Data is loaded amongst multiple folders to create a multicamera dataset. In thes
 
 > **Example:** If Camera 1 and Camera 2 both have annotation files with TrackId 1 they will be automatically linked together and selecting one will select them in both cameras.
 
+### Different types on each camera
+
+A track has one type, but imported annotations can give the same track ID a different type or confidence on each camera. DIVE then shows a **Divergent Track Classifications** warning when the dataset opens, listing what each camera holds. The track list shows the type from the first camera listed, and the labels on each image show that camera's own type.
+
+![Divergent Track Classifications warning](images/MultiCam/DivergentClassifications.png)
+
+To reconcile a track, select it and set a different type in the track list, which writes that type to every camera. To keep the type already in the track list, set another type first, then set it back.
+
 ## Camera Selection
 
 Editing and interacting with a camera requires that you select the camera first. There is a dropdown in the upper right of the screen which contains the name of the currently selected camera. Also the currently selected camera will contain a dashed light blue outline. Left or right clicking within a camera will cause that camera to be selected.
