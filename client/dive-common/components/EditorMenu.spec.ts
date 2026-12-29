@@ -52,6 +52,12 @@ describe('annotation toolbar', () => {
     wrapper.unmount();
   });
 
+  it.each([['Editing', true], ['Creating', false]])('says the lasso picks points only when %s a polygon', (editingDetails, picks) => {
+    const wrapper = mountMenu({ editingMode: 'Polygon', editingDetails });
+    expect((wrapper.vm as unknown as InstanceType<typeof EditorMenu>).lassoSelectsPoints).toBe(picks);
+    wrapper.unmount();
+  });
+
   it('opens text query without creating an empty annotation', async () => {
     const wrapper = mountMenu({ textQueryEnabled: true, textQueryAvailable: true });
     const vm = wrapper.vm as unknown as InstanceType<typeof EditorMenu>;

@@ -520,6 +520,83 @@ describe('useModeManager polygon clip on box resize', () => {
   });
 });
 
+const prompt = vi.hoisted(() => vi.fn());
+vi.mock('dive-common/vue-utilities/prompt-service', () => ({ usePrompt: () => ({ prompt }) }));
+
+describe('deleting lassoed polygon points', () => {
+  const ring: GeoJSON.Position[] = [[0, 0], [50, 0], [100, 0], [100, 50], [50, 50], [0, 50], [0, 0]];
+
+  function editPolygon(extra: GeoJSON.Feature<GeoJSON.Polygon>[] = []) {
+    const recipe = new PolygonBase();
+    const { cameraStore, modeManager: manager } = makeHarness(undefined, [recipe]);
+    const id = manager.handler.trackAdd();
+    const track = cameraStore.getTrack(id, 'left');
+    track.setFeature({ frame: 0, keyframe: true, bounds: [0, 0, 100, 50] }, [
+      { type: 'Feature', properties: { key: '' }, geometry: { type: 'Polygon', coordinates: [ring, [[10, 10], [20, 10], [20, 20], [10, 10]]] } },
+      ...extra,
+    ]);
+    recipe.activate();
+    const coordinates = () => (
+      track.getFeatureGeometry(0, { type: 'Polygon', key: '' })[0].geometry.coordinates);
+    return {
+      cameraStore, manager, track, id, coordinates,
+    };
+  }
+
+  it('removes them together, closes the ring, keeps holes and refits the box', () => {
+    const { manager, track, coordinates } = editPolygon();
+    manager.handler.selectFeatureHandles([2, 3], '');
+    manager.handler.removePoint();
+    expect(coordinates()).toEqual([
+      [[0, 0], [50, 0], [50, 50], [0, 50], [0, 0]],
+      [[10, 10], [20, 10], [20, 20], [10, 10]],
+    ]);
+    expect(track.features[0].bounds).toEqual([0, 0, 50, 50]);
+    expect(manager.selectedFeatureHandles.value).toEqual([]);
+    expect(manager.editingMode.value).toBe('Polygon');
+  });
+
+  it('closes the ring on the new first point', () => {
+    const { manager, coordinates } = editPolygon();
+    manager.handler.selectFeatureHandles([0, 5], '');
+    manager.handler.removePoint();
+    expect(coordinates()[0]).toEqual([[50, 0], [100, 0], [100, 50], [50, 50], [50, 0]]);
+  });
+
+  it('keeps the box around the detection\'s other polygons', () => {
+    const { manager, track } = editPolygon([{
+      type: 'Feature', properties: { key: '1' }, geometry: { type: 'Polygon', coordinates: [[[200, 0], [210, 0], [210, 10], [200, 0]]] },
+    }]);
+    manager.handler.selectFeatureHandles([2, 3], '');
+    manager.handler.removePoint();
+    expect(track.features[0].bounds).toEqual([0, 0, 210, 50]);
+  });
+
+  it('refuses to leave fewer than 3 points, and keeps the selection', () => {
+    const { manager, coordinates } = editPolygon();
+    manager.handler.selectFeatureHandles([0, 1, 2, 3], '');
+    manager.handler.removePoint();
+    expect(coordinates()[0]).toEqual(ring);
+    expect(prompt).toHaveBeenCalledTimes(1);
+    expect(manager.selectedFeatureHandles.value).toEqual([0, 1, 2, 3]);
+  });
+
+  it('mirrors the result to aligned cameras', () => {
+    const { cameraStore, manager, id } = editPolygon();
+    manager.handler.selectFeatureHandles([2, 3], '');
+    manager.handler.removePoint();
+    expect(cameraStore.getTrack(id, 'right').features[0].bounds).toEqual([100, 0, 150, 50]);
+  });
+
+  it('forgets lassoed points when a single point is picked', () => {
+    const { manager } = editPolygon();
+    manager.handler.selectFeatureHandles([2, 3], '');
+    manager.handler.selectFeatureHandle(1, '');
+    expect(manager.selectedFeatureHandles.value).toEqual([]);
+    expect(manager.selectedFeatureHandle.value).toBe(1);
+  });
+});
+
 describe('centerline editing continuity', () => {
   it('keeps the saved line editable after deleting an interior vertex', () => {
     const recipe = new HeadTail();
