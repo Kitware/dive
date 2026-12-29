@@ -124,6 +124,15 @@ export const DEFAULT_REVIEW_GRID: ReviewGridSettings = {
   maxSequenceFrames: 8,
 };
 
+/** Most entries first, or by name. */
+export type ReviewTypeSort = 'count' | 'name';
+
+/** How many entries a type query for `type` lists; '' is any type. */
+export interface ReviewTypeCount {
+  type: string;
+  count: number;
+}
+
 /** Behaviour settings for chip grids (Review, search results, and similar). */
 export interface ReviewSettings {
   /**
@@ -136,11 +145,14 @@ export interface ReviewSettings {
    * each dataset's frame rate and the spacing of sampled keyframes.
    */
   playbackFps: number;
+  /** Order of the types offered by the type query. */
+  typeSort: ReviewTypeSort;
 }
 
 export const DEFAULT_REVIEW_SETTINGS: ReviewSettings = {
   activateOnHover: true,
   playbackFps: 1,
+  typeSort: 'count',
 };
 
 export const REVIEW_PLAYBACK_FPS_LIMITS = {

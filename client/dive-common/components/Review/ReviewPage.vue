@@ -10,7 +10,7 @@ import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 import { createReviewService, provideReview } from 'dive-common/use/useReview';
 import { useReviewGrid } from 'dive-common/review/useReviewGrid';
 import { cellScaleFor } from 'dive-common/review/gridSettings';
-import { chipCycleIntervalMs } from 'dive-common/review/reviewItems';
+import { chipCycleIntervalMs, sortTypeCounts } from 'dive-common/review/reviewItems';
 import {
   holdReviewSession, sessionKey, shouldResume, takeReviewSession,
 } from 'dive-common/review/reviewSession';
@@ -177,9 +177,12 @@ export default defineComponent({
     });
 
     const typeItems = computed(() => [
-      { value: '', text: 'Any type' },
-      ...review.types.value.map((t) => ({ value: t, text: t })),
+      ...sortTypeCounts(review.typeCounts.value, review.settings.typeSort)
+        .map(({ type, count }) => ({ value: type, text: type || 'Any type', count })),
     ]);
+    /** Datasets whose tracks are not in the counts yet. */
+    const loadingCount = computed(() => review.datasets.value
+      .filter(({ status }) => status === 'loading' || status === 'queued').length);
 
     const countLabel = computed(() => {
       const count = review.entries.value.length;
@@ -428,6 +431,7 @@ export default defineComponent({
       cells,
       cellScale,
       typeItems,
+      loadingCount,
       typeListId: TYPE_LIST_ID,
       sortOptions: SORT_OPTIONS,
       scopeOptions: SCOPE_OPTIONS,
@@ -548,8 +552,54 @@ export default defineComponent({
             variant="outlined"
             hide-details
             class="query-field type-field mr-2"
+            data-testid="review-type-query"
             @update:model-value="review.query.type = $event || ''"
-          />
+          >
+            <template #prepend-item>
+              <div
+                class="type-sort-header d-flex align-center px-4 py-2"
+                @mousedown.prevent
+              >
+                <div class="text-body-small text-grey mr-4">
+                  Entries at confidence ≥ {{ review.query.threshold }}
+                  <div v-if="loadingCount">
+                    {{ loadingCount }} still loading
+                  </div>
+                </div>
+                <v-spacer />
+                <v-btn-toggle
+                  v-model="review.settings.typeSort"
+                  mandatory
+                  density="compact"
+                  aria-label="Sort types"
+                >
+                  <v-btn
+                    size="small"
+                    height="28"
+                    value="count"
+                    title="Most entries first"
+                  >
+                    Count
+                  </v-btn>
+                  <v-btn
+                    size="small"
+                    height="28"
+                    value="name"
+                    title="Alphabetical"
+                  >
+                    Name
+                  </v-btn>
+                </v-btn-toggle>
+              </div>
+            </template>
+            <template #item="{ props, item }">
+              <v-list-item v-bind="props">
+                <template #append>
+                  <span class="text-grey ml-4">{{ item.count.toLocaleString() }}</span>
+                </template>
+              </v-list-item>
+            </template>
+          </v-autocomplete>
           <div class="d-flex align-center threshold-field mr-2">
             <span class="text-body-small text-grey mr-2 text-no-wrap">Min confidence</span>
             <v-slider
@@ -980,6 +1030,15 @@ $toolbar-font: 0.75rem;
 
 .type-field {
   max-width: 220px;
+}
+
+// Stays in view above a long list of types; the offset covers the list's own top padding.
+.type-sort-header {
+  position: sticky;
+  top: -8px;
+  z-index: 1;
+  background: rgb(var(--v-theme-surface));
+  border-bottom: thin solid rgba(var(--v-border-color), var(--v-border-opacity));
 }
 
 .scope-field {

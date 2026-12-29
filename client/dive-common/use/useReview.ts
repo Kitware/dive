@@ -23,7 +23,7 @@ import { createFrameSource, FrameSource } from 'dive-common/review/frameSource';
 import createReviewRequestQueue from 'dive-common/review/requestQueue';
 import { createChipStore, ChipStore } from 'dive-common/review/chipStore';
 import {
-  buildReviewItems, CameraMembership, collectAttributeKeys, collectTypes, findTrackAt as findTrackIn,
+  buildReviewItems, CameraMembership, collectAttributeKeys, collectTypes, countTypeEntries, findTrackAt as findTrackIn,
   frameRefFor, groupReviewItems, sortReviewItems,
 } from 'dive-common/review/reviewItems';
 import { usePersistentGridSettings } from 'dive-common/review/gridSettings';
@@ -37,6 +37,7 @@ import {
   ReviewQuery,
   ReviewSettings,
   ReviewSortOrder,
+  ReviewTypeCount,
 } from 'dive-common/review/types';
 
 const CHIP_OUTLINE = '#00e5ff';
@@ -101,7 +102,8 @@ export interface ReviewService {
   stale: Readonly<Ref<boolean>>;
   /** Bumps each time the query runs, so grids can return to their first page. */
   queryGeneration: Readonly<Ref<number>>;
-  types: Readonly<Ref<string[]>>;
+  /** Entries each type query would list at the current threshold, '' (any type) included. */
+  typeCounts: Readonly<Ref<ReviewTypeCount[]>>;
   knownTypes: Readonly<Ref<string[]>>;
   attributeKeys: Readonly<Ref<string[]>>;
   pendingCount: Readonly<Ref<number>>;
@@ -561,10 +563,14 @@ function createScopedReviewService(deps: ReviewServiceDeps): ReviewService {
       })));
   });
 
-  /** Types the query can ask for: present on the selected datasets at the current threshold. */
-  const types = computed(() => {
+  const typeCounts = computed(() => {
     dependOnData();
-    return collectTypes(allTracks(), query.threshold);
+    const sequences = new Map<string, Iterable<TrackData>[]>();
+    loaded.forEach((dataset, id) => {
+      const sequence = parentOf(id);
+      sequences.set(sequence, [...(sequences.get(sequence) ?? []), dataset.tracks.values()]);
+    });
+    return countTypeEntries(sequences.values(), query.threshold);
   });
 
   /** Every type on the selected datasets, offered when assigning a type. */
@@ -932,7 +938,7 @@ function createScopedReviewService(deps: ReviewServiceDeps): ReviewService {
     dataRevision,
     stale,
     queryGeneration,
-    types,
+    typeCounts,
     knownTypes,
     attributeKeys,
     pendingCount,

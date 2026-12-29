@@ -149,7 +149,11 @@ describe('createReviewService', () => {
     expect(service.datasets.value[0]).toMatchObject({
       id: 'a', name: 'Alpha', status: 'ready', trackCount: 2, croppable: true,
     });
-    expect(service.types.value).toEqual(['fish', 'shark']);
+    expect(service.typeCounts.value).toEqual([
+      { type: '', count: 2 }, { type: 'fish', count: 1 }, { type: 'shark', count: 1 },
+    ]);
+    service.query.threshold = 0.5;
+    expect(service.typeCounts.value).toEqual([{ type: '', count: 1 }, { type: 'fish', count: 1 }]);
     expect(service.items.value.map((i) => i.key)).toEqual(['a#1', 'a#2']);
 
     service.query.threshold = 0.5;
@@ -182,6 +186,7 @@ describe('createReviewService', () => {
     expect(service.datasets.value[0].trackCount).toBe(1);
     expect(service.entries.value).toHaveLength(1);
     expect(service.entries.value[0].items).toHaveLength(2);
+    expect(service.typeCounts.value).toEqual([{ type: '', count: 1 }, { type: 'fish', count: 1 }]);
     await service.reloadDataset('m');
     expect(service.entries.value[0].items).toHaveLength(2);
     service.removeDataset('m');
@@ -425,7 +430,7 @@ describe('createReviewService', () => {
     service.removeDataset('a');
     await nextTick();
     expect(service.datasets.value).toHaveLength(0);
-    expect(service.types.value).toEqual([]);
+    expect(service.typeCounts.value).toEqual([{ type: '', count: 0 }]);
   });
 });
 describe('review session regressions', () => {

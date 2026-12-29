@@ -42,13 +42,15 @@ export function normalizeReviewSettings(settings: ReviewSettings): ReviewSetting
   return {
     activateOnHover: settings.activateOnHover !== false,
     playbackFps,
+    typeSort: settings.typeSort === 'name' ? 'name' : 'count',
   };
 }
 
 function applyNormalizedReviewSettings(settings: ReviewSettings) {
   const normalized = normalizeReviewSettings(settings);
   if (normalized.playbackFps !== settings.playbackFps
-    || normalized.activateOnHover !== settings.activateOnHover) {
+    || normalized.activateOnHover !== settings.activateOnHover
+    || normalized.typeSort !== settings.typeSort) {
     Object.assign(settings, normalized);
   }
   storeReviewSettings(normalized);
