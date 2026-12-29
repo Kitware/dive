@@ -4,7 +4,24 @@ import {
 } from 'vue';
 import type { AutoRegisterRunOptions } from 'dive-common/use/useAutoRegisterJob';
 
-/** Launch dialog for auto-register; frames are reviewed after matching, not before. */
+const FRAMES = { min: 1, max: 50, fallback: 12 };
+const MIN_INLIERS = { min: 4, max: 500, fallback: 30 };
+
+/** The inputs' min/max only limit their arrows, so typed values are clamped here. */
+function clamp(value: unknown, range: typeof FRAMES): number {
+  // A cleared field is an empty string.
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return range.fallback;
+  }
+  return Math.min(range.max, Math.max(range.min, Math.round(value)));
+}
+
+/**
+ * Launch dialog for the auto-register pipeline: only the knobs worth
+ * changing. Frames are spread automatically and reviewed after the matching --
+ * the matcher is the best measurement of whether a frame has usable features,
+ * and excluding a frame afterwards is a free client-side refit.
+ */
 export default defineComponent({
   name: 'AutoRegisterDialog',
   props: {
@@ -23,16 +40,21 @@ export default defineComponent({
   },
   emits: ['run', 'update:modelValue'],
   setup(props, { emit }) {
-    const frames = ref(12);
-    const minInliers = ref(30);
+    const frames = ref(FRAMES.fallback);
+    const minInliers = ref(MIN_INLIERS.fallback);
     const replaceExisting = ref(false);
 
     const isTriplet = computed(() => props.cameraCount >= 3);
 
+    function clampInputs() {
+      frames.value = clamp(frames.value, FRAMES);
+      minInliers.value = clamp(minInliers.value, MIN_INLIERS);
+    }
     function close() {
       emit('update:modelValue', false);
     }
     function run() {
+      clampInputs();
       const options: AutoRegisterRunOptions = {
         frames: frames.value,
         minInliers: minInliers.value,
@@ -46,6 +68,7 @@ export default defineComponent({
       minInliers,
       replaceExisting,
       isTriplet,
+      clampInputs,
       close,
       run,
     };
@@ -83,6 +106,7 @@ export default defineComponent({
                 frames, and beyond that extra frames mainly tighten triplet
                 consistency. Cost is roughly linear in frames."
           class="mb-3"
+          @blur="clampInputs"
         />
         <v-alert
           v-if="frames < 5"
@@ -106,6 +130,7 @@ export default defineComponent({
           variant="outlined"
           hide-details
           class="mb-3"
+          @blur="clampInputs"
         />
         <v-checkbox
           v-model="replaceExisting"
