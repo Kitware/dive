@@ -91,6 +91,9 @@ export default defineComponent({
         >
           Models <v-icon>mdi-brain</v-icon>
         </v-tab>
+        <v-tab v-if="pipelinesEnabled" to="/query">
+          Query <v-icon>mdi-magnify</v-icon>
+        </v-tab>
         <v-tab
           to="/review"
           data-testid="topbar-review-tab"
