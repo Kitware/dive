@@ -12,6 +12,7 @@ import { flatten } from 'lodash';
 import { Mousetrap, SuppressionDisplaySettings } from 'vue-media-annotator/types';
 import { EditAnnotationTypes, VisibleAnnotationTypes } from 'vue-media-annotator/layers';
 import Recipe from 'vue-media-annotator/recipe';
+import { HeadTailEnd, otherEnd } from 'vue-media-annotator/headTail';
 import SegmentationPointClick from 'dive-common/recipes/segmentationpointclick';
 
 import AnnotationVisibilityMenu from './AnnotationVisibilityMenu.vue';
@@ -70,6 +71,16 @@ export default defineComponent({
     recipes: {
       type: Array as PropType<Recipe[]>,
       required: true,
+    },
+    /** The only end of the line being edited, when it has just a head or a tail */
+    loneLinePoint: {
+      type: String as PropType<HeadTailEnd | null>,
+      default: null,
+    },
+    /** The next click places the missing end */
+    placingLinePoint: {
+      type: Boolean,
+      default: false,
     },
     multiSelectActive: {
       type: Boolean,
@@ -505,6 +516,12 @@ export default defineComponent({
     const editingTooltip = computed(() => {
       if (props.editingDetails === 'disabled' || !props.editingMode || typeof props.editingMode !== 'string') {
         return '';
+      }
+      if (props.loneLinePoint) {
+        const missing = otherEnd(props.loneLinePoint);
+        return props.placingLinePoint
+          ? `Click to place the ${missing}, or click Done to keep only the ${props.loneLinePoint}.`
+          : `Drag the ${props.loneLinePoint} to move it, or click Add ${missing} to make a line.`;
       }
       const tips = modeToolTips[props.editingDetails];
       if (!tips) {

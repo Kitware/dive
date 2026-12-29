@@ -39,6 +39,8 @@ const layerMocks = vi.hoisted(() => {
 
     setKey = vi.fn();
 
+    setLonePoint = vi.fn();
+
     getMode = vi.fn(() => 'disabled');
 
     restoreHandleActions = vi.fn();
@@ -107,6 +109,7 @@ vi.mock('../provides', () => ({
   useEditingMode: () => provided.values?.editingMode,
   useVisibleModes: () => provided.values?.visibleModes,
   useSelectedKey: () => provided.values?.selectedKey,
+  usePlacingLinePoint: () => provided.values?.placingLinePoint,
   useMultiSelectList: () => provided.values?.multiSelectList,
   useAnnotatorPreferences: () => provided.values?.annotatorPreferences,
   useGroupStyleManager: () => provided.values?.groupStyleManager,
@@ -197,6 +200,7 @@ describe('LayerManager hierarchy frame data', () => {
       editingMode: ref(false),
       visibleModes: ref(['rectangle']),
       selectedKey: ref('bounds'),
+      placingLinePoint: ref(false),
       multiSelectList: ref([]),
       annotatorPreferences: ref({
         lockedCamera: { enabled: false },
@@ -305,6 +309,7 @@ function renderCamera(
     editingMode: ref(false),
     visibleModes: ref(['rectangle']),
     selectedKey: ref('bounds'),
+    placingLinePoint: ref(false),
     multiSelectList: ref([]),
     annotatorPreferences: ref({
       lockedCamera: { enabled: false },
