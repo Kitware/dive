@@ -93,6 +93,8 @@ type SelectedCameraType = Readonly<Ref<string>>;
 const SelectedKeySymbol = Symbol('selectedKey');
 type SelectedKeyType = Readonly<Ref<string>>;
 
+const PlacingLinePointSymbol = Symbol('placingLinePoint');
+
 const SelectedTrackIdSymbol = Symbol('selectedTrackId');
 const EditingGroupIdSymbol = Symbol('editingGroupId');
 type SelectedTrackIdType = Readonly<Ref<AnnotationId | null>>;
@@ -201,6 +203,8 @@ export interface Handler {
   selectCamera(camera: string, editMode: boolean, preserveSelection?: boolean): void;
   /* set selectFeatureHandle and selectedKey */
   selectFeatureHandle(i: number, key: string): void;
+  /* select several vertices of the geometry being edited */
+  selectFeatureHandles(indices: number[], key: string): void;
   /* set an Attribute in the metaData */
   setAttribute({ data, oldAttribute }:
     { data: Attribute; oldAttribute?: Attribute }, updateAllTracks?: boolean): void;
@@ -275,6 +279,7 @@ function dummyHandler(handle: (name: string, args: unknown[]) => void): Handler 
     removeAnnotation(...args) { handle('removeAnnotation', args); },
     selectCamera(...args) { handle('selectCamera', args); },
     selectFeatureHandle(...args) { handle('selectFeatureHandle', args); },
+    selectFeatureHandles(...args) { handle('selectFeatureHandles', args); },
     setAttribute(...args) { handle('setAttribute', args); },
     deleteAttribute(...args) { handle('deleteAttribute', args); },
     toggleMerge(...args) { handle('toggleMerge', args); return []; },
@@ -326,6 +331,8 @@ export interface State {
   segmentationCursorLoading: SegmentationCursorLoadingType;
   selectedCamera: SelectedCameraType;
   selectedKey: SelectedKeyType;
+  /** The line tool is waiting for the second point of a head/tail line */
+  placingLinePoint: Readonly<Ref<boolean>>;
   selectedTrackId: SelectedTrackIdType;
   editingGroupId: SelectedTrackIdType;
   editingMultiTrack: EditingMultiTrackType;
@@ -402,6 +409,7 @@ function dummyState(): State {
     segmentationCursorLoading: ref(false),
     selectedCamera: ref('singleCam'),
     selectedKey: ref(''),
+    placingLinePoint: ref(false),
     selectedTrackId: ref(null),
     editingGroupId: ref(null),
     editingMultiTrack: ref(false),
@@ -461,6 +469,7 @@ function provideAnnotator(state: State, handler: Handler, attributesFilters: Att
   provide(TrackStyleManagerSymbol, state.trackStyleManager);
   provide(SelectedCameraSymbol, state.selectedCamera);
   provide(SelectedKeySymbol, state.selectedKey);
+  provide(PlacingLinePointSymbol, state.placingLinePoint);
   provide(SelectedTrackIdSymbol, state.selectedTrackId);
   provide(EditingGroupIdSymbol, state.editingGroupId);
   provide(EditingMultiTrackSymbol, state.editingMultiTrack);
@@ -575,6 +584,10 @@ function useSelectedKey() {
   return use<SelectedKeyType>(SelectedKeySymbol);
 }
 
+function usePlacingLinePoint() {
+  return use<Readonly<Ref<boolean>>>(PlacingLinePointSymbol);
+}
+
 function useSelectedTrackId() {
   return use<SelectedTrackIdType>(SelectedTrackIdSymbol);
 }
@@ -654,6 +667,7 @@ export {
   useTrackStyleManager,
   useSelectedCamera,
   useSelectedKey,
+  usePlacingLinePoint,
   useSelectedTrackId,
   useEditingGroupId,
   useEditingMultiTrack,

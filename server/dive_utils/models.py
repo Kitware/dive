@@ -141,6 +141,8 @@ class RevisionLog(DiveModel):
     created: datetime = Field(default_factory=datetime.utcnow)
     description: Optional[str] = None
     set: Optional[str] = None
+    # Seconds the pipeline behind these annotations ran for; None when unknown.
+    execTime: Optional[float] = None
 
 
 class NumericAttributeOptions(DiveModel):

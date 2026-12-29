@@ -11,6 +11,7 @@ import {
   reactive,
   watch, mergeProps,
 } from 'vue';
+import { usePendingSaveCount } from 'vue-media-annotator/provides';
 import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
 import {
   Pipelines,
@@ -44,6 +45,8 @@ import {
 } from 'dive-common/pipelineCalibration';
 import { pipelineCreatesNewDataset } from 'dive-common/pipelineCreatesDataset';
 import { pipelineHasParams, pipelineRequiresParams } from 'dive-common/pipelineParams';
+import { pipelineDisplayName } from 'dive-common/pipelineNames';
+import pipelineRequiresInput from 'dive-common/pipelineRequiresInput';
 import pipelineTypeDisplay from 'dive-common/pipelineTypeDisplay';
 import { useRequest } from 'dive-common/use';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
@@ -76,7 +79,10 @@ export default defineComponent({
   },
 
   props: {
-    /** Persist viewer annotations before inspecting or consuming the other cameras. */
+    /**
+     * Persist the viewer's annotations before a run reads them. Pass it only
+     * inside a viewer, which also provides the pending save count.
+     */
     beforeRun: {
       type: Function as PropType<() => Promise<void>>,
       default: undefined,
@@ -145,6 +151,7 @@ export default defineComponent({
   setup(props) {
     const { mdAndDown } = useDiveDisplay();
     const { prompt } = usePrompt();
+    const pendingSaveCount = props.beforeRun ? usePendingSaveCount() : ref(0);
     const {
       runPipeline, getPipelineList, hasCalibrationFile, loadConfig, saveConfig, loadDetections,
     } = useApi();
@@ -212,7 +219,7 @@ export default defineComponent({
     const includesLargeImage = computed(() => props.typeList.includes(LargeImageType));
 
     const successMessage = computed(() => (
-      `Started ${selectedPipeline.value?.name} on ${props.selectedDatasetIds.length} dataset(s).`));
+      `Started ${selectedPipeline.value ? pipelineDisplayName(selectedPipeline.value) : ''} on ${props.selectedDatasetIds.length} dataset(s).`));
 
     onBeforeMount(async () => {
       unsortedPipelines.value = await getPipelineList();
@@ -388,13 +395,13 @@ export default defineComponent({
         }
         const slots = pipelineCameraSlots(pipeline.metadata?.cameraOrder, cameras.length);
         if (slots.length !== cameras.length) {
-          throw new Error(`${pipeline.name} expects ${slots.length} cameras but ${config.name} has ${cameras.length} (${cameras.join(', ')})`);
+          throw new Error(`${pipelineDisplayName(pipeline)} expects ${slots.length} cameras but ${config.name} has ${cameras.length} (${cameras.join(', ')})`);
         }
         const roles: Record<string, CameraRole> = config.cameraRoles ?? {};
         // eslint-disable-next-line no-await-in-loop
         const result = await askCameraAssignment({
           datasetName: config.name,
-          pipelineName: pipeline.name,
+          pipelineName: pipelineDisplayName(pipeline),
           slots,
           cameras,
           proposed: defaultDialogCameraOrder(slots, cameras, roles),
@@ -417,6 +424,34 @@ export default defineComponent({
       return orders;
     }
 
+    /**
+     * Pipelines that read annotations use the saved copy, so offer to save
+     * pending edits first. Resolves false when the run should not go ahead.
+     */
+    async function confirmPendingSave(pipeline: Pipe): Promise<boolean> {
+      if (!props.beforeRun || pendingSaveCount.value === 0 || !pipelineRequiresInput(pipeline)) {
+        return true;
+      }
+      const confirmed = await prompt({
+        title: 'Save changes before running?',
+        text: [
+          `${pipelineDisplayName(pipeline)} uses the saved annotations as input.`,
+          'Save your unsaved changes to include them in the run.',
+        ],
+        confirm: true,
+        positiveButton: 'Save and run',
+        negativeButton: 'Cancel',
+      });
+      if (!confirmed) return false;
+      try {
+        await props.beforeRun();
+      } catch {
+        // The viewer reports its own save errors.
+        return false;
+      }
+      return true;
+    }
+
     async function _runPipelineOnSelectedItemInner(
       pipeline: Pipe,
       outputDatasetNameById?: Record<string, string>,
@@ -426,6 +461,7 @@ export default defineComponent({
       if (props.selectedDatasetIds.length === 0) {
         throw new Error('No selected datasets to run on');
       }
+      if (!await confirmPendingSave(pipeline)) return;
       let datasetIds = props.selectedDatasetIds;
       const singleCameraModes: Record<string, SingleCameraMode> = {};
       if (!pipelineCreatesNewDataset(pipeline)
@@ -551,6 +587,7 @@ export default defineComponent({
       includesLargeImage,
       successMessage,
       dismissLaunchDialog,
+      pipelineDisplayName,
       pipeTypeDisplay: pipelineTypeDisplay,
       runPipelineOnSelectedItem,
       pipelinesCurrentlyRunning,
@@ -793,7 +830,7 @@ export default defineComponent({
                           @click="runPipelineOnSelectedItem(pipeline)"
                         >
                           <v-list-item-title class="font-weight-regular pipeline-item-title">
-                            <span class="pipeline-item-name">{{ pipeline.name }}</span>
+                            <span class="pipeline-item-name">{{ pipelineDisplayName(pipeline) }}</span>
                             <span
                               v-if="group.key === 'shared'"
                               class="pipeline-item-owner"
@@ -819,7 +856,7 @@ export default defineComponent({
                                   icon
                                   size="small"
                                   class="pipeline-params-button"
-                                  :aria-label="`Configure ${pipeline.name}`"
+                                  :aria-label="`Configure ${pipelineDisplayName(pipeline)}`"
                                   @click.stop="openDiveParamsDialog(pipeline)"
                                 >
                                   <v-icon>mdi-cog-outline</v-icon>

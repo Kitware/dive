@@ -1,12 +1,13 @@
 import {
   nextTick, ref, Ref,
 } from 'vue';
+import { clientSettings } from 'dive-common/store/settings';
 import { shallowMount } from 'vue-media-annotator/testing/testUtils';
-import Track from '../../track';
+import Track, { Feature } from '../../track';
 import TrackList from './TrackList.vue';
 
 interface MockCameraStore {
-  camMap: Ref<Map<string, { trackStore: undefined }>>;
+  camMap: Ref<Map<string, { trackStore: unknown }>>;
   getTrackProjection: (id: number) => Track | undefined;
   getAnyPossibleTrack: (id: number) => Track | undefined;
 }
@@ -27,6 +28,7 @@ const state = vi.hoisted(() => ({
   cameraStore: null as unknown as MockCameraStore,
   trackFilters: null as unknown as MockTrackFilters,
   removeTrack: vi.fn(),
+  frame: 0,
 }));
 
 vi.mock('dive-common/vue-utilities/prompt-service', () => ({
@@ -48,7 +50,7 @@ vi.mock('../../provides', () => ({
   }),
   useSelectedTrackId: () => ref(null),
   useTrackFilters: () => state.trackFilters,
-  useTime: () => ({ frame: ref(0), isPlaying: ref(false) }),
+  useTime: () => ({ frame: ref(state.frame), isPlaying: ref(false) }),
   useReadOnlyMode: () => ref(false),
   useTrackStyleManager: () => ({
     typeStyling: ref({ color: (type: string) => `color:${type}` }),
@@ -87,7 +89,12 @@ function mountList(
     annotationIdsBelowThreshold: vi.fn(() => [3]),
   };
   state.cameraStore = {
-    camMap: ref(new Map([['singleCam', { trackStore: undefined }]])),
+    camMap: ref(new Map([['singleCam', {
+      trackStore: {
+        getPossible: (id: number) => byId.get(id),
+        intervalTree: { search: () => [] },
+      },
+    }]])),
     getTrackProjection: (id: number) => byId.get(id),
     getAnyPossibleTrack: (id: number) => byId.get(id),
   };
@@ -146,6 +153,31 @@ describe('TrackList hierarchy display', () => {
     const items = listView.props('virtualListItems') as unknown[];
     const getItemProps = listView.props('getItemProps') as (item: unknown) => Record<string, unknown>;
     expect(getItemProps(items[0])).toMatchObject({ displayPairIndex: 0 });
+  });
+
+  it('lists interpolated tracks when filtering by frame, but not tracks in a gap', () => {
+    const settings = clientSettings.trackSettings.trackListSettings;
+    const before = settings.filterDetectionsByFrame;
+    state.frame = 3;
+    try {
+      const tracks = [true, false].map((interpolate, index) => {
+        const features: Feature[] = [];
+        [0, 5].forEach((frame) => {
+          features[frame] = {
+            frame, bounds: [0, 0, 1, 1], keyframe: true, interpolate,
+          };
+        });
+        return new Track(index + 1, {
+          begin: 0, end: 5, confidencePairs: [['leaf', 1]], features,
+        });
+      });
+      settings.filterDetectionsByFrame = true;
+      const { vm } = mountList(tracks, [0, 0], false);
+      expect(vm.filteredTracks.map(({ annotation }) => annotation.id)).toEqual([1]);
+    } finally {
+      settings.filterDetectionsByFrame = before;
+      state.frame = 0;
+    }
   });
 
   it('renders no row or fake type for an excluded empty hierarchy vector', () => {

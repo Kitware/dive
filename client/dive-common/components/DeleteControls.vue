@@ -1,5 +1,6 @@
 <script lang="ts">
 import { defineComponent, PropType } from 'vue';
+import { HeadTailEnd, otherEnd } from 'vue-media-annotator/headTail';
 import { EditAnnotationTypes } from 'vue-media-annotator/layers/';
 
 export default defineComponent({
@@ -10,13 +11,28 @@ export default defineComponent({
       type: Number,
       required: true,
     },
+    /** Points lassoed together for deletion */
+    selectedPointCount: {
+      type: Number,
+      default: 0,
+    },
     editingMode: {
       type: [String, Boolean] as PropType<EditAnnotationTypes | boolean>,
       required: true,
     },
+    /** The only end of the line being edited, when it has just a head or a tail */
+    loneLinePoint: {
+      type: String as PropType<HeadTailEnd | null>,
+      default: null,
+    },
+    /** The next click places the missing end */
+    placingLinePoint: {
+      type: Boolean,
+      default: false,
+    },
   },
 
-  emits: ['delete-point', 'delete-annotation', 'add-hole', 'add-polygon'],
+  emits: ['delete-point', 'delete-annotation', 'add-hole', 'add-polygon', 'place-line-point', 'finish-line-point'],
 
   computed: {
     disabled(): boolean {
@@ -31,8 +47,14 @@ export default defineComponent({
       }
       return false;
     },
+    pointsLabel(): string {
+      return `${this.selectedPointCount} ${this.selectedPointCount === 1 ? 'pt' : 'pts'}`;
+    },
     isPolygonMode(): boolean {
       return this.editingMode === 'Polygon';
+    },
+    missingLinePoint(): HeadTailEnd | null {
+      return this.loneLinePoint && otherEnd(this.loneLinePoint);
     },
     editModeIcon(): string {
       if (this.editingMode === 'Polygon') return 'mdi-vector-polygon';
@@ -47,7 +69,7 @@ export default defineComponent({
       if (this.disabled) {
         throw new Error('Cannot delete while disabled!');
       }
-      if (this.selectedFeatureHandle >= 0) {
+      if (this.selectedPointCount > 0 || this.selectedFeatureHandle >= 0) {
         this.$emit('delete-point');
       } else {
         this.$emit('delete-annotation');
@@ -121,6 +143,47 @@ export default defineComponent({
       <span>Add hole to polygon</span>
     </v-tooltip>
 
+    <!-- Shown while a line has only its head or its tail -->
+    <v-tooltip
+      v-if="loneLinePoint"
+      location="bottom"
+    >
+      <template #activator="{ props }">
+        <v-btn
+          v-if="placingLinePoint"
+          color="success"
+          variant="flat"
+          size="small"
+          class="mr-1"
+          data-testid="finish-line-point"
+          v-bind="props"
+          @click="$emit('finish-line-point')"
+        >
+          <v-icon start>
+            mdi-check
+          </v-icon>
+          Done
+        </v-btn>
+        <v-btn
+          v-else
+          color="primary"
+          variant="flat"
+          size="small"
+          class="mr-1"
+          data-testid="place-line-point"
+          v-bind="props"
+          @click="$emit('place-line-point')"
+        >
+          <v-icon start>
+            mdi-plus
+          </v-icon>
+          Add {{ missingLinePoint }}
+        </v-btn>
+      </template>
+      <span v-if="placingLinePoint">Keep only the {{ loneLinePoint }}</span>
+      <span v-else>Place the {{ missingLinePoint }} to make a line</span>
+    </v-tooltip>
+
     <!-- Delete button -->
     <v-tooltip
       v-if="!disabled"
@@ -135,7 +198,8 @@ export default defineComponent({
           @click="deleteSelected"
         >
           <span class="mr-1 text-body-medium font-weight-bold">DEL</span>
-          <span v-if="selectedFeatureHandle >= 0">
+          <span v-if="selectedPointCount > 0">{{ pointsLabel }}</span>
+          <span v-else-if="selectedFeatureHandle >= 0">
             pt{{ selectedFeatureHandle }}
           </span>
           <v-icon
@@ -146,7 +210,8 @@ export default defineComponent({
           </v-icon>
         </v-btn>
       </template>
-      <span v-if="selectedFeatureHandle >= 0">Delete point {{ selectedFeatureHandle }}</span>
+      <span v-if="selectedPointCount > 0">Delete the selected points</span>
+      <span v-else-if="selectedFeatureHandle >= 0">Delete point {{ selectedFeatureHandle }}</span>
       <span v-else-if="editingMode">Delete {{ editingMode }}</span>
     </v-tooltip>
   </span>

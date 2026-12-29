@@ -663,10 +663,10 @@ export default defineComponent({
           >
             <div
               v-if="filteredRecents.length > 0 || searchText"
-              class="d-flex flex-row"
+              class="recent-toolbar d-flex flex-row flex-wrap mb-2"
               data-testid="desktop-recent-toolbar"
             >
-              <div class="text-headline-large font-weight-light mb-2">
+              <div class="text-headline-large font-weight-light">
                 Recent
               </div>
               <v-spacer />
@@ -696,7 +696,7 @@ export default defineComponent({
                 <v-tooltip location="bottom">
                   <template #activator="{ props }">
                     <v-btn
-                      class="ml-2 align-self-center"
+                      class="align-self-center"
                       color="primary"
                       variant="outlined"
                       size="small"
@@ -718,7 +718,7 @@ export default defineComponent({
                 <v-tooltip location="bottom">
                   <template #activator="{ props }">
                     <v-btn
-                      class="ml-2 align-self-center"
+                      class="align-self-center"
                       color="primary"
                       variant="outlined"
                       size="small"
@@ -740,7 +740,7 @@ export default defineComponent({
                 <v-tooltip location="bottom">
                   <template #activator="{ props }">
                     <v-btn
-                      class="ml-2 align-self-center"
+                      class="align-self-center"
                       color="primary"
                       variant="outlined"
                       size="small"
@@ -762,7 +762,7 @@ export default defineComponent({
                 <v-tooltip location="bottom">
                   <template #activator="{ props }">
                     <v-btn
-                      class="ml-2 align-self-center"
+                      class="align-self-center"
                       color="primary"
                       variant="outlined"
                       size="small"
@@ -784,7 +784,7 @@ export default defineComponent({
                 <v-tooltip location="bottom">
                   <template #activator="{ props }">
                     <v-btn
-                      class="ml-2 align-self-center"
+                      class="align-self-center"
                       color="error"
                       variant="outlined"
                       size="small"
@@ -811,7 +811,7 @@ export default defineComponent({
                 clearable
                 hide-details
                 placeholder="search"
-                class="recent-search flex-grow-0 ml-4"
+                class="recent-search flex-grow-0 flex-shrink-0 ml-auto"
                 color="grey-darken-1"
               >
                 <template #append-inner>
@@ -862,6 +862,7 @@ export default defineComponent({
               <template #[`item.name`]="{ item, index }">
                 <span
                   :key="item.id"
+                  class="recent-name"
                   :data-testid="'desktop-recent-row-' + index"
                 >
                   <div v-if="setOrGetConversionJob(item.id)">
@@ -1006,6 +1007,14 @@ export default defineComponent({
 /* v2's `shrink` field kept the input's intrinsic width (~240px). */
 .recent-search {
   flex-basis: 240px;
+}
+.recent-toolbar {
+  gap: 8px;
+}
+/* Paths have no spaces to break at. `anywhere` (unlike `break-word`) also lets the
+   column shrink, so a long path can't push the other columns out of view. */
+.recent-name {
+  overflow-wrap: anywhere;
 }
 .icon-col {
   max-width: 40px;

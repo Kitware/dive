@@ -447,6 +447,22 @@ def parse_metadata_row(row: List[str]) -> Dict[str, Any]:
     return metadata
 
 
+def valid_exec_time(value: Any) -> Optional[float]:
+    """Return ``value`` as pipeline run time in seconds, or None when it is not a usable one."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value) if math.isfinite(value) and value > 0 else None
+
+
+def load_exec_time(rows: List[str]) -> Optional[float]:
+    """Read the pipeline run time (seconds) that VIAME and DIVE write on the metadata line."""
+    exec_time = None
+    for row in csv.reader(row for row in rows if row.startswith('# metadata')):
+        if row[0] == '# metadata':
+            exec_time = valid_exec_time(parse_metadata_row(row).get('exec_time')) or exec_time
+    return exec_time
+
+
 def load_csv_as_tracks_and_attributes(
     rows: List[str],
     imageMap: Optional[Dict[str, int]] = None,
@@ -666,6 +682,7 @@ def export_tracks_as_csv(
     typeFilter=None,
     revision=None,
     datasetInfo: Optional[types.DatasetInfo] = None,
+    execTime: Optional[float] = None,
 ) -> Generator[str, None, None]:
     """
     Export track json to a CSV format.
@@ -679,6 +696,8 @@ def export_tracks_as_csv(
     :param typeFilter: set of track types to only export if not empty
     :param datasetInfo: per-dataset station metadata; emitted as a nested ``dataset_info`` JSON
         entry on the ``# metadata`` line when non-empty (omitted entirely when empty/absent)
+    :param execTime: seconds the pipeline behind these annotations ran for; emitted as
+        ``exec_time`` on the ``# metadata`` line, and omitted when unknown
     """
     if thresholds is None:
         thresholds = {}
@@ -691,6 +710,8 @@ def export_tracks_as_csv(
         metadata = {}
         if fps is not None:
             metadata["fps"] = fps
+        if execTime is not None:
+            metadata["exec_time"] = execTime
         if revision is not None:
             metadata["revision"] = revision
         if datasetInfo:

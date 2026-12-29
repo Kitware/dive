@@ -73,6 +73,16 @@ it('rejects exports outside the model store and destinations inside a model', as
   await expect(exportModelPack(settings, { ...model, pipe: path.join(temp, 'custom.pipe') }, path.join(temp, 'out.zip'))).rejects.toThrow('trained model');
 });
 
+it('rejects a destination that reaches the model through a link', async () => {
+  const folder = path.join(temp, PipelinesFolderName, 'fish');
+  await fs.outputFile(path.join(folder, 'custom.pipe'), 'pipeline');
+  const model = { name: 'fish', type: 'trained', pipe: path.join(folder, 'custom.pipe') } as Pipe;
+  const link = path.join(temp, 'link');
+  await fs.symlink(folder, link, 'junction');
+  await expect(exportModelPack(settings, model, path.join(link, 'fish.zip'))).rejects.toThrow('outside');
+  expect(await fs.readdir(folder)).toEqual(['custom.pipe']);
+});
+
 it('cleans staging after a rejected import and honors read-only mode', async () => {
   const source = path.join(temp, 'invalid.zip');
   await makeZip(['weights.pt'], source);

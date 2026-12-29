@@ -81,6 +81,11 @@ export default defineComponent({
       type: Function as PropType<(v: number) => string>,
       default: (v: number) => v.toFixed(2),
     },
+    /** Thicken the hovered series and fade the others */
+    highlightHover: {
+      type: Boolean,
+      default: false,
+    },
     /** The y values are counts: tick whole numbers only */
     integerY: {
       type: Boolean,
@@ -379,6 +384,7 @@ export default defineComponent({
             v-for="r in rendered"
             :key="r.series.name"
             class="series"
+            :class="highlightHover && hover ? (hover.series.name === r.series.name ? 'series-hovered' : 'series-faded') : ''"
             :d="r.path"
             :style="{ stroke: r.series.color, strokeDasharray: r.series.dashed ? '4,3' : undefined }"
           />
@@ -482,6 +488,14 @@ export default defineComponent({
   .series {
     fill: none;
     stroke-width: 1.8px;
+  }
+
+  .series-hovered {
+    stroke-width: 3.5px;
+  }
+
+  .series-faded {
+    opacity: 0.25;
   }
 
   .grid line {

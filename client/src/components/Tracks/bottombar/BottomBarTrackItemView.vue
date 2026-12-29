@@ -140,17 +140,23 @@ export default defineComponent({
     function startEditType(event: MouseEvent) {
       if (readOnlyMode.value) return;
       event.stopPropagation();
-      editTypeValue.value = props.trackType;
+      /*
+       * The free-text field takes its suggestions from a datalist, and a browser
+       * only suggests the entries that match what is already typed.  Seeding it
+       * with the current type would hide every other type, so it starts empty
+       * (as TypePicker does) and shows the current type as its placeholder.
+       * Leaving it empty keeps the type: see saveType.
+       */
+      editTypeValue.value = props.lockTypes ? props.trackType : '';
       editingType.value = true;
       nextTick(() => {
         typeInputRef.value?.focus();
-        if (typeInputRef.value instanceof HTMLInputElement) {
-          typeInputRef.value.select();
-        }
       });
     }
 
     function saveType() {
+      // Closing the field removes it, which fires blur: don't save after a cancel
+      if (!editingType.value) return;
       if (editTypeValue.value.trim() && editTypeValue.value !== props.trackType) {
         const confidence = topConfidence.value !== null ? topConfidence.value : 1;
         cameraStore.assignTrackType(props.track.id, editTypeValue.value.trim(), {
@@ -178,6 +184,7 @@ export default defineComponent({
     }
 
     function saveConfidence() {
+      if (!editingConfidence.value) return;
       const val = parseFloat(editConfidenceValue.value);
       if (!Number.isNaN(val) && val >= 0 && val <= 1) {
         cameraStore.setTrackPairConfidence(props.track.id, props.trackType, val);
@@ -201,6 +208,7 @@ export default defineComponent({
     }
 
     function saveNotes() {
+      if (!editingNotes.value) return;
       const newNotes = editNotesValue.value.trim();
       cameraStore.setTrackNotes(props.track.id, newNotes);
       localNotesDisplay.value = newNotes;
@@ -388,6 +396,7 @@ export default defineComponent({
         :value="editTypeValue"
         type="text"
         list="allTypesOptions"
+        :placeholder="trackType"
         class="compact-type-input"
         @input="handleTypeTextInput"
         @blur="saveType"
@@ -763,8 +772,12 @@ export default defineComponent({
   }
 
   .compact-type-input {
-    width: 80px;
-    min-width: 80px;
+    width: 130px;
+    min-width: 130px;
+    // Overlap the next column while editing, so the row keeps its alignment
+    margin-right: -50px;
+    position: relative;
+    z-index: 1;
     flex-shrink: 0;
   }
 

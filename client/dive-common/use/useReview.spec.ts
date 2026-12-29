@@ -149,7 +149,11 @@ describe('createReviewService', () => {
     expect(service.datasets.value[0]).toMatchObject({
       id: 'a', name: 'Alpha', status: 'ready', trackCount: 2, croppable: true,
     });
-    expect(service.types.value).toEqual(['fish', 'shark']);
+    expect(service.typeCounts.value).toEqual([
+      { type: '', count: 2 }, { type: 'fish', count: 1 }, { type: 'shark', count: 1 },
+    ]);
+    service.query.threshold = 0.5;
+    expect(service.typeCounts.value).toEqual([{ type: '', count: 1 }, { type: 'fish', count: 1 }]);
     expect(service.items.value.map((i) => i.key)).toEqual(['a#1', 'a#2']);
 
     service.query.threshold = 0.5;
@@ -182,6 +186,7 @@ describe('createReviewService', () => {
     expect(service.datasets.value[0].trackCount).toBe(1);
     expect(service.entries.value).toHaveLength(1);
     expect(service.entries.value[0].items).toHaveLength(2);
+    expect(service.typeCounts.value).toEqual([{ type: '', count: 1 }, { type: 'fish', count: 1 }]);
     await service.reloadDataset('m');
     expect(service.entries.value[0].items).toHaveLength(2);
     service.removeDataset('m');
@@ -274,6 +279,9 @@ describe('createReviewService', () => {
     expect(service.entries.value).toHaveLength(1);
     const [entry] = service.entries.value;
     expect(entry.labels).toEqual(['left', 'right']);
+    expect(service.statistics.value.sequences).toHaveLength(1);
+    expect(service.statistics.value.sequences[0]).toMatchObject({ id: 'm', cameraCount: 2 });
+    expect(service.statistics.value.sequences[0].tracks).toHaveLength(1);
     expect(service.parentOf('m/right')).toBe('m');
     const right = entry.items[1];
     expect(right.frames.map((f) => f.missing ?? false)).toEqual([true, false]);
@@ -292,6 +300,31 @@ describe('createReviewService', () => {
     const { calls } = (api.saveDetections as ReturnType<typeof vi.fn>).mock;
     expect(calls.map(([id, args]) => [id, args.tracks.delete])).toEqual([['m/left', [3]], ['m/right', [3]]]);
     expect(service.pendingCount.value).toBe(0);
+  });
+
+  it('reports a sequence timeline from its first camera in rig order, whichever loads first', async () => {
+    const api = makeApi({ 'm/left': [track(1, [['fish', 1]], [0, 9])], 'm/right': [track(1, [['fish', 1]], [0, 29])] }, {
+      loadConfig: vi.fn(async (id: string) => {
+        if (id === 'm') {
+          return config(id, {
+            type: 'multi',
+            multiCamMedia: {
+              defaultDisplay: 'left',
+              cameras: {
+                left: { type: 'image-sequence', imageData: [], videoUrl: '' },
+                right: { type: 'image-sequence', imageData: [], videoUrl: '' },
+              },
+            },
+          });
+        }
+        if (id === 'm/left') await new Promise((resolve) => { setTimeout(resolve, 5); });
+        return config(id, { fps: id === 'm/left' ? 10 : 30 });
+      }),
+    });
+    const service = createReviewService({ api });
+    await service.addDataset('m', { id: 'm', name: 'Rig' });
+    expect(service.statistics.value.sequences[0]).toMatchObject({ framesPerUnit: 10, lastFrame: 9 });
+    service.dispose();
   });
 
   it('reports a failed save and keeps the edits pending', async () => {
@@ -397,7 +430,7 @@ describe('createReviewService', () => {
     service.removeDataset('a');
     await nextTick();
     expect(service.datasets.value).toHaveLength(0);
-    expect(service.types.value).toEqual([]);
+    expect(service.typeCounts.value).toEqual([{ type: '', count: 0 }]);
   });
 });
 describe('review session regressions', () => {

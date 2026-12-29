@@ -92,12 +92,12 @@ export default defineComponent({
       :class="{ 'frame-row--current': row.current }"
     >
       <v-checkbox-btn
-        :value="row.enabled"
+        :model-value="row.enabled"
         :disabled="row.count === 0"
         :ripple="false"
-        dense
+        density="compact"
         class="mr-0"
-        @input="toggle(row, $event)"
+        @update:model-value="toggle(row, $event)"
       />
       <span
         v-if="row.displayFrame !== null"

@@ -12,7 +12,10 @@ import {
 import RunPipelineMenu from 'dive-common/components/RunPipelineMenu.vue';
 import TrainingSplitMenu from 'dive-common/components/TrainingSplitMenu.vue';
 import type { SubType } from 'dive-common/apispec';
-import { includesLargeImageTrainingMedia, includesMultiCamTrainingDataset } from 'dive-common/multicamDisplay';
+import {
+  includesLargeImageTrainingMedia,
+  includesMultiCamTrainingDataset,
+} from 'dive-common/multicamDisplay';
 import { getMultiCamCameraCount } from 'dive-common/pipelineMenuFilters';
 import { webExcludedPipelineTerms } from 'dive-common/constants';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
@@ -157,6 +160,29 @@ export default defineComponent({
 
     const currentUserId = computed(() => girderRest.user?._id ?? '');
 
+    /**
+     * The folder being browsed, when it is itself a dataset and no row is selected.
+     * Inside a multi-camera dataset the rows are the per-camera folders, whose own
+     * launch buttons open one camera each, so this is the way to open them together.
+     */
+    const launchTarget = computed(() => {
+      const loc = location.value;
+      if (
+        selected.value.length > 0
+        || !locationIsViameFolder.value
+        || !loc
+        || !isGirderModel(loc)
+      ) {
+        return null;
+      }
+      const cameraCount = getMultiCamCameraCount(loc.meta);
+      return {
+        route: { name: 'viewer', params: { id: loc._id } },
+        allCameras: cameraCount > 1,
+        cameraCount,
+      };
+    });
+
     return {
       currentUserId,
       mdAndDown,
@@ -185,6 +211,7 @@ export default defineComponent({
       locationInputs,
       locationInputNames,
       selectedDescription,
+      launchTarget,
       resolvingFolders,
       folderSelectionError,
       includesContainerFolders,
@@ -269,6 +296,32 @@ export default defineComponent({
                 class="pa-2 folder-actions"
                 data-testid="girder-home-actions"
               >
+                <v-tooltip
+                  v-if="launchTarget"
+                  location="end"
+                  :disabled="!launchTarget.allCameras"
+                >
+                  <template #activator="{ props }">
+                    <v-btn
+                      v-bind="{ ...buttonOptions, ...props }"
+                      class="folder-launch"
+                      :to="launchTarget.route"
+                      data-testid="girder-home-launch-btn"
+                    >
+                      <v-icon>
+                        mdi-open-in-app
+                      </v-icon>
+                      <span class="pl-1">
+                        {{ launchTarget.allCameras
+                          ? 'Launch Annotator (all cameras)' : 'Launch Annotator' }}
+                      </span>
+                    </v-btn>
+                  </template>
+                  <span>
+                    Open all {{ launchTarget.cameraCount }} cameras side by side.
+                    The buttons on the rows below open one camera each.
+                  </span>
+                </v-tooltip>
                 <Clone
                   v-bind="{ buttonOptions, menuOptions }"
                   :dataset-id="cloneDatasetId"
@@ -407,6 +460,19 @@ export default defineComponent({
   display: flex;
   flex-direction: column;
   gap: 16px;
+
+  .folder-launch {
+    height: auto;
+    min-height: 36px;
+    padding-block: 6px;
+    white-space: normal;
+    text-align: start;
+  }
+
+  .folder-launch .v-btn__content {
+    min-width: 0;
+    white-space: normal;
+  }
 
   /* v2 button content filled the button, so a v-spacer pushes the trailing icon right. */
   .v-btn__content {

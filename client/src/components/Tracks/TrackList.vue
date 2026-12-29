@@ -149,8 +149,8 @@ export default defineComponent({
         if (!possibleTrack) {
           return;
         }
-        const [feature] = possibleTrack.getFeature(frameRef.value);
-        if (feature && feature.keyframe) {
+        // Interpolated boxes count; null in a gap between keyframes that do not interpolate.
+        if (possibleTrack.getFeature(frameRef.value)[0]) {
           visible = true;
         }
       });

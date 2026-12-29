@@ -327,6 +327,13 @@ async function extractPipeMetadata(filePath: string): Promise<PipeMetadata> {
         }
       }
 
+      const nameMatch = line.match(/^#\s*Name:\s*(.*)/i);
+      if (nameMatch) {
+        inDescription = false;
+        metadata.name = metadata.name || nameMatch[1].trim() || undefined;
+        return;
+      }
+
       // --- Description extraction (Multiline) ---
       if (/^#\s*Description:\s*/i.test(line)) {
         inDescription = true;
@@ -1430,6 +1437,10 @@ async function loadFrameMetadata(
  */
 async function autodiscoverData(settings: Settings): Promise<JsonConfig[]> {
   const dspath = npath.join(settings.dataPath, ProjectsFolderName);
+  // The folder is only created by the first import.
+  if (!(await fs.pathExists(dspath))) {
+    return [];
+  }
   const dsids = await fs.readdir(dspath);
   const metas: JsonConfig[] = [];
   /* eslint-disable no-await-in-loop */
@@ -1583,8 +1594,8 @@ async function getTrainingConfigs(settings: Settings): Promise<TrainingConfigs> 
 
   const configs: TrainingConfig[] = await Promise.all(configNames.map(async (name) => {
     const configFilePath = npath.join(pipelinePath, name);
-    const { description } = (await extractPipeMetadata(configFilePath));
-    return { name, description };
+    const { name: displayName, description } = await extractPipeMetadata(configFilePath);
+    return { name, displayName, description };
   }));
 
   // Get Model files in the pipeline directory

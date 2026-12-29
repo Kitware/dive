@@ -52,8 +52,8 @@ export default function useAnnotationClickHandling(options: {
     refreshLayers,
   } = options;
 
-  // Set briefly when a draw finalizes so the same click doesn't also select
-  // an overlapping existing detection. Cleared on the next macrotask.
+  // Set when a draw finalizes so the same click doesn't also select an
+  // overlapping detection. Cleared once that click has been handled.
   let justFinalizedCreation = false;
 
   // Guards against a single physical click being handled more than once when
@@ -306,7 +306,9 @@ export default function useAnnotationClickHandling(options: {
       }
       if (geometryCompleteEvent) {
         justFinalizedCreation = true;
-        window.setTimeout(() => { justFinalizedCreation = false; }, 0);
+        // A line finalizes on the press that places its last point, but its
+        // click arrives on release, on top of the line just drawn.
+        afterRelease(editAnnotationLayer.leftButtonHeld(), () => { justFinalizedCreation = false; });
         refreshLayers();
       }
     };
@@ -335,6 +337,10 @@ export default function useAnnotationClickHandling(options: {
         }
       },
     );
+
+    editAnnotationLayer.bus.$on('update:selectedIndices', (indices: number[], key?: string) => {
+      handler.selectFeatureHandles(indices, key ?? selectedKeyRef.value);
+    });
 
     editAnnotationLayer.bus.$on('click-outside-edit', (geo: { x: number; y: number }) => {
       const point = alignedView.mapNativePoint(geo.x, geo.y);

@@ -10,13 +10,14 @@ import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 import { createReviewService, provideReview } from 'dive-common/use/useReview';
 import { useReviewGrid } from 'dive-common/review/useReviewGrid';
 import { cellScaleFor } from 'dive-common/review/gridSettings';
-import { chipCycleIntervalMs } from 'dive-common/review/reviewItems';
+import { chipCycleIntervalMs, sortTypeCounts } from 'dive-common/review/reviewItems';
 import {
   holdReviewSession, sessionKey, shouldResume, takeReviewSession,
 } from 'dive-common/review/reviewSession';
 import { ReviewEntry, ReviewSortOrder } from 'dive-common/review/types';
 import type { ViewerFocus } from 'dive-common/review/viewerNavigation';
 import UserSettingsDialog from 'dive-common/components/UserSettingsDialog.vue';
+import ReviewStatisticsPanel from './ReviewStatisticsPanel.vue';
 import ReviewDatasetsPanel from './ReviewDatasetsPanel.vue';
 import ReviewGrid from './ReviewGrid.vue';
 import ReviewGridControls from './ReviewGridControls.vue';
@@ -27,7 +28,7 @@ const TYPE_LIST_ID = 'reviewTypeOptions';
 /** Base footer height of a cell at scale 1 (type field plus caption). */
 const CELL_FOOTER_BASE_PX = 48;
 
-type ReviewView = 'results' | 'datasets';
+type ReviewView = 'results' | 'datasets' | 'statistics';
 
 const SORT_OPTIONS: { value: ReviewSortOrder; text: string }[] = [
   { value: 'confidence-desc', text: 'Confidence, high first' },
@@ -46,12 +47,13 @@ const SCOPE_OPTIONS = [
  * The review page: pick datasets, then page through every annotation of a
  * type (above a confidence) or carrying an attribute as a grid of cropped
  * chips, correcting types in place. Platform shells own routing; this emits
- * `open-viewer` with a dataset id and a {@link ViewerFocus}.
+ * `open-viewer` with a dataset id, a {@link ViewerFocus}, and true when the
+ * viewer should open in a new tab where the platform has them.
  */
 export default defineComponent({
   name: 'ReviewPage',
   components: {
-    ReviewDatasetsPanel, ReviewGrid, ReviewGridControls, ReviewCell, UserSettingsDialog,
+    ReviewStatisticsPanel, ReviewDatasetsPanel, ReviewGrid, ReviewGridControls, ReviewCell, UserSettingsDialog,
   },
   props: {
     sessionOwner: { type: String, default: '' },
@@ -60,6 +62,13 @@ export default defineComponent({
     retainSession: { type: Boolean, default: true },
     /** Ask the browser to confirm unloading with pending edits (off where the host prompts itself). */
     unloadGuard: { type: Boolean, default: true },
+    /** The host opens datasets from Statistics in a new tab, so this page stays open behind them. */
+    viewerTabs: { type: Boolean, default: false },
+    /** Subscribes to datasets saved in the host's other tabs; returns the unsubscribe. */
+    watchOtherSaves: {
+      type: Function as PropType<(callback: (datasetId: string) => void) => () => void>,
+      default: undefined,
+    },
     initialDatasetIds: {
       type: Array as PropType<string[]>,
       default: () => [],
@@ -86,6 +95,7 @@ export default defineComponent({
     // loaded data opens Results.
     const hasReady = review.datasets.value.some((d) => d.status === 'ready');
     const view = ref<ReviewView>(hasReady || initialIds.length > 0 ? 'results' : 'datasets');
+    if (resumed?.view === 'statistics') view.value = 'statistics';
     const resuming = ref(!!resumed);
     // Covers the gap before the initial selection starts loading.
     const opening = ref(!hasReady && initialIds.length > 0);
@@ -174,9 +184,12 @@ export default defineComponent({
     });
 
     const typeItems = computed(() => [
-      { value: '', text: 'Any type' },
-      ...review.types.value.map((t) => ({ value: t, text: t })),
+      ...sortTypeCounts(review.typeCounts.value, review.settings.typeSort)
+        .map(({ type, count }) => ({ value: type, text: type || 'Any type', count })),
     ]);
+    /** Datasets whose tracks are not in the counts yet. */
+    const loadingCount = computed(() => review.datasets.value
+      .filter(({ status }) => status === 'loading' || status === 'queued').length);
 
     const countLabel = computed(() => {
       const count = review.entries.value.length;
@@ -186,7 +199,7 @@ export default defineComponent({
     function setView(next: ReviewView) {
       view.value = next;
       // Datasets picked on the Datasets view load only now, when results are wanted.
-      if (next === 'results') review.loadQueued();
+      if (next !== 'datasets') review.loadQueued();
     }
 
     /** Open the viewer on the frame the chip is showing (its first frame otherwise). */
@@ -229,8 +242,17 @@ export default defineComponent({
       entry.items.forEach((item) => review.deleteTrack(item));
     }
 
-    function openDataset(datasetId: string) {
-      emit('open-viewer', datasetId, {});
+    function openDataset(datasetId: string, frame?: number) {
+      emit('open-viewer', datasetId, frame === undefined ? {} : { frame });
+    }
+
+    /**
+     * Statistics keeps its place: hosts with browser tabs open the sequence in another one,
+     * which reads the saved annotations, so unsaved edits are settled first.
+     */
+    async function openFromStatistics(datasetId: string, frame?: number) {
+      if (props.viewerTabs && !await settlePending('Open')) return;
+      emit('open-viewer', datasetId, frame === undefined ? {} : { frame }, true);
     }
 
     function applyTypeToPage() {
@@ -269,6 +291,8 @@ export default defineComponent({
     // is only two-button, so this dialog lives on the page.
     const leaveDialog = ref(false);
     const leavePendingCount = ref(0);
+    /** What follows the prompt, as its buttons say it. */
+    const leaveAction = ref<'Leave' | 'Open'>('Leave');
     let leaveResolve: ((choice: 'save' | 'discard' | 'cancel') => void) | null = null;
 
     function askLeaveUnsaved(count: number): Promise<'save' | 'discard' | 'cancel'> {
@@ -298,13 +322,17 @@ export default defineComponent({
     // Auto-save follows the annotator's setting: edits are written after the
     // configured delay, so leaving the page rarely finds anything unsaved.
     const autoSaveDelayMs = () => Math.max(1, Number(clientSettings.autoSaveSettings.delaySeconds) || 60) * 1000;
+    /** Datasets another tab has saved since they were read here. */
+    const savedElsewhere = ref(new Set<string>());
+    // Never write over another tab's changes without the user choosing to.
+    const canAutoSave = () => review.pendingCount.value > 0 && !review.saving.value && !savedElsewhere.value.size;
     let autoSave = debounce(() => {
-      if (review.pendingCount.value > 0 && !review.saving.value) review.save();
+      if (canAutoSave()) review.save();
     }, autoSaveDelayMs());
     watch(() => clientSettings.autoSaveSettings.delaySeconds, () => {
       autoSave.cancel();
       autoSave = debounce(() => {
-        if (review.pendingCount.value > 0 && !review.saving.value) review.save();
+        if (canAutoSave()) review.save();
       }, autoSaveDelayMs());
     });
     watch(review.pendingCount, (count, previous) => {
@@ -341,6 +369,42 @@ export default defineComponent({
       });
     }
 
+    /** Have the user save or discard pending edits; false when they stay or it failed (the page shows why). */
+    async function settlePending(action: 'Leave' | 'Open'): Promise<boolean> {
+      const pending = review.pendingCount.value;
+      if (pending === 0) return true;
+      // Cancel any pending auto-save so it does not race the user's choice.
+      cancelAutoSave();
+      leaveAction.value = action;
+      const choice = await askLeaveUnsaved(pending);
+      if (choice === 'cancel') {
+        resumeAutoSave();
+        return false;
+      }
+      if (choice === 'discard') return review.discardChanges();
+      await review.save();
+      return review.pendingCount.value === 0;
+    }
+
+    /** Reload what other tabs saved, once it is visible and has no edits of its own to lose. */
+    const refreshSavedElsewhere = debounce(async () => {
+      if (!savedElsewhere.value.size || review.pendingCount.value > 0 || review.saving.value
+        || document.visibilityState === 'hidden') return;
+      const ids = [...savedElsewhere.value].filter((id) => review.isRead(id));
+      savedElsewhere.value = new Set();
+      if (!ids.length) return;
+      const page = grid.page.value;
+      await review.refreshDatasets(ids);
+      await nextTick();
+      grid.goToPage(page);
+    }, 300);
+    const stopWatchingSaves = props.watchOtherSaves?.((id) => {
+      if (!review.isRead(id)) return;
+      savedElsewhere.value = new Set([...savedElsewhere.value, id]);
+      refreshSavedElsewhere();
+    });
+    watch([review.pendingCount, review.saving], () => refreshSavedElsewhere());
+
     onBeforeRouteLeave(async (_to, _from, next) => {
       if (!props.retainSession) { next(); return; }
       const pending = review.pendingCount.value;
@@ -349,22 +413,7 @@ export default defineComponent({
         next();
         return;
       }
-      // Cancel any pending auto-save so it does not race the user's choice.
-      cancelAutoSave();
-      const choice = await askLeaveUnsaved(pending);
-      if (choice === 'cancel') {
-        resumeAutoSave();
-        next(false);
-        return;
-      }
-      if (choice === 'save') {
-        await review.save();
-        if (review.pendingCount.value > 0) {
-          // Save failed; the page already shows the error — stay put.
-          next(false);
-          return;
-        }
-      } else if (!await review.discardChanges()) {
+      if (!await settlePending('Leave')) {
         next(false);
         return;
       }
@@ -380,6 +429,7 @@ export default defineComponent({
 
     onMounted(async () => {
       window.addEventListener('keydown', onKeydown);
+      document.addEventListener('visibilitychange', refreshSavedElsewhere);
       if (props.unloadGuard) window.addEventListener('beforeunload', onBeforeUnload);
       if (resumed) {
         await review.refreshOnResume();
@@ -399,6 +449,9 @@ export default defineComponent({
     watch(() => props.initialDatasetIds, (ids) => { applyInitial(ids); });
     onBeforeUnmount(() => {
       window.removeEventListener('keydown', onKeydown);
+      document.removeEventListener('visibilitychange', refreshSavedElsewhere);
+      stopWatchingSaves?.();
+      refreshSavedElsewhere.cancel();
       window.removeEventListener('beforeunload', onBeforeUnload);
       cancelAutoSave();
       grid.dispose();
@@ -420,6 +473,7 @@ export default defineComponent({
       cells,
       cellScale,
       typeItems,
+      loadingCount,
       typeListId: TYPE_LIST_ID,
       sortOptions: SORT_OPTIONS,
       scopeOptions: SCOPE_OPTIONS,
@@ -431,6 +485,7 @@ export default defineComponent({
       setView,
       openItem,
       openDataset,
+      openFromStatistics,
       applyGeometry,
       addBox,
       assignEntryType,
@@ -442,6 +497,8 @@ export default defineComponent({
       saveTooltipText,
       leaveDialog,
       leavePendingCount,
+      leaveAction,
+      savedElsewhere,
       resolveLeave,
       onLeaveDialogInput,
       cancelAutoSave,
@@ -475,6 +532,19 @@ export default defineComponent({
             mdi-view-grid
           </v-icon>
           Results
+        </v-btn>
+        <v-btn
+          size="small"
+          height="28"
+          value="statistics"
+        >
+          <v-icon
+            size="small"
+            start
+          >
+            mdi-chart-timeline-variant
+          </v-icon>
+          Statistics
         </v-btn>
         <v-btn
           size="small"
@@ -526,8 +596,54 @@ export default defineComponent({
             variant="outlined"
             hide-details
             class="query-field type-field mr-2"
+            data-testid="review-type-query"
             @update:model-value="review.query.type = $event || ''"
-          />
+          >
+            <template #prepend-item>
+              <div
+                class="type-sort-header d-flex align-center px-4 py-2"
+                @mousedown.prevent
+              >
+                <div class="text-body-small text-grey mr-4">
+                  Entries at confidence ≥ {{ review.query.threshold }}
+                  <div v-if="loadingCount">
+                    {{ loadingCount }} still loading
+                  </div>
+                </div>
+                <v-spacer />
+                <v-btn-toggle
+                  v-model="review.settings.typeSort"
+                  mandatory
+                  density="compact"
+                  aria-label="Sort types"
+                >
+                  <v-btn
+                    size="small"
+                    height="28"
+                    value="count"
+                    title="Most entries first"
+                  >
+                    Count
+                  </v-btn>
+                  <v-btn
+                    size="small"
+                    height="28"
+                    value="name"
+                    title="Alphabetical"
+                  >
+                    Name
+                  </v-btn>
+                </v-btn-toggle>
+              </div>
+            </template>
+            <template #item="{ props, item }">
+              <v-list-item v-bind="props">
+                <template #append>
+                  <span class="text-grey ml-4">{{ item.count.toLocaleString() }}</span>
+                </template>
+              </v-list-item>
+            </template>
+          </v-autocomplete>
           <div class="d-flex align-center threshold-field mr-2">
             <span class="text-body-small text-grey mr-2 text-no-wrap">Min confidence</span>
             <v-slider
@@ -743,10 +859,25 @@ export default defineComponent({
       {{ review.error.value }}
     </v-alert>
 
+    <v-alert
+      v-if="savedElsewhere.size && review.pendingCount.value > 0"
+      density="compact"
+      type="warning"
+      class="mx-2 my-1"
+      data-testid="review-saved-elsewhere"
+    >
+      A dataset you are reviewing was changed in another tab. Saving here replaces any changes made
+      there to the same tracks; discard to load them instead.
+    </v-alert>
+
     <div data-testid="review-body" class="review-body px-2 pb-2">
       <ReviewDatasetsPanel
         v-if="view === 'datasets'"
         @open-dataset="openDataset"
+      />
+      <ReviewStatisticsPanel
+        v-else-if="view === 'statistics'"
+        @open-dataset="openFromStatistics"
       />
       <template v-else>
         <div
@@ -861,7 +992,7 @@ export default defineComponent({
         <v-card-text>
           You have {{ leavePendingCount }} unsaved
           change{{ leavePendingCount === 1 ? '' : 's' }}.
-          Save them before leaving, or discard them?
+          Save them {{ leaveAction === 'Open' ? 'before opening the dataset' : 'before leaving' }}, or discard them?
         </v-card-text>
         <v-card-actions>
           <v-btn
@@ -875,7 +1006,7 @@ export default defineComponent({
             variant="text"
             @click="resolveLeave('discard')"
           >
-            Discard and Leave
+            Discard and {{ leaveAction }}
           </v-btn>
           <v-btn
             color="primary"
@@ -883,7 +1014,7 @@ export default defineComponent({
             :loading="review.saving.value"
             @click="resolveLeave('save')"
           >
-            Save and Leave
+            Save and {{ leaveAction }}
           </v-btn>
         </v-card-actions>
       </v-card>
@@ -954,6 +1085,15 @@ $toolbar-font: 0.75rem;
 
 .type-field {
   max-width: 220px;
+}
+
+// Stays in view above a long list of types; the offset covers the list's own top padding.
+.type-sort-header {
+  position: sticky;
+  top: -8px;
+  z-index: 1;
+  background: rgb(var(--v-theme-surface));
+  border-bottom: thin solid rgba(var(--v-border-color), var(--v-border-opacity));
 }
 
 .scope-field {

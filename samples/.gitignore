@@ -8,6 +8,12 @@ scripts/test_videos/
 # assetStoreImport — generated sample tree (default: ./sample)
 scripts/assetStoreImport/sample/
 
+# sampleDatasets — downloaded archives (default: ./sample); the manifest is tracked
+scripts/sampleDatasets/sample/
+
+# demoVideos — recorded demos
+scripts/demoVideos/videos/
+
 # checkTranscoding folder-mode report
 transcoding_requirements.json
 
@@ -38,6 +44,13 @@ transcoding_requirements.json
 # Generated annotations from sample data scripts
 *.json
 *.csv
+!scripts/sampleDatasets/datasets.json
 
 # uv script virtual environments
 .venv/
+
+# cameraRegistration — generated rig (default: ./sample)
+scripts/cameraRegistration/sample/
+
+# reviewStatistics — generated datasets (default: ./sample)
+scripts/reviewStatistics/sample/

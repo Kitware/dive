@@ -225,3 +225,60 @@ describe('a point-mode right-click that lands on another camera', () => {
     expect(h.handler.confirmRecipe).toHaveBeenCalledOnce();
   });
 });
+
+describe('the click that finishes a draw', () => {
+  function drawHarness(leftButtonHeld: boolean) {
+    const layer = () => ({ bus: createEventBus() });
+    const line = layer();
+    const edit = {
+      ...layer(), type: 'LineString', getMode: () => 'disabled', disable: vi.fn(), leftButtonHeld: () => leftButtonHeld,
+    };
+    const handler = { trackSelect: vi.fn(), updateGeoJSON: vi.fn(), registerFinalizeCreation: vi.fn() };
+    useAnnotationClickHandling({
+      camera: 'left',
+      selectedCamera: ref('left'),
+      selectedTrackIdRef: ref(1),
+      selectedKeyRef: ref('HeadTails'),
+      frameNumberRef: ref(0),
+      flickNumberRef: ref(0),
+      editingModeRef: ref('LineString'),
+      cameraStore: { camMap: ref(new Map()) },
+      alignedView: {
+        alignedDisplayInverse: ref(null),
+        mapEditGeoJSONToNative: (_inverse: unknown, geoJSON: unknown) => ({ geoJSON }),
+      },
+      editAnnotationLayer: edit,
+      polyAnnotationLayer: layer(),
+      rectAnnotationLayer: layer(),
+      lineLayer: line,
+      handler,
+      refreshLayers: vi.fn(),
+    } as never).wireHandlers();
+    edit.bus.$emit('update:geojson', 'editing', true, { geometry: { type: 'LineString' } }, 'LineString', 'HeadTails');
+    expect(handler.updateGeoJSON).toHaveBeenCalledOnce();
+    return { handler, clickLine: () => line.bus.$emit('annotation-clicked', 0, false) };
+  }
+
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); });
+
+  it('does not select the finished line when the button is released later', () => {
+    const h = drawHarness(true);
+    vi.advanceTimersByTime(500);
+    document.dispatchEvent(new MouseEvent('mouseup'));
+    h.clickLine();
+    vi.runAllTimers();
+    expect(h.handler.trackSelect).not.toHaveBeenCalled();
+    h.clickLine();
+    expect(h.handler.trackSelect).toHaveBeenCalledExactlyOnceWith(0, false, undefined);
+  });
+
+  it('accepts the next click when the draw finished on release', () => {
+    const h = drawHarness(false);
+    h.clickLine();
+    expect(h.handler.trackSelect).not.toHaveBeenCalled();
+    vi.runAllTimers();
+    h.clickLine();
+    expect(h.handler.trackSelect).toHaveBeenCalledOnce();
+  });
+});

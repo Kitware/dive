@@ -26,6 +26,10 @@ Large images must include internal overview levels (reduced-resolution pyramid l
 
 If a file is missing overviews, convert it before import.
 
+Overviews work best when they continue until the image fits in about 256 pixels. **Desktop** builds
+any smaller levels itself, which is quick when only a few are missing. A very large file with only one
+or two overviews can take a minute or more to show its first zoomed-out view.
+
 ## Check a File
 
 Run:

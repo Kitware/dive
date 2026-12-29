@@ -43,7 +43,15 @@ DIVE plots the numbers as given and does no unit conversion. Positions are expec
 
 ## Opening the viewer
 
-Click ==:material-axis-arrow: 3D== in the editing bar, next to the camera selector. The viewer opens above the camera panes, and the camera panes shrink to make room. Click the button again to close it.
+Click ==:material-axis-arrow: 3D== in the editing bar, next to the camera selector. By default the viewer opens above the camera panes, and the camera panes shrink to make room. Click the button again to close it.
+
+The ==:material-menu-down:== arrow beside the button chooses the layout, and opens the viewer in it:
+
+* **All cameras, 3D above**: the default.
+* **All cameras, 3D beside**: the viewer is one more pane in the row of cameras.
+* **One camera + 3D**: only the selected camera is shown, with the viewer beside it. Switch cameras with the camera selector. All cameras are shown while the Camera Registration panel is open.
+
+On a single camera dataset the choices are **3D above** and **3D beside**. DIVE remembers the layout for the next time the viewer is opened.
 
 ## What it shows
 

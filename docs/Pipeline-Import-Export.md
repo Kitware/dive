@@ -44,7 +44,7 @@ also be opened with **Browse** for managing files and sharing permissions.
 
 ### Accepting input
 
-If your pipe must accept input, set the **pipeline folder** metadata property `requires_input` to `true` .
+If your pipe must accept input, set the **pipeline folder** metadata property `requires_input` to `true` . The viewer then offers to save unsaved edits before running it; see [Unsaved changes](Pipeline-Documentation.md#unsaved-changes).
 
 ### Including base pipelines
 
@@ -72,6 +72,7 @@ Example:
 
 | Header | Meaning |
 | ------ | ------- |
+| `# Name:` | Title shown in the pipeline and training configuration lists in place of the name derived from the filename. Trained and imported models keep their own name. |
 | `# Description:` | Human-readable summary shown in the Run Pipeline UI. May continue on following `#` comment lines until the next named header. |
 | `# Input:` / `# Output:` | Declared media/annotation kinds for the pipe (used when discovering and categorizing static pipelines). |
 | `# Requires Calibration: True` | Restricts the pipe to stereo datasets that have a calibration file attached. Values `true`, `yes`, and `1` are accepted. |

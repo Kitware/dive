@@ -2,6 +2,7 @@ import logging
 import os
 
 from bson.objectid import ObjectId
+import cherrypy
 from girder.api import access
 from girder.api.describe import Description, autoDescribeRoute
 from girder.api.rest import Resource
@@ -16,6 +17,7 @@ from dive_utils.types import AssetstoreModel, GirderModel
 
 from .constants import AssetstoreRuleMarker
 from .models import GCSNotificationRecord, GCSPushNotificationPayload, NotificationRouterRule
+from .push_auth import PushAuthError, verify_push
 
 logger = logging.getLogger(__name__)
 
@@ -99,16 +101,24 @@ class BucketNotification(Resource):
         Assetstore().save(assetstore)
         return assetstore
 
+    # Public because Pub/Sub has no Girder account; its own token is checked below.
     @access.public
     @autoDescribeRoute(
-        Description("Post notification record from GCS").jsonParam(
-            "data", "json body", paramType="body", requireObject=True
-        )
+        Description("Post notification record from GCS")
+        .notes("Requires the Google identity token Pub/Sub sends with an authenticated push.")
+        .jsonParam("data", "json body", paramType="body", requireObject=True)
+        .errorResponse("The request is not a push from the configured subscription.", 403)
     )
     def gcs_save_record(self, data: dict):
         """
         https://cloud.google.com/pubsub/docs/push#receiving_messages
         """
+        try:
+            # The Authorization header is Google's token, not a Girder one
+            verify_push(cherrypy.request.headers.get('Authorization'))
+        except PushAuthError as err:
+            logger.warning('Refused a GCS notification: %s', err)
+            raise RestException('Notification is not authenticated', code=403)
         try:
             payload = GCSPushNotificationPayload(**data)
             GCSNotificationRecord().create(payload.message)

@@ -85,6 +85,9 @@ The demo below shows how to use AdvanceFrame mode to travel through the video wh
     1. Or press ++t++ to create a tail point.
 1. The mouse cursor will become a crosshair.  Click in the annotator to place each point.
 1. Once the first marker is placed it automatically transitions to the second marker. If you start with head, the second one will be the tail and vice versa.
+1. To keep only the first marker, click ==:material-check: Done=={ .success } in the Edit bar, or press ++escape++, instead of placing the second one.
+
+    ![Placing the second point, or keeping only the head](images/HeadTail/LoneHeadPlaced.png)
 
 ### Creating new annotations using Head/Tail points
 
@@ -102,6 +105,11 @@ You can create a track by starting with a head/tail annotation or just a single 
     ![Tail Mode](images/CreationMode/HeadTail.png)
 
 * You don't have to place both markers.  Press ++escape++ on your keyboard at anytime to exit out of the line creation mode.
+* When an annotation has only a head or only a tail, editing it with the line tool shows that point as a handle. Drag it to move it. Clicking elsewhere ends the edit and does not add a point.
+* To add the missing point, click ==:material-plus: Add tail=={ .primary } (or ==:material-plus: Add head=={ .primary }) in the Edit bar, or press ++t++ (or ++h++), then click where it belongs.
+
+    ![Editing a detection that has only a head](images/HeadTail/LoneHeadEdit.png)
+
 * You can **modify** an existing head/tail marker by placing the annotation into 'Edit Mode' and then selecting the line tool from the editing options.
 * You can **delete** a head/tail pair by selecting a detection with existing markers, entering edit mode, and clicking ==Delete Linestring :material-delete:=={ .error }
 
@@ -128,6 +136,9 @@ Every track is required to have a bounding box, but a polygon region may be adde
 1. Click and drag any small circle handle to create new points. This can be used to adjust the polygon and make it appear smoother.
 1. To **delete the whole polygon**, in the [Edit bar](UI-Navigation-Editing-Bar.md), click ==Del polygon :material-delete:=={ .error }
 1. To **delete a single keypoint**, click its handle then click ==Del Point N :material-delete:=={ .error }
+1. To **delete several points at once**, hold ++alt++ and drag a lasso around them.  The selected points turn red; click ==Del N pts=={ .error } to remove them and refit the bounding box.  Hold ++ctrl+alt++ while dragging to add more points to the selection, or lasso an empty area to clear it.  A polygon keeps at least 3 points, and points on holes can't be selected.
+
+![Points of a polygon selected with the lasso](images/EditBar/LassoPolygonPoints.png)
 
 ### Polygon Demo
 

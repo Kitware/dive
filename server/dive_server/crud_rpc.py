@@ -41,6 +41,7 @@ from dive_utils import (
 )
 from dive_utils.base_model import DiveModel, LaxInt
 from dive_utils.constants import TrainingModelExtensions
+from dive_utils.private_queue import private_queue_name
 from dive_utils.scoring import DEFAULT_SCORING_PARAMS
 from dive_utils.serializers import dive, kpf, kwcoco, species, viame
 from dive_utils.type_hierarchy import (
@@ -107,7 +108,7 @@ class RunScoringArgs(DiveModel):
 
 def _get_queue_name(user: types.GirderUserModel, default="celery") -> str:
     if user.get(constants.UserPrivateQueueEnabledMarker, False):
-        return f'{user["login"]}@private'
+        return private_queue_name(user['login'])
     return default
 
 
@@ -229,6 +230,7 @@ def _load_dynamic_pipelines(user: types.GirderUserModel) -> Dict[str, types.Pipe
                     "ownerLogin": folder["ownerLogin"],
                     "ownerId": folder["creatorId"],
                     "onnxConvertible": onnx_convertible,
+                    "requiresInput": asbool(fromMeta(folder, "requires_input")),
                 }
             )
     return pipelines
@@ -965,6 +967,7 @@ GetDataReturnType = TypedDict(
         'hierarchy': NotRequired[Optional[Dict[str, str]]],
         'species': NotRequired[List[str]],
         'has_rle': NotRequired[bool],
+        'exec_time': NotRequired[Optional[float]],
     },
 )
 
@@ -1055,13 +1058,14 @@ def _get_data_by_type(
 
     # Parse the file as the now known type
     if as_type == crud.FileType.VIAME_CSV:
+        rows = file_string.splitlines()
         (
             converted,
             attributes,
             warnings,
             fps,
             datasetInfo,
-        ) = viame.load_csv_as_tracks_and_attributes(file_string.splitlines(), image_map)
+        ) = viame.load_csv_as_tracks_and_attributes(rows, image_map)
         meta = {
             **({'fps': fps} if fps is not None else {}),
             **({'datasetInfo': datasetInfo} if datasetInfo else {}),
@@ -1071,6 +1075,7 @@ def _get_data_by_type(
             'meta': meta,
             'attributes': attributes,
             'type': as_type,
+            'exec_time': viame.load_exec_time(rows),
         }, warnings
     if as_type == crud.FileType.MEVA_KPF:
         converted, attributes = kpf.convert(kpf.load(file_string))
@@ -1702,14 +1707,26 @@ def process_items(
                     folder, results['annotations']['tracks'], additivePrepend
                 )
                 updated_tracks = tracks.values()
+            pipeline = item['meta'].get('pipeline')
+            if isinstance(pipeline, dict):  # set by the pipeline job on the output it uploads
+                description = f'Pipeline {pipeline.get("name", "")} wrote {file["name"]}'
+            else:
+                description = f'Import {results["type"].name} from {file["name"]}'
+            # The pipeline job times every run; VIAME itself only reports it for trackers.
+            exec_time = viame.valid_exec_time(item['meta'].get('exec_time')) or results.get(
+                'exec_time'
+            )
+            if exec_time is None and additive:
+                exec_time = crud_annotation.RevisionLogItem().exec_time(folder, set=annotation_set)
             crud_annotation.save_annotations(
                 folder,
                 user,
                 upsert_tracks=updated_tracks,
                 upsert_groups=results['annotations']['groups'].values(),
                 overwrite=True,
-                description=f'Import {results["type"].name} from {file["name"]}',
+                description=description,
                 set=annotation_set,
+                exec_time=exec_time,
             )
         if results['attributes']:
             crud.saveImportAttributes(folder, results['attributes'], user)

@@ -73,6 +73,7 @@ it('lists the latest catalog from GitHub and hands that copy to the installer', 
 });
 
 it('falls back to the bundled catalog when GitHub is unreachable or does not return a catalog', async () => {
+  Object.defineProperty(process, 'platform', { value: 'linux' });
   expect(await getAddons(settings)).toMatchObject({ catalogSource: 'bundled', catalogNotice: expect.stringContaining('bundled') });
   online('<html>Not Found</html>', false);
   expect((await getAddons(settings)).catalogSource).toBe('bundled');

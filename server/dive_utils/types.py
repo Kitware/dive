@@ -79,6 +79,8 @@ class DiveParam(TypedDict, total=False):
 
 
 class PipeMetadata(TypedDict):
+    # Title shown in pipeline lists, parsed from `# Name: <title>`.
+    name: NotRequired[Optional[str]]
     description: Optional[str]
     inputType: Optional[str]
     outputType: Optional[str]
@@ -127,6 +129,9 @@ class PipelineDescription(TypedDict):
     folderId: Optional[str]
     # Trained packs only: top-level .weights/.ckpt/.pth present for ONNX export.
     onnxConvertible: NotRequired[Optional[bool]]
+    # Trained packs only: the folder's `requires_input` metadata. The client uses it
+    # to offer saving pending edits before the run.
+    requiresInput: NotRequired[Optional[bool]]
 
 
 class PipelineRuntimeParams(TypedDict, total=False):
@@ -263,8 +268,14 @@ class ExportTrainedPipelineJob(TypedDict):
     user_login: str  # login of user who started the job
 
 
+class TrainingConfigDescription(TypedDict):
+    name: str  # config file name
+    displayName: Optional[str]
+    description: Optional[str]
+
+
 class TrainingConfigurationSummary(TypedDict):
-    configs: List[str]
+    configs: List[TrainingConfigDescription]
     default: Optional[str]
 
 

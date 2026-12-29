@@ -52,20 +52,27 @@ services:
   girder_worker_training:
     restart: always
 
+  # Maintained fork of containrrr/watchtower, which was archived in 2025.
+  # Updates only run from the Admin page, which first waits for running jobs. There is
+  # no schedule, because a scheduled update would interrupt them. Replaced images are
+  # removed (--cleanup), as each one takes several GB.
   watchtower:
-    image: containrrr/watchtower:latest
+    image: nickfedor/watchtower:1
     container_name: watchtower
     restart: always
     command: >
       --rolling-restart
-      --schedule "0 0 2 * * 4"
       --label-enable
+      --cleanup
     environment:
       - "TZ=${TIMEZONE:-America/New_York}"
-      - WATCHTOWER_HTTP_API_PERIODIC_POLLS=true
-      - WATCHTOWER_HTTP_API_UPDATE=true
-      # Watchtower port is exposed only internally to other containers and admins only have access to upate endpoint
+      # The port is not published: only other containers reach it, and Girder limits it to admins
+      - WATCHTOWER_HTTP_API_ENDPOINTS=update,check,containers,history
       - "WATCHTOWER_HTTP_API_TOKEN=${WATCHTOWER_API_TOKEN:-mytoken}"
+      # The GPU worker image is several GB; keep in step with UPDATE_TIMEOUT in container_updates.py
+      - WATCHTOWER_HTTP_API_UPDATE_TIMEOUT=2h
+      # Watchtower refuses rolling restarts of containers that depend on each other
+      - WATCHTOWER_USE_COMPOSE_DEPENDS_ON=false
     labels:
       - "com.centurylinklabs.watchtower.enable=false"
     volumes:

@@ -220,7 +220,7 @@ describe('CameraRegistrationStore', () => {
     });
     store.maybeFitPair(key);
     expect(store.fitError.value).not.toBeNull();
-    store.clearPair();
+    store.deletePair(key);
     addFourTranslationPairs(store);
     store.maybeFitPair(key);
     expect(store.fitError.value).toBeNull();
@@ -250,6 +250,30 @@ describe('CameraRegistrationStore', () => {
       store.addPoint('right', [p[0] + 5, p[1] - 3]);
     });
   }
+
+  /** left<->right and left<->third, each with four fitted translation pairs. */
+  function registerTwoPairs(store: CameraRegistrationStore) {
+    const pts: [number, number][] = [[0, 0], [10, 0], [10, 10], [0, 10]];
+    [['right', 5], ['third', 7]].forEach(([camera, dx]) => {
+      store.setActivePair('left', camera as string);
+      pts.forEach((p) => {
+        store.addPoint('left', p);
+        store.addPoint(camera as string, [p[0] + (dx as number), p[1] - 3]);
+      });
+      store.fitTransform(store.pairKey('left', camera as string));
+    });
+  }
+
+  it('reads clean again once the only picked pair is undone', () => {
+    const store = new CameraRegistrationStore();
+    store.hydrate();
+    store.setActivePair('left', 'right');
+    store.addPoint('left', [1, 1]);
+    store.addPoint('right', [2, 2]);
+    expect(store.dirty.value).toBe(true);
+    store.clearLast();
+    expect(store.dirty.value).toBe(false);
+  });
 
   it('fits when enabling alignment mode with >= 4 pairs', () => {
     const store = new CameraRegistrationStore();
@@ -739,10 +763,10 @@ describe('CameraRegistrationStore', () => {
       expect(third.store.selectedCorrespondenceId.value).toBeNull();
     });
 
-    it('clears the selection on clearPair, load, and hydrate', () => {
+    it('clears the selection on deletePair, load, and hydrate', () => {
       const { store, id } = storeWithOnePair();
       store.selectCorrespondence(id);
-      store.clearPair();
+      store.deletePair(store.pairKey('left', 'right'));
       expect(store.selectedCorrespondenceId.value).toBeNull();
 
       const loaded = storeWithOnePair();
@@ -965,24 +989,32 @@ describe('CameraRegistrationStore', () => {
       expect(store.homographies.value[key].AtoB[1][2]).toBeCloseTo(-3);
     });
 
-    it('clearPair removes a loaded homography', () => {
+    it('deletePair removes a loaded homography', () => {
       const store = new CameraRegistrationStore();
       store.setActivePair('left', 'right');
       const key = store.pairKey('left', 'right');
       loadMatrixOnlyPair(store, 'left', 'right', translate);
-      store.clearPair();
+      store.deletePair(key);
       expect(store.homographies.value[key]).toBeUndefined();
       expect(store.isLoadedHomography(key)).toBe(false);
     });
 
-    it('clearPair also removes a stale fitted homography immediately', () => {
+    it('deletePair removes one pair entirely and leaves the others', () => {
       const store = new CameraRegistrationStore();
+      const lr = store.pairKey('left', 'right');
+      const lt = store.pairKey('left', 'third');
+      registerTwoPairs(store);
       store.setActivePair('left', 'right');
-      const key = store.pairKey('left', 'right');
-      addFourTranslationPairs(store);
-      store.fitTransform(key);
-      store.clearPair();
-      expect(store.homographies.value[key]).toBeUndefined();
+      store.setAlignmentMode('AtoB');
+      store.markSaved();
+      store.deletePair(lr);
+      expect(store.dirty.value).toBe(true);
+      expect(lr in store.observations.value).toBe(false);
+      expect(lr in store.homographies.value).toBe(false);
+      expect(lr in store.transformTypes.value).toBe(false);
+      expect(store.alignment.value.mode).toBe('original');
+      expect(pointsFor(store, lt)).toHaveLength(4);
+      expect(store.homographies.value[lt]).toBeDefined();
     });
 
     it('rejects a singular loaded matrix', () => {

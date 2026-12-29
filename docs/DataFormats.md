@@ -387,8 +387,12 @@ entry keyed `dataset_info`:
 # metadata,fps: 23.976,"dataset_info: {""gfishsite_id"": ""2024TXN012"", ""year"": ""2024""}", ...
 ```
 
+* `exec_time` is how long, in seconds, the pipeline that produced the annotations ran.
+  * On the web, DIVE times every pipeline that writes annotations, not counting time spent in the queue or transferring data. On desktop it is present only when VIAME reports it, which object trackers do and detectors do not.
+  * On the web it belongs to the annotation revision: it survives manual edits and clones, and importing annotations over it replaces or clears it.
+  * It is left out when unknown, for example for annotations drawn by hand or made before DIVE recorded it.
 * On import the `# metadata` line is parsed back into dataset metadata.
-  * `fps` and the `dataset_info` block are restored; other fields (such as `exported_by`) are ignored.
+  * `fps`, `exec_time` and the `dataset_info` block are restored; other fields (such as `exported_by`) are ignored.
   * **Overwrite** import (the default) replaces the existing `dataset_info` block; an additive import merges it per-key (imported values win).
   * A CSV with no `dataset_info` entry leaves existing metadata untouched.
 * This is how dataset context, for example a `gfishsite_id` used to re-link

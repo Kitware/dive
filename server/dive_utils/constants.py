@@ -4,6 +4,8 @@ SETTINGS_CONST_JOBS_CONFIGS = 'jobs_configs'
 BRAND_DATA_CONFIG = 'brand_data_config'
 INSTALLED_ADDONS_CONFIGS = 'installed_addons'
 JOBS_DISABLED_CONFIG = 'jobs_disabled_config'
+# Progress of a container update; kept by dive_server.container_updates
+CONTAINER_UPDATE_STATE = 'container_update_state'
 DEFAULT_JOBS_DISABLED_MESSAGE = (
     'Updates will be happening soon, we are disabling jobs until after the updates'
 )

@@ -19,54 +19,7 @@ const annotationFilesByKey = new Map<string, File>();
 const calibrationFilesByKey = new Map<string, File>();
 const transformFilesByKey = new Map<string, File>();
 const metadataFilesByKey = new Map<string, File>();
-let metadataSelectionCounter = 0;
-
-function commonDirectoryRoot(paths: string[]): string {
-  if (!paths.length) {
-    return '';
-  }
-  const splitPaths = paths.map((p) => p.split('/').filter(Boolean));
-  if (splitPaths.some((parts) => parts.length <= 1)) {
-    return paths[0].includes('/') ? paths[0].split('/').slice(0, -1).join('/') : '';
-  }
-  const prefix: string[] = [];
-  const depth = Math.min(...splitPaths.map((parts) => parts.length - 1));
-  for (let i = 0; i < depth; i += 1) {
-    const segment = splitPaths[0][i];
-    if (splitPaths.every((parts) => parts[i] === segment)) {
-      prefix.push(segment);
-    } else {
-      break;
-    }
-  }
-  return prefix.join('/');
-}
-
-export function stashFileSelection(ret: {
-  filePaths: string[];
-  fileList?: File[];
-  root?: string;
-}): void {
-  if (!ret.fileList?.length) {
-    return;
-  }
-  const keys = new Set<string>();
-  if (ret.root) {
-    keys.add(ret.root);
-  }
-  keys.add(ret.filePaths[0]);
-  const root = ret.root ?? commonDirectoryRoot(
-    ret.fileList.map((f) => f.webkitRelativePath || f.name),
-  );
-  if (root) {
-    keys.add(root);
-  }
-  keys.forEach((key) => {
-    if (key) {
-      filesByKey.set(key, ret.fileList as File[]);
-    }
-  });
-}
+let selectionCounter = 0;
 
 export function getFilesForSourceKey(sourcePath: string): File[] | undefined {
   return filesByKey.get(sourcePath);
@@ -243,31 +196,44 @@ export function clearMulticamFileRegistry(): void {
   calibrationFilesByKey.clear();
   transformFilesByKey.clear();
   metadataFilesByKey.clear();
-  metadataSelectionCounter = 0;
+  selectionCounter = 0;
 }
 
+/**
+ * Open the browser picker and keep the picked Files for upload.
+ *
+ * The browser reports only a name, so left/images and right/images, or two annotations.csv
+ * files, look the same. Each pick gets an opaque key, returned as `selectionId`, so one camera
+ * can't take another's files. Calibration is one file per dataset and is recalled by name.
+ */
 export async function openFromDiskWithRegistry(
   datasetType: Parameters<typeof openFromDisk>[0],
   directory?: boolean,
 ) {
   const ret = await openFromDisk(datasetType, directory);
-  if (!ret.canceled && ret.fileList?.length) {
-    if (datasetType === 'annotation') {
-      stashAnnotationFile(ret.filePaths[0], ret.fileList[0]);
-    } else if (datasetType === 'calibration') {
-      stashCalibrationFile(ret.filePaths[0], ret.fileList[0]);
-    } else if (datasetType === 'transform') {
-      stashTransformFile(ret.filePaths[0], ret.fileList[0]);
-    } else if (datasetType === 'metadata') {
-      metadataSelectionCounter += 1;
-      const selectionId = `metadata-selection-${metadataSelectionCounter}`;
-      stashMetadataFile(selectionId, ret.fileList[0]);
-      return { ...ret, selectionId };
-    } else {
-      stashFileSelection(ret);
-    }
+  if (ret.canceled || !ret.fileList?.length) {
+    return ret;
   }
-  return ret;
+  const [file] = ret.fileList;
+  if (datasetType === 'calibration') {
+    stashCalibrationFile(ret.filePaths[0], file);
+    return ret;
+  }
+  selectionCounter += 1;
+  const kind = ['annotation', 'transform', 'metadata'].includes(datasetType) ? datasetType : 'media';
+  const selectionId = `${kind}-selection-${selectionCounter}`;
+  if (datasetType === 'annotation') {
+    stashAnnotationFile(selectionId, file);
+  } else if (datasetType === 'transform') {
+    // Not stashTransformFile, which also files it under its name and could replace a
+    // registration file discovered in the parent folder.
+    transformFilesByKey.set(selectionId, file);
+  } else if (datasetType === 'metadata') {
+    stashMetadataFile(selectionId, file);
+  } else {
+    filesByKey.set(selectionId, ret.fileList);
+  }
+  return { ...ret, selectionId };
 }
 
 export function getLastCalibration(): Promise<string | null> {
