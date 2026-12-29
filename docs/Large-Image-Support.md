@@ -15,14 +15,20 @@ file first.
 Pre-scaling to 8-bit COG (below) is still useful when you want a fixed display range at
 import time or when preparing files for tools that do not support dynamic tile styling.
 
-On **Web**, an upload batch that contains only `.tif` / `.tiff` files is classified as a
-`large-image` dataset (not an image sequence). JPEG or PNG uploads remain image sequences.
+On **Web**, DIVE reads each uploaded TIFF's header: an upload of only 16-bit, tiled,
+georeferenced or multi-page TIFFs is a `large-image` dataset, while plain 8-bit TIFFs, or TIFFs
+mixed with JPEG or PNG, become an image sequence. See [TIFF Files](TIFF-Files.md) for the rules
+and the **TIFF handling** override.
 
 ## Requirement: Internal Overviews
 
 Large images must include internal overview levels (reduced-resolution pyramid levels) for tile rendering. Files without internal overviews can fail to load in the large-image viewer.
 
 If a file is missing overviews, convert it before import.
+
+Overviews work best when they continue until the image fits in about 256 pixels. **Desktop** builds
+any smaller levels itself, which is quick when only a few are missing. A very large file with only one
+or two overviews can take a minute or more to show its first zoomed-out view.
 
 ## Check a File
 

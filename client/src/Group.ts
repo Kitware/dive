@@ -89,6 +89,14 @@ export default class Group extends BaseAnnotation {
     this.notify('remove-members', members);
   }
 
+  /**
+   * Swap a member for others.  Adds before removing so that the group is never empty.
+   */
+  replaceMember(member: AnnotationId, replacements: GroupMembers) {
+    this.addMembers(replacements);
+    this.removeMembers([member]);
+  }
+
   serialize(): GroupData {
     return {
       id: this.id,

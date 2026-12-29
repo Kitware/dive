@@ -1,7 +1,9 @@
 from typing import Any, Dict, List, Optional, Tuple
 
-from pydantic import BaseModel
+from pydantic import ConfigDict
 from typing_extensions import NotRequired, TypedDict
+
+from dive_utils.base_model import DiveModel
 
 __all__ = [
     "Attributes",
@@ -49,22 +51,21 @@ class GirderUserModel(GirderModel):
     login: str
 
 
-class TrainingModelDescription(BaseModel):
+class TrainingModelDescription(DiveModel):
     name: str  # fileanme
     type: str  # extension for the type
 
     # might not be in the root so we need a full path
-    path: Optional[str]
+    path: Optional[str] = None
     # If the model is stored in girder, this is
     # the ID of the folder containing the model
-    folderId: Optional[str]
+    folderId: Optional[str] = None
 
 
 class TrainingModelTuneArgs(TrainingModelDescription):
     """Update schema for mutable metadata fields"""
 
-    class Config:
-        extra = 'forbid'
+    model_config = ConfigDict(extra='forbid')
 
 
 class DiveParam(TypedDict, total=False):
@@ -78,6 +79,8 @@ class DiveParam(TypedDict, total=False):
 
 
 class PipeMetadata(TypedDict):
+    # Title shown in pipeline lists, parsed from `# Name: <title>`.
+    name: NotRequired[Optional[str]]
     description: Optional[str]
     inputType: Optional[str]
     outputType: Optional[str]
@@ -126,6 +129,9 @@ class PipelineDescription(TypedDict):
     folderId: Optional[str]
     # Trained packs only: top-level .weights/.ckpt/.pth present for ONNX export.
     onnxConvertible: NotRequired[Optional[bool]]
+    # Trained packs only: the folder's `requires_input` metadata. The client uses it
+    # to offer saving pending edits before the run.
+    requiresInput: NotRequired[Optional[bool]]
 
 
 class PipelineRuntimeParams(TypedDict, total=False):
@@ -218,6 +224,7 @@ class TrainingJob(TypedDict):
     annotated_frames_only: bool  # Train on only the annotated frames
     label_txt: Optional[str]  # Contents of a labels.txt to include in training
     model: Optional[TrainingModelTuneArgs]  # Model for fine-tune training
+    timeout_seconds: NotRequired[Optional[int]]  # Stop and keep the best model after this long
     user_id: str  # user id who started the job
     user_login: str  # login of user who started the kjob
     force_transcoded: Optional[bool]  # Force using the transcoded version
@@ -261,8 +268,14 @@ class ExportTrainedPipelineJob(TypedDict):
     user_login: str  # login of user who started the job
 
 
+class TrainingConfigDescription(TypedDict):
+    name: str  # config file name
+    displayName: Optional[str]
+    description: Optional[str]
+
+
 class TrainingConfigurationSummary(TypedDict):
-    configs: List[str]
+    configs: List[TrainingConfigDescription]
     default: Optional[str]
 
 

@@ -1,5 +1,5 @@
 import { createApp } from 'vue';
-import VueGtag from 'vue-gtag';
+import { createGtag } from 'vue-gtag';
 import * as Sentry from '@sentry/vue';
 
 import promptService from 'dive-common/vue-utilities/prompt-service';
@@ -33,9 +33,10 @@ if (
     environment: (window.location.hostname === 'viame.kitware.com')
       ? 'production' : 'development',
   });
-  app.use(VueGtag, {
-    config: { id: process.env.VUE_APP_GTAG as string },
-  }, router);
+  app.use(createGtag({
+    tagId: process.env.VUE_APP_GTAG as string,
+    pageTracker: { router },
+  }));
 }
 
 Promise.all([

@@ -5,6 +5,7 @@ import {
 
 import { useRequest } from 'dive-common/use';
 import { NvidiaSmiReply } from 'platform/desktop/constants';
+import { windowsDataPathWarning } from 'platform/desktop/pathLength';
 import { cloneDeep, isEqual } from 'lodash';
 import { autoDiscover } from '../store/dataset';
 import { settings, updateSettings, validateSettings } from '../store/settings';
@@ -33,6 +34,9 @@ export default defineComponent({
     const viameOverride = computed(() => settings.value?.overrides?.viamePath);
     const readonlyMode = computed(() => settings.value?.readonlyMode);
     const pendingChanges = computed(() => isEqual(localSettings.value, settings.value));
+    const dataPathLengthWarning = computed(() => (
+      windowsDataPathWarning(localSettings.value?.dataPath ?? '', platform)
+    ));
     const autoDiscoverState = useRequest();
     const doAutodiscover = () => autoDiscoverState.request(autoDiscover);
 
@@ -88,6 +92,7 @@ export default defineComponent({
       viameOverride,
       readonlyMode,
       pendingChanges,
+      dataPathLengthWarning,
       doAutodiscover,
       openPath,
       save,
@@ -166,6 +171,17 @@ export default defineComponent({
               </v-btn>
             </v-col>
           </v-row>
+
+          <v-alert
+            v-if="dataPathLengthWarning"
+            density="compact"
+            variant="tonal"
+            type="warning"
+            class="mb-4"
+            data-testid="desktop-settings-datapath-length-alert"
+          >
+            {{ dataPathLengthWarning }}
+          </v-alert>
 
           <v-row>
             <v-col data-testid="desktop-settings-readonly-switch">

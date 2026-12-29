@@ -1,5 +1,5 @@
-import csv
 from datetime import datetime, timedelta, timezone
+import logging
 import os
 from pathlib import Path
 from typing import Dict, List
@@ -17,9 +17,17 @@ from girder.utility import setting_utilities
 from girder_jobs.models.job import Job
 import requests
 
-from dive_server import crud, crud_rpc, worker_capabilities
+from dive_server import container_updates, crud, crud_rpc, worker_capabilities
 from dive_tasks import tasks
-from dive_utils import TRUTHY_META_VALUES, constants, models, stereo_models, types
+from dive_utils import TRUTHY_META_VALUES, addons, constants, models, stereo_models, types
+
+logger = logging.getLogger(__name__)
+
+
+def _fetch_addon_catalog() -> List[addons.CatalogAddon]:
+    response = requests.get(constants.AddonsListURL, timeout=30)
+    response.raise_for_status()
+    return addons.parse_addon_catalog(response.content.decode('utf-8'))
 
 
 @setting_utilities.validator({constants.SETTINGS_CONST_JOBS_CONFIGS})
@@ -55,6 +63,13 @@ def validateJobsDisabledConfig(doc):
         crud.get_validated_model(models.JobsDisabledConfig, **val)
 
 
+@setting_utilities.validator({constants.MAX_TRAINING_HOURS_CONFIG})
+def validateMaxTrainingHoursConfig(doc):
+    val = doc['value']
+    if val is not None:
+        crud.get_validated_model(models.MaxTrainingHoursConfig, **val)
+
+
 class ConfigurationResource(Resource):
     """Configuration resource handles get/set of global configuration"""
 
@@ -76,8 +91,12 @@ class ConfigurationResource(Resource):
         self.route("PUT", ("static_pipeline_configs",), self.update_static_pipeline_configs)
         self.route("PUT", ("installed_addons",), self.update_installed_addons)
         self.route("PUT", ("jobs_disabled",), self.update_jobs_disabled)
+        self.route("PUT", ("max_training_hours",), self.update_max_training_hours)
         self.route("POST", ("upgrade_pipelines",), self.upgrade_pipelines)
+        self.route("GET", ("update_containers",), self.get_container_updates)
+        self.route("GET", ("update_containers", "check"), self.check_container_updates)
         self.route("POST", ("update_containers",), self.update_containers)
+        self.route("DELETE", ("update_containers",), self.cancel_container_update)
         self.route("GET", ("stats",), self.get_dataset_stats)
         self.route("GET", ("annotation_stats",), self.get_annotation_stats)
         self.route("POST", ("annotation_stats",), self.start_annotation_stats)
@@ -94,6 +113,8 @@ class ConfigurationResource(Resource):
             **capabilities,
             'jobsDisabled': jobs_disabled['disabled'],
             'jobsDisabledMessage': jobs_disabled['message'],
+            'updatePending': container_updates.is_pending(),
+            'maxTrainingHours': worker_capabilities.get_max_training_hours(),
         }
 
     @access.public
@@ -229,34 +250,48 @@ class ConfigurationResource(Resource):
     )
     def update_jobs_disabled(self, data):
         validated = crud.get_validated_model(models.JobsDisabledConfig, **data)
-        payload = validated.dict()
+        payload = validated.model_dump()
         if not payload.get('message'):
             payload['message'] = constants.DEFAULT_JOBS_DISABLED_MESSAGE
         Setting().set(constants.JOBS_DISABLED_CONFIG, payload)
         return worker_capabilities.get_jobs_disabled_config()
 
+    @access.admin
+    @autoDescribeRoute(
+        Description("Set the maximum hours a training job may run")
+        .jsonParam(
+            "data",
+            'JSON object with maxTrainingHours: a positive number, or null for no maximum',
+            paramType='body',
+            requireObject=True,
+            required=True,
+        )
+        .errorResponse("maxTrainingHours is missing or is not a positive number.")
+        .errorResponse("The user is not an administrator.", 403)
+    )
+    def update_max_training_hours(self, data):
+        validated = crud.get_validated_model(models.MaxTrainingHoursConfig, **data)
+        Setting().set(constants.MAX_TRAINING_HOURS_CONFIG, validated.model_dump())
+        return {'maxTrainingHours': worker_capabilities.get_max_training_hours()}
+
     # https://github.com/VIAME/VIAME/raw/main/cmake/download_viame_addons.csv - CSV URL
     @access.admin
     @autoDescribeRoute(Description("Upgrade addon pipelines"))
     def get_addons(self):
-        with requests.Session() as s:
-            addons_config: List = Setting().get(constants.INSTALLED_ADDONS_CONFIGS) or {
-                'downloaded': []
-            }
-            installed_addons = addons_config['downloaded']
-            download = s.get(constants.AddonsListURL)
-            decoded_content = download.content.decode('utf-8')
-            cr = csv.reader(decoded_content.splitlines(), delimiter=',', skipinitialspace=True)
-            rows = [item for item in cr if len(item) >= 5 and item[4].strip() != 'ALL-EXCEPT-DIVE']
-            return [
+        installed = Setting().get(constants.INSTALLED_ADDONS_CONFIGS) or {'downloaded': []}
+        rows = []
+        for addon in _fetch_addon_catalog():
+            zip_name = tasks._addon_zip_path_for_url(addon.url, Path()).name
+            rows.append(
                 [
-                    name,
-                    url,
-                    description,
-                    tasks._addon_zip_path_for_url(url, Path()).name in installed_addons,
+                    addon.name,
+                    addon.url,
+                    addon.description,
+                    zip_name in installed['downloaded'],
+                    addons.addon_update_available(addon, zip_name, installed),
                 ]
-                for name, url, description, *_ in rows
-            ]
+            )
+        return rows
 
     @access.admin
     @autoDescribeRoute(
@@ -280,13 +315,23 @@ class ConfigurationResource(Resource):
     )
     def upgrade_pipelines(self, force: bool, urls: List[str]):
         worker_capabilities.require_pipeline_worker()
-        token = Token().createToken(user=self.getCurrentUser(), days=1)
+        try:
+            catalog = {
+                addon.url: {'name': addon.name, 'md5': addon.md5}
+                for addon in _fetch_addon_catalog()
+            }
+        except requests.RequestException:
+            # The worker can still install from the URLs, without checking hashes.
+            logger.exception('Could not read the addon catalog')
+            catalog = {}
+        token = Token().createToken(user=self.getCurrentUser(), days=constants.JOB_TOKEN_LEASE_DAYS)
         Setting().set(constants.SETTINGS_CONST_JOBS_CONFIGS, None)
         tasks.upgrade_pipelines.apply_async(
             queue='pipelines',
             kwargs=dict(
                 urls=urls,
                 force=force,
+                catalog=catalog,
                 girder_job_title="Upgrade Pipelines",
                 girder_client_token=str(token["_id"]),
             ),
@@ -294,27 +339,50 @@ class ConfigurationResource(Resource):
 
     @access.admin
     @autoDescribeRoute(
-        Description(
-            "Force an update to the docker containers through watchtower using http interface"
-        )
+        Description("Get the container versions and the progress of a container update")
     )
-    def update_containers(self):
+    def get_container_updates(self):
+        return container_updates.get_status()
+
+    @access.admin
+    @autoDescribeRoute(
+        Description("Check which containers have a newer image, without updating them")
+        .notes("Watchtower asks the registry, which takes several seconds.")
+        .errorResponse("Watchtower is not available.", 502)
+    )
+    def check_container_updates(self):
         try:
-            print('Sending Post Request')
-            url = "http://watchtower:8080/v1/update"
-            token = os.environ.get("WATCHTOWER_API_TOKEN", "mytoken")
-            headers = {"Authorization": f"Bearer {token}"}
-            req = requests.get(url, headers=headers)
-            req.raise_for_status()
-            return "Update Successful"
-        except requests.exceptions.HTTPError as err:
-            return f"HTTP error occurred: {err}"
-        except requests.exceptions.ConnectionError as err:
-            return f"Error Connecting: {err}"
-        except requests.exceptions.Timeout as err:
-            return f"Timeout Error: {err}"
-        except requests.exceptions.RequestException as err:
-            return f"Something went wrong: {err}"
+            return container_updates.check_for_updates()
+        except container_updates.WatchtowerError as err:
+            raise RestException(str(err), code=502)
+
+    @access.admin
+    @autoDescribeRoute(
+        Description("Update the DIVE containers through Watchtower once no jobs are running")
+        .notes("New jobs are refused, and queued ones held, until the update has finished.")
+        .param(
+            "force",
+            "Do not wait for running jobs. They are interrupted and start over after the update.",
+            dataType="boolean",
+            default=False,
+            required=False,
+        )
+        .errorResponse("Watchtower is not available.", 502)
+    )
+    def update_containers(self, force: bool):
+        try:
+            container_updates.request_update(self.getCurrentUser(), force)
+        except container_updates.WatchtowerError as err:
+            raise RestException(str(err), code=502)
+        return container_updates.get_status()
+
+    @access.admin
+    @autoDescribeRoute(
+        Description("Cancel a waiting container update, or stop following a started one")
+    )
+    def cancel_container_update(self):
+        container_updates.cancel_update()
+        return container_updates.get_status()
 
     @access.admin
     @autoDescribeRoute(
@@ -339,7 +407,7 @@ class ConfigurationResource(Resource):
         )
     )
     def start_annotation_stats(self):
-        token = Token().createToken(user=self.getCurrentUser(), days=1)
+        token = Token().createToken(user=self.getCurrentUser(), days=constants.JOB_TOKEN_LEASE_DAYS)
         from dive_tasks.annotation_stats import run_annotation_stats_job
 
         # One titled Girder job via girder_job_title (not createLocalJob + .delay(),

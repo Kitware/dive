@@ -183,6 +183,12 @@ export default defineComponent({
           persistent-hint
         />
         <v-spacer />
+        <span
+          v-if="nextStepsBlocker"
+          class="text-body-small text-warning mr-3"
+        >
+          {{ nextStepsBlocker }}
+        </span>
         <v-btn
           variant="outlined"
           class="mr-3"

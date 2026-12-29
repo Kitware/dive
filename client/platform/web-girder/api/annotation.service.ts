@@ -1,6 +1,6 @@
 import type { TrackData } from 'vue-media-annotator/track';
 import type { GroupData } from 'vue-media-annotator/Group';
-import type { SaveDetectionsArgs } from 'dive-common/apispec';
+import type { LastAnnotationImport, SaveDetectionsArgs } from 'dive-common/apispec';
 
 import girderRest from 'platform/web-girder/plugins/girder';
 import { AnnotationsCurrentVersion } from 'platform/desktop/constants';
@@ -37,10 +37,16 @@ async function loadDetections(datasetId: string, revision?: number, set?: string
   if (params !== undefined) {
     params.set = set;
   }
+  // Independent requests: fetch them together rather than one after another.
+  const [tracks, groups, sets] = await Promise.all([
+    girderRest.get<TrackData[]>('dive_annotation/track', { params }),
+    girderRest.get<GroupData[]>('dive_annotation/group', { params }),
+    girderRest.get<string[]>('dive_annotation/sets', { params }),
+  ]);
   return {
-    tracks: (await girderRest.get<TrackData[]>('dive_annotation/track', { params })).data,
-    groups: (await girderRest.get<GroupData[]>('dive_annotation/group', { params })).data,
-    sets: (await girderRest.get<string[]>('dive_annotation/sets', { params })).data,
+    tracks: tracks.data,
+    groups: groups.data,
+    sets: sets.data,
     version: AnnotationsCurrentVersion,
   };
 }
@@ -68,6 +74,46 @@ async function loadRevisions(
   });
 }
 
+/** The server labels every file import "Import <FORMAT> from <file name>". */
+const ImportRevisionPattern = /^Import \S+ from (.+)$/;
+/**
+ * Output names of pipelines run before the server labeled their revisions
+ * "Pipeline ...": those runs were logged as imports of these files.
+ */
+const PipelineOutputPattern = /^(detector_output|track_output|output_tracks|computed_(tracks|detections)_.+)(_filtered)?\.csv$/;
+/** Revisions searched for the newest import; older ones are not worth more requests. */
+const ImportRevisionSearchLimit = 50;
+
+/**
+ * Pick the newest annotation file import into one annotation set ('' is the
+ * default set) out of a revision log sorted newest first. changedSince says
+ * whether any later revision of that set (a save, a pipeline run) altered the
+ * annotations after that file was loaded.
+ */
+function lastImportFromRevisions(revisions: readonly Revision[], set = ''): LastAnnotationImport | null {
+  // Without a set the server lists the revisions of every set.
+  const inSet = revisions.filter((revision) => (revision.set || '') === set);
+  for (let i = 0; i < inSet.length; i += 1) {
+    const fileName = ImportRevisionPattern.exec(inSet[i].description)?.[1];
+    if (fileName && !PipelineOutputPattern.test(fileName)) {
+      return { fileName, created: inSet[i].created, changedSince: i > 0 };
+    }
+  }
+  return null;
+}
+
+/**
+ * The annotation file most recently imported into this dataset (for a
+ * composite multicam id, into that camera), read from the revision log.
+ */
+async function getLastAnnotationImport(
+  datasetId: string,
+  set?: string,
+): Promise<LastAnnotationImport | null> {
+  const { data } = await loadRevisions(datasetId, ImportRevisionSearchLimit, 0, undefined, set);
+  return lastImportFromRevisions(data, set);
+}
+
 async function saveDetections(datasetId: string, args: SaveDetectionsArgs) {
   const { folderId } = await resolveDatasetFolderId(datasetId);
   return girderRest.patch('dive_annotation', args, {
@@ -82,6 +128,8 @@ async function getLabels() {
 
 export {
   getLabels,
+  getLastAnnotationImport,
+  lastImportFromRevisions,
   loadDetections,
   loadReviewTracks,
   loadRevisions,

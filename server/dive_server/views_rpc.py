@@ -8,9 +8,16 @@ from girder.exceptions import RestException
 from girder.models.folder import Folder
 from girder.models.item import Item
 from girder.models.token import Token
+from girder_jobs.models.job import Job
 
 from dive_utils import asbool, fromMeta
-from dive_utils.constants import DatasetMarker, FPSMarker, MarkForPostProcess, TypeMarker
+from dive_utils.constants import (
+    JOB_TOKEN_LEASE_DAYS,
+    DatasetMarker,
+    FPSMarker,
+    MarkForPostProcess,
+    TypeMarker,
+)
 from dive_utils.types import PipelineDescription, PipelineParams, TrainingModelTuneArgs
 
 from . import crud, crud_rpc, model_pack, worker_capabilities
@@ -27,6 +34,8 @@ class RpcResource(Resource):
         self.route("POST", ("export",), self.export_pipeline_onnx)
         self.route("POST", ("model", "import"), self.import_model_pack)
         self.route("POST", ("train",), self.run_training)
+        self.route("PUT", ("train", ":id", "stop"), self.stop_training)
+        self.route("PUT", ("train", ":id", "stop_supported"), self.set_stop_supported)
         self.route("POST", ("score",), self.run_scoring)
         self.route("POST", ("postprocess", ":id"), self.postprocess)
         self.route("POST", ("convert_dive", ":id"), self.convert_dive)
@@ -121,13 +130,17 @@ class RpcResource(Resource):
             description=(
                 "JSON object with Array of folderIds to run training on"
                 " and labels.txt file content.  Optionally a model that can be used"
-                " for fine tune training"
+                " for fine tune training, which cameras of multicamera datasets to use"
+                " (all, left or right), and a time limit in hours after which training"
+                " stops and keeps its best model"
             ),
             paramType="body",
             schema={
                 "folderIds": List[str],
                 "labelText": str,
-                "model": Optional[TrainingModelTuneArgs],
+                "fineTuneModel": Optional[TrainingModelTuneArgs],
+                "trainingCameras": Optional[str],
+                "timeLimitHours": Optional[float],
             },
         )
         .param(
@@ -162,7 +175,7 @@ class RpcResource(Resource):
     def run_training(self, body, pipelineName, config, annotatedFramesOnly, forceTranscoded):
         worker_capabilities.require_training_worker()
         user = self.getCurrentUser()
-        token = Token().createToken(user=user, days=14)
+        token = Token().createToken(user=user, days=JOB_TOKEN_LEASE_DAYS)
         run_training_args = crud.get_validated_model(crud_rpc.RunTrainingArgs, **body)
         return crud_rpc.run_training(
             user,
@@ -173,6 +186,33 @@ class RpcResource(Resource):
             annotatedFramesOnly,
             forceTranscoded,
         )
+
+    @access.user
+    @autoDescribeRoute(
+        Description(
+            "Stop a running training job after its current step and keep the best model so far"
+        )
+        .modelParam("id", "Training job ID", model=Job, level=AccessType.WRITE)
+        .errorResponse("The job is not a running training job that supports stopping early.")
+        .errorResponse("Write access was denied for the job.", 403)
+    )
+    def stop_training(self, job):
+        return crud_rpc.stop_training(job)
+
+    @access.token
+    @autoDescribeRoute(
+        Description(
+            "Called by the worker while a training job's trainer can stop early and keep its"
+            " model. Returns whether a stop was requested"
+        )
+        .notes('Requires the "jobs.job_<id>" token scope, which only the job\'s worker holds.')
+        .modelParam("id", "Training job ID", model=Job, force=True, includeLog=False)
+        .errorResponse("The job is not a training job.")
+        .errorResponse("The token is not the job's own.", 403)
+    )
+    def set_stop_supported(self, job):
+        Token().requireScope(self.getCurrentToken(), 'jobs.job_' + str(job['_id']))
+        return crud_rpc.set_training_stop_supported(job)
 
     @access.user
     @autoDescribeRoute(
@@ -190,7 +230,7 @@ class RpcResource(Resource):
     def run_scoring(self, body):
         worker_capabilities.require_pipeline_worker()
         user = self.getCurrentUser()
-        token = Token().createToken(user=user, days=14)
+        token = Token().createToken(user=user, days=JOB_TOKEN_LEASE_DAYS)
         run_scoring_args = crud.get_validated_model(crud_rpc.RunScoringArgs, **body)
         return crud_rpc.run_scoring(user, token, run_scoring_args)
 
@@ -253,7 +293,8 @@ class RpcResource(Resource):
         )
         .param(
             "jobDatasetId",
-            "Optional folder id for job.dataset_id (e.g. multicam parent while cameras convert)",
+            "Optional folder id for job.dataset_id (e.g. multicam parent while cameras convert);"
+            " requires write access to it",
             paramType="formData",
             dataType="string",
             default='',
@@ -271,6 +312,12 @@ class RpcResource(Resource):
         stitchedSide,
         jobDatasetId,
     ):
+        if jobDatasetId:
+            # A running job blocks others on its dataset, so it may only name one the user can run
+            # jobs on.
+            Folder().load(
+                jobDatasetId, level=AccessType.WRITE, user=self.getCurrentUser(), exc=True
+            )
         # Keep Girder form param name ``set``; CRUD uses annotation_set to avoid
         # shadowing the builtin.
         return crud_rpc.postprocess(
@@ -334,9 +381,17 @@ class RpcResource(Resource):
         return ''
 
     def get_marked_for_postprocess(self, folder, user, datasets, limit):
+        """
+        Collect marked folders below ``folder`` that the user may change.
+
+        Folders the user can only read are walked, since something below them may be
+        writable, but not collected: write access to ``folder`` does not extend to them.
+        """
         subFolders = list(Folder().childFolders(folder, 'folder', user))
         for child in subFolders:
-            if child.get('meta', {}).get(MarkForPostProcess, False):
+            if child.get('meta', {}).get(MarkForPostProcess, False) and Folder().hasAccess(
+                child, user, AccessType.WRITE
+            ):
                 if len(datasets) < limit:
                     datasets.append(child)
                 else:

@@ -560,11 +560,11 @@ def test_export_multicam_integration_zip_paths(
             data[constants.MetadataFileOriginalNameMarker] = folder['meta'][
                 constants.MetadataFileOriginalNameMarker
             ]
-        return MagicMock(dict=lambda exclude_none=True: data)
+        return MagicMock(model_dump=lambda exclude_none=True: data)
 
     get_dataset_mock.side_effect = get_dataset
     get_media_mock.return_value = MagicMock(
-        dict=lambda exclude_none=True: {'imageData': [], 'video': None}
+        model_dump=lambda exclude_none=True: {'imageData': [], 'video': None}
     )
     get_annotations_mock.return_value = {'tracks': {}, 'groups': {}}
     csv_gen_mock.return_value = (None, iter(['# header\n']))

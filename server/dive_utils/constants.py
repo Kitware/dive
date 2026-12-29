@@ -4,9 +4,16 @@ SETTINGS_CONST_JOBS_CONFIGS = 'jobs_configs'
 BRAND_DATA_CONFIG = 'brand_data_config'
 INSTALLED_ADDONS_CONFIGS = 'installed_addons'
 JOBS_DISABLED_CONFIG = 'jobs_disabled_config'
+# Progress of a container update; kept by dive_server.container_updates
+CONTAINER_UPDATE_STATE = 'container_update_state'
 DEFAULT_JOBS_DISABLED_MESSAGE = (
     'Updates will be happening soon, we are disabling jobs until after the updates'
 )
+# Admin setting: maximum hours a training job may run once it starts
+MAX_TRAINING_HOURS_CONFIG = 'max_training_hours_config'
+DEFAULT_MAX_TRAINING_HOURS = 120.0  # 5 days
+# Largest training time limit that fits a 32-bit integer in the trainer, about 68 years
+MAX_TRAINING_TIMEOUT_SECONDS = 2**31 - 1
 
 ImageSequenceType = "image-sequence"
 VideoType = "video"
@@ -78,6 +85,9 @@ metaRegex = re.compile(r"^.*\.?(meta|config)\.json$", re.IGNORECASE)
 # Kept separate from metaRegex: the zip-import meta discovery and the desktop
 # exported-dataset test both key off that pattern and must not see a species list.
 speciesRegex = re.compile(r"^.*\.?species\.json$", re.IGNORECASE)
+# The VIAME TXT/CSV spellings of a species list. These need the ".species" to be its own name
+# segment, so an annotation file such as "allspecies.csv" is never mistaken for a list.
+speciesTextRegex = re.compile(r"(^|[./\\])species\.(txt|csv)$", re.IGNORECASE)
 # .json or .csv file
 possibleAnnotationRegex = re.compile(r"\.(json|csv)$", re.IGNORECASE)
 
@@ -181,6 +191,15 @@ MultiCamJsonFileName = "multiCam.json"
 # job constants
 JOBCONST_DATASET_ID = 'dataset_id'
 JOBCONST_PARAMS = 'params'
+# Set on a running training job to make it stop and keep its best model
+JOBCONST_STOP_TRAINING = 'dive_stop_training'
+# Set by the worker once the job's trainer reports that it honours a stop request
+JOBCONST_STOP_SUPPORTED = 'dive_stop_supported'
+# Where `viame train` works, relative to its cwd, and the file that stops it
+TrainingDirectoryName = 'deep_training'
+TrainingStopFileName = 'stop_training'
+# Written by trainers that watch for the stop file
+TrainingStopSupportedFileName = 'stop_training_supported'
 JOBCONST_PRIVATE_QUEUE = 'private_queue'
 JOBCONST_CREATOR = 'creator'
 
@@ -197,3 +216,9 @@ MISALGINED_MARKER = "VideoMisaligned"
 JOBCONST_HEARTBEAT = 'dive_heartbeat'
 JOBCONST_ATTEMPTS = 'dive_attempts'
 JOBCONST_REAPED = 'dive_reaped'
+# A job's tokens expire this long after the job was scheduled or after its last
+# heartbeat, whichever is later. It bounds how long a task can wait in a queue
+# or for a redelivery, not how long it can run.
+JOB_TOKEN_LEASE_DAYS = 30
+# Header a worker sends its task's user token in, so a heartbeat renews it too
+JOB_CLIENT_TOKEN_HEADER = 'Dive-Client-Token'

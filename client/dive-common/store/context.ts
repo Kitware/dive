@@ -8,6 +8,7 @@ import MultiCamTools from 'dive-common/components/MultiCamTools.vue';
 import RegistrationTools from 'dive-common/components/CameraRegistration/RegistrationTools.vue';
 import AttributeTrackFilters from 'vue-media-annotator/components/AttributeTrackFilters.vue';
 import DatasetInfo from 'dive-common/components/DatasetInfo/DatasetInfo.vue';
+import TrackViewerSettings from 'vue-media-annotator/components/track_3d_viewer/TrackViewerSettings.vue';
 
 interface ContextState {
   last: string;
@@ -62,6 +63,12 @@ const componentMapEntries: ComponentMapItem[] = [
     description: 'Attribute Track Filters',
     component: AttributeTrackFilters,
   },
+  // Listed so the viewer loaders register the component; Viewer unregisters it
+  // from the menu for datasets without stereo3d_* attributes.
+  {
+    description: 'Track Viewer Settings',
+    component: TrackViewerSettings,
+  },
 ];
 
 const componentMap: Record<string, ComponentMapItem> = Object.fromEntries(
@@ -73,8 +80,16 @@ function register(item: ComponentMapItem) {
 }
 
 function unregister(item: ComponentMapItem) {
-  if (componentMap[item.component.name || 'default']) {
-    delete componentMap[item.component.name || 'default'];
+  const key = item.component.name || 'default';
+  if (componentMap[key]) {
+    delete componentMap[key];
+  }
+  // Don't leave an unregistered pane open, or as the one toggle() reopens
+  if (state.active === key) {
+    state.active = null;
+  }
+  if (state.last === key) {
+    state.last = DEFAULT_CONTEXT;
   }
 }
 

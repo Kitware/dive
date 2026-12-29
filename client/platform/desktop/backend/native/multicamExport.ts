@@ -16,6 +16,7 @@ import {
 import * as viameSerializers from 'platform/desktop/backend/serializers/viame';
 import * as dive from 'platform/desktop/backend/serializers/dive';
 import { zipDirectoryToFile } from './zipExport';
+import { resolveSequenceFrames } from './imageSequenceFrames';
 
 import {
   ArchiveMetadataFolderName, getValidatedProjectDir, loadAnnotationFile, loadJsonConfig,
@@ -55,10 +56,13 @@ function buildExportMetaJson(meta: JsonConfig): Record<string, unknown> {
     };
   }
   if (meta.type === 'image-sequence') {
-    const files = meta.transcodedImageFiles?.length
-      ? meta.transcodedImageFiles
-      : meta.originalImageFiles?.map((filePath) => npath.basename(filePath)) ?? [];
-    output.imageData = files.map((filename) => ({ filename }));
+    const frames = resolveSequenceFrames(
+      meta.originalImageFiles ?? [],
+      meta.transcodedImageFiles,
+      '',
+      '',
+    );
+    output.imageData = frames.map(({ filename }) => ({ filename }));
   } else if (meta.type === 'video') {
     const filename = meta.transcodedVideoFile || meta.originalVideoFile;
     if (filename) {

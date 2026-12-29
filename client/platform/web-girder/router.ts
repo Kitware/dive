@@ -1,11 +1,12 @@
 import {
-  createRouter, createWebHashHistory, type NavigationGuardNext, type RouteLocationNormalized,
+  createRouter, createWebHashHistory, type NavigationGuardReturn, type RouteLocationNormalized,
 } from 'vue-router';
 
 import girderRest from './plugins/girder';
 import defaultHomeRoute from './defaultHomeRoute';
 import Home from './views/Home.vue';
 import Jobs from './views/Jobs.vue';
+import JobDetail from './views/JobDetail.vue';
 import TrainedModels from './views/TrainedModels.vue';
 import Scoring from './views/Scoring.vue';
 import Review from './views/Review.vue';
@@ -19,30 +20,21 @@ import Summary from './views/Summary.vue';
 
 export { default as defaultHomeRoute } from './defaultHomeRoute';
 
-function beforeEnter(
-  to: RouteLocationNormalized,
-  from: RouteLocationNormalized,
-  next: NavigationGuardNext,
-) {
+function beforeEnter(): NavigationGuardReturn {
   if (!girderRest.user) {
-    next({ name: 'login' });
-  } else {
-    next();
+    return { name: 'login' };
   }
+  return true;
 }
 
-function adminGuard(
-  to: RouteLocationNormalized,
-  from: RouteLocationNormalized,
-  next: NavigationGuardNext,
-) {
+function adminGuard(): NavigationGuardReturn {
   if (!girderRest.user) {
-    next({ name: 'login' });
-  } else if (!girderRest.user.admin) {
-    next(defaultHomeRoute());
-  } else {
-    next();
+    return { name: 'login' };
   }
+  if (!girderRest.user.admin) {
+    return defaultHomeRoute();
+  }
+  return true;
 }
 
 function toArray(data: RouteLocationNormalized['query'][string]) {
@@ -103,6 +95,13 @@ const router = createRouter({
           path: 'jobs',
           name: 'jobs',
           component: Jobs,
+          beforeEnter,
+        },
+        {
+          path: 'jobs/:jobId',
+          name: 'job',
+          component: JobDetail,
+          props: true,
           beforeEnter,
         },
         {

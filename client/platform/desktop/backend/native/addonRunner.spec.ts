@@ -72,3 +72,29 @@ it('does not execute the installer if cancellation preceded startup or UAC appro
   const result = await run("raise RuntimeError('must not run')\n");
   expect(result).toEqual({ code: 130, output: '' });
 });
+
+it('records the installed archive only after the installer succeeds', async () => {
+  const file = path.join(directory, 'dive_addons.json');
+  const marker = path.join(directory, 'fish.pt');
+  await fs.writeJSON(file, { OTHER: { md5: 'kept' } });
+  await fs.writeFile(marker, 'model');
+  await fs.writeJSON(path.join(directory, 'record.json'), {
+    file, name: 'FISH', md5: 'abc', marker,
+  });
+  expect((await run('import sys\nsys.exit(1)\n')).code).toBe(1);
+  expect(await fs.readJSON(file)).toEqual({ OTHER: { md5: 'kept' } });
+  expect((await run('import sys\nsys.exit(0)\n')).code).toBe(0);
+  const { mtimeMs } = await fs.stat(marker);
+  expect(await fs.readJSON(file)).toEqual({
+    OTHER: { md5: 'kept' }, FISH: { md5: 'abc', size: 5, mtime: Math.floor(mtimeMs / 1000) },
+  });
+});
+
+it('keeps a successful install successful when it cannot be recorded', async () => {
+  await fs.writeJSON(path.join(directory, 'record.json'), {
+    file: path.join(directory, 'dive_addons.json'), name: 'FISH', md5: 'abc', marker: path.join(directory, 'missing.pt'),
+  });
+  const result = await run('import sys\nsys.exit(0)\n');
+  expect(result.code).toBe(0);
+  expect(result.output).toContain('could not record the installed version');
+});

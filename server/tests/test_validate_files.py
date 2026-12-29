@@ -1,3 +1,5 @@
+import pytest
+
 from dive_server.crud_dataset import UNSUPPORTED_SIDE_FILE_REASON, validate_files
 from dive_utils import constants
 
@@ -7,7 +9,7 @@ def test_response_shape():
     # uploads the selection minus that role.
     result = validate_files(['image_0001.jpg', 'tracks.csv'])
 
-    assert set(result) == {"ok", "message", "type", "roles", "reasons"}
+    assert set(result) == {"ok", "message", "type", "roles", "reasons", "tiffFrames"}
     assert set(result["roles"]) == {
         "media",
         "annotations",
@@ -266,7 +268,7 @@ def test_two_species_lists_are_rejected():
     result = validate_files(['image_0001.jpg', 'a.species.json', 'b.species.json'])
 
     assert result['ok'] is False
-    assert result['message'] == "Can only upload a single species list JSON per import"
+    assert result['message'] == "Can only upload a single species list per import"
 
 
 def test_two_configuration_jsons_are_still_rejected_beside_a_species_list():
@@ -274,3 +276,94 @@ def test_two_configuration_jsons_are_still_rejected_beside_a_species_list():
 
     assert result['ok'] is False
     assert result['message'] == "Can only upload a single configuration JSON per import"
+
+
+@pytest.mark.parametrize('name', ['reef.species.txt', 'reef.species.csv', 'cruise/species.csv'])
+def test_text_species_list_is_dataset_config_beside_annotations(name):
+    result = validate_files(['reef.mp4', 'reef.csv', name])
+
+    assert result['ok'] is True
+    assert result['roles']['datasetConfig'] == [name]
+    assert result['roles']['annotations'] == ['reef.csv']
+    assert result['roles']['ignored'] == []
+
+
+def test_species_lists_in_different_formats_are_rejected_together():
+    result = validate_files(['reef.mp4', 'a.species.json', 'b.species.csv'])
+
+    assert result['ok'] is False
+    assert result['message'] == "Can only upload a single species list per import"
+
+
+def test_mixed_jpg_and_plain_tif_is_an_image_sequence():
+    # Kitware/dive#2152: a plain TIFF beside JPGs joins the sequence and is converted to PNG.
+    files = ['20170717.185651.04282.jpg', '20240831.160453.00068_rect_color.tif', 'tracks.json']
+    result = validate_files(files)
+    assert result['ok'] is True
+    assert result['type'] == constants.ImageSequenceType
+    assert result['roles']['media'] == files[:2]
+    assert result['tiffFrames'] == ['20240831.160453.00068_rect_color.tif']
+
+
+def test_mixed_jpg_and_16bit_tif_is_an_image_sequence():
+    files = ['a.jpg', 'b.TIFF']
+    result = validate_files(files, tiffs={'b.TIFF': {'kind': 'deep-frame'}})
+    assert result['ok'] is True
+    assert result['type'] == constants.ImageSequenceType
+    assert result['tiffFrames'] == ['b.TIFF']
+
+
+def test_mixed_jpg_and_geotiff_is_rejected_with_the_reason():
+    files = ['a.jpg', 'b.tif', 'geo.tif']
+    result = validate_files(
+        files,
+        tiffs={'b.tif': {'kind': 'frame'}, 'geo.tif': {'kind': 'tiled', 'reason': 'georeferenced'}},
+    )
+    assert result['ok'] is False
+    assert 'geo.tif (georeferenced (GeoTIFF))' in result['message']
+    assert 'b.tif' not in result['message']
+    assert result['tiffFrames'] == []
+
+
+def test_frames_override_converts_a_geotiff_anyway():
+    result = validate_files(
+        ['a.jpg', 'geo.tif'],
+        tiffs={'geo.tif': {'kind': 'tiled', 'reason': 'georeferenced'}},
+        tiff_mode='frames',
+    )
+    assert result['ok'] is True
+    assert result['tiffFrames'] == ['geo.tif']
+
+
+def test_tiled_override_keeps_the_old_mixing_rule():
+    result = validate_files(['a.jpg', 'b.tif'], tiff_mode='tiled')
+    assert result['ok'] is False
+    assert result['message'] == 'Do not upload images and tile images in the same batch.'
+
+
+def test_tiff_only_plain_8bit_is_an_image_sequence():
+    files = ['a.tif', 'b.tif']
+    result = validate_files(files, tiffs={n: {'kind': 'frame'} for n in files})
+    assert result['type'] == constants.ImageSequenceType
+    assert result['tiffFrames'] == files
+
+
+@pytest.mark.parametrize('kind', ['deep-frame', 'tiled'])
+def test_tiff_only_with_a_deep_or_tiled_tiff_stays_large_image(kind):
+    result = validate_files(
+        ['a.tif', 'b.tif'], tiffs={'a.tif': {'kind': 'frame'}, 'b.tif': {'kind': kind}}
+    )
+    assert result['type'] == constants.LargeImageType
+    assert result['tiffFrames'] == []
+
+
+def test_jpg_with_nitf_is_still_rejected():
+    result = validate_files(['a.jpg', 'b.tif', 'scene.nitf'])
+    assert result['ok'] is False
+    assert result['message'] == 'Do not upload images and tile images in the same batch.'
+
+
+def test_tif_with_video_is_still_rejected():
+    result = validate_files(['a.mp4', 'b.tif'])
+    assert result['ok'] is False
+    assert result['message'] == 'Do not upload images and videos in the same batch.'

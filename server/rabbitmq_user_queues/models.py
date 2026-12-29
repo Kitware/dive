@@ -1,6 +1,7 @@
 from urllib.parse import quote as urlquote, urlparse
 
-from pydantic import BaseModel, BaseSettings
+from pydantic import BaseModel
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -24,9 +25,7 @@ class Settings(BaseSettings):
         parsed = urlparse(self.url)
         return parsed.scheme
 
-    class Config:
-        case_sensitive = False
-        env_prefix = 'rabbitmq_management_'
+    model_config = SettingsConfigDict(case_sensitive=False, env_prefix='rabbitmq_management_')
 
 
 class UserQueueModel(BaseModel):
@@ -36,6 +35,6 @@ class UserQueueModel(BaseModel):
     password: str
 
     def with_broker_url(self, template: str) -> dict:
-        value = self.dict()
+        value = self.model_dump()
         value['broker_url'] = template.format(urlquote(self.username), urlquote(self.password))
         return value

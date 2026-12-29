@@ -21,6 +21,7 @@ function runTrainingsAreEquivalent(a: RunTraining, b: RunTraining) {
     && a.annotatedFramesOnly === b.annotatedFramesOnly
     && a.labelText === b.labelText
     && a.fineTuneModel?.name === b.fineTuneModel?.name
+    && (a.trainingCameras ?? 'all') === (b.trainingCameras ?? 'all')
     && a.resumeWorkingDir === b.resumeWorkingDir
   );
 }
@@ -39,7 +40,7 @@ export default class AsyncGpuJobQueue extends AsyncJobQueue<GpuJobSpec> {
     } else {
       throw new Error('Unsupported job arguments provided to beginJob.');
     }
-    if (!newJob.endTime) this.processingJobs.push(newJob);
+    this.trackStartedJob(newJob);
   }
 
   removeJobFromQueue(removeSpec: GpuJobSpec): void {

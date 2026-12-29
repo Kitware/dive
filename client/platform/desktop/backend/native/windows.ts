@@ -49,7 +49,7 @@ let programFiles = 'C:\\Program Files';
 // There exists no app.getPath('programfiles') so we need to
 // check the variable for the default location
 async function initialize() {
-  const environmentVarPath = observeChild(spawn('cmd.exe', ['/c', 'echo %PROGRAMFILES%'], { shell: true }));
+  const environmentVarPath = observeChild(spawn('cmd.exe', ['/c', 'echo %PROGRAMFILES%']));
   environmentVarPath.stdout.on('data', (data) => {
     const trimmed = data.toString().trim();
     programFiles = trimmed;
@@ -139,9 +139,8 @@ async function runScoring(
 
 function checkDefaultNvidiaSmi(resolve: (value: NvidiaSmiReply) => void) {
   const smi = observeChild(spawn(
-    `"${programFiles}\\NVIDIA Corporation\\NVSMI\\nvidia-smi.exe"`,
+    `${programFiles}\\NVIDIA Corporation\\NVSMI\\nvidia-smi.exe`,
     ['-q', '-x'],
-    { shell: true },
   ));
   let result = '';
   smi.stdout.on('data', (chunk) => {
@@ -172,7 +171,7 @@ function checkDefaultNvidiaSmi(resolve: (value: NvidiaSmiReply) => void) {
 // it doesn't guarantee that the system doesn't have a relevant GPU
 async function nvidiaSmi(): Promise<NvidiaSmiReply> {
   return new Promise((resolve) => {
-    const pathsmi = observeChild(spawn('nvidia-smi', ['-q', '-x'], { shell: true }));
+    const pathsmi = observeChild(spawn('nvidia-smi', ['-q', '-x']));
     let result = '';
     pathsmi.stdout.on('data', (chunk) => {
       // eslint-disable-next-line no-console

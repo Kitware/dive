@@ -178,7 +178,7 @@ export default abstract class BaseLayer<D> {
       // guard and draw on the same tick.
       try {
         this.redraw();
-      } catch (err) {
+      } catch {
         console.warn('Annotation layer redraw skipped after map/renderer teardown');
       }
     }

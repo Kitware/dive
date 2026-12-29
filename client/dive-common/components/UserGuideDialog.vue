@@ -44,6 +44,12 @@ export default defineComponent({
               description: 'Lasso-select tracks and add them to the current multi-selection',
             },
             {
+              name: 'Lasso Polygon Points',
+              icon: 'mdi-mouse',
+              actions: ['Alt + Mouse Drag'],
+              description: 'While editing a polygon, select the points inside the lasso to delete them together (add Ctrl to extend the selection)',
+            },
+            {
               name: 'Zoom In/Out', icon: 'mdi-mouse', actions: ['Scrollwheel Up/Down'], description: 'use scrollwheel to zoom in and out',
             },
             {

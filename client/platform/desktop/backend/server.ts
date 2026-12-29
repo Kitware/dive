@@ -385,7 +385,7 @@ apirouter.get('/media', (req, res, next) => {
         statusMessage: `Invalid file for path: ${path}`,
       });
     }
-  } catch (err) {
+  } catch {
     return next({
       status: 404,
       statusMessage: `No such path ${path}`,

@@ -1,0 +1,203 @@
+{
+  "version": "v1",
+  "title": "DIVE sample datasets",
+  "description": "Small, fixed datasets for testing DIVE and demonstrating features: video, image sequences, polygons, multicamera, stereo and large images. All were derived from openly licensed public data. Keep the credit with any copy, and show it wherever the footage appears.",
+  "collection": "https://viame.kitware.com/girder/#collection/6b2d5cc1efc6b3d69785c9de",
+  "datasets": [
+    {
+      "name": "images-nearshore-fish",
+      "title": "Nearshore fish",
+      "type": "image-sequence",
+      "fps": 5,
+      "annotations": "annotations.csv",
+      "tasks": [
+        "image-sequence",
+        "detections",
+        "viame-csv",
+        "type-filter",
+        "image-enhancement"
+      ],
+      "description": "40 consecutive murky underwater frames at 5 fps with fish boxes. Every box is a single-frame detection, so merging into tracks can be demonstrated.",
+      "license": "CDLA-Permissive-1.0 (https://cdla.dev/permissive-1-0/)",
+      "attribution": "NOAA Puget Sound Nearshore Fish 2017-2018, NOAA Fisheries, via LILA BC. https://lila.science/datasets/noaa-puget-sound-nearshore-fish/",
+      "file": "images-nearshore-fish-v1.zip",
+      "bytes": 4663060,
+      "sha256": "9bff1697b61d1175baf97c87ba0b5b5577bf2ea7ec4107f4992facfed9a16fed",
+      "url": "https://viame.kitware.com/api/v1/file/6b2d5f06e87a56a564afaa39/download",
+      "page": "https://viame.kitware.com/girder/#folder/6b2d5f03e87a56a564afaa36"
+    },
+    {
+      "name": "large-image-harbour",
+      "title": "Harbour orthomosaic",
+      "type": "large-image",
+      "fps": 1,
+      "annotations": "annotations.json",
+      "tasks": [
+        "large-image",
+        "tiled-zoom",
+        "geotiff",
+        "detections"
+      ],
+      "description": "A 12967x9609 tiled GeoTIFF with overviews. Docked boats have boxes; other objects are left to annotate.",
+      "license": "CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/)",
+      "attribution": "'Abruka harbour' (2020-07-01), AS Saarte Liinid, via OpenAerialMap (https://openaerialmap.org/). https://oin-hotosm-temp.s3.amazonaws.com/5efc9313e2733400059609b3/0/5efc9313e2733400059609b4.tif",
+      "file": "large-image-harbour-v1.zip",
+      "bytes": 24101485,
+      "sha256": "a681bb6220b34dad7d5f416c84785a5e88056398de7106acd8efc3030b5d7bd4",
+      "url": "https://viame.kitware.com/api/v1/file/6b2d5f11e87a56a564afaa3f/download",
+      "page": "https://viame.kitware.com/girder/#folder/6b2d5f07efc6b3d69785c9e0"
+    },
+    {
+      "name": "multicam-seals-rgb-ir",
+      "title": "Arctic seals, color and thermal",
+      "type": "image-sequence",
+      "subType": "multicam",
+      "fps": 1,
+      "cameras": {
+        "rgb": {
+          "media": "rgb",
+          "annotations": "rgb.json"
+        },
+        "ir": {
+          "media": "ir",
+          "annotations": "ir.json"
+        }
+      },
+      "defaultDisplay": "rgb",
+      "tasks": [
+        "multicam",
+        "linked-tracks",
+        "timestamps",
+        "thermal",
+        "small-objects"
+      ],
+      "description": "9 aerial image pairs. Each seal is linked between the color and thermal cameras. Some hot spots have no box in the source.",
+      "license": "CDLA-Permissive-1.0 (https://cdla.dev/permissive-1-0/)",
+      "attribution": "NOAA Arctic Seals 2019, NOAA Alaska Fisheries Science Center, via LILA BC. https://lila.science/datasets/noaa-arctic-seals-2019/",
+      "file": "multicam-seals-rgb-ir-v1.zip",
+      "bytes": 19684536,
+      "sha256": "f3ed39208f7efe26576eec802029e57a89eaa40e6d953e2836f60f60637bb9a4",
+      "url": "https://viame.kitware.com/api/v1/file/6b2d5f1ce87a56a564afaa45/download",
+      "page": "https://viame.kitware.com/girder/#folder/6b2d5f12efc6b3d69785c9e1"
+    },
+    {
+      "name": "multicam-video-bus-stop",
+      "title": "Bus stop, three cameras",
+      "type": "video",
+      "subType": "multicam",
+      "fps": 10,
+      "cameras": {
+        "wide": {
+          "media": "wide",
+          "annotations": "wide.json"
+        },
+        "zoom": {
+          "media": "zoom",
+          "annotations": "zoom.json"
+        },
+        "lot": {
+          "media": "lot",
+          "annotations": "lot.json"
+        }
+      },
+      "defaultDisplay": "zoom",
+      "tasks": [
+        "multicam",
+        "synced-playback",
+        "track-linking",
+        "groups"
+      ],
+      "description": "20 s of one bus stop from three cameras. Tracks are not linked across cameras, so linking can be demonstrated. The zoom camera pans and zooms.",
+      "license": "CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/)",
+      "attribution": "Multiview Extended Video with Activities (MEVA) dataset by Kitware Inc. and the Intelligence Advanced Research Projects Activity (IARPA). https://mevadata.org/ Clips: 2018-03-11.16-15-01.16-20-01.school.G336, 2018-03-11.16-15-01.16-20-01.school.G339, 2018-03-11.16-15-02.16-20-02.school.G424",
+      "file": "multicam-video-bus-stop-v1.zip",
+      "bytes": 8528919,
+      "sha256": "bd630e2d947e23b765f7d68755e05a53f10627a56be4a190949a0d34c06cab19",
+      "url": "https://viame.kitware.com/api/v1/file/6b2d5f22e87a56a564afaa4b/download",
+      "page": "https://viame.kitware.com/girder/#folder/6b2d5f1cefc6b3d69785c9e2"
+    },
+    {
+      "name": "polygons-reef-fish",
+      "title": "Reef fish polygons",
+      "type": "image-sequence",
+      "fps": 1,
+      "annotations": "annotations.json",
+      "tasks": [
+        "polygons",
+        "polygon-editing",
+        "segmentation",
+        "type-filter"
+      ],
+      "description": "24 large, clear fish images from 8 scenes with polygon outlines. Types come from the scene name; goatfish, barracuda and damselfish are informal labels, not expert identifications.",
+      "license": "CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/)",
+      "attribution": "DeepFish: Saleh et al., 'A realistic fish-habitat dataset to evaluate algorithms for underwater visual analysis', Scientific Reports 10, 14671 (2020). https://alzayats.github.io/DeepFish/",
+      "file": "polygons-reef-fish-v1.zip",
+      "bytes": 3898164,
+      "sha256": "b111939d2f91bc1c54ccbf33d85e033953cda24b0202f0ea64d8964c52f6d445",
+      "url": "https://viame.kitware.com/api/v1/file/6b2d5f25e87a56a564afaa51/download",
+      "page": "https://viame.kitware.com/girder/#folder/6b2d5f22efc6b3d69785c9e3"
+    },
+    {
+      "name": "stereo-fish-synthetic",
+      "title": "Stereo fish (synthetic)",
+      "type": "image-sequence",
+      "subType": "stereo",
+      "fps": 5,
+      "cameras": {
+        "left": {
+          "media": "left",
+          "annotations": "left.json"
+        },
+        "right": {
+          "media": "right",
+          "annotations": "right.json"
+        }
+      },
+      "defaultDisplay": "left",
+      "calibration": "calibration.json",
+      "tasks": [
+        "stereo",
+        "calibration",
+        "length-measurement",
+        "head-tail-lines"
+      ],
+      "description": "30 composited stereo pairs with exact calibration and known fish lengths in mm. The grunter is left unannotated to demonstrate measuring; its true length is 180 mm.",
+      "trueLengthsMm": {
+        "0 goatfish": 310,
+        "1 bream": 260,
+        "2 bream": 225,
+        "3 grunter": 180
+      },
+      "license": "CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/)",
+      "attribution": "DeepFish: Saleh et al., 'A realistic fish-habitat dataset to evaluate algorithms for underwater visual analysis', Scientific Reports 10, 14671 (2020). https://alzayats.github.io/DeepFish/",
+      "file": "stereo-fish-synthetic-v1.zip",
+      "bytes": 12183310,
+      "sha256": "7a3b04e8eb9d12e01341d95796301a9782904fca2132a8e47f99c73ecdefc865",
+      "url": "https://viame.kitware.com/api/v1/file/6b2d5f2ce87a56a564afaa57/download",
+      "page": "https://viame.kitware.com/girder/#folder/6b2d5f25efc6b3d69785c9e4"
+    },
+    {
+      "name": "video-gym-activities",
+      "title": "Gym activities",
+      "type": "video",
+      "fps": 10,
+      "annotations": "annotations.json",
+      "tasks": [
+        "playback",
+        "tracks",
+        "track-editing",
+        "groups",
+        "timeline",
+        "type-filter"
+      ],
+      "description": "20 s of indoor video with person and object tracks; activities are groups.",
+      "license": "CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/)",
+      "attribution": "Multiview Extended Video with Activities (MEVA) dataset by Kitware Inc. and the Intelligence Advanced Research Projects Activity (IARPA). https://mevadata.org/ Clip: 2018-03-11.11-35-00.11-40-00.school.G330, from 110 s",
+      "file": "video-gym-activities-v1.zip",
+      "bytes": 4450165,
+      "sha256": "bad981775f3ba4ba2b1c11391ae972e2793f0a93c6dba4c15b164059b9a93881",
+      "url": "https://viame.kitware.com/api/v1/file/6b2d5f30e87a56a564afaa5d/download",
+      "page": "https://viame.kitware.com/girder/#folder/6b2d5f2defc6b3d69785c9e5"
+    }
+  ]
+}

@@ -29,10 +29,11 @@ export default defineComponent({
       emit('job-click', event, item);
     }
 
+    const nowrap = { class: 'text-no-wrap' };
     const headers = [
-      { title: 'Job Title', key: 'title' },
-      { title: 'Type', key: 'type' },
-      { title: 'Last Updated', key: 'updated' },
+      { title: 'Job Title', key: 'title', cellProps: { class: 'job-title-cell' } },
+      { title: 'Type', key: 'type', cellProps: nowrap },
+      { title: 'Last Updated', key: 'updated', cellProps: nowrap },
       { title: 'Status', key: 'status' },
     ];
 
@@ -56,7 +57,7 @@ export default defineComponent({
     const tableHeaders = computed(() => (
       slots.jobwidget
         ? [...headers, {
-          title: '', key: 'jobwidget', sortable: false, align: 'end' as const,
+          title: '', key: 'jobwidget', sortable: false, align: 'end' as const, cellProps: nowrap,
         }]
         : headers
     ));
@@ -89,13 +90,18 @@ export default defineComponent({
     @click:row="onRowClick"
   >
     <template #item.title="{ item }">
-      <span class="one-line">{{ item.title }}</span>
+      <div
+        class="job-title"
+        :title="item.title"
+      >
+        {{ item.title }}
+      </div>
     </template>
     <template #item.type="{ item }">
-      <span class="one-line">{{ item.type }}</span>
+      {{ item.type }}
     </template>
     <template #item.updated="{ item }">
-      <span class="one-line">{{ item.updateString }}</span>
+      <span :title="item.updateTitle">{{ item.updateString }}</span>
     </template>
     <template #item.status="{ item }">
       <job-progress :formatted-job="item" />
@@ -113,7 +119,14 @@ export default defineComponent({
 </template>
 
 <style lang="scss" scoped>
-.one-line {
+/* max-width: 0 lets the title column absorb whatever width the others leave,
+   instead of growing the table past its container. */
+:deep(.job-title-cell) {
+  width: 100%;
+  max-width: 0;
+}
+
+.job-title {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

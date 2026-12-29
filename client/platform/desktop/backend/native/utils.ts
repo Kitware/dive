@@ -1,24 +1,67 @@
-import { spawn } from 'child_process';
+import { ChildProcess, spawn } from 'child_process';
 import fs from 'fs-extra';
 import moment from 'moment';
 import path from 'path';
 import os from 'os';
 
-import { observeChild } from 'platform/desktop/backend/native/processManager';
+import { observeChild, whenProcessEnds } from 'platform/desktop/backend/native/processManager';
 import {
   DesktopJob, DesktopJobUpdater, JsonConfig, Settings, JobsFolderName,
 } from 'platform/desktop/constants';
+import { assertWindowsPathLength } from 'platform/desktop/pathLength';
 
-const processChunk = (chunk: Buffer) => chunk
-  .toString('utf-8')
-  .split('\n')
-  .filter((a) => a);
+const ProgressRedrawIntervalMs = 1_000;
+const PartialLineFlushMs = 1_000;
+const MaxPartialLineChars = 64 * 1024;
+
+/** What a terminal would show for a line holding carriage-return redraws. */
+const lastRedraw = (line: string) => line.split('\r').filter((a) => a).pop() ?? '';
+
+/**
+ * Turn output chunks into whole lines. A chunk boundary can fall mid-line, and
+ * progress bars redraw one line with carriage returns: each redraw would
+ * otherwise be its own entry and push real output out of the line limit.
+ * Redraws are passed on at most once per `ProgressRedrawIntervalMs`.
+ */
+function createLineSplitter(now: () => number = Date.now) {
+  let pending = '';
+  let lastProgress = Number.NEGATIVE_INFINITY;
+
+  const flush = (): string[] => {
+    const line = lastRedraw(pending);
+    pending = '';
+    return line ? [line] : [];
+  };
+
+  const push = (text: string): string[] => {
+    const parts = (pending + text).split('\n');
+    pending = parts.pop() ?? '';
+    const lines = parts.map(lastRedraw).filter((a) => a);
+    // A trailing \r may be the first half of a \r\n split across chunks.
+    const redrawEnd = pending.lastIndexOf('\r', pending.length - 2);
+    if (redrawEnd >= 0) {
+      const redraw = lastRedraw(pending.slice(0, redrawEnd));
+      pending = pending.slice(redrawEnd + 1);
+      if (redraw && now() - lastProgress >= ProgressRedrawIntervalMs) {
+        lastProgress = now();
+        lines.push(redraw);
+      }
+    }
+    if (pending.length > MaxPartialLineChars) {
+      lines.push(...flush());
+    }
+    return lines;
+  };
+
+  return { push, flush };
+}
 
 function getBinaryPath(name: string) {
   const platform = process.env.npm_config_platform || os.platform();
   const filename = platform === 'win32' ? `${name}.exe` : name;
   const base = path.basename(filename);
-  const { resourcesPath } = process;
+  // Only set when running under Electron.
+  const { resourcesPath } = process as { resourcesPath?: string };
   const candidates = [
     ...(resourcesPath
       ? [
@@ -34,6 +77,84 @@ function getBinaryPath(name: string) {
   return existing || candidates[0];
 }
 
+const pendingLogWrites = new Map<string, Promise<void>>();
+
+/**
+ * Append to a job log in call order. A failed write (disk full, job folder
+ * removed) is reported and does not stop the job.
+ */
+function appendJobLog(logfile: string, text: string): Promise<void> {
+  const previous = pendingLogWrites.get(logfile) ?? Promise.resolve();
+  const next = previous
+    .then(() => fs.appendFile(logfile, text))
+    .catch((err) => console.error(`Could not write job log ${logfile}`, err));
+  pendingLogWrites.set(logfile, next);
+  next.then(() => {
+    if (pendingLogWrites.get(logfile) === next) {
+      pendingLogWrites.delete(logfile);
+    }
+  });
+  return next;
+}
+
+const cancelledJobKeys = new Set<string>();
+
+function markJobCancelled(key: string) {
+  cancelledJobKeys.add(key);
+}
+
+/**
+ * Stop a job that runs several processes from starting its next step after a
+ * cancel. A cancel that lands between two of them has no process to stop.
+ */
+function throwIfJobCancelled(key: string) {
+  if (cancelledJobKeys.has(key)) {
+    throw new Error('The job was cancelled.');
+  }
+}
+
+/** Unfinished output lines of running jobs, reported early by `flushJobOutput`. */
+const outputFlushers = new WeakMap<DesktopJob, Set<() => void>>();
+
+/** Report held-back partial lines now, so they precede the job's end. */
+function flushJobOutput(jobBase: DesktopJob) {
+  outputFlushers.get(jobBase)?.forEach((flush) => flush());
+}
+
+/**
+ * Run `onEnd` with the exit code once the job process has finished, and make
+ * sure the job always reports an end even if `onEnd` throws.
+ */
+function finishJob(
+  child: ChildProcess,
+  jobBase: DesktopJob,
+  updater: DesktopJobUpdater,
+  logfile: string | undefined,
+  onEnd: (code: number | null) => Promise<void> | void,
+): Promise<void> {
+  const fail = async (message: string) => {
+    if (logfile) {
+      await appendJobLog(logfile, `\n${message}\n`);
+    }
+    updater({
+      ...jobBase, body: [message], exitCode: 1, endTime: new Date(),
+    });
+  };
+  return whenProcessEnds(child)
+    .then(async ({ code, error }) => {
+      flushJobOutput(jobBase);
+      if (error) {
+        await fail(`Failed to run the job: ${error.message}`);
+        return;
+      }
+      await onEnd(code);
+    })
+    .catch((err) => {
+      console.error(err);
+      return fail(`Job finalization failed: ${err instanceof Error ? err.message : String(err)}`);
+    });
+}
+
 /**
  * Middleware to echo to stdout and write to file
  */
@@ -42,18 +163,31 @@ function jobFileEchoMiddleware(
   updater: DesktopJobUpdater,
   logfile?: string,
 ) {
+  const splitter = createLineSplitter();
+  let partialLineTimer: ReturnType<typeof setTimeout> | undefined;
+  const report = (body: string[]) => {
+    if (body.length) {
+      updater({ ...jobBase, body });
+    }
+  };
+  const flush = () => {
+    clearTimeout(partialLineTimer);
+    report(splitter.flush());
+  };
+  const flushers = outputFlushers.get(jobBase) ?? new Set();
+  outputFlushers.set(jobBase, flushers.add(flush));
   return (chunk: Buffer) => {
-    process.stdout.write(chunk.toString('utf-8'));
+    const text = chunk.toString('utf-8');
+    process.stdout.write(text);
     // No way in windows to display and log stdout at same time without 3rd party tools
     if (logfile) {
-      fs.appendFile(logfile, chunk.toString('utf-8'), (err) => {
-        if (err) throw err;
-      });
+      appendJobLog(logfile, text);
     }
-    updater({
-      ...jobBase,
-      body: processChunk(chunk),
-    });
+    report(splitter.push(text));
+    // Show an unterminated line (a prompt, the last line before exit) once output pauses.
+    clearTimeout(partialLineTimer);
+    partialLineTimer = setTimeout(flush, PartialLineFlushMs);
+    partialLineTimer.unref?.();
   };
 }
 
@@ -110,6 +244,12 @@ async function createWorkingDirectory(settings: Settings, jsonConfigList: JsonCo
   const safePipeline = pathSafeSegment(pipeline);
   const runFolderName = moment().format(`[${safeDatasetName}_${safePipeline}]_MM-DD-yy_hh-mm-ss.SSS`);
   const runFolderPath = path.join(jobFolderPath, runFolderName);
+  // Nested outputs (detector_output.csv, groundtruth_*.csv, runlog.txt) sit
+  // under the run folder; check a representative file path before mkdir.
+  assertWindowsPathLength(
+    path.join(runFolderPath, 'detector_output.csv'),
+    'Job working directory',
+  );
   if (!fs.existsSync(jobFolderPath)) {
     await fs.mkdir(jobFolderPath);
   }
@@ -124,6 +264,10 @@ async function createCustomWorkingDirectory(settings: Settings, prefix: string, 
   const safePipeline = pathSafeSegment(pipeline);
   const runFolderName = moment().format(`[${safePrefix}_${safePipeline}]_MM-DD-yy_hh-mm-ss.SSS`);
   const runFolderPath = path.join(jobFolderPath, runFolderName);
+  assertWindowsPathLength(
+    path.join(runFolderPath, 'detector_output.csv'),
+    'Job working directory',
+  );
   if (!fs.existsSync(jobFolderPath)) {
     await fs.mkdir(jobFolderPath);
   }
@@ -139,6 +283,57 @@ function splitExt(input: string): [string, string] {
 
 const DiveJobManifestName = 'dive_job_manifest.json';
 
+/** Tells apart two writes of the same file in flight at once. */
+let atomicWriteCount = 0;
+
+/**
+ * Write a file so that the path either still holds its previous contents or
+ * holds the complete new contents, never a partial write. The data goes to a
+ * temporary name in the same directory first; a full disk or a crash leaves
+ * at most a stray .tmp file, and the live file is untouched. The temporary
+ * name ends in .tmp so no *.json discovery picks it up.
+ */
+async function writeFileAtomic(absPath: string, contents: string) {
+  atomicWriteCount += 1;
+  const tempPath = path.join(
+    path.dirname(absPath),
+    `.${path.basename(absPath)}.${process.pid}.${atomicWriteCount}.tmp`,
+  );
+  try {
+    await fs.writeFile(tempPath, contents);
+    const fd = await fs.open(tempPath, 'r+');
+    try {
+      // Push the data to the device before the rename makes it the live file,
+      // so a power loss right after a save cannot leave an empty file behind.
+      // Some network filesystems reject fsync; the write itself still happened.
+      await fs.fsync(fd).catch(() => undefined);
+    } finally {
+      await fs.close(fd);
+    }
+    await fs.rename(tempPath, absPath);
+  } catch (err) {
+    await fs.remove(tempPath).catch(() => undefined);
+    throw err;
+  }
+}
+
+/**
+ * Write a job's manifest atomically, so job history and resume never read it half-written
+ * while the job starts, is cancelled or ends.
+ */
+function writeJobManifest(workingDir: string, job: DesktopJob): Promise<void> {
+  return writeFileAtomic(path.join(workingDir, DiveJobManifestName), JSON.stringify(job, null, 2));
+}
+
+/** When a job last wrote its log or manifest: about when it ended, if it recorded no end. */
+async function jobLastModified(workingDir: string): Promise<Date> {
+  const stats = await Promise.all(['runlog.txt', DiveJobManifestName].map(
+    (name) => fs.stat(path.join(workingDir, name)).catch(() => undefined),
+  ));
+  const times = stats.filter((s) => s !== undefined).map((s) => s.mtime.getTime());
+  return new Date(times.length ? Math.max(...times) : 0);
+}
+
 async function updateJobManifestOnCancel(workingDir: string): Promise<void> {
   const manifestPath = path.join(workingDir, DiveJobManifestName);
   if (!fs.existsSync(manifestPath)) {
@@ -150,7 +345,7 @@ async function updateJobManifestOnCancel(workingDir: string): Promise<void> {
     manifestContent.cancelledJob = true;
     manifestContent.exitCode = -1;
     manifestContent.endTime = new Date();
-    await fs.writeJson(manifestPath, manifestContent, { spaces: 2 });
+    await writeJobManifest(workingDir, manifestContent);
   } catch (err) {
     console.error(`Failed to update job manifest at ${manifestPath}:`, err);
   }
@@ -201,6 +396,11 @@ function buildTrainingExitManifest(
 
 export {
   getBinaryPath,
+  appendJobLog,
+  finishJob,
+  flushJobOutput,
+  markJobCancelled,
+  throwIfJobCancelled,
   jobFileEchoMiddleware,
   createWorkingDirectory,
   createCustomWorkingDirectory,
@@ -208,4 +408,9 @@ export {
   splitExt,
   updateJobFilesOnCancel,
   buildTrainingExitManifest,
+  createLineSplitter,
+  DiveJobManifestName,
+  jobLastModified,
+  writeFileAtomic,
+  writeJobManifest,
 };

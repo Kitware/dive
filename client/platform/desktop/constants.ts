@@ -8,6 +8,7 @@ import { AttributeTrackFilter } from 'vue-media-annotator/AttributeTrackFilterCo
 import { ImageEnhancements } from 'vue-media-annotator/use/useImageEnhancements';
 import type { ScoringJobArgs } from 'dive-common/scoring/types';
 import type { StitchedSide } from 'vue-media-annotator/stitchedStereo';
+import type { TrainingCameras } from 'dive-common/trainingCameras';
 
 export const JsonConfigCurrentVersion = 1;
 export const SettingsCurrentVersion = 1;
@@ -252,8 +253,22 @@ export interface RunTraining extends JobArgs {
     path?: string;
     folderId?: string;
   };
+  // cameras of stereo and multicamera datasets to train on (default all)
+  trainingCameras?: TrainingCameras;
   // working directory of a prior interrupted run to continue from
   resumeWorkingDir?: string;
+  // hours after which the run stops and keeps its best model so far; a resumed
+  // run gets what the earlier runs left over
+  timeLimitHours?: number;
+  // seconds earlier runs of a resumed training already used
+  secondsTrainedBefore?: number;
+}
+
+export interface TrainingStopState {
+  // the running trainer can stop early and keep its best model
+  supported: boolean;
+  // it has been asked to
+  requested: boolean;
 }
 
 export interface RunScoring extends JobArgs, ScoringJobArgs {
@@ -316,6 +331,8 @@ export interface DesktopJob {
   endTime?: Date;
   // cancelledJob
   cancelledJob?: boolean;
+  // interrupted: read back from a previous session's manifest that never recorded an end
+  interrupted?: boolean;
 }
 
 export interface DesktopMediaImportResponse extends MediaImportResponse {
@@ -327,7 +344,7 @@ export interface DesktopMediaImportResponse extends MediaImportResponse {
   useNativePlayback: boolean;
   /** Absolute path of an optional DIVE Configuration File (JSON) chosen at import. */
   configFileAbsPath?: string;
-  /** Absolute path of an optional KWCOCO species list chosen at import. */
+  /** Absolute path of an optional species list (KWCOCO JSON, VIAME TXT or CSV) chosen at import. */
   speciesFileAbsPath?: string;
   /** Absolute path of an optional Metadata File (pipeline sidecar) chosen at import. */
   // Absolute path of the one optional metadata attachment. Seeded by import-time discovery
@@ -351,6 +368,16 @@ export interface DesktopJobUpdate extends DesktopJob {
 }
 
 export type DesktopJobUpdater = (msg: DesktopJobUpdate) => void;
+
+/** Console lines kept per job in memory; the full log is runlog.txt. */
+export const JobLogLineLimit = 500;
+
+/** A job and the end of its console output, as kept by the main process. */
+export interface JobRecord {
+  job: DesktopJob;
+  logs: string[];
+  totalLogLength: number;
+}
 
 interface FFProbeFrame {
   best_effort_timestamp_time: number;

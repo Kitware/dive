@@ -9,6 +9,8 @@ import RunPipelineMenu from 'dive-common/components/RunPipelineMenu.vue';
 import ImportAnnotations from 'dive-common/components/ImportAnnotations.vue';
 import CalibrationMenu from 'dive-common/components/CalibrationMenu.vue';
 import SidebarContext from 'dive-common/components/SidebarContext.vue';
+import { cameraCopyResult } from 'dive-common/annotationImportNotice';
+import type { CameraCopyResult } from 'dive-common/annotationImportNotice';
 import context from 'dive-common/store/context';
 import { useBrand } from 'platform/web-girder/store/useBrand';
 import { useConfig } from 'platform/web-girder/store/useConfig';
@@ -204,7 +206,7 @@ export default defineComponent({
     const {
       status: segmentationStatus, progress: segmentationProgress,
       busy: autoPopulateBusy, cancel: cancelAutoPopulate,
-      handleNewAnnotationGeometry, handleStereoAnnotationComplete,
+      handleNewAnnotationGeometry, segmentInterpolatedFrame, handleStereoAnnotationComplete,
       handleStereoAnnotationReset, handleStereoSegmentationFinalize,
     } = useWebSegmentation(() => viewerRef.value, stereo, (message) => { stereoError.value = String(message); });
 
@@ -289,18 +291,24 @@ export default defineComponent({
       },
     );
     /**
-     * Import menu "Warp to All": push every detection the imported camera holds
+     * Import menu "Copy to other cameras": push every detection the imported camera holds
      * onto the other camera, then save. `resolve` keeps the import spinner up
      * until the warp finishes.
      */
-    async function handleStereoWarpImported(sourceCamera: string, resolve?: () => void) {
+    async function handleStereoWarpImported(sourceCamera: string, resolve?: (result: CameraCopyResult) => void) {
+      let result: CameraCopyResult = 'none';
       try {
         const counts = await warpAllFromCamera(sourceCamera);
-        if (counts?.transferred) await viewerRef.value?.save();
+        if (counts?.transferred) {
+          // Until the save below succeeds, the copies exist only in the viewer.
+          result = 'unsaved';
+          await viewerRef.value?.save();
+          result = cameraCopyResult(counts.transferred, counts.failed, true);
+        }
       } catch (err) {
         stereoError.value = `Failed to warp imported detections. ${(err as Error).message}`;
       } finally {
-        resolve?.();
+        resolve?.(result);
       }
     }
     const { brandData } = useBrand();
@@ -374,7 +382,7 @@ export default defineComponent({
       try {
         const { data } = await girderRest.get(`folder/${parentDatasetId(datasetId)}`);
         writable = (data?._accessLevel ?? GIRDER_ACCESS_WRITE) >= GIRDER_ACCESS_WRITE;
-      } catch (e) {
+      } catch {
         writable = true;
       }
       if (request === accessRequest) {
@@ -504,12 +512,25 @@ export default defineComponent({
             viewerRef.value.reloadAnnotations();
           }
         } else {
-          await prompt({
-            title: 'Pipeline Incomplete',
-            text: [`Pipeline: ${currentJob.value.title}`,
-              'either failed or was cancelled by the user',
-            ],
-          });
+          const { title, jobId, canceled } = currentJob.value;
+          if (canceled) {
+            await prompt({
+              title: 'Pipeline Cancelled',
+              text: [`Pipeline: ${title}`, 'was cancelled before it finished.'],
+            });
+          } else {
+            const viewLog = await prompt({
+              title: 'Pipeline Failed',
+              text: [`Pipeline: ${title}`, 'failed.'],
+              confirm: !!jobId,
+              positiveButton: jobId ? 'View log' : 'Confirm',
+              negativeButton: 'Close',
+            });
+            if (viewLog && jobId) {
+              // A new tab keeps the viewer, and any unsaved annotations, open.
+              window.open(router.resolve({ name: 'job', params: { jobId } }).href, '_blank', 'noopener');
+            }
+          }
           jobs.removeCompleteJob({ datasetId: parentDatasetId(props.id) });
         }
       }
@@ -604,8 +625,11 @@ export default defineComponent({
       router.replace({ name: 'viewer', params: { id: props.id } });
     }
 
+    const currentUserId = computed(() => girderRest.user?._id ?? '');
+
     return {
       canWrite,
+      currentUserId,
       readOnlyReason,
       buttonOptions,
       brandData,
@@ -649,6 +673,7 @@ export default defineComponent({
       segmentationOnCpu,
       autoPopulateBusy,
       cancelAutoPopulate,
+      segmentInterpolatedFrame,
       handleNewAnnotationGeometry,
       handleStereoAnnotationReset,
       handleStereoSegmentationFinalize,
@@ -686,6 +711,8 @@ export default defineComponent({
       :initial-frame="viewerFocus.frame"
       :initial-track-id="viewerFocus.trackId"
       :stereo-view-link="stereoViewLink"
+      :segment-frame="segmentInterpolatedFrame"
+      :segment-off-screen-video="false"
       :auto-populate-busy="autoPopulateBusy"
       :auto-populate-status="segmentationStatus"
       @return-to-current-annotations="returnToCurrentAnnotations"
@@ -744,6 +771,7 @@ export default defineComponent({
           :read-only-mode="revisionNum !== undefined || !canWrite"
           :time-filter="timeFilter"
           :exclude-pipeline-terms="webExcludedPipelineTerms"
+          :current-user-id="currentUserId"
           :jobs-disabled="jobsDisabled"
           :jobs-disabled-message="jobsDisabledMessage"
         />

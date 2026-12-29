@@ -139,7 +139,13 @@ async function load() {
     throw new Error(`could not load meta from localstorage: ${err}`);
   }
   /* Prune missing/dead projects and pick up new ones without wiping access times */
-  await autoDiscover();
+  try {
+    await autoDiscover();
+  } catch (err) {
+    // The app mounts after this, so an unreadable data folder must not stop it: the
+    // user needs Settings to choose another one.
+    console.error('Could not scan the data folder for datasets', err);
+  }
 }
 
 function locateDuplicates(meta: JsonConfig) {

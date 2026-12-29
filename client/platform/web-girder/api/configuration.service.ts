@@ -142,7 +142,8 @@ export interface AnnotationStatsJobResponse {
   jobId: string;
 }
 
-export type AddOns = [string, string, string, boolean][];
+/** Name, URL, description, installed, update available */
+export type AddOns = [string, string, string, boolean, boolean][];
 
 export interface DiveConfiguration {
   distributedWorker?: string;
@@ -150,11 +151,54 @@ export interface DiveConfiguration {
   trainingEnabled?: boolean;
   jobsDisabled?: boolean;
   jobsDisabledMessage?: string;
+  /** A container update is waiting or running, which is why jobs are disabled. */
+  updatePending?: boolean;
+  /** Admin-set maximum for a training job's time limit, in hours; null for no maximum. */
+  maxTrainingHours?: number | null;
 }
 
 export interface JobsDisabledConfig {
   disabled: boolean;
   message: string;
+}
+
+/** Containers that run the same image, e.g. several Girder replicas. */
+export interface ContainerVersion {
+  service: 'Girder' | 'CPU worker' | 'GPU worker';
+  image: string;
+  /** Registry digest, or the image ID when the image was built on the server. */
+  hash: string;
+  local: boolean;
+  /** Null when the build date could not be looked up. */
+  built: string | null;
+  containers: string[];
+}
+
+/** Whether the registry has a newer image, by container name. */
+export type ContainerUpdateChecks = Record<string, {
+  available: boolean;
+  /** Why the image could not be checked. */
+  error: string | null;
+}>;
+
+export interface ContainerUpdateResult {
+  status: 'updated' | 'current' | 'failed';
+  finishedAt: string;
+  updated: string[];
+  errors: string[];
+}
+
+export interface ContainerUpdateStatus {
+  phase: 'idle' | 'waiting' | 'updating';
+  requestedBy: string | null;
+  requestedAt: string | null;
+  startedAt: string | null;
+  runningJobs: { id: string; title: string; type: string }[];
+  queuedJobs: number;
+  versions: ContainerVersion[];
+  /** Why updates are not available, or null when they are. */
+  problem: string | null;
+  lastResult: ContainerUpdateResult | null;
 }
 
 export const DEFAULT_JOBS_DISABLED_MESSAGE = 'Updates will be happening soon, we are disabling jobs until after the updates';
@@ -173,6 +217,14 @@ function putBrandData(brandData: BrandData) {
 
 function putJobsDisabled(config: JobsDisabledConfig) {
   return girderRest.put<JobsDisabledConfig>('dive_configuration/jobs_disabled', config);
+}
+
+/** Set the maximum hours a training job may run; null removes the maximum. */
+function putMaxTrainingHours(maxTrainingHours: number | null) {
+  return girderRest.put<{ maxTrainingHours: number | null }>(
+    'dive_configuration/max_training_hours',
+    { maxTrainingHours },
+  );
 }
 
 function getPipelineList() {
@@ -221,8 +273,24 @@ function postAddons(urls: string[], forceDownload: boolean) {
   return girderRest.post(`dive_configuration/upgrade_pipelines?force=${forceDownload}`, urls);
 }
 
-function updateContainers() {
-  return girderRest.post('dive_configuration/update_containers');
+function getContainerUpdate() {
+  return girderRest.get<ContainerUpdateStatus>('dive_configuration/update_containers');
+}
+
+/** Ask the registry for newer images, without installing them. Takes several seconds. */
+function checkContainerUpdates() {
+  return girderRest.get<ContainerUpdateChecks>('dive_configuration/update_containers/check');
+}
+
+/** Update once running jobs have finished, or right away with `force`. */
+function startContainerUpdate(force: boolean) {
+  return girderRest.post<ContainerUpdateStatus>('dive_configuration/update_containers', null, {
+    params: { force },
+  });
+}
+
+function cancelContainerUpdate() {
+  return girderRest.delete<ContainerUpdateStatus>('dive_configuration/update_containers');
 }
 
 function getStats(dateRange?: DateRange, overrideDateTime?: string, groupBy?: GroupBy, limit?: number) {
@@ -250,13 +318,17 @@ export {
   getConfig,
   putBrandData,
   putJobsDisabled,
+  putMaxTrainingHours,
   getPipelineList,
   getTrainingConfigurations,
   getAddons,
   getStereoFoundationModelSpec,
   getStereoFoundationModel,
   postAddons,
-  updateContainers,
+  getContainerUpdate,
+  checkContainerUpdates,
+  startContainerUpdate,
+  cancelContainerUpdate,
   getStats,
   startAnnotationStatsJob,
   getLatestAnnotationStats,

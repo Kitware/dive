@@ -1,7 +1,7 @@
 import type { SegmentationPredictResponse } from 'dive-common/apispec';
 import Track from 'vue-media-annotator/track';
 import { headTailFeatures } from 'vue-media-annotator/headTail';
-import populateAnnotation from './autoPopulate';
+import populateAnnotation, { hasAutomaticLine } from './autoPopulate';
 
 function harness() {
   const track = new Track(1, { features: [{ frame: 0, keyframe: true, bounds: [0, 0, 10, 10] }] });
@@ -214,6 +214,124 @@ it('replaces the head/tail it derived itself after another click, but never one 
   await populate([[2, 2], [8, 8]]);
   expect(h.services.keypoints).not.toHaveBeenCalled();
   expect(h.track.getFeature(0)[0]?.head).toEqual([3, 3]);
+});
+
+it('re-derives an untouched automatic head/tail when an existing detection is segmented again', async () => {
+  const oldMask = [{ exterior: [[0, 0], [10, 0], [10, 10]] as [number, number][], holes: [] }];
+  const newMask = [{ exterior: [[20, 20], [40, 20], [40, 30]] as [number, number][], holes: [] }];
+  // The line the old mask yields; stored the other way round, as the user may have flipped it.
+  const derive = (polygon: [number, number][]) => (polygon === oldMask[0].exterior
+    ? { success: true, head: [1, 1] as [number, number], tail: [9, 9] as [number, number] }
+    : { success: true, head: [21, 21] as [number, number], tail: [39, 29] as [number, number] });
+  const resegment = (h: ReturnType<typeof harness>) => populateAnnotation({
+    camera: 'singleCam', trackId: 1, frameNum: 0, source: 'mask', polygons: newMask, maskBounds: [20, 20, 40, 30], replaces: oldMask,
+  }, { mask: false, points: true }, h.services);
+
+  const untouched = harness();
+  untouched.services.keypoints.mockImplementation(((polygon: [number, number][]) => Promise.resolve(derive(polygon))) as never);
+  untouched.track.setFeature({ frame: 0, keyframe: true, bounds: [0, 0, 40, 30] }, headTailFeatures([[9, 9.4], [1.3, 1]]));
+  expect(await resegment(untouched)).toBe('applied');
+  // The head stays on the end it was on, and the box drops the old line.
+  expect(untouched.track.getFeature(0)[0]).toMatchObject({ head: [39, 29], tail: [21, 21], bounds: [20, 20, 40, 30] });
+
+  const moved = harness();
+  moved.services.keypoints.mockImplementation(((polygon: [number, number][]) => Promise.resolve(derive(polygon))) as never);
+  moved.track.setFeature({ frame: 0, keyframe: true, bounds: [0, 0, 40, 30] }, headTailFeatures([[1, 1], [5, 9]]));
+  expect(await resegment(moved)).toBe('applied');
+  expect(moved.track.getFeature(0)[0]).toMatchObject({ head: [1, 1], tail: [5, 9], bounds: [0, 0, 40, 30] });
+  expect(moved.services.keypoints).toHaveBeenCalledTimes(1);
+});
+
+it('keeps a line the user gave spine points, even with both ends where they were derived', async () => {
+  const mask = [{ exterior: [[0, 0], [10, 0], [10, 10]] as [number, number][], holes: [] }];
+  const h = harness();
+  h.track.setFeature({ frame: 0, keyframe: true }, headTailFeatures([[1, 1], [6, 3], [9, 9]]));
+  const onLineReplaced = vi.fn();
+  // Neither the replaced mask nor the line derived this session claims it.
+  await populateAnnotation({
+    camera: 'singleCam', trackId: 1, frameNum: 0, source: 'mask', polygons: components, replaces: mask,
+  }, {
+    mask: false, points: true, ownLine: [[1, 1], [9, 9]], onLineReplaced,
+  }, h.services);
+  expect(h.track.getFeatureGeometry(0, { type: 'LineString' })[0].geometry)
+    .toMatchObject({ coordinates: [[1, 1], [6, 3], [9, 9]] });
+  expect(onLineReplaced).not.toHaveBeenCalled();
+});
+
+it('tells an automatic line from one the user placed', async () => {
+  const h = harness();
+  const automatic = (own?: [number, number][]) => hasAutomaticLine(h.track, 0, own, h.services.keypoints);
+  expect(await automatic()).toBe(false);
+  h.track.setFeature({ frame: 0, keyframe: true }, headTailFeatures([[9, 9], [1, 1]]));
+  expect(await automatic()).toBe(false); // no mask to have come from
+  expect(await automatic([[9, 9], [1, 1]])).toBe(true);
+  h.track.setFeature({ frame: 0, keyframe: true }, [{
+    type: 'Feature', properties: { key: '' }, geometry: { type: 'Polygon', coordinates: [[[0, 0], [10, 0], [10, 10], [0, 0]]] },
+  }]);
+  expect(await automatic()).toBe(true);
+  h.track.setFeature({ frame: 0, keyframe: true }, headTailFeatures([[9, 9], [4, 1]]));
+  expect(await automatic()).toBe(false);
+});
+
+it('turns an interpolated frame into a keyframe that keeps its interpolated box', async () => {
+  const track = new Track(1, { begin: 0, end: 4 });
+  track.setFeature({
+    frame: 0, keyframe: true, interpolate: true, bounds: [0, 0, 10, 10],
+  });
+  track.setFeature({
+    frame: 4, keyframe: true, interpolate: true, bounds: [40, 0, 50, 10],
+  });
+  const h = harness();
+  const populate = (points: boolean, mask: boolean, frameNum: number) => populateAnnotation({
+    camera: 'singleCam', trackId: 1, frameNum, interpolated: true, source: 'box', bounds: [10 * frameNum, 0, 10 + 10 * frameNum, 10],
+  }, { mask, points }, { ...h.services, getTrack: () => track });
+  const stale = await populateAnnotation({
+    camera: 'singleCam', trackId: 1, frameNum: 2, interpolated: true, source: 'box', bounds: [2, 0, 12, 10],
+  }, { mask: true, points: true }, { ...h.services, getTrack: () => track });
+  expect(stale).toBe('changed');
+  expect(h.services.predict).not.toHaveBeenCalled();
+  expect(await populate(true, true, 2)).toBe('applied');
+  expect(track.features[2]).toMatchObject({
+    keyframe: true, interpolate: true, bounds: [20, 0, 30, 10], head: [1, 1], tail: [9, 9],
+  });
+  expect(track.getPolygonFeatures(2)).toHaveLength(1);
+  // Points alone still need the keyframe, and the frames around it keep interpolating.
+  expect(await populate(true, false, 1)).toBe('applied');
+  expect(track.features[1]).toMatchObject({ keyframe: true, bounds: [10, 0, 20, 10], head: [1, 1] });
+  expect(track.getFeature(3)[0]).toMatchObject({ keyframe: false, bounds: [30, 0, 40, 10] });
+});
+
+it('populates every frame of an interpolated run whose boxes fall between pixels', async () => {
+  const track = new Track(1, { begin: 0, end: 7 });
+  track.setFeature({
+    frame: 0, keyframe: true, interpolate: true, bounds: [0, 0, 10, 10],
+  });
+  track.setFeature({
+    frame: 7, keyframe: true, interpolate: true, bounds: [3, 0, 13, 10],
+  });
+  const h = harness();
+  const services = { ...h.services, getTrack: () => track };
+  const queued = [1, 2, 3, 4, 5, 6].map((frameNum) => ({
+    camera: 'singleCam',
+    trackId: 1,
+    frameNum,
+    interpolated: true as const,
+    source: 'box' as const,
+    bounds: [...track.getFeature(frameNum)[0]!.bounds!] as [number, number, number, number],
+  }));
+  const run = queued.slice(0, 5);
+  const outcomes = [];
+  for (let i = 0; i < run.length; i += 1) {
+    // eslint-disable-next-line no-await-in-loop
+    outcomes.push(await populateAnnotation(run[i], { mask: true, points: false }, services));
+  }
+  expect(outcomes).toEqual(run.map(() => 'applied'));
+  // Each frame keeps the box it was prompted with, not one re-interpolated from rounded neighbours.
+  expect(run.map(({ frameNum }) => track.features[frameNum].bounds![0])).toEqual([0, 1, 1, 2, 2]);
+  expect(run.map(({ frameNum }) => track.getPolygonFeatures(frameNum).length)).toEqual([1, 1, 1, 1, 1]);
+  track.setFeature({ frame: 7, bounds: [9, 0, 19, 10] });
+  expect(await populateAnnotation(queued[5], { mask: true, points: false }, services)).toBe('changed');
+  expect(track.getFeature(6)[0]?.keyframe).toBe(false);
 });
 
 it('segments from given prompt points, boxes the mask, and reports it even when nothing is stored', async () => {

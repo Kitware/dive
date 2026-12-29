@@ -13,7 +13,7 @@ For credentials, CORS, mount points, and Girder assetstore setup, see [Cloud Sto
 When you run **Begin Import** on an S3/GCP (or filesystem) assetstore, Girder indexes objects under the destination folder. DIVE hooks that import to:
 
 1. Detect media (video, image sequence, or large image) and mark parent folders as DIVE datasets.
-2. Pair annotation files (`.json` / `.csv`) with the correct dataset folder.
+2. Pair annotation files (`.json` / `.csv`) and [species lists](#species-lists) (`.species.json` / `.species.txt` / `.species.csv`) with the correct dataset folder.
 3. Pair or discover **frame metadata** attachments (`.json` / `.csv` / `.txt`).
 4. After the index finishes, resolve any sidecars that arrived before their video folders, then queue **batch postprocess** (probe via HTTP Range when possible, transcode only if needed, attach annotations/metadata, finalize FPS). For already web-safe H.264 MP4/WebM, convert jobs avoid downloading the full object from the assetstore.
 
@@ -32,6 +32,8 @@ Import recognizes three media kinds from file extensions:
 | **Image sequence** | `.png`, `.jpg`, `.jpeg`, … | Frames stay in the folder that contains them; that folder becomes the dataset |
 | **Large image** | `.tif`, `.tiff`, `.nitf`, … | Same as image sequence (folder becomes the dataset) |
 
+A `.tif` beside `.jpg` / `.png` in the same folder is an image-sequence frame and is converted to PNG. A TIFF-only folder becomes an image sequence when the first, middle and last TIFF are plain 8-bit images; otherwise it stays a large image. See [TIFF Files](TIFF-Files.md).
+
 Nested directory trees are fine. Each video or image-sequence folder becomes its own dataset under the mount point.
 
 ### Video
@@ -43,6 +45,7 @@ cruise_a/
   reef.mp4
   reef.csv                 ← annotations (same stem as the video)
   reef_tracks.json         ← also accepted: {stem}_tracks or {stem}_detections
+  reef.species.txt         ← species list (.json, .txt, or .csv; see below)
   reef_metadata.csv        ← frame metadata (video-paired name; see below)
   lagoon.mp4
   lagoon.json
@@ -87,6 +90,41 @@ Annotation formats are the same as elsewhere in DIVE ([Data Formats](DataFormats
 !!! note
 
     VIAME CSV may include a `# metadata` header line with `fps` (and optional `dataset_info`). For videos, import/postprocess can honor that annotation FPS. See [Dataset metadata in the header](DataFormats.md#dataset-metadata-in-the-header).
+
+## Species lists
+
+A species list declares the types a dataset opens with, and optionally their hierarchy. It never
+adds or changes annotations, so it can sit beside an annotation file for the same dataset.
+
+| Media | How to name / place the species list |
+|-------|--------------------------------------|
+| **Video** | The video's basename plus `.species` and an extension: `reef.mp4` → `reef.species.json`, `reef.species.txt`, or `reef.species.csv`. Import moves it into the video dataset folder. |
+| **Image sequence** | Inside the sequence folder, named `species.{json,txt,csv}` or `{anything}.species.{json,txt,csv}`. |
+
+```
+cruise_a/
+  reef.mp4
+  reef.csv                     ← annotations
+  reef.species.csv             ← species list for reef.mp4
+  transect_01/
+    frame_0001.jpg
+    annotations.csv
+    bottomfish.species.txt     ← species list for transect_01
+```
+
+* `.json` is a [KWCOCO species list](DataFormats.md#kwcoco-species-list). `.txt` and `.csv` use the
+  [VIAME label formats](Import-Categories.md#viame-txt-and-csv); that page has flat, hierarchy, and
+  synonym examples.
+* The `.species` part is required for `.txt` and `.csv`. Without it a `.csv` is read as VIAME CSV
+  annotations, and a `.txt` is ignored.
+* Use one list per dataset. A list applies only to the dataset it is paired with, not to a whole
+  folder of datasets.
+* The list is read when the dataset is first imported. To add or change one later, import it in
+  the viewer.
+* A malformed list, or one whose parents form a cycle, fails postprocessing for that dataset. The
+  error names the file.
+* Readers need **Show Empty** turned on in the [Type List](UI-Type-List.md#ad-hoc-mode) settings to
+  see types that have no annotations yet.
 
 ## Frame metadata attachments
 
@@ -143,7 +181,8 @@ FPS defaults:
 * One dataset per video file or per image-sequence folder
 * Video annotations share the video stem (`video.mp4` ↔ `video.csv`, or `video_tracks.csv` / `video_detections.json`)
 * Image-sequence annotations live in the same folder as the frames
-* At most one frame-metadata file per dataset
+* Species lists are named `{stem}.species.{json,txt,csv}` beside a video, or `*.species.{json,txt,csv}` inside an image-sequence folder
+* At most one frame-metadata file and one species list per dataset
 * Videos: use `{stem}_metadata.{ext}` beside the video, **or** `frame_metadata.{ext}` inside the video folder after layout
 * Image sequences: use a reserved `frame_metadata` / `frame-metadata` basename inside the folder
 * `localworker` is running on self-hosted Compose deployments

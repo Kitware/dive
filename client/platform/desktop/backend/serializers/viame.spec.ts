@@ -440,6 +440,20 @@ describe('VIAME datasetInfo passthrough', () => {
   });
 });
 
+describe('VIAME metadata quoting', () => {
+  it('loads a file whose metadata line quotes only the value of an entry', async () => {
+    const csv = [
+      '# metadata, exec_time: 6, exported_by: write_object_track_set_viame_csv, exported_at: "Tue Apr 29 09:56:04 2025"',
+      '1,input_list.txt,0,176,259,396,343,0.969113,0',
+      '1,input_list.txt,1,217,143,380,201,0.590733,0',
+    ].join('\n');
+    const [data, warnings] = await parse(Readable.from([csv]));
+    expect(data.execTime).toBe(6);
+    expect(data.tracks[1].features.map((f) => f.frame)).toEqual([0, 1]);
+    expect(warnings).toEqual([]);
+  });
+});
+
 describe('Test Image Filenames', () => {
   it('testing image filenames', async () => {
     const imageMap = new Map([
