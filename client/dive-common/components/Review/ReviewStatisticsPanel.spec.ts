@@ -76,3 +76,14 @@ it('builds a timeline only once its dataset is expanded', async () => {
   expect(review.statisticsView.expanded).toEqual(['reef']);
   wrapper.unmount();
 });
+
+it('shows the capture time a dataset name gives, whatever the local time zone', async () => {
+  TRACKS.rov_20260622_233000 = [track(0, 'crab', 0, 1)];
+  await review.addDataset('rov_20260622_233000');
+  review.statisticsView.table = 'datasets';
+  const wrapper = await mountPanel();
+  const expected = new Date(Date.UTC(2026, 5, 22, 23, 30)).toLocaleString(undefined, { timeZone: 'UTC' });
+  expect(wrapper.text()).toContain(expected);
+  wrapper.unmount();
+  delete TRACKS.rov_20260622_233000;
+});

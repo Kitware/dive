@@ -166,7 +166,8 @@ reading *tracks : Max N*.
 * Click a column heading to reorder the datasets, for example by **Tracks** or
   **Max N** of the filtered type. Unsorted rows list the newest capture time
   first, then undated datasets by name. Capture times come from image timestamps
-  or dataset names, never from the import date.
+  or file and dataset names, never from the import date, and are not converted to
+  your time zone.
 * Click a type chip to open the dataset at the frame where that type first reaches
   its Max N. On the web the dataset opens in a new browser tab. DIVE Desktop has one
   window, so it opens there; the **Review** tab returns to the same table.

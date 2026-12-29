@@ -56,8 +56,9 @@ export default defineComponent({
         { title: 'Types (tracks : Max N)', key: 'types', sortable: false },
         { title: 'Timeline', key: 'data-table-expand', sortable: false },
       ],
+      // Shown in UTC because names are read as UTC: a dataset named ..._080000 says 8:00 everywhere.
       dateLabel: ({ timestamp }: SequenceTracks) => (timestamp === undefined
-        ? 'Unknown' : new Date(timestamp * 1000).toLocaleString()),
+        ? 'Unknown' : new Date(timestamp * 1000).toLocaleString(undefined, { timeZone: 'UTC' })),
     };
   },
 });
