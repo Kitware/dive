@@ -41,6 +41,7 @@ from dive_utils import (
 )
 from dive_utils.base_model import DiveModel, LaxInt
 from dive_utils.constants import TrainingModelExtensions
+from dive_utils.private_queue import private_queue_name
 from dive_utils.scoring import DEFAULT_SCORING_PARAMS
 from dive_utils.serializers import dive, kpf, kwcoco, species, viame
 from dive_utils.type_hierarchy import (
@@ -107,7 +108,7 @@ class RunScoringArgs(DiveModel):
 
 def _get_queue_name(user: types.GirderUserModel, default="celery") -> str:
     if user.get(constants.UserPrivateQueueEnabledMarker, False):
-        return f'{user["login"]}@private'
+        return private_queue_name(user['login'])
     return default
 
 

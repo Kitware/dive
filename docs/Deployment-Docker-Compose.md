@@ -341,3 +341,9 @@ docker run --rm --name dive_worker \
   kitware/viame-worker:latest
 ```
 
+A standalone worker can only reach its own user's queue and control channel in RabbitMQ.
+
+!!! warning "Update standalone workers together with the server"
+
+    Worker images from before this restriction use the control channel shared by all workers, which the server no longer allows. Run `docker pull kitware/viame-worker` and restart the worker after the server is updated. The server applies the restriction to existing accounts each time it starts; check its log for `Private queues:`.
+
