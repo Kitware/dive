@@ -169,7 +169,9 @@ reading *tracks : Max N*.
   or file and dataset names, never from the import date, and are not converted to
   your time zone.
 * Click a type chip to open the dataset at the frame where that type first reaches
-  its Max N. On the web the dataset opens in a new browser tab. DIVE Desktop has one
+  its Max N. On the web the dataset opens in a new browser tab; if you have unsaved
+  Review edits, you are asked to save or discard them first. When you save in that tab,
+  Review reloads the dataset, or warns you if it has unsaved edits of its own. DIVE Desktop has one
   window, so it opens there; the **Review** tab returns to the same table.
 * **Show empty datasets** also lists the datasets with no matching tracks.
 * **Show** in the **Timeline** column opens a chart of the tracks visible over that

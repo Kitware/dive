@@ -155,6 +155,10 @@ export interface ReviewService {
   save(): Promise<void>;
   discardChanges(): Promise<boolean>;
   refreshOnResume(): Promise<boolean>;
+  /** Whether this dataset (`rig/camera` for one camera) has been read, or is being read. */
+  isRead(id: string): boolean;
+  /** Reload these camera datasets from storage; refused (false) while edits are pending. */
+  refreshDatasets(ids: string[]): Promise<boolean>;
   clearError(): void;
   dispose(): void;
 }
@@ -900,18 +904,27 @@ function createScopedReviewService(deps: ReviewServiceDeps): ReviewService {
   }
 
   /** Reload clean snapshots before the resumed page can edit them. */
-  async function refreshOnResume() {
+  async function refreshDatasets(ids: string[]) {
     if (pendingCount.value > 0 || saving.value) {
       error.value = 'Save or discard pending changes before refreshing the review session.';
       return false;
     }
-    const ids = datasets.value.filter((dataset) => dataset.status !== 'queued').map((dataset) => dataset.id);
+    // Dropped first, so nothing can be edited and then lost to the reload.
     ids.forEach((id) => dropLoaded(id));
     chipStore.reset();
     dataRevision.value += 1;
     runQuery();
     await Promise.all(ids.map((id) => reloadDataset(id)));
     return ids.every((id) => entry(id)?.status === 'ready');
+  }
+
+  function refreshOnResume() {
+    return refreshDatasets(datasets.value.filter((dataset) => dataset.status !== 'queued').map((dataset) => dataset.id));
+  }
+
+  function isRead(id: string) {
+    const dataset = entry(id);
+    return !!dataset && dataset.status !== 'queued';
   }
 
   function clearError() {
@@ -979,6 +992,8 @@ function createScopedReviewService(deps: ReviewServiceDeps): ReviewService {
     save,
     discardChanges,
     refreshOnResume,
+    refreshDatasets,
+    isRead,
     clearError,
     dispose,
   };

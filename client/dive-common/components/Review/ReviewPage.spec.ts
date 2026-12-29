@@ -311,3 +311,76 @@ it('returns to Statistics after visiting a sequence viewer', async () => {
   await nextTick();
   second.unmount();
 });
+
+describe('datasets opened in other tabs', () => {
+  type TabsPage = PageState & {
+    openFromStatistics(id: string): Promise<void>;
+    savedElsewhere: Set<string>;
+  };
+  function mountWithTabs() {
+    let announce: (id: string) => void = () => undefined;
+    const stop = vi.fn();
+    const wrapper = mountPage({
+      retainSession: false,
+      viewerTabs: true,
+      watchOtherSaves: (callback: typeof announce) => { announce = callback; return stop; },
+    });
+    return {
+      wrapper, page: wrapper.vm as unknown as TabsPage, announce: (id: string) => announce(id), stop,
+    };
+  }
+  beforeEach(() => { vi.useFakeTimers(); mocks.saveDetections.mockClear(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('settles unsaved edits before opening a dataset in a new tab', async () => {
+    const { wrapper, page } = mountWithTabs();
+    await page.review.addDataset('a');
+    page.review.assignType(page.review.items.value[0], 'shark');
+
+    const stayed = page.openFromStatistics('a');
+    expect(page.leaveDialog).toBe(true);
+    page.resolveLeave('cancel');
+    await stayed;
+    expect(wrapper.emitted('open-viewer')).toBeUndefined();
+    expect(page.review.pendingCount.value).toBe(1);
+
+    const saved = page.openFromStatistics('a');
+    page.resolveLeave('save');
+    await saved;
+    expect(mocks.saveDetections).toHaveBeenCalledTimes(1);
+    expect(wrapper.emitted('open-viewer')).toEqual([['a', {}, true]]);
+    wrapper.unmount();
+  });
+
+  it('reloads a dataset saved in another tab, and ignores the ones it does not hold', async () => {
+    const {
+      wrapper, page, announce, stop,
+    } = mountWithTabs();
+    await page.review.addDataset('a');
+    mocks.loadDetections.mockClear();
+    announce('unrelated');
+    announce('a');
+    await vi.advanceTimersByTimeAsync(500);
+    expect(mocks.loadDetections.mock.calls).toEqual([['a']]);
+    expect(page.savedElsewhere.size).toBe(0);
+    wrapper.unmount();
+    expect(stop).toHaveBeenCalled();
+  });
+
+  it('keeps unsaved edits when another tab saves, and reloads once they are settled', async () => {
+    const { wrapper, page, announce } = mountWithTabs();
+    await page.review.addDataset('a');
+    page.review.assignType(page.review.items.value[0], 'shark');
+    mocks.loadDetections.mockClear();
+    announce('a');
+    await vi.advanceTimersByTimeAsync(500);
+    expect(mocks.loadDetections).not.toHaveBeenCalled();
+    expect(page.review.pendingCount.value).toBe(1);
+    expect([...page.savedElsewhere]).toEqual(['a']);
+    await page.review.save();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(mocks.loadDetections).toHaveBeenCalledTimes(1);
+    expect(page.savedElsewhere.size).toBe(0);
+    wrapper.unmount();
+  });
+});

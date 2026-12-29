@@ -62,6 +62,13 @@ export default defineComponent({
     retainSession: { type: Boolean, default: true },
     /** Ask the browser to confirm unloading with pending edits (off where the host prompts itself). */
     unloadGuard: { type: Boolean, default: true },
+    /** The host opens datasets from Statistics in a new tab, so this page stays open behind them. */
+    viewerTabs: { type: Boolean, default: false },
+    /** Subscribes to datasets saved in the host's other tabs; returns the unsubscribe. */
+    watchOtherSaves: {
+      type: Function as PropType<(callback: (datasetId: string) => void) => () => void>,
+      default: undefined,
+    },
     initialDatasetIds: {
       type: Array as PropType<string[]>,
       default: () => [],
@@ -239,8 +246,12 @@ export default defineComponent({
       emit('open-viewer', datasetId, frame === undefined ? {} : { frame });
     }
 
-    /** Statistics keeps its place: hosts with browser tabs open the sequence in another one. */
-    function openFromStatistics(datasetId: string, frame?: number) {
+    /**
+     * Statistics keeps its place: hosts with browser tabs open the sequence in another one,
+     * which reads the saved annotations, so unsaved edits are settled first.
+     */
+    async function openFromStatistics(datasetId: string, frame?: number) {
+      if (props.viewerTabs && !await settlePending('Open')) return;
       emit('open-viewer', datasetId, frame === undefined ? {} : { frame }, true);
     }
 
@@ -280,6 +291,8 @@ export default defineComponent({
     // is only two-button, so this dialog lives on the page.
     const leaveDialog = ref(false);
     const leavePendingCount = ref(0);
+    /** What follows the prompt, as its buttons say it. */
+    const leaveAction = ref<'Leave' | 'Open'>('Leave');
     let leaveResolve: ((choice: 'save' | 'discard' | 'cancel') => void) | null = null;
 
     function askLeaveUnsaved(count: number): Promise<'save' | 'discard' | 'cancel'> {
@@ -309,13 +322,17 @@ export default defineComponent({
     // Auto-save follows the annotator's setting: edits are written after the
     // configured delay, so leaving the page rarely finds anything unsaved.
     const autoSaveDelayMs = () => Math.max(1, Number(clientSettings.autoSaveSettings.delaySeconds) || 60) * 1000;
+    /** Datasets another tab has saved since they were read here. */
+    const savedElsewhere = ref(new Set<string>());
+    // Never write over another tab's changes without the user choosing to.
+    const canAutoSave = () => review.pendingCount.value > 0 && !review.saving.value && !savedElsewhere.value.size;
     let autoSave = debounce(() => {
-      if (review.pendingCount.value > 0 && !review.saving.value) review.save();
+      if (canAutoSave()) review.save();
     }, autoSaveDelayMs());
     watch(() => clientSettings.autoSaveSettings.delaySeconds, () => {
       autoSave.cancel();
       autoSave = debounce(() => {
-        if (review.pendingCount.value > 0 && !review.saving.value) review.save();
+        if (canAutoSave()) review.save();
       }, autoSaveDelayMs());
     });
     watch(review.pendingCount, (count, previous) => {
@@ -352,6 +369,42 @@ export default defineComponent({
       });
     }
 
+    /** Have the user save or discard pending edits; false when they stay or it failed (the page shows why). */
+    async function settlePending(action: 'Leave' | 'Open'): Promise<boolean> {
+      const pending = review.pendingCount.value;
+      if (pending === 0) return true;
+      // Cancel any pending auto-save so it does not race the user's choice.
+      cancelAutoSave();
+      leaveAction.value = action;
+      const choice = await askLeaveUnsaved(pending);
+      if (choice === 'cancel') {
+        resumeAutoSave();
+        return false;
+      }
+      if (choice === 'discard') return review.discardChanges();
+      await review.save();
+      return review.pendingCount.value === 0;
+    }
+
+    /** Reload what other tabs saved, once it is visible and has no edits of its own to lose. */
+    const refreshSavedElsewhere = debounce(async () => {
+      if (!savedElsewhere.value.size || review.pendingCount.value > 0 || review.saving.value
+        || document.visibilityState === 'hidden') return;
+      const ids = [...savedElsewhere.value].filter((id) => review.isRead(id));
+      savedElsewhere.value = new Set();
+      if (!ids.length) return;
+      const page = grid.page.value;
+      await review.refreshDatasets(ids);
+      await nextTick();
+      grid.goToPage(page);
+    }, 300);
+    const stopWatchingSaves = props.watchOtherSaves?.((id) => {
+      if (!review.isRead(id)) return;
+      savedElsewhere.value = new Set([...savedElsewhere.value, id]);
+      refreshSavedElsewhere();
+    });
+    watch([review.pendingCount, review.saving], () => refreshSavedElsewhere());
+
     onBeforeRouteLeave(async (_to, _from, next) => {
       if (!props.retainSession) { next(); return; }
       const pending = review.pendingCount.value;
@@ -360,22 +413,7 @@ export default defineComponent({
         next();
         return;
       }
-      // Cancel any pending auto-save so it does not race the user's choice.
-      cancelAutoSave();
-      const choice = await askLeaveUnsaved(pending);
-      if (choice === 'cancel') {
-        resumeAutoSave();
-        next(false);
-        return;
-      }
-      if (choice === 'save') {
-        await review.save();
-        if (review.pendingCount.value > 0) {
-          // Save failed; the page already shows the error — stay put.
-          next(false);
-          return;
-        }
-      } else if (!await review.discardChanges()) {
+      if (!await settlePending('Leave')) {
         next(false);
         return;
       }
@@ -391,6 +429,7 @@ export default defineComponent({
 
     onMounted(async () => {
       window.addEventListener('keydown', onKeydown);
+      document.addEventListener('visibilitychange', refreshSavedElsewhere);
       if (props.unloadGuard) window.addEventListener('beforeunload', onBeforeUnload);
       if (resumed) {
         await review.refreshOnResume();
@@ -410,6 +449,9 @@ export default defineComponent({
     watch(() => props.initialDatasetIds, (ids) => { applyInitial(ids); });
     onBeforeUnmount(() => {
       window.removeEventListener('keydown', onKeydown);
+      document.removeEventListener('visibilitychange', refreshSavedElsewhere);
+      stopWatchingSaves?.();
+      refreshSavedElsewhere.cancel();
       window.removeEventListener('beforeunload', onBeforeUnload);
       cancelAutoSave();
       grid.dispose();
@@ -455,6 +497,8 @@ export default defineComponent({
       saveTooltipText,
       leaveDialog,
       leavePendingCount,
+      leaveAction,
+      savedElsewhere,
       resolveLeave,
       onLeaveDialogInput,
       cancelAutoSave,
@@ -815,6 +859,17 @@ export default defineComponent({
       {{ review.error.value }}
     </v-alert>
 
+    <v-alert
+      v-if="savedElsewhere.size && review.pendingCount.value > 0"
+      density="compact"
+      type="warning"
+      class="mx-2 my-1"
+      data-testid="review-saved-elsewhere"
+    >
+      A dataset you are reviewing was changed in another tab. Saving here replaces any changes made
+      there to the same tracks; discard to load them instead.
+    </v-alert>
+
     <div data-testid="review-body" class="review-body px-2 pb-2">
       <ReviewDatasetsPanel
         v-if="view === 'datasets'"
@@ -937,7 +992,7 @@ export default defineComponent({
         <v-card-text>
           You have {{ leavePendingCount }} unsaved
           change{{ leavePendingCount === 1 ? '' : 's' }}.
-          Save them before leaving, or discard them?
+          Save them {{ leaveAction === 'Open' ? 'before opening the dataset' : 'before leaving' }}, or discard them?
         </v-card-text>
         <v-card-actions>
           <v-btn
@@ -951,7 +1006,7 @@ export default defineComponent({
             variant="text"
             @click="resolveLeave('discard')"
           >
-            Discard and Leave
+            Discard and {{ leaveAction }}
           </v-btn>
           <v-btn
             color="primary"
@@ -959,7 +1014,7 @@ export default defineComponent({
             :loading="review.saving.value"
             @click="resolveLeave('save')"
           >
-            Save and Leave
+            Save and {{ leaveAction }}
           </v-btn>
         </v-card-actions>
       </v-card>

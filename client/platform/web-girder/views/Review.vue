@@ -3,6 +3,7 @@ import { computed, defineComponent } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useGirderRest } from 'platform/web-girder/plugins/girder';
 import ReviewPage from 'dive-common/components/Review/ReviewPage.vue';
+import { onSavedInAnotherTab } from 'platform/web-girder/annotationSaves';
 import { reviewViewerLocation, ViewerFocus } from 'dive-common/review/viewerNavigation';
 
 export default defineComponent({
@@ -30,7 +31,7 @@ export default defineComponent({
     }
 
     return {
-      initialDatasetIds, fallbackDatasetId, openViewer, owner, retainSession,
+      initialDatasetIds, fallbackDatasetId, openViewer, onSavedInAnotherTab, owner, retainSession,
     };
   },
 });
@@ -42,6 +43,8 @@ export default defineComponent({
     :fallback-dataset-id="fallbackDatasetId"
     :session-owner="owner"
     :retain-session="retainSession"
+    viewer-tabs
+    :watch-other-saves="onSavedInAnotherTab"
     @open-viewer="openViewer"
   />
 </template>
