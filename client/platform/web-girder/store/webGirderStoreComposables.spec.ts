@@ -469,6 +469,78 @@ describe('web-girder store composables', () => {
       expect(browseLocation.name).toBe('Parent');
     });
 
+    describe('when only the dataset is shared', () => {
+      const denied = (id: string) => Object.assign(
+        new Error(`Read access denied for folder ${id}`),
+        { isAxiosError: true, response: { status: 403 } },
+      );
+      const folders: Record<string, Record<string, unknown>> = {
+        ds1: {
+          _id: 'ds1', _modelType: 'folder', name: 'Shared', parentId: 'private', parentCollection: 'folder',
+        },
+        rig: {
+          _id: 'rig', _modelType: 'folder', name: 'Rig', parentId: 'private', parentCollection: 'folder',
+        },
+        left: {
+          _id: 'left', _modelType: 'folder', name: 'left', parentId: 'rig', parentCollection: 'folder',
+        },
+        inCollection: {
+          _id: 'inCollection', _modelType: 'folder', name: 'Top', parentId: 'c1', parentCollection: 'collection',
+        },
+      };
+
+      beforeEach(() => {
+        vi.spyOn(api, 'resolveDatasetFolderId').mockImplementation(async (id: string) => (
+          id === 'rig/left'
+            ? { folderId: 'left', compositeId: id }
+            : { folderId: id, compositeId: null }
+        ));
+        vi.spyOn(api, 'getFolder').mockImplementation(async (id: string) => {
+          if (!folders[id]) {
+            throw denied(id);
+          }
+          return { data: folders[id] } as never;
+        });
+        vi.spyOn(api, 'getDataset').mockImplementation(async (id: string) => ({
+          data: { id, type: id === 'rig' ? MultiType : VideoType, subType: null },
+        }) as never);
+        vi.spyOn(api, 'getDatasetMedia').mockResolvedValue({ data: { imageData: [] } } as never);
+      });
+
+      it.each([
+        ['a dataset', 'ds1', 'ds1'],
+        ['a multicam dataset', 'rig', 'rig'],
+        ['a single camera of a multicam dataset', 'rig/left', 'rig'],
+      ])('opens %s and browses to its own folder', async (_, datasetId, browseId) => {
+        const loaded = await useDataset().loadDataset(datasetId);
+        expect(loaded.id).toBe(datasetId);
+        expect(useLocation().getLocation()).toEqual(folders[browseId]);
+        expect(useLocation().locationRoute.value).toBe(`/folder/${browseId}`);
+      });
+
+      it('opens a dataset at the top of a private collection', async () => {
+        vi.spyOn(api, 'getCollectionOrUser').mockRejectedValue(denied('c1'));
+        await useDataset().loadDataset('inCollection');
+        expect(useLocation().getLocation()).toEqual(folders.inCollection);
+      });
+
+      it('browses to the collection when it is readable', async () => {
+        const collection = { _id: 'c1', _modelType: 'collection', name: 'Surveys' };
+        vi.spyOn(api, 'getCollectionOrUser').mockResolvedValue({ data: collection } as never);
+        await useDataset().loadDataset('inCollection');
+        expect(useLocation().getLocation()).toEqual(collection);
+      });
+
+      it.each(['getFolder', 'getDataset', 'getDatasetMedia'] as const)(
+        'still fails when %s is denied for the dataset itself',
+        async (method) => {
+          vi.spyOn(api, method).mockRejectedValue(denied('ds1'));
+          await expect(useDataset().loadDataset('ds1')).rejects.toThrow('Read access denied for folder ds1');
+          expect(useLocation().getLocation()).toBeNull();
+        },
+      );
+    });
+
     describe('switching from a stereo dataset', () => {
       const stereoMeta = { id: 'stereo1', type: MultiType, subType: 'stereo' };
       const videoMeta = { id: 'video1', type: VideoType, subType: null };

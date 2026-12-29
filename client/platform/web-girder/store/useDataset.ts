@@ -1,9 +1,10 @@
 /* eslint-disable import/prefer-default-export -- singleton composable store */
-import type { GirderModelType } from '@girder/components';
+import type { GirderModel } from '@girder/components';
 import type { GirderConfig } from 'platform/web-girder/constants';
 import { ref } from 'vue';
 import {
-  getDataset, getDatasetMedia, getFolder, mergeDatasetConfig, resolveDatasetFolderId,
+  getCollectionOrUser, getDataset, getDatasetMedia, getFolder, mergeDatasetConfig,
+  resolveDatasetFolderId,
 } from 'platform/web-girder/api';
 import { parentDatasetId } from 'dive-common/compositeDatasetId';
 import { MultiType } from 'dive-common/constants';
@@ -13,6 +14,27 @@ import { useLocation } from './useLocation';
 const meta = ref<GirderConfig | null>(null);
 /** Parent id of the dataset most recently requested; older responses are not stored. */
 let activeParentId: string | null = null;
+
+/**
+ * Where the Data tab leads from a dataset: the folder, collection or user that
+ * holds it. A dataset can be shared without access to that parent. The parent is
+ * only for navigation, so failing to read it must not stop the dataset opening;
+ * the Data tab then leads to the dataset's own folder, which the user can read.
+ */
+async function getBrowseLocation(datasetFolder: GirderModel): Promise<GirderModel> {
+  const { _id, parentId, parentCollection } = datasetFolder;
+  if (!parentId || !parentCollection) {
+    throw new Error(`dataset ${_id} was not a valid girder folder`);
+  }
+  try {
+    const { data } = parentCollection === 'folder'
+      ? await getFolder(parentId)
+      : await getCollectionOrUser(parentId, parentCollection as 'collection' | 'user');
+    return data;
+  } catch {
+    return datasetFolder;
+  }
+}
 
 export function useDataset() {
   function getMeta(): GirderConfig | null {
@@ -53,24 +75,14 @@ export function useDataset() {
         videoUrl: undefined,
       });
     }
-    let browseParentId = folder.data.parentId;
-    let browseParentCollection = folder.data.parentCollection;
+    let browseFolder = folder.data;
     if (metaStatic.data.type === MultiType || compositeId) {
       const multiCamRootId = parentDatasetId(datasetId);
-      const multiCamRootFolder = multiCamRootId === folderId
-        ? folder
-        : (await getFolder(multiCamRootId));
-      browseParentId = multiCamRootFolder.data.parentId;
-      browseParentCollection = multiCamRootFolder.data.parentCollection;
+      if (multiCamRootId !== folderId) {
+        browseFolder = (await getFolder(multiCamRootId)).data;
+      }
     }
-    if (browseParentId && browseParentCollection) {
-      await useLocation().hydrate({
-        _id: browseParentId,
-        _modelType: browseParentCollection as GirderModelType,
-      });
-    } else {
-      throw new Error(`dataset ${datasetId} was not a valid girder folder`);
-    }
+    useLocation().setLocation(await getBrowseLocation(browseFolder));
     return dsMeta;
   }
 

@@ -142,6 +142,8 @@ You can view data shared with you by selecting the ==:material-share-variant: Sh
 
 This tab lists **private** datasets and folders that another user granted you access to through [Access Control](#granting-access-to-others). It is a shortcut to data you can open but do not own.
 
+A dataset can be shared with you without its parent folder. It still opens in the annotator, and the ==Data== tab then leads to the dataset's own folder.
+
 !!! note
 
     **Shared With Me** does not include public datasets. Data in another user's ==:material-folder: Public== folder is already visible to all registered users and can be edited when the owner allows it, but those items are not listed here. Use ==Browse Data== or a direct link to open public datasets from other accounts.
