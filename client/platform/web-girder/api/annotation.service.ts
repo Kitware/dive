@@ -2,6 +2,7 @@ import type { TrackData } from 'vue-media-annotator/track';
 import type { GroupData } from 'vue-media-annotator/Group';
 import type { LastAnnotationImport, SaveDetectionsArgs } from 'dive-common/apispec';
 
+import { announceSave } from 'platform/web-girder/annotationSaves';
 import girderRest from 'platform/web-girder/plugins/girder';
 import { AnnotationsCurrentVersion } from 'platform/desktop/constants';
 import { resolveDatasetFolderId } from './multicamResolve';
@@ -116,9 +117,11 @@ async function getLastAnnotationImport(
 
 async function saveDetections(datasetId: string, args: SaveDetectionsArgs) {
   const { folderId } = await resolveDatasetFolderId(datasetId);
-  return girderRest.patch('dive_annotation', args, {
+  const response = await girderRest.patch('dive_annotation', args, {
     params: { folderId },
   });
+  announceSave(datasetId);
+  return response;
 }
 
 async function getLabels() {

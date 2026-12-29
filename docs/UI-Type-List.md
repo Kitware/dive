@@ -10,7 +10,7 @@ Each dataset maintains its own list of types, and types can be defined on-the-fl
 
 The Type List is used to control visual styles of the different types as well as filter out types that don't need to be displayed.
 
-* Rows show *frame count* **/** *total count* before the type name, for example `3 / 12  red-snapper`. Either count can be hidden in type settings.
+* Rows show *frame count* **/** *total count* before the type name, for example `3 / 12  red-snapper`. Either count can be hidden in type settings. The frame count includes interpolated boxes, but not tracks in a gap between keyframes without interpolation.
 * The checkbox next to each type name can be used to toggle types on and off.
 * The checkbox in the list heading toggles only the types the list is currently showing. A checked type that a filter has hidden keeps its checked state.
 * ==:material-sort-alphabetical-ascending:== toggles the sort order between alphabetical and by number of annotations of each type.
@@ -116,7 +116,7 @@ The **Saved Styles** panel in User Settings lists the shared type and group styl
 
 Click the ==:material-cog:== button in the type list heading to open type settings.
 
-With **Filter Types by Frame** off (the default), a type used elsewhere in the sequence can appear even when its count on this frame is zero. Turn the filter on to list types annotated on the current frame across all cameras. DIVE remembers this choice when you open another sequence.
+With **Filter Types by Frame** off (the default), a type used elsewhere in the sequence can appear even when its count on this frame is zero. Turn the filter on to list types with a box on the current frame, interpolated ones included, across all cameras. DIVE remembers this choice when you open another sequence.
 
 ### Ad-hoc mode
 
@@ -127,8 +127,11 @@ In ad-hoc mode, new object classes are added as you annotate.  The type list upd
 * Set **Lock Types** to off for ad-hoc type creation.
 * Set **Show Empty** to still show manually defined types with no track/detection examples in the type list. Hierarchy parents appear only when something in their branch is annotated.
 * Use **Show Total Count** and **Show Frame Count** to choose which counts appear in each row.
+* Turn on **Show Max Count Button** to add ==:material-counter:== to each row while you hover it. It jumps to the first frame showing the most tracks of that type at once (its Max N), interpolated boxes included.
 
 <div style="clear: both;"/>
+
+![Jumping to the Max N frame of a type](images/UIView/MaxNFrame.png)
 
 ### Locked mode
 

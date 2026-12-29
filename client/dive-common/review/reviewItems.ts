@@ -3,13 +3,14 @@
  * query, plus the type/attribute vocabularies the query controls offer.
  */
 import type { TrackData, Feature } from 'vue-media-annotator/track';
-import type { StringKeyObject } from 'vue-media-annotator/BaseAnnotation';
+import type { AnnotationId, StringKeyObject } from 'vue-media-annotator/BaseAnnotation';
 import type { Attribute } from 'vue-media-annotator/use/AttributeTypes';
 import { compareTypeNames } from 'dive-common/typeHierarchy';
 import type { RectBounds } from 'vue-media-annotator/utils';
 import {
   REVIEW_PLAYBACK_FPS_LIMITS,
   type ReviewEntry, type ReviewFrameGeometry, type ReviewFrameRef, type ReviewItem, type ReviewPolygon, type ReviewQuery, type ReviewSortOrder,
+  type ReviewTypeCount, type ReviewTypeSort,
 } from './types';
 
 function isPoint(value: unknown): value is [number, number] {
@@ -423,19 +424,50 @@ export function groupReviewItems(
 }
 
 /** Every type named by any confidence pair, in type order. */
-/**
- * Types present on the tracks, sorted; with a threshold, only those some
- * track carries at that confidence or above, so a type query built from
- * the list always finds something.
- */
-export function collectTypes(tracks: Iterable<TrackData>, threshold = 0): string[] {
+export function collectTypes(tracks: Iterable<TrackData>): string[] {
   const types = new Set<string>();
   Array.from(tracks).forEach((track) => {
-    track.confidencePairs.forEach(([type, confidence]) => {
-      if (type && confidence >= threshold) types.add(type);
+    track.confidencePairs.forEach(([type]) => {
+      if (type) types.add(type);
     });
   });
   return Array.from(types).sort(compareTypeNames);
+}
+
+/**
+ * Entries each type query would list at a confidence, any type ('') included; types that
+ * would list none are left out. Each sequence is its cameras' tracks: a track ID they share
+ * is one entry, listed when any camera matches.
+ */
+export function countTypeEntries(
+  sequences: Iterable<readonly Iterable<TrackData>[]>,
+  threshold: number,
+): ReviewTypeCount[] {
+  const counts = new Map<string, number>([['', 0]]);
+  Array.from(sequences).forEach((cameras) => {
+    const seen = cameras.length > 1 ? new Map<AnnotationId, Set<string>>() : null;
+    cameras.forEach((tracks) => Array.from(tracks).forEach((track) => {
+      if (!track.features.some((feature) => !!feature.bounds)) return;
+      let counted = seen?.get(track.id);
+      if (!counted) {
+        counted = new Set();
+        seen?.set(track.id, counted);
+      }
+      ['', ...track.confidencePairs.map(([type]) => type)].forEach((type) => {
+        if (counted.has(type) || !matchTypePair(track.confidencePairs, type, threshold)) return;
+        counted.add(type);
+        counts.set(type, (counts.get(type) ?? 0) + 1);
+      });
+    }));
+  });
+  return Array.from(counts, ([type, count]) => ({ type, count }));
+}
+
+/** Any type first, then the most entries first (ties by name) or by name. */
+export function sortTypeCounts(counts: readonly ReviewTypeCount[], order: ReviewTypeSort): ReviewTypeCount[] {
+  return [...counts].sort((a, b) => Number(b.type === '') - Number(a.type === '')
+    || (order === 'count' ? b.count - a.count : 0)
+    || compareTypeNames(a.type, b.type));
 }
 
 /**

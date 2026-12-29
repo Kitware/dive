@@ -48,3 +48,6 @@ transcoding_requirements.json
 
 # uv script virtual environments
 .venv/
+
+# reviewStatistics — generated datasets (default: ./sample)
+scripts/reviewStatistics/sample/

@@ -41,7 +41,7 @@ export default defineComponent({
       segmentationDevice: 'Each new frame is embedded once: under a second on GPU, typically 5–15 seconds on CPU (10–30× slower). Later clicks on the same frame are quick. Auto prefers the GPU and falls back to CPU.',
       autoPopulateMask: 'After drawing a new box or head/tail line, run the segmentation model on it (the drawn box, or points along the line) and store the resulting polygon on the detection.',
       autoPopulatePoints: 'After drawing a new box, derive head/tail points from its segmentation the way the VIAME keypoint pipelines do. After drawing a new line, tighten the box to the segmentation.',
-      filterTracksByFrame: 'Only list tracks that have a detection on the current frame.',
+      filterTracksByFrame: 'Only list tracks that have a box on the current frame, including interpolated ones.',
       showMultiCamToolbar: 'Show multi-camera tools in the top toolbar when a track is selected.',
       stereoUpdateLengths: 'When a line annotation is modified on a detection that is linked across both cameras, recompute its stereo measurement (length, midpoint, range, RMS) automatically.',
       stereoAutoCompute: 'When an annotation is drawn on one camera and the other camera has no detection for it yet, automatically warp it to the other camera using stereo disparity.',
