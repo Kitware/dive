@@ -513,7 +513,8 @@ export default defineComponent({
           jobs.removeCompleteJob({ datasetId: parentDatasetId(props.id) });
           if (result) {
             await viewerRef.value.reloadAnnotations();
-            const notice = noLengthsNotice(title, viewerRef.value.measuredDetectionCount);
+            const viewer = viewerRef.value; // null once the user has left the dataset
+            const notice = viewer && noLengthsNotice(title, viewer.measuredDetectionCount);
             if (notice) {
               await prompt({ title: 'No Lengths Measured', text: notice });
             }

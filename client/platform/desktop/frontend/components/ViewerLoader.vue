@@ -214,10 +214,9 @@ export default defineComponent({
           });
           if (result) {
             await viewerRef.value.reloadAnnotations();
-            const notice = noLengthsNotice(
-              currentJob.job.title,
-              viewerRef.value.measuredDetectionCount,
-            );
+            const viewer = viewerRef.value; // null once the user has left the dataset
+            const notice = viewer
+              && noLengthsNotice(currentJob.job.title, viewer.measuredDetectionCount);
             if (notice) {
               await prompt({ title: 'No Lengths Measured', text: notice });
             }
