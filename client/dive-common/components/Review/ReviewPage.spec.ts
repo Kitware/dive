@@ -280,18 +280,20 @@ it('loads queued datasets on Statistics and updates counts after edits, deletion
   page.review.deleteTrack(item);
   expect(page.review.statistics.value.trackCount).toBe(0);
   page.review.removeDataset('stats');
-  expect(page.review.statistics.value.timelines).toHaveLength(0);
+  expect(page.review.statistics.value.sequences).toHaveLength(0);
   wrapper.unmount();
 });
 
-it('opens a sequence at the frame picked on its timeline, or at its start by name', async () => {
+it('opens a sequence from Statistics in a new tab, and from Datasets in place', async () => {
   const wrapper = mountPage({ retainSession: false });
   const page = wrapper.vm as unknown as PageState & {
     openDataset(id: string, frame?: number): void;
+    openFromStatistics(id: string, frame?: number): void;
   };
-  page.openDataset('stats', 42);
+  page.openFromStatistics('stats', 0);
+  page.openFromStatistics('stats');
   page.openDataset('stats');
-  expect(wrapper.emitted('open-viewer')).toEqual([['stats', { frame: 42 }], ['stats', {}]]);
+  expect(wrapper.emitted('open-viewer')).toEqual([['stats', { frame: 0 }, true], ['stats', {}, true], ['stats', {}]]);
   wrapper.unmount();
 });
 

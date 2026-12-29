@@ -72,7 +72,19 @@ export interface ReviewDataset {
   croppable: boolean;
 }
 
+/** What the Statistics view shows; kept with the session so returning from the viewer restores it. */
+export interface ReviewStatisticsView {
+  table: 'categories' | 'attributes' | 'datasets';
+  /** Types the by-dataset table is limited to; all when empty. */
+  types: string[];
+  showEmpty: boolean;
+  sortBy: { key: string; order?: boolean | 'asc' | 'desc' }[];
+  /** Datasets whose timeline is open. */
+  expanded: string[];
+}
+
 export interface ReviewService {
+  statisticsView: ReviewStatisticsView;
   statistics: Readonly<Ref<ReviewStatistics>>;
   datasets: Readonly<Ref<ReviewDataset[]>>;
   available: Readonly<Ref<ScoringDatasetSummary[]>>;
@@ -532,6 +544,10 @@ function createScopedReviewService(deps: ReviewServiceDeps): ReviewService {
     return dataRevision.value;
   }
 
+  const statisticsView = reactive<ReviewStatisticsView>({
+    table: 'categories', types: [], showEmpty: false, sortBy: [], expanded: [],
+  });
+
   const statistics = computed(() => {
     dependOnData();
     return buildReviewStatistics([...loaded.entries()]
@@ -912,6 +928,7 @@ function createScopedReviewService(deps: ReviewServiceDeps): ReviewService {
     items,
     entries,
     statistics,
+    statisticsView,
     dataRevision,
     stale,
     queryGeneration,

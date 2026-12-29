@@ -23,8 +23,10 @@ export default defineComponent({
 
     const fallbackDatasetId = computed(() => (typeof route.query.fromDataset === 'string' ? route.query.fromDataset : ''));
 
-    function openViewer(datasetId: string, focus: ViewerFocus) {
-      router.push(reviewViewerLocation(datasetId, focus));
+    function openViewer(datasetId: string, focus: ViewerFocus, newTab = false) {
+      const location = reviewViewerLocation(datasetId, focus);
+      if (newTab) window.open(router.resolve(location).href, '_blank', 'noopener');
+      else router.push(location);
     }
 
     return {

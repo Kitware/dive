@@ -274,8 +274,9 @@ describe('createReviewService', () => {
     expect(service.entries.value).toHaveLength(1);
     const [entry] = service.entries.value;
     expect(entry.labels).toEqual(['left', 'right']);
-    expect(service.statistics.value.timelines).toHaveLength(1);
-    expect(service.statistics.value.timelines[0]).toMatchObject({ id: 'm', cameraCount: 2, count: 1 });
+    expect(service.statistics.value.sequences).toHaveLength(1);
+    expect(service.statistics.value.sequences[0]).toMatchObject({ id: 'm', cameraCount: 2 });
+    expect(service.statistics.value.sequences[0].tracks).toHaveLength(1);
     expect(service.parentOf('m/right')).toBe('m');
     const right = entry.items[1];
     expect(right.frames.map((f) => f.missing ?? false)).toEqual([true, false]);
@@ -317,7 +318,7 @@ describe('createReviewService', () => {
     });
     const service = createReviewService({ api });
     await service.addDataset('m', { id: 'm', name: 'Rig' });
-    expect(service.statistics.value.timelines[0]).toMatchObject({ framesPerUnit: 10, lastFrame: 9 });
+    expect(service.statistics.value.sequences[0]).toMatchObject({ framesPerUnit: 10, lastFrame: 9 });
     service.dispose();
   });
 

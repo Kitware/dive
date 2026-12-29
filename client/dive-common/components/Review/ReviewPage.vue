@@ -47,7 +47,8 @@ const SCOPE_OPTIONS = [
  * The review page: pick datasets, then page through every annotation of a
  * type (above a confidence) or carrying an attribute as a grid of cropped
  * chips, correcting types in place. Platform shells own routing; this emits
- * `open-viewer` with a dataset id and a {@link ViewerFocus}.
+ * `open-viewer` with a dataset id, a {@link ViewerFocus}, and true when the
+ * viewer should open in a new tab where the platform has them.
  */
 export default defineComponent({
   name: 'ReviewPage',
@@ -233,6 +234,11 @@ export default defineComponent({
 
     function openDataset(datasetId: string, frame?: number) {
       emit('open-viewer', datasetId, frame === undefined ? {} : { frame });
+    }
+
+    /** Statistics keeps its place: hosts with browser tabs open the sequence in another one. */
+    function openFromStatistics(datasetId: string, frame?: number) {
+      emit('open-viewer', datasetId, frame === undefined ? {} : { frame }, true);
     }
 
     function applyTypeToPage() {
@@ -433,6 +439,7 @@ export default defineComponent({
       setView,
       openItem,
       openDataset,
+      openFromStatistics,
       applyGeometry,
       addBox,
       assignEntryType,
@@ -478,8 +485,15 @@ export default defineComponent({
           </v-icon>
           Results
         </v-btn>
-        <v-btn size="small" value="statistics">
-          <v-icon size="small" start>
+        <v-btn
+          size="small"
+          height="28"
+          value="statistics"
+        >
+          <v-icon
+            size="small"
+            start
+          >
             mdi-chart-timeline-variant
           </v-icon>
           Statistics
@@ -758,7 +772,7 @@ export default defineComponent({
       />
       <ReviewStatisticsPanel
         v-else-if="view === 'statistics'"
-        @open-dataset="openDataset"
+        @open-dataset="openFromStatistics"
       />
       <template v-else>
         <div

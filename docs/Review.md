@@ -148,18 +148,35 @@ Statistics use the current loaded annotations, including unsaved edits, and do
 not inherit the Results tab's type, attribute, or confidence query. Changing the
 selected sequences, editing, deleting, or reloading annotations updates totals.
 
-Timeline rows show qualifying track spans as colored, per-type steps in 200 bins,
-with the total number of tracks present as a grey outline. Each row has its own
-count axis, labelled in tracks and reaching that sequence's peak, so a quiet
-sequence is as readable as a busy one; compare rows by their axis labels, not by
-the height of their plots. All cameras of a sequence share one plot; overlapping
-spans for the same track ID are counted once in each type series.
-Each row uses elapsed seconds, converting each camera by its own FPS (frames
-when any camera lacks FPS). Image
-sequences include their full frame range; video rows use the annotated extent
-because review metadata does not provide the full video duration. No media is
-decoded to construct these plots. Capture timestamps on images or parsed from
-sequence names order rows newest first; undated sequences follow alphabetically.
-Import dates are not treated as capture dates. Scroll inside the timeline list
-to browse more rows. Click a sequence name to open its viewer, or click a point
-on its plot to open the viewer at that point in the sequence.
+### Statistics by dataset
+
+Choose **By dataset**, or click a category in the **Categories** table to jump
+there with that type already selected. Each row is one dataset, with its number of
+tracks, its **Max N** (the most tracks visible in one frame), and a chip per type
+reading *tracks : Max N*.
+
+* **Filter by type** limits the rows, the counts and the timelines to the chosen
+  types. A track carrying several of them counts once in the row's totals.
+* Click a column heading to reorder the datasets, for example by **Tracks** or
+  **Max N** of the filtered type. Unsorted rows list the newest capture time
+  first, then undated datasets by name. Capture times come from image timestamps
+  or dataset names, never from the import date.
+* Click a type chip to open the dataset at the frame where that type first reaches
+  its Max N. On the web the dataset opens in a new browser tab. DIVE Desktop has one
+  window, so it opens there; the **Review** tab returns to the same table.
+* **Show empty datasets** also lists the datasets with no matching tracks.
+* **Show** in the **Timeline** column opens a chart of the tracks visible over that
+  dataset, one line per type, scaled to the types shown. It is built only when
+  opened. Hover to highlight a line and read its type, count and frame; click to open
+  the dataset at that frame; click a legend entry to hide its line.
+
+A track counts only on frames where it is drawn, so a gap without interpolation is
+not counted. Cameras of a rig share one row, aligned by each camera's FPS (by frame
+if any camera lacks FPS), and a track ID in several cameras counts once. The
+Categories and Attributes tables count each camera separately, so their totals can
+be higher.
+
+A dataset longer than 1,000 frames is plotted in 1,000 spans; each shows the most
+tracks visible at once within it, and the tooltip names its frames. A video's plot
+ends at its last annotation because Review does not know the full video length. No
+media is decoded for any of these statistics.
