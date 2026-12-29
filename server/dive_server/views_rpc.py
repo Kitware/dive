@@ -293,7 +293,8 @@ class RpcResource(Resource):
         )
         .param(
             "jobDatasetId",
-            "Optional folder id for job.dataset_id (e.g. multicam parent while cameras convert)",
+            "Optional folder id for job.dataset_id (e.g. multicam parent while cameras convert);"
+            " requires write access to it",
             paramType="formData",
             dataType="string",
             default='',
@@ -311,6 +312,12 @@ class RpcResource(Resource):
         stitchedSide,
         jobDatasetId,
     ):
+        if jobDatasetId:
+            # A running job blocks others on its dataset, so it may only name one the user can run
+            # jobs on.
+            Folder().load(
+                jobDatasetId, level=AccessType.WRITE, user=self.getCurrentUser(), exc=True
+            )
         # Keep Girder form param name ``set``; CRUD uses annotation_set to avoid
         # shadowing the builtin.
         return crud_rpc.postprocess(
