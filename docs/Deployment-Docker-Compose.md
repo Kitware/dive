@@ -286,6 +286,8 @@ There is additional configuration for the RabbitMQ Management plugin. It only ma
 
 | Variable | Default | Description |
 |----------|---------|-------------|
+| GCS_PUSH_SERVICE_ACCOUNT | null | Service account of the Pub/Sub subscription allowed to send [bucket notifications](Deployment-Storage.md#pubsub-notifications) |
+| GCS_PUSH_AUDIENCE | null | Audience of that subscription. Notifications are refused unless both are set |
 | RABBITMQ_MANAGEMENT_USERNAME | `guest` | Management API username |
 | RABBITMQ_MANAGEMENT_PASSWORD | `guest` | Management API password |
 | RABBITMQ_MANAGEMENT_VHOST | `default` | Virtual host should match `GIRDER_WORKER_BROKER` |

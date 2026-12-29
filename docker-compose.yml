@@ -127,6 +127,9 @@ services:
       - "RABBITMQ_MANAGEMENT_URL=${RABBITMQ_MANAGEMENT_URL:-http://rabbit:15672/}"
       - "RABBITMQ_MANAGEMENT_BROKER_URL_TEMPLATE=${RABBITMQ_MANAGEMENT_BROKER_URL_TEMPLATE}"
       - "WATCHTOWER_API_TOKEN=${WATCHTOWER_API_TOKEN:-mytoken}"
+      # Google Cloud Storage notifications are refused unless both are set
+      - "GCS_PUSH_SERVICE_ACCOUNT=${GCS_PUSH_SERVICE_ACCOUNT:-}"
+      - "GCS_PUSH_AUDIENCE=${GCS_PUSH_AUDIENCE:-}"
       - "LARGE_IMAGE_CACHE_BACKEND=memcached"
       - "LARGE_IMAGE_CACHE_MEMCACHED_URL=memcached"
     labels:
