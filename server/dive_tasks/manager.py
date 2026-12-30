@@ -1,7 +1,7 @@
 import time
 from typing import Optional
 
-from girder_worker.utils import JobManager, StateTransitionException
+from girder_worker.utils import JobManager, JobStatus, StateTransitionException
 import requests
 
 RETRY_DELAYS_SECONDS = (1, 2, 5, 10, 20, 30, 60)
@@ -11,6 +11,19 @@ MAX_BUFFERED_LOG_BYTES = 1024**2
 # Girder keeps the last ``4 MB // len(chunk)`` log entries on every append, so
 # one large chunk discards most of the stored log. Small pieces keep it.
 MAX_LOG_CHUNK_BYTES = 16 * 1024
+
+
+class CanceledError(RuntimeError):
+    pass
+
+
+class CanceledTransitionError(CanceledError, StateTransitionException):
+    """
+    A status update was refused because the job is being canceled.
+
+    Tasks handle it as any other cancel. It is also a StateTransitionException because
+    girder_worker's own signal handlers expect that, and move the job to CANCELED.
+    """
 
 
 def _send(self, data: dict) -> requests.Response:
@@ -91,6 +104,17 @@ def _flush(self):
         send_progress = False
 
 
+def _is_canceling(self) -> bool:
+    """Ask Girder whether the job is being canceled, leaving ``self.status`` as it was."""
+    status = self.status
+    try:
+        return self.refreshStatus() in (JobStatus.CANCELING, JobStatus.CANCELED)
+    except (requests.RequestException, ValueError, KeyError):
+        return False
+    finally:
+        self.status = status
+
+
 def _update_status(self, status):
     if not self.url or status is None or status == self.status:
         return
@@ -101,6 +125,8 @@ def _update_status(self, status):
         if err.response is not None and err.response.status_code == 400:
             body = err.response.json()
             if body.get('field') == 'status':
+                if _is_canceling(self):
+                    raise CanceledTransitionError(body.get('message'), err)
                 raise StateTransitionException(body.get('message'), err)
         raise
     self.status = status

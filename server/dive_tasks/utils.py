@@ -23,6 +23,7 @@ from girder_client import GirderClient, HttpError
 from girder_worker.task import Task
 from girder_worker.utils import JobManager, JobStatus
 
+from dive_tasks.manager import CanceledError
 from dive_utils import constants, models, multicam_camera_order, tiff_kind
 from dive_utils.type_hierarchy import (
     TypeHierarchyError,
@@ -54,10 +55,6 @@ ERROR_STDERR_TAIL_LINES = 50
 def make_directory(path: Path):
     path.mkdir(exist_ok=True, parents=True)
     return path
-
-
-class CanceledError(RuntimeError):
-    pass
 
 
 class MalformedExportedConfigurationError(RuntimeError):

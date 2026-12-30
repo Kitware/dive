@@ -11,6 +11,7 @@ import requests
 
 from dive_server import job_liveness as server_liveness
 from dive_tasks import job_liveness as worker_liveness
+from dive_tasks.manager import CanceledError
 from dive_utils import constants
 
 NOW = datetime.datetime(2026, 12, 1, 12, 0, tzinfo=datetime.timezone.utc)
@@ -343,3 +344,21 @@ def test_heartbeats_continue_while_the_task_runs(monkeypatch, heartbeat_state):
 
     worker_liveness.run_with_liveness(_task(), lambda: time.sleep(0.2))
     assert heartbeat_state['calls'].count(False) >= 3
+
+
+def test_job_canceled_while_no_worker_had_it_is_not_run(heartbeat_state):
+    """Its worker was lost, and the revoke went with it."""
+    heartbeat_state['state'] = {'status': JobStatus.CANCELING, 'attempts': 2}
+    task, run = _task(), MagicMock()
+    with pytest.raises(Ignore):
+        worker_liveness.run_with_liveness(task, run)
+    run.assert_not_called()
+    task.job_manager.updateStatus.assert_called_once_with(JobStatus.CANCELED)
+
+
+def test_cancel_escaping_the_task_ends_as_canceled(heartbeat_state):
+    heartbeat_state['state'] = {'status': JobStatus.RUNNING, 'attempts': 1}
+    task = _task()
+    run = MagicMock(side_effect=CanceledError('Job was canceled'))
+    assert worker_liveness.run_with_liveness(task, run) is None
+    task.job_manager.updateStatus.assert_called_once_with(JobStatus.CANCELED)
