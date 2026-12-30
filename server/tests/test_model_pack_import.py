@@ -142,3 +142,27 @@ def test_dynamic_models_report_requires_input(monkeypatch, value, expected):
     monkeypatch.setattr(crud_rpc, 'Folder', lambda: folders)
     pipes = crud_rpc._load_dynamic_pipelines({'_id': 'user'})['trained']['pipes']
     assert [p['requiresInput'] for p in pipes] == [expected]
+
+
+def test_deleting_a_pack_starts_a_job_naming_the_pipeline_and_user(monkeypatch):
+    task = MagicMock()
+    monkeypatch.setattr(model_pack, 'deleteFolderTask', task)
+    monkeypatch.setattr(model_pack, 'ensure_local_worker_available', lambda: None)
+    folder = {'_id': 'pack', 'name': 'Reef fish', 'meta': {TrainedPipelineMarker: True}}
+    model_pack.delete_model_pack({'_id': 'owner', 'login': 'alice'}, folder)
+    kwargs = task.delay.call_args.kwargs
+    assert kwargs['folderId'] == 'pack'
+    assert kwargs['girder_job_title'] == 'Deleting Reef fish trained pipeline'
+    assert kwargs['girder_job_other_fields'] == {
+        'params': {'user_id': 'owner', 'user_login': 'alice'}
+    }
+
+
+def test_only_trained_pipelines_can_be_deleted_as_packs(monkeypatch):
+    task = MagicMock()
+    monkeypatch.setattr(model_pack, 'deleteFolderTask', task)
+    with pytest.raises(RestException):
+        model_pack.delete_model_pack(
+            {'_id': 'owner', 'login': 'alice'}, {'_id': 'data', 'name': 'Dataset', 'meta': {}}
+        )
+    task.delay.assert_not_called()

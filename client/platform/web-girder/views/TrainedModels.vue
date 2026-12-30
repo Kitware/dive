@@ -6,9 +6,11 @@ import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
 import { isAxiosError } from 'axios';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 import { Pipelines, useApi, Pipe } from 'dive-common/apispec';
+import { groupPipesByOwner } from 'dive-common/pipelineMenuFilters';
 import { DataTableHeader } from 'vuetify';
 import { useRouter } from 'vue-router';
 import { getUri, importModelPack } from 'platform/web-girder/api';
+import { useGirderRest } from 'platform/web-girder/plugins/girder';
 import defaultHomeRoute from 'platform/web-girder/defaultHomeRoute';
 import { useConfig } from 'platform/web-girder/store/useConfig';
 
@@ -36,6 +38,7 @@ export default defineComponent({
     } = useApi();
     const { prompt } = usePrompt();
     const router = useRouter();
+    const girderRest = useGirderRest();
     const { getPipelinesEnabled, getTrainingEnabled } = useConfig();
 
     const unsortedPipelines = ref({} as Pipelines);
@@ -138,10 +141,9 @@ export default defineComponent({
     });
 
     const trainedModels = computed(() => {
-      if (unsortedPipelines.value.trained) {
-        return unsortedPipelines.value.trained.pipes;
-      }
-      return [];
+      // Own models first, then shared ones by owner, as in the Run Pipeline menu
+      const pipes = unsortedPipelines.value.trained?.pipes ?? [];
+      return groupPipesByOwner(pipes, girderRest.user?._id ?? '').flatMap((group) => group.pipes);
     });
 
     function packStillListed(pipelines: Pipelines, folderId: string | undefined) {
@@ -352,7 +354,7 @@ export default defineComponent({
       </v-dialog>
       <v-card-text>
         <p>
-          Below is a list of trained models that you own or are shared with you.
+          Below is a list of trained models that you own, followed by those shared with you.
           It doesn't include pretrained models provided by VIAME.
         </p>
       </v-card-text>

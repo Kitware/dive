@@ -7,8 +7,10 @@ from zipfile import BadZipFile
 from girder.exceptions import RestException
 from girder.models.folder import Folder
 from girder.models.upload import Upload
+from girder.tasks import deleteFolderTask, ensure_local_worker_available
 
-from dive_utils.constants import TrainedPipelineMarker
+from dive_utils import asbool, fromMeta
+from dive_utils.constants import JOBCONST_PARAMS, TrainedPipelineMarker
 from dive_utils.model_pack import extract_model_pack, model_pack_name
 
 
@@ -53,3 +55,21 @@ def import_model_pack(user, archive, filename):
             Folder().remove(folder)
             raise
         return {'folderId': str(folder['_id']), 'name': name}
+
+
+def delete_model_pack(user, folder):
+    """Delete in the background, as Girder's folder delete does, but as a job naming the pipeline"""
+    if not asbool(fromMeta(folder, TrainedPipelineMarker)):
+        raise RestException('This folder is not a trained pipeline.', code=400)
+    ensure_local_worker_available()
+    user_id = str(user['_id'])
+    deleteFolderTask.delay(
+        folderId=str(folder['_id']),
+        progress=False,
+        userId=user_id,
+        girder_job_title=f"Deleting {folder['name']} trained pipeline",
+        # The admin job list reads the user from here
+        girder_job_other_fields={
+            JOBCONST_PARAMS: {'user_id': user_id, 'user_login': user['login']}
+        },
+    )
