@@ -5,8 +5,9 @@
  *  - calibration, taken from the session's file stash when the user just
  *    imported one and otherwise downloaded from the dataset's Girder folder,
  *  - the matcher for the selected method (lazily created and cached),
- *  - per-camera frame pixels, read from the GeoJS viewer for the frame on
- *    screen and fetched from the frame's image URL for any other frame.
+ *  - per-camera frame pixels, fetched from the frame's image URL (a rendered
+ *    region for tiled large-image frames) and otherwise read from the GeoJS
+ *    viewer for the frame on screen.
  *
  * The NCC model is a static asset (`/models/stereo_match.onnx`, produced with
  * `plugins/onnx/export_stereo_mapping.py --model match`). The foundation model
@@ -35,7 +36,8 @@ import type { SearchRange } from 'dive-common/use/stereo/StereoOnnxMatcher';
 import {
   rigFromNpz, rigFromJson, StereoRig,
 } from 'dive-common/use/stereo/calibration';
-import { imageElementToRgba } from 'dive-common/use/stereo/frameSource';
+import { imageElementToRgba, isTiledFrameUrl, tiledFramePixelUrl } from 'dive-common/use/stereo/frameSource';
+import type { TiledFrameMetadata } from 'dive-common/use/stereo/frameSource';
 import { findQuadMediaSource } from 'vue-media-annotator/components/layerManager/quadMediaSource';
 import { drawFrame } from 'vue-media-annotator/stitchedStereo';
 import type { RgbaImage } from 'dive-common/use/stereo/image';
@@ -330,14 +332,53 @@ export default function useStereoOnnxWeb(opts: StereoOnnxWebOptions) {
     }
   }
 
-  async function getFrame(cameraName: string, frameNum: number): Promise<RgbaImage | null> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  function frameImageData(cameraName: string, frameNum: number): any {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return fromViewer<any>(opts.getViewer()?.imageData)?.[cameraName]?.[frameNum];
+  }
+
+  /** Size and pixel type of tiled frames by item, so each is looked up once. */
+  const tiledMetadata = new Map<string, Promise<TiledFrameMetadata>>();
+
+  function getTiledMetadata(itemId: string): Promise<TiledFrameMetadata> {
+    const existing = tiledMetadata.get(itemId);
+    if (existing) return existing;
+    const lookup = import('platform/web-girder/api/largeImage.service')
+      .then(({ getTilesMetadata }) => getTilesMetadata(itemId));
+    tiledMetadata.set(itemId, lookup);
+    // A failed lookup is not remembered: the next read tries again.
+    lookup.catch(() => tiledMetadata.delete(itemId));
+    return lookup;
+  }
+
+  /**
+   * A tiled frame, rendered whole by the server. Never read from the viewer: a
+   * displayed tile only covers part of the native camera coordinate system.
+   */
+  async function readTiledFrame(itemId: string, url: string): Promise<RgbaImage> {
+    const failed = 'The server could not render the full frame. Try again, or annotate the other camera by hand.';
+    let metadata: TiledFrameMetadata;
+    try {
+      metadata = await getTiledMetadata(itemId);
+    } catch {
+      throw new Error(failed);
+    }
+    const pixels = await urlToRgba(tiledFramePixelUrl(url, metadata));
+    if (!pixels) throw new Error(failed);
+    return pixels;
+  }
+
+  async function readFrame(cameraName: string, frameNum: number): Promise<RgbaImage | null> {
     const viewer = opts.getViewer();
     // URLs identify the requested frame even while the viewer is still
     // displaying the previous image during an asynchronous seek.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const imageData = fromViewer<any>(viewer?.imageData);
-    const url = imageData?.[cameraName]?.[frameNum]?.url;
-    if (url) return urlToRgba(url);
+    const { url, id } = frameImageData(cameraName, frameNum) ?? {};
+    if (url && isTiledFrameUrl(url)) return readTiledFrame(id, url);
+    if (url) {
+      const pixels = await urlToRgba(url);
+      if (pixels) return pixels;
+    }
     try {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const aggregate = fromViewer<any>(viewer?.aggregateController);
@@ -361,6 +402,18 @@ export default function useStereoOnnxWeb(opts: StereoOnnxWebOptions) {
       // Media is unavailable during teardown or while a frame is loading.
     }
     return null;
+  }
+
+  /**
+   * One camera's pixels for a frame: null when its media is not ready, and a
+   * rejection saying why when a tiled frame cannot be read.
+   */
+  function getFrame(cameraName: string, frameNum: number): Promise<RgbaImage | null> {
+    const frame = readFrame(cameraName, frameNum);
+    // Segmentation captures frames early and may never use them; that must not
+    // surface as an unhandled rejection. Callers that await it still see it.
+    frame.catch(() => {});
+    return frame;
   }
 
   /** The frame the viewer is on, once its media has loaded. */
@@ -426,6 +479,10 @@ export default function useStereoOnnxWeb(opts: StereoOnnxWebOptions) {
   function precomputeCurrentFrame() {
     const frame = currentFrame();
     if (frame === undefined || !precomputeWanted()) return;
+    // Each tiled frame is a full-size render on the shared server, so those wait
+    // for an annotation instead of being rendered for every frame passed over.
+    const cameras = fromViewer<string[]>(opts.getViewer()?.multiCamList) ?? [];
+    if (cameras.some((camera) => isTiledFrameUrl(frameImageData(camera, frame)?.url ?? ''))) return;
     getTransfer()?.precomputeFrame(frame, () => currentFrame() === frame && precomputeWanted())
       .catch((err) => {
         console.warn('[StereoOnnx] disparity precompute failed', err);
