@@ -112,6 +112,19 @@ docker-compose -f docker-compose.yml -f docker-compose.prod.yml pull
 docker-compose -f docker-compose.yml -f docker-compose.prod.yml up -d --scale girder=4
 ```
 
+### Viewing jobs of all users
+
+Administrators see every user's jobs on the ==Admin== page of the web version, on the ==Jobs== tab. The ==User== column shows who started each job and links to that user's folder. It shows *Unknown* for a job no user started, such as an import triggered by a [bucket notification](Deployment-Storage.md#pubsub-notifications).
+
+![Recent jobs on the Admin page](images/Admin/recent-jobs.png)
+
+Finished jobs are hidden until you add ==Success== to ==Job Statuses==. Use ==Job Types== to narrow the list:
+
+* `girder` jobs are Girder's own background tasks: deleting or copying a folder, and deleting a collection. Remove this type to hide them.
+* `import` jobs are imports triggered by bucket notifications, one per uploaded object.
+
+Jobs created before these names were added are titled `<unnamed job>` and have the type `celery`.
+
 ### Updating the containers
 
 Administrators update a production deployment from the ==Admin== page, on the ==Update== tab. It lists the image, hash and build date of the Girder, CPU worker and GPU worker containers on this server. The build date is looked up on Docker Hub, so it is not shown for images you built yourself. The ==Update== column shows which containers have a newer image. Looking that up takes several seconds and installs nothing.

@@ -4,7 +4,7 @@ import {
   defineComponent, onBeforeUnmount, onMounted, ref, Ref, watch,
 } from 'vue';
 import {
-  cancelJob, deleteJob, getJobTypesStatus, getRecentJobs,
+  type AdminJob, cancelJob, deleteJob, getJobTypesStatus, getRecentJobs,
 } from 'platform/web-girder/api/admin.service';
 import type { DataTableHeader } from 'vuetify';
 import JobProgress from 'platform/web-girder/components/job/JobProgress.vue';
@@ -65,8 +65,8 @@ export default defineComponent({
     const offset = ref(0);
     const jobs = useJobs();
     const { prompt } = usePrompt();
-    const table: Ref<(GirderJob & {type: string})[]> = ref([]);
-    const jobTypes: Ref<string[]> = ref(['convert', 'celery', 'large_image_tiff', 'pipelines', 'private', 'training', 'DIVE Batch Postprocess']);
+    const table: Ref<AdminJob[]> = ref([]);
+    const jobTypes: Ref<string[]> = ref(['convert', 'celery', 'girder', 'import', 'large_image_tiff', 'pipelines', 'private', 'training', 'DIVE Batch Postprocess']);
     const jobStatusList: Ref<string[]> = ref(['Cancelled', 'Error', 'Inactive', 'Queued', 'Running', 'Cancelling', 'Success']);
     const filterStatus: Ref<string[]> = ref(['Queued', 'Running', 'Error', 'Inactive']);
     const filterTypes: Ref<string[]> = ref(jobTypes.value);
@@ -75,9 +75,8 @@ export default defineComponent({
     const nowrap = { class: 'text-no-wrap' };
     const headers: Ref<DataTableHeader[]> = ref([
       { title: 'Title', key: 'title', cellProps: { class: 'admin-job-title-cell' } },
-      { title: 'Type', key: 'type', cellProps: nowrap },
-      { title: 'Login', key: 'login', cellProps: nowrap },
-      { title: 'User Dir', key: 'userDir', cellProps: nowrap },
+      { title: 'Type', key: 'type' },
+      { title: 'User', key: 'login', cellProps: nowrap },
       { title: 'Created', key: 'created', cellProps: nowrap },
       { title: 'Updated', key: 'modified', cellProps: nowrap },
       { title: 'Status', key: 'status' },
@@ -145,14 +144,15 @@ export default defineComponent({
         }
         const datasetId = (item as GirderJob & { dataset_id?: string }).dataset_id
           || params?.input_folder
-          || params?.folderId
+          // Girder's own tasks delete or copy any folder, not necessarily a dataset
+          || (item.type !== 'girder' && params?.folderId)
           || params?.source_folder_id
           || null;
         return {
           title: item?.title || 'Unknown',
           type: item.type,
-          login: params?.user_login || 'Unknown',
-          userDir: params?.user_id || params?.userId || 'Unknown',
+          login: item.ownerLogin || params?.user_login || 'Unknown',
+          userDir: item.userId || params?.user_id || params?.userId || 'Unknown',
           created: moment(item.created).format('M/D/YY h:mm a'),
           createdTitle: moment(item.created).format('dddd, MMMM D, YYYY @ h:mm a'),
           updated: item.updated,
@@ -311,30 +311,15 @@ export default defineComponent({
               {{ item.title }}
             </div>
           </template>
-          <template #[`item.userDir`]="{ item }">
-            <div v-if="item.userDir === 'Unknown'">
-              Unknown
-            </div>
-            <v-tooltip
+          <template #[`item.login`]="{ item }">
+            <span v-if="item.userDir === 'Unknown'">{{ item.login }}</span>
+            <router-link
               v-else
-              location="bottom"
+              :to="`/user/${item.userDir}`"
+              title="Launch User Directory"
             >
-              <template #activator="{ props }">
-                <v-btn
-                  size="small"
-                  variant="flat"
-                  :to="`/user/${item.userDir}`"
-                  color="info"
-                  class="ma-1"
-                  v-bind="props"
-                >
-                  <v-icon size="small">
-                    mdi-account
-                  </v-icon>
-                </v-btn>
-              </template>
-              <span>Launch User Directory</span>
-            </v-tooltip>
+              {{ item.login }}
+            </router-link>
           </template>
           <template #[`item.type`]="{ item }">
             {{ item.type }}
@@ -514,9 +499,10 @@ export default defineComponent({
 
 <style lang="scss" scoped>
 /* max-width: 0 lets the title column absorb whatever width the others leave,
-   instead of growing the table past its container. */
+   instead of growing the table past its container; min-width keeps it readable. */
 :deep(.admin-job-title-cell) {
   width: 100%;
+  min-width: 200px;
   max-width: 0;
 }
 
