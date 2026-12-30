@@ -43,6 +43,10 @@ Breaking large amounts of data up into manageable groups is generally a good ide
 
 DIVE Web doesn't currently support notifications through email for job status changes.  You can check your job status through the web interface.
 
+## How do I cancel a job in DIVE Web?
+
+Open the job from the [jobs page](https://viame.kitware.com/#/jobs) and click ==Cancel job==.  A job still waiting in the queue is canceled right away.  Once it has started, whether it is downloading its data, waiting for the GPU or running, it usually stops within about 35 seconds and shows **Canceling** until then.  A job that is already uploading its results finishes the upload first, so its results can still appear.
+
 ## Do users need to transcode their own data?
 
 No. VIAME Web and DIVE Desktop perform automatic transcoding if it is necessary.
