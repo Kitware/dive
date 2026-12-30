@@ -546,6 +546,22 @@ describe('CameraStore classification divergence', () => {
     insert('left', 1, [['left only', 1]]);
 
     expect(store.divergentClassificationTrackIds()).toEqual([2, 4]);
+    expect(store.divergentClassifications()).toEqual([
+      {
+        trackId: 2,
+        cameras: [
+          { camera: 'left', type: 'fish', confidence: expect.any(Number) },
+          { camera: 'right', type: 'fish', confidence: expect.any(Number) },
+        ],
+      },
+      {
+        trackId: 4,
+        cameras: [
+          { camera: 'left', type: 'fish', confidence: expect.any(Number) },
+          { camera: 'right', type: 'bird', confidence: expect.any(Number) },
+        ],
+      },
+    ]);
   });
 
   it('formats one bounded, sorted dataset warning', () => {
@@ -553,9 +569,40 @@ describe('CameraStore classification divergence', () => {
     expect(formatDivergentClassificationWarning([5, 2])).toBe(
       '2 tracks have divergent per-camera classifications (tracks 2, 5)',
     );
+    expect(formatDivergentClassificationWarning([14])).toBe(
+      '1 track has divergent per-camera classifications (track 14)',
+    );
     expect(formatDivergentClassificationWarning([11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1])).toBe(
       '11 tracks have divergent per-camera classifications (tracks 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, …)',
     );
+  });
+
+  it('says what each camera holds, which is shown and how to reconcile', () => {
+    const warning = formatDivergentClassificationWarning([{
+      trackId: 14,
+      cameras: [{ camera: 'left', type: 'Flatfish' }, { camera: 'right', type: '' }],
+    }]);
+    expect(warning).toBe(
+      '1 track has divergent per-camera classifications (track 14). The same track id has a '
+      + 'different type or confidence on each camera: track 14 (left: Flatfish, right: no type). '
+      + 'The track list shows the type from the first camera listed; the labels on each image show '
+      + 'that camera\'s own type. To reconcile, select the track and set a different type, which '
+      + 'writes it to every camera. To keep the type in the track list, set another type first, '
+      + 'then set it back.',
+    );
+    expect(formatDivergentClassificationWarning([{
+      trackId: 2,
+      cameras: [
+        { camera: 'left', type: 'fish', confidence: 0.9 }, { camera: 'right', type: 'fish', confidence: 0.4 },
+      ],
+    }])).toContain('track 2 (left: fish 0.90, right: fish 0.40)');
+    const many = formatDivergentClassificationWarning([5, 4, 3, 2, 1].map((trackId) => ({
+      trackId,
+      cameras: [{ camera: 'left', type: 'a' }, { camera: 'right', type: 'b' }],
+    })));
+    expect(many).toContain('5 tracks have divergent per-camera classifications (tracks 1, 2, 3, 4, 5)');
+    expect(many).toContain('track 3 (left: a, right: b); …');
+    expect(many).not.toContain('track 4 (');
   });
 });
 

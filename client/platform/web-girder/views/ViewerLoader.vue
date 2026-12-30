@@ -40,6 +40,7 @@ import type { StereoMeasurement } from 'dive-common/use/stereo/triangulate';
 import {
   STEREO_LENGTH_ATTRIBUTE_NAME, createStereoLengthRendering,
 } from 'dive-common/utils/stereoLengthRendering';
+import { noLengthsNotice } from 'dive-common/utils/measurementResult';
 import JobsTab from './JobsTab.vue';
 import Export from './Export.vue';
 import Clone from './Clone.vue';
@@ -498,6 +499,8 @@ export default defineComponent({
           return;
         }
         if (currentJob.value.success) {
+          // Read before removeCompleteJob clears currentJob.
+          const { title } = currentJob.value;
           const result = await prompt({
             title: 'Pipeline Finished',
             text: [`Pipeline: ${currentJob.value.title}`,
@@ -509,7 +512,12 @@ export default defineComponent({
           });
           jobs.removeCompleteJob({ datasetId: parentDatasetId(props.id) });
           if (result) {
-            viewerRef.value.reloadAnnotations();
+            await viewerRef.value.reloadAnnotations();
+            const viewer = viewerRef.value; // null once the user has left the dataset
+            const notice = viewer && noLengthsNotice(title, viewer.measuredDetectionCount);
+            if (notice) {
+              await prompt({ title: 'No Lengths Measured', text: notice });
+            }
           }
         } else {
           const { title, jobId, canceled } = currentJob.value;

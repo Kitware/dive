@@ -34,6 +34,7 @@ import {
   createStereoLengthRendering,
   STEREO_LENGTH_ATTRIBUTE_NAME,
 } from 'dive-common/utils/stereoLengthRendering';
+import { noLengthsNotice } from 'dive-common/utils/measurementResult';
 import type { RectBounds } from 'vue-media-annotator/utils';
 import type Track from 'vue-media-annotator/track';
 import {
@@ -212,7 +213,13 @@ export default defineComponent({
             negativeButton: 'Cancel',
           });
           if (result) {
-            viewerRef.value.reloadAnnotations();
+            await viewerRef.value.reloadAnnotations();
+            const viewer = viewerRef.value; // null once the user has left the dataset
+            const notice = viewer
+              && noLengthsNotice(currentJob.job.title, viewer.measuredDetectionCount);
+            if (notice) {
+              await prompt({ title: 'No Lengths Measured', text: notice });
+            }
           }
         } else {
           // A failure also raises its own dialog with the cause (store/jobs).

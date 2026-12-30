@@ -37,16 +37,57 @@ function confidencePairsEqual(
     ));
 }
 
+/** One track whose cameras disagree, with each camera's top type. */
+export interface DivergentClassification {
+  trackId: AnnotationId;
+  /** In camera order; the first entry is the classification the track list shows. */
+  cameras: { camera: string; type: string; confidence?: number }[];
+}
+
+/** What each camera holds, adding confidences only when the types alone look the same. */
+function describeDivergentCameras({ cameras }: DivergentClassification): string {
+  const sameType = cameras.every(({ type }) => type === cameras[0].type);
+  return cameras.map(({ camera, type, confidence }) => {
+    const score = sameType && confidence !== undefined ? ` ${confidence.toFixed(2)}` : '';
+    return `${camera}: ${type || 'no type'}${score}`;
+  }).join(', ');
+}
+
+const DIVERGENT_IDS_SHOWN = 10;
+const DIVERGENT_DETAILS_SHOWN = 3;
+
+/**
+ * The load warning for tracks whose cameras carry different classifications.
+ * Takes bare ids, or the per-camera detail from
+ * CameraStore.divergentClassifications() to also say what each camera holds,
+ * which one is displayed and how to reconcile them.
+ */
 export function formatDivergentClassificationWarning(
-  trackIds: readonly AnnotationId[],
+  divergent: readonly (AnnotationId | DivergentClassification)[],
 ): string | null {
-  if (trackIds.length === 0) {
+  if (divergent.length === 0) {
     return null;
   }
-  const sortedIds = [...trackIds].sort((a, b) => a - b);
-  const shownIds = sortedIds.slice(0, 10).join(', ');
-  const suffix = sortedIds.length > 10 ? ', …' : '';
-  return `${sortedIds.length} tracks have divergent per-camera classifications (tracks ${shownIds}${suffix})`;
+  const entries = divergent
+    .map((item) => (typeof item === 'number' ? { trackId: item, cameras: [] } : item))
+    .sort((a, b) => a.trackId - b.trackId);
+  const shownIds = entries.slice(0, DIVERGENT_IDS_SHOWN).map((entry) => entry.trackId).join(', ');
+  const suffix = entries.length > DIVERGENT_IDS_SHOWN ? ', …' : '';
+  const one = entries.length === 1;
+  const summary = `${entries.length} ${one ? 'track has' : 'tracks have'} divergent per-camera `
+    + `classifications (${one ? 'track' : 'tracks'} ${shownIds}${suffix})`;
+  const detailed = entries.filter((entry) => entry.cameras.length > 1);
+  if (detailed.length === 0) {
+    return summary;
+  }
+  const details = detailed.slice(0, DIVERGENT_DETAILS_SHOWN)
+    .map((entry) => `track ${entry.trackId} (${describeDivergentCameras(entry)})`).join('; ');
+  const more = detailed.length > DIVERGENT_DETAILS_SHOWN ? '; …' : '';
+  return `${summary}. The same track id has a different type or confidence on each camera: `
+    + `${details}${more}. The track list shows the type from the first camera listed; the labels `
+    + 'on each image show that camera\'s own type. To reconcile, select the track and set a different '
+    + 'type, which writes it to every camera. To keep the type in the track list, set another type '
+    + 'first, then set it back.';
 }
 
 /**
@@ -180,21 +221,35 @@ export default class CameraStore {
     return trackList;
   }
 
-  divergentClassificationTrackIds(): AnnotationId[] {
-    const vectorsByTrack = new Map<AnnotationId, ConfidencePair[][]>();
-    this.camMap.value.forEach(({ trackStore }) => {
+  /**
+   * Tracks whose replicas do not all carry the same confidence pairs, with the
+   * top type each camera holds. Cameras are in camMap order, which is the order
+   * a projection takes its classification from.
+   */
+  divergentClassifications(): DivergentClassification[] {
+    const byTrack = new Map<AnnotationId, { camera: string; pairs: ConfidencePair[] }[]>();
+    this.camMap.value.forEach(({ trackStore }, camera) => {
       trackStore.annotationIds.value.forEach((trackId) => {
         const track = trackStore.get(trackId);
-        const vectors = vectorsByTrack.get(trackId) || [];
-        vectors.push(track.confidencePairs);
-        vectorsByTrack.set(trackId, vectors);
+        const replicas = byTrack.get(trackId) || [];
+        replicas.push({ camera, pairs: track.confidencePairs });
+        byTrack.set(trackId, replicas);
       });
     });
-    return Array.from(vectorsByTrack.entries())
-      .filter(([, vectors]) => vectors.length > 1
-        && vectors.slice(1).some((vector) => !confidencePairsEqual(vectors[0], vector)))
-      .map(([trackId]) => trackId)
-      .sort((a, b) => a - b);
+    return Array.from(byTrack.entries())
+      .filter(([, replicas]) => replicas.length > 1
+        && replicas.slice(1).some(({ pairs }) => !confidencePairsEqual(replicas[0].pairs, pairs)))
+      .map(([trackId, replicas]) => ({
+        trackId,
+        cameras: replicas.map(({ camera, pairs }) => ({
+          camera, type: pairs[0]?.[0] ?? '', confidence: pairs[0]?.[1],
+        })),
+      }))
+      .sort((a, b) => a.trackId - b.trackId);
+  }
+
+  divergentClassificationTrackIds(): AnnotationId[] {
+    return this.divergentClassifications().map(({ trackId }) => trackId);
   }
 
   /**

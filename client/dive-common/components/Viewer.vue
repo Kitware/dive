@@ -27,6 +27,7 @@ import type { CustomStyle } from 'vue-media-annotator/StyleManager';
 import { createTimeSlicer } from 'vue-media-annotator/timeSlice';
 import { AnnotationHistory, annotationUndoShortcut } from 'dive-common/use/annotationUndo';
 import seedSharedStyles from 'dive-common/seedSharedStyles';
+import { countMeasuredDetections } from 'dive-common/utils/measurementResult';
 import { resolveToReferenceTransforms, unresolvedCameras } from 'vue-media-annotator/alignedView/alignedView';
 import { provideAnnotator, LassoModeSymbol } from 'vue-media-annotator/provides';
 import type { StitchedSide } from 'vue-media-annotator/stitchedStereo';
@@ -2341,7 +2342,7 @@ export default defineComponent({
         });
         if (multiCamList.value.length > 1 && props.comparisonSets.length === 0) {
           const divergenceWarning = formatDivergentClassificationWarning(
-            cameraStore.divergentClassificationTrackIds(),
+            cameraStore.divergentClassifications(),
           );
           if (divergenceWarning) {
             trackFilters.queueLoadWarning(divergenceWarning);
@@ -2532,6 +2533,17 @@ export default defineComponent({
       await loadData();
       displayComparisons.value = props.comparisonSets.length
         ? props.comparisonSets.slice(0, 1) : props.comparisonSets;
+    };
+
+    /** Detections carrying a length, over every camera; read after a pipeline reload. */
+    const measuredDetectionCount = () => {
+      let count = 0;
+      cameraStore.camMap.value.forEach(({ trackStore }) => {
+        count += countMeasuredDetections(
+          trackStore.annotationIds.value.map((id) => trackStore.get(id)),
+        );
+      });
+      return count;
     };
 
     watch(datasetId, reloadAnnotations);
@@ -3069,6 +3081,7 @@ export default defineComponent({
       hasUnsavedChanges,
       saveRegistration,
       reloadAnnotations,
+      measuredDetectionCount,
       // Annotation Sets,
       sets,
       selectedSet,

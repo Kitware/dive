@@ -39,6 +39,26 @@ describe('editable centerlines', () => {
     expect(track.getFeatureGeometry(0, { key: 'tail' })).toHaveLength(1);
     expect(track.getFeatureGeometry(0, { key: 'HeadTails' })).toHaveLength(0);
   });
+  it.each([
+    ['without a length', {}],
+    ['with the -1 VIAME writes when it measures nothing', { fishLength: -1 }],
+  ])('does not flag a line %s as stale', (_name, feature) => {
+    const track = new Track(0, { meta: {}, begin: 0, end: 0 });
+    track.setFeature({
+      frame: 0, keyframe: true, bounds: [0, 0, 100, 100], ...feature,
+    }, headTailFeatures([[10, 10], [90, 10]]));
+    track.setFeature({ frame: 0 }, headTailFeatures([[20, 20], [90, 10]]));
+    track.invalidateMeasurement(0);
+    expect(track.features[0].attributes?.measurement_stale).toBeUndefined();
+  });
+  it.each(['midpoint_x', 'stereo3d_x', 'head_x'])('flags 3D values (%s) as stale when the line moves', (key) => {
+    const track = new Track(0, { meta: {}, begin: 0, end: 0 });
+    track.setFeature({
+      frame: 0, keyframe: true, bounds: [0, 0, 100, 100], attributes: { [key]: 3 },
+    }, headTailFeatures([[10, 10], [90, 10]]));
+    track.setFeature({ frame: 0 }, headTailFeatures([[20, 20], [90, 10]]));
+    expect(track.features[0].attributes?.measurement_stale).toBe(true);
+  });
   it('samples a curve without dropping its endpoints', () => {
     const sampled = sampleHeadTail([[0, 0], [0, 10], [10, 10]], 5);
     expect(sampled).toEqual([[0, 0], [0, 5], [0, 10], [5, 10], [10, 10]]);

@@ -191,6 +191,27 @@ export default function useModeManager({
     return isStereoInteractiveModeEnabled()
       && (isStereoscopicDataset === undefined || isStereoscopicDataset.value);
   }
+
+  function isMeasurementStale(trackId: TrackId, frameNum: number): boolean {
+    return cameraStore.getPossibleTrack(trackId, selectedCamera.value)
+      ?.features[frameNum]?.attributes?.measurement_stale === true;
+  }
+
+  /**
+   * A stereo length belongs to the pair, so when moving one camera's line clears
+   * it, the other camera's copy is out of date too. With interactive stereo on,
+   * the stereo handler does this and measures again.
+   */
+  function clearCounterpartLengths(trackId: TrackId, frameNum: number) {
+    if (!isStereoscopicDataset?.value || stereoInteractiveActive()
+      || !isMeasurementStale(trackId, frameNum)) return;
+    cameraStore.camMap.value.forEach(({ trackStore }, camera) => {
+      if (camera !== selectedCamera.value) {
+        trackStore.getPossible(trackId)?.invalidateMeasurement(frameNum);
+      }
+    });
+  }
+
   const annotationModes = reactive({
     visible: ['rectangle', 'Polygon', 'LineString', 'text'] as VisibleAnnotationTypes[],
     editing: 'rectangle' as EditAnnotationTypes,
@@ -1139,6 +1160,7 @@ export default function useModeManager({
           // If there's already a keyframe at this frame, we're editing an existing annotation
           const isEditingExisting = real !== null && real.keyframe;
 
+          const wasStale = isMeasurementStale(track.id, frameNum);
           track.setFeature({
             frame: frameNum,
             flick: flickNum,
@@ -1153,6 +1175,7 @@ export default function useModeManager({
               properties: { key: key_ },
             })),
           ));
+          if (!wasStale) clearCounterpartLengths(track.id, frameNum);
 
           // Mark as user-modified if editing existing annotation (as detection attribute)
           // Skip if track is userCreated (user-created tracks don't need userModified on every detection)

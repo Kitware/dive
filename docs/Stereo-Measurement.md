@@ -30,7 +30,9 @@ Lengths are reported in the units of the calibration file.
 
     Select the detection, choose the line tool (edit type ++3++), and click the ==DEL== button in the editing bar. This removes the line, its head and tail points, and the length. The detection and its box stay.
 
-If you move a head or tail point while **Update lengths when modified** is off, the stored length is cleared rather than left showing an out-of-date value. Turn the setting back on, or run one of the [measure current annots pipelines](#measurement-pipelines), to compute it again.
+If you move a head or tail point while **Update lengths when modified** is off, the stored length is cleared on both cameras rather than left showing an out-of-date value, and its label reads **line moved, re-run measurement**. Turn the setting back on and adjust the line, or run one of the [measure current annots pipelines](#measurement-pipelines), to compute it again.
+
+![A length label that reads line moved, re-run measurement](images/StereoMeasurement/LineMoved.png)
 
 ## Semi-manual measurement
 
@@ -74,7 +76,9 @@ DIVE shows a **Pipeline Finished** prompt. Click ==Reload== to load the result; 
 
 ### When a run finishes with few or no lengths
 
-A pipeline can finish successfully and still measure nothing. Check the following.
+A pipeline can finish successfully and still measure nothing. When a measurement pipeline finishes and the dataset has no lengths at all after you click ==Reload==, DIVE shows a **No Lengths Measured** prompt. It does not appear when the dataset already had lengths, or when only some detections were measured. In each case, check the following.
+
+![The No Lengths Measured prompt](images/StereoMeasurement/NoLengthsMeasured.png)
 
 * **Do the detections have lines?** Boxes without head/tail lines are skipped by every pipeline except the two `spline` pipelines.
 * **Were the lines on the camera the pipeline expects?** Draw them on the left camera. For `sgbm`, both cameras need a line on the same track.
