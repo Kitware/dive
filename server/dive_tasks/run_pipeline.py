@@ -290,6 +290,7 @@ def run_pipeline(self: Task, params: PipelineJob):
         track_output_file = str(output_path / 'track_output.csv')
         img_list_path = input_path / 'img_list_file.txt'
 
+        check_canceled = utils.download_cancel_check(manager)
         pipeline_path = _resolve_pipeline_path(conf, gc, pipeline, trained_pipeline_path)
 
         assert pipeline_path.exists(), (
@@ -319,7 +320,11 @@ def run_pipeline(self: Task, params: PipelineJob):
             for cam_index, camera in enumerate(multicam_cameras, start=1):
                 cam_input_path = utils.make_directory(input_path / camera['name'])
                 media_list, media_type = utils.download_source_media(
-                    gc, camera['folder_id'], cam_input_path, multicam_force_transcoded
+                    gc,
+                    camera['folder_id'],
+                    cam_input_path,
+                    multicam_force_transcoded,
+                    check_canceled,
                 )
                 if frame_range is not None and media_type in constants.ImageListTypes:
                     media_list = filter_image_list_by_frame_range(media_list, frame_range)
@@ -453,7 +458,7 @@ def run_pipeline(self: Task, params: PipelineJob):
             with gpu_memory_slot(
                 reservation_pipeline,
                 inputs=[(path, reader_key in arg_file_pair) for path, reader_key in camera_inputs],
-                check_canceled=utils.gpu_slot_cancel_check(self, context, manager),
+                check_canceled=utils.gpu_slot_cancel_check(manager),
                 log=manager.write,
             ) as lease_lost:
                 manager.updateStatus(JobStatus.RUNNING)
@@ -575,7 +580,7 @@ def run_pipeline(self: Task, params: PipelineJob):
         input_folder: GirderModel = gc.getFolder(input_folder_id)
         creates_new_dataset = pipeline_creates_new_dataset(pipeline)
         input_media_list, _ = utils.download_source_media(
-            gc, input_folder_id, input_path, force_transcoded
+            gc, input_folder_id, input_path, force_transcoded, check_canceled
         )
 
         if input_type == constants.VideoType:
@@ -657,7 +662,7 @@ def run_pipeline(self: Task, params: PipelineJob):
         with gpu_memory_slot(
             reservation_pipeline,
             inputs=[(single_input_manifest, input_type == constants.VideoType)],
-            check_canceled=utils.gpu_slot_cancel_check(self, context, manager),
+            check_canceled=utils.gpu_slot_cancel_check(manager),
             log=manager.write,
         ) as lease_lost:
             manager.updateStatus(JobStatus.RUNNING)

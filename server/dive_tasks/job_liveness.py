@@ -5,6 +5,7 @@ Tasks are acked late and requeued when their worker dies, so a job that kills
 its worker (e.g. host OOM) would otherwise restart forever while showing RUNNING.
 """
 
+from contextlib import suppress
 import logging
 import threading
 from typing import Callable, Dict, Optional
@@ -14,6 +15,7 @@ from girder_worker.task import Task
 from girder_worker.utils import JobManager, JobStatus
 import requests
 
+from dive_tasks.manager import CanceledError
 from dive_utils import constants
 
 logger = logging.getLogger(__name__)
@@ -168,6 +170,11 @@ def run_with_liveness(task: Task, run: Callable[[], object]) -> object:
                 # Redelivered after the job was already finished, e.g. marked
                 # failed by the server while its worker was down.
                 raise Ignore()
+            if state['status'] == JobStatus.CANCELING:
+                # Canceled while no worker had it, e.g. redelivered after its worker
+                # was lost, so the revoke that would have stopped it is gone.
+                manager.updateStatus(JobStatus.CANCELED)
+                raise Ignore()
             if state['attempts'] > MAX_TASK_ATTEMPTS:
                 raise RuntimeError(
                     f'This job stopped its worker {state["attempts"] - 1} times '
@@ -182,6 +189,11 @@ def run_with_liveness(task: Task, run: Callable[[], object]) -> object:
         restore_refresh = _treat_finished_job_as_canceled(manager)
         try:
             return run()
+        except CanceledError:
+            # A cancel noticed outside the task's own handling still ends as canceled
+            with suppress(CanceledError):  # The server already finished the job
+                manager.updateStatus(JobStatus.CANCELED)
+            return None
         finally:
             restore_refresh()
             stop_heartbeats()

@@ -23,6 +23,7 @@ from girder_client import GirderClient, HttpError
 from girder_worker.task import Task
 from girder_worker.utils import JobManager, JobStatus
 
+from dive_tasks.manager import CanceledError, is_canceling
 from dive_utils import constants, models, multicam_camera_order, tiff_kind
 from dive_utils.type_hierarchy import (
     TypeHierarchyError,
@@ -54,10 +55,6 @@ ERROR_STDERR_TAIL_LINES = 50
 def make_directory(path: Path):
     path.mkdir(exist_ok=True, parents=True)
     return path
-
-
-class CanceledError(RuntimeError):
-    pass
 
 
 class MalformedExportedConfigurationError(RuntimeError):
@@ -382,20 +379,50 @@ def check_canceled(task: Task, context: dict, force=True):
     return False
 
 
-def gpu_slot_cancel_check(task: Task, context: dict, manager: JobManager):
+def download_cancel_check(manager: JobManager) -> Callable[[], None]:
+    """
+    Return a function that raises CanceledError once the job is canceled.
+
+    Call it as often as is convenient while downloading: it asks Girder at most once
+    per ``TIMEOUT_CHECK_INTERVAL``.
+    """
+    last_checked = time.monotonic()
+
+    def _check() -> None:
+        nonlocal last_checked
+        now = time.monotonic()
+        if now - last_checked < TIMEOUT_CHECK_INTERVAL:
+            return
+        last_checked = now
+        if not is_canceling(manager):
+            return
+        manager.write('\nCanceled while downloading inputs.\n')
+        manager.updateStatus(JobStatus.CANCELED)
+        raise CanceledError('Job was canceled')
+
+    return _check
+
+
+def _download_url(url: str, path: Path, check_canceled: Optional[Callable[[], None]]) -> None:
+    """Download a URL, calling ``check_canceled`` before it and on every block read."""
+    if check_canceled is None:
+        request.urlretrieve(url, filename=path)
+        return
+    check_canceled()
+    request.urlretrieve(url, filename=path, reporthook=lambda *_: check_canceled())
+
+
+def gpu_slot_cancel_check(manager: JobManager):
     """Cancel callback for ``gpu_memory_slot`` while a job waits on VRAM."""
     last_checked = [float('-inf')]
 
     def _check() -> bool:
-        # Called every second by the wait loop; throttle the broker/Girder round trips.
+        # Called every second by the wait loop; throttle the Girder round trips.
         now = time.monotonic()
         if now - last_checked[0] < GPU_WAIT_CANCEL_CHECK_SECONDS:
             return False
         last_checked[0] = now
-        # Match stream_subprocess: a UI cancel sets the Girder job to CANCELING
-        # without necessarily flipping the Celery task's canceled flag.
-        manager.refreshStatus()
-        if not (check_canceled(task, context, force=True) or manager.status == JobStatus.CANCELING):
+        if not is_canceling(manager):
             return False
         manager.write('\nCanceled while waiting for GPU memory.\n')
         manager.updateStatus(JobStatus.CANCELED)
@@ -517,7 +544,8 @@ def stream_subprocess(
     """
     Stream live results from process to job manager
 
-    :param task: task to detect cancelation
+    :param task: unused; a cancel is detected from the job's status in Girder
+    :param context: unused
     :param manager: job manager
     :param popen_kwargs: a dict to pass as kwargs to popen.  Must include 'args'
     :param keep_stdout: will return stdout as a string if needed
@@ -575,15 +603,7 @@ def stream_subprocess(
                 abort_requested.set()
                 _kill_process_group(process)
                 return
-            try:
-                manager.refreshStatus()
-                canceled = (
-                    check_canceled(task, context, force=True)
-                    or manager.status == JobStatus.CANCELING
-                )
-            except Exception:  # noqa: B902 - a failed poll must not end cancel monitoring
-                canceled = False
-            if canceled:
+            if is_canceling(manager):
                 cancel_requested.set()
                 _kill_process_group(process)
                 return
@@ -690,7 +710,7 @@ def stream_subprocess(
             except subprocess.TimeoutExpired:
                 if abort_requested.is_set():
                     raise RuntimeError(abort_message)
-                if cancel_requested.is_set() or check_canceled(task, context):
+                if cancel_requested.is_set() or is_canceling(manager):
                     manager.write('\nCanceled during subprocess run.\n')
                     manager.updateStatus(JobStatus.CANCELED)
                     raise CanceledError('Job was canceled')
@@ -708,7 +728,7 @@ def stream_subprocess(
     if abort_requested.is_set():
         raise RuntimeError(abort_message)
 
-    if cancel_requested.is_set() or check_canceled(task, context):
+    if cancel_requested.is_set() or is_canceling(manager):
         manager.write('\nCanceled during subprocess run.\n')
         manager.updateStatus(JobStatus.CANCELED)
         raise CanceledError('Job was canceled')
@@ -750,6 +770,7 @@ def download_annotation_csv(
     path: Path,
     revision: Optional[int] = None,
     set: Optional[str] = None,
+    check_canceled: Optional[Callable[[], None]] = None,
 ):
     """Download the VIAME CSV for a dataset at a revision and annotation set.
 
@@ -762,20 +783,28 @@ def download_annotation_csv(
     if set:
         args['set'] = set
     url = urljoin(urljoin(gc.urlBase, 'dive_annotation/export'), f'?{urlencode(args)}')
-    request.urlretrieve(url, filename=path)
+    _download_url(url, path, check_canceled)
 
 
 def download_source_media(
-    girder_client: GirderClient, datasetId: str, dest: Path, force_transcoded=False
+    girder_client: GirderClient,
+    datasetId: str,
+    dest: Path,
+    force_transcoded=False,
+    check_canceled: Optional[Callable[[], None]] = None,
 ) -> Tuple[List[str], str]:
-    """Download media for dataset to dest path"""
+    """
+    Download media for dataset to dest path
+
+    :param check_canceled: called throughout, to stop by raising (see download_cancel_check)
+    """
     media = models.DatasetSourceMedia(**girder_client.get(f'dive_dataset/{datasetId}/media'))
     dataset = models.GirderMetadataStatic(**girder_client.get(f'dive_dataset/{datasetId}'))
     if dataset.type == constants.ImageSequenceType:
         for frameImage in media.imageData:
             destination_path = dest / frameImage.filename
             url = urljoin(girder_client.urlBase, frameImage.url)
-            request.urlretrieve(url, filename=destination_path)
+            _download_url(url, destination_path, check_canceled)
         return [str(dest / image.filename) for image in media.imageData], dataset.type
     elif dataset.type == constants.LargeImageType:
         # These carry a tile-metadata URL in imageData (the viewer renders them
@@ -788,7 +817,7 @@ def download_source_media(
                 girder_client.urlBase,
                 f'dive_dataset/{datasetId}/media/{image.id}/download',
             )
-            request.urlretrieve(url, filename=dest / image.filename)
+            _download_url(url, dest / image.filename, check_canceled)
         return [str(dest / image.filename) for image in media.imageData], dataset.type
     elif dataset.type == constants.VideoType and media.video is not None:
         if media.video and media.sourceVideo and not force_transcoded:
@@ -799,7 +828,7 @@ def download_source_media(
             url = urljoin(girder_client.urlBase, media.sourceVideo.url)
         else:
             url = urljoin(girder_client.urlBase, media.video.url)
-        request.urlretrieve(url, filename=destination_path)
+        _download_url(url, destination_path, check_canceled)
         return [str(destination_path)], dataset.type
     else:
         raise Exception(f"unexpected metadata {str(dataset.model_dump())}")

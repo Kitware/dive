@@ -17,6 +17,7 @@ from dive_utils import constants
 from .container_updates import start_updater
 from .crud_annotation import GroupItem, RevisionLogItem, TrackItem
 from .event import send_new_user_email
+from .job_cancel import allow_cancel_in_every_active_state
 from .job_liveness import job_heartbeat, start_reaper
 from .views_annotation import AnnotationResource
 from .views_configuration import ConfigurationResource
@@ -46,6 +47,7 @@ class GirderPlugin(plugin.GirderPlugin):
         info["apiRoot"].dive_scoring = ScoringResource("dive_scoring")
         # required because girder doesn't load plugins in order so we need to manually load first.
         getPlugin('jobs').load(info)
+        allow_cancel_in_every_active_state(info)
         # Tile in a postprocess job, not per file on upload; an admin setting still wins.
         SettingDefault.defaults[LargeImageSettings.LARGE_IMAGE_AUTO_SET] = False
         # Setup route additions for exsting resources
