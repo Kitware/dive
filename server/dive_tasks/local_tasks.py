@@ -19,11 +19,17 @@ def run_batch_postprocess_job(job_id: str):
     stuck in INACTIVE.
     """
     from girder_jobs.models.job import Job
+    from girder_worker.utils import JobStatus
 
     from dive_tasks.dive_batch_postprocess import batch_postprocess_task
 
     job = Job().load(job_id, force=True)
-    batch_postprocess_task(job)
+    try:
+        batch_postprocess_task(job)
+    except Exception as exc:
+        # This task has no job of its own, so report the failure on the one it runs.
+        Job().updateJob(job, log=f'DIVE Batch Postprocess failed: {exc}\n', status=JobStatus.ERROR)
+        raise
 
 
 @app.task(queue='local', acks_late=True, ignore_result=True)

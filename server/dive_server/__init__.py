@@ -17,6 +17,7 @@ from dive_utils import constants
 from .container_updates import start_updater
 from .crud_annotation import GroupItem, RevisionLogItem, TrackItem
 from .event import send_new_user_email
+from .job_labels import setup_job_labels
 from .job_liveness import job_heartbeat, start_reaper
 from .views_annotation import AnnotationResource
 from .views_configuration import ConfigurationResource
@@ -51,6 +52,7 @@ class GirderPlugin(plugin.GirderPlugin):
         # Setup route additions for exsting resources
         info['apiRoot'].job.route("GET", ("queued",), countJobs)
         info['apiRoot'].job.route("PUT", (":id", "dive_heartbeat"), job_heartbeat)
+        setup_job_labels()
         start_reaper()
         start_updater()
         info["apiRoot"].user.route("PUT", (":id", "use_private_queue"), use_private_queue)
