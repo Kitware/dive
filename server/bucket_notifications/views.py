@@ -84,8 +84,6 @@ class BucketNotification(Resource):
             str(owner['_id']),
             force_recursive=False,
             leaf_folders_as_items=False,
-            girder_job_title='Importing from bucket',
-            girder_job_type='import',
         )
 
     @access.admin

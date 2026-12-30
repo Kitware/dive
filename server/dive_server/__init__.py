@@ -17,7 +17,6 @@ from dive_utils import constants
 from .container_updates import start_updater
 from .crud_annotation import GroupItem, RevisionLogItem, TrackItem
 from .event import send_new_user_email
-from .job_labels import add_owner_logins, label_girder_tasks
 from .job_liveness import job_heartbeat, start_reaper
 from .views_annotation import AnnotationResource
 from .views_configuration import ConfigurationResource
@@ -67,10 +66,6 @@ class GirderPlugin(plugin.GirderPlugin):
         # The job lists show the stop-and-keep-model button from these
         Job().exposeFields(AccessType.READ, constants.JOBCONST_STOP_SUPPORTED)
         Job().exposeFields(AccessType.READ, constants.JOBCONST_STOP_TRAINING)
-        # The admin job list shows who started each job
-        Job().exposeFields(AccessType.SITE_ADMIN, 'userId')
-        events.bind('rest.get.job/all.after', 'dive_job_owner_logins', add_owner_logins)
-        label_girder_tasks()
 
         DIVE_MAIL_TEMPLATES = Path(os.path.realpath(__file__)).parent / 'mail_templates'
         mail_utils.addTemplateDirectory(str(DIVE_MAIL_TEMPLATES))

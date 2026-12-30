@@ -33,6 +33,7 @@ class RpcResource(Resource):
         self.route("POST", ("pipeline",), self.run_pipeline_task)
         self.route("POST", ("export",), self.export_pipeline_onnx)
         self.route("POST", ("model", "import"), self.import_model_pack)
+        self.route("DELETE", ("model", ":id"), self.delete_model_pack)
         self.route("POST", ("train",), self.run_training)
         self.route("PUT", ("train", ":id", "stop"), self.stop_training)
         self.route("PUT", ("train", ":id", "stop_supported"), self.set_stop_supported)
@@ -54,6 +55,15 @@ class RpcResource(Resource):
         return model_pack.import_model_pack(
             self.getCurrentUser(), archive.file, archive.filename or 'model.zip'
         )
+
+    @access.user
+    @autoDescribeRoute(
+        Description("Delete a trained pipeline and all of its files").modelParam(
+            "id", "Trained pipeline folder ID", model=Folder, level=AccessType.ADMIN
+        )
+    )
+    def delete_model_pack(self, folder):
+        model_pack.delete_model_pack(self.getCurrentUser(), folder)
 
     @access.user
     @autoDescribeRoute(

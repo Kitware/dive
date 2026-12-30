@@ -41,7 +41,7 @@ afterEach(() => {
 
 describe('AdminJobs status filter', () => {
   it('includes queued and worker data-transfer states in the default filter', async () => {
-    shallowMount(AdminJobs, { global: { stubs: { RouterLink: true } } });
+    shallowMount(AdminJobs);
     await flushPromises();
     const statuses = mocks.getRecentJobs.mock.calls[0][2] as number[];
     expect([...statuses].sort((a, b) => a - b)).toEqual([0, 1, 2, 4, 820, 821, 822, 823]);
@@ -61,7 +61,7 @@ describe('AdminJobs status filter', () => {
 describe('AdminJobs refresh', () => {
   it('polls while visible, reloads on reconnect, and stops after unmount', async () => {
     vi.useFakeTimers();
-    const wrapper = shallowMount(AdminJobs, { global: { stubs: { RouterLink: true } } });
+    const wrapper = shallowMount(AdminJobs);
     await flushPromises();
     expect(mocks.getRecentJobs).toHaveBeenCalledTimes(1);
 
@@ -80,7 +80,7 @@ describe('AdminJobs refresh', () => {
 
   it('keeps the newest result when an older refresh resolves last', async () => {
     let resolveSlow: (value: unknown) => void = () => undefined;
-    const wrapper = shallowMount(AdminJobs, { global: { stubs: { RouterLink: true } } });
+    const wrapper = shallowMount(AdminJobs);
     await flushPromises();
     mocks.getRecentJobs
       .mockImplementationOnce(() => new Promise((resolve) => { resolveSlow = resolve; }))
@@ -91,38 +91,5 @@ describe('AdminJobs refresh', () => {
     resolveSlow({ data: [{ _id: 'old', status: 2 }] });
     await slow;
     expect(vm.table.map((job) => job._id)).toEqual(['new']);
-  });
-});
-
-describe('AdminJobs owner', () => {
-  async function rowsFor(jobs: Record<string, unknown>[]) {
-    mocks.getRecentJobs.mockResolvedValue({ data: jobs });
-    const wrapper = shallowMount(AdminJobs, { global: { stubs: { RouterLink: true } } });
-    await flushPromises();
-    return (wrapper.vm as unknown as {
-      data: { login: string; userDir: string; datasetId: string | null }[];
-    }).data;
-  }
-
-  it('shows the job owner when the arguments do not name a user', async () => {
-    const [row] = await rowsFor([{
-      _id: 'a',
-      type: 'girder',
-      status: 3,
-      userId: 'u1',
-      ownerLogin: 'alice',
-      kwargs: { folderId: 'f1', progress: false, userId: 'u1' },
-    }]);
-    expect(row).toMatchObject({ login: 'alice', userDir: 'u1', datasetId: null });
-  });
-
-  it('falls back to the login in the job parameters, then to Unknown', async () => {
-    const rows = await rowsFor([
-      {
-        _id: 'a', type: 'pipelines', status: 3, params: { user_login: 'bob', user_id: 'u2' },
-      },
-      { _id: 'b', type: 'import', status: 3 },
-    ]);
-    expect(rows.map((row) => [row.login, row.userDir])).toEqual([['bob', 'u2'], ['Unknown', 'Unknown']]);
   });
 });

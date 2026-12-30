@@ -77,7 +77,7 @@ async function runTraining(
 }
 
 function deleteTrainedPipeline(pipeline: Pipe) {
-  return girderRest.delete(`folder/${pipeline.folderId}`);
+  return girderRest.delete(`dive_rpc/model/${pipeline.folderId}`);
 }
 
 function exportTrainedPipeline(path: string, pipeline: Pipe) {
