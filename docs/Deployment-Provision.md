@@ -106,6 +106,7 @@ These are all the variables that can be provided with `--extra-vars`.
 | run_server | `no` | Set `run_server=yes` for scenario 1 (Web Instance) (Fastest option) |
 | run_viame_cli | `no` | Set `run_viame_cli=yes` for scenario 2 (VIAME CLI) |
 | run_worker_container | `no` | Set `run_worker_container=yes` for scenario 3 (Standalone Worker) |
+| install_nvidia_driver | `yes` | Optional for all scenarios. Set `install_nvidia_driver=no` if the host already has a working NVIDIA driver, or if its driver is managed separately (e.g. a hardened VM image) |
 | viame_bundle_url | latest bundle url | Optional for scenario 2 & 3.  Change to install a different version of VIAME.  This should be a link to the latest Ubuntu Desktop (18/20) binaries from viame.kitware.com (Mirror 1) |
 | DIVE_USERNAME | null | Required for scenario 3. Username to start private queue processor |
 | DIVE_PASSWORD | null | Required for scenario 3. Password for private queue processor |
@@ -131,12 +132,15 @@ ansible-playbook -i inventory ansible/playbook.yml --extra-vars "run_viame_cli=y
 
 # Scenario 3 (Standalone Worker) Example
 ansible-playbook -i inventory ansible/playbook.yml --extra-vars "run_worker_container=yes DIVE_USERNAME=username DIVE_PASSWORD=changeme"
+
+# Any scenario, on a host that already has an NVIDIA driver
+ansible-playbook -i inventory ansible/playbook.yml --extra-vars "run_server=yes install_nvidia_driver=no"
 ```
 
 Once provisioning is complete, jobs should begin processing from the job queue.  You can check [viame.kitware.com/#/jobs](https://viame.kitware.com/#/jobs) to see queue progress and logs.
 
 !!! tip
-    This Ansible playbook is runnable from any Ubuntu 18.04+ host to any Ubuntu 18.04+ target.  To run it locally, use the `inventory.local` file instead.  If you already have nvidia or docker installed, you can comment out these lines in the playbook.
+    This Ansible playbook is runnable from any Ubuntu 18.04+ host to any Ubuntu 18.04+ target.  To run it locally, use the `inventory.local` file instead.  If you already have the NVIDIA driver installed, set `install_nvidia_driver=no`.  If you already have docker installed, you can comment out its role in the playbook.
 
     **If you run locally** you'll need to restart the machine and run the playbook a second time.  The playbook will do this automatically for remote provisioning, but cannot restart if you're provisioning localhost.
 

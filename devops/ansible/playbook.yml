@@ -6,6 +6,7 @@
     run_worker_container: no
     run_server: no
     run_viame_cli: no
+    install_nvidia_driver: yes
     viame_bundle_url: https://viame.kitware.com/api/v1/item/60b2fbaed3ee6142d91c8351/download
     DIVE_USERNAME: ''
     DIVE_PASSWORD: ''
@@ -18,6 +19,7 @@
     - role: geerlingguy.docker
       when: run_worker_container or run_server | bool
     - role: nvidia.nvidia_driver
+      when: install_nvidia_driver | bool
     - role: nvidia.nvidia_docker
       when: run_worker_container or run_server | bool
 
