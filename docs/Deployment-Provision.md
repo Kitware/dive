@@ -151,6 +151,22 @@ Once provisioning is complete, jobs should begin processing from the job queue. 
 !!! tip
     You may need to run through the [docker post-install guide](https://docs.docker.com/engine/install/linux-postinstall/) if you have permissions errors when trying to run `docker`.
 
+### Run without inference or training
+
+A web instance (scenario 1) used only for annotation doesn't need a GPU or the NVIDIA driver.
+
+1. If you create the VM with Terraform, add `-var "gpu_count=0"` to `terraform plan`.
+2. Skip the driver when you run the playbook:
+
+    ``` bash
+    ansible-playbook -i inventory ansible/playbook.yml --extra-vars "run_server=yes install_nvidia_driver=no"
+    ```
+
+3. Start DIVE with the [CPU profile](Deployment-Docker-Compose.md#docker-compose-profile-behavior), which leaves out the GPU workers.  Uploads are still transcoded, and pipelines and training are disabled in the UI.
+
+!!! note
+    The playbook still installs the NVIDIA container runtime for scenario 1 and makes it docker's default runtime.
+
 ### Check that it worked
 
 ``` bash
