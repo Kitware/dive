@@ -9,7 +9,7 @@ export interface JobTypeStatus {
 }
 
 /** A job as `job/all` returns it to a site admin; the owner is absent for jobs no user started. */
-export type AdminJob = GirderJob & { type: string; userId?: string; ownerLogin?: string };
+export type AdminJob = GirderJob & { type: string; userId?: string; ownerLogin?: string | null };
 
 function getRecentDatasets(limit: number, offset: number) {
   return girderRest.get(`dive_dataset?limit=${limit}&sort=created&sortdir=-1&offset=${offset}&published=false&shared=false`);

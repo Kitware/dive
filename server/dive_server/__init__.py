@@ -17,7 +17,7 @@ from dive_utils import constants
 from .container_updates import start_updater
 from .crud_annotation import GroupItem, RevisionLogItem, TrackItem
 from .event import send_new_user_email
-from .job_labels import setup_job_labels
+from .job_labels import add_owner_logins, label_girder_tasks
 from .job_liveness import job_heartbeat, start_reaper
 from .views_annotation import AnnotationResource
 from .views_configuration import ConfigurationResource
@@ -52,7 +52,6 @@ class GirderPlugin(plugin.GirderPlugin):
         # Setup route additions for exsting resources
         info['apiRoot'].job.route("GET", ("queued",), countJobs)
         info['apiRoot'].job.route("PUT", (":id", "dive_heartbeat"), job_heartbeat)
-        setup_job_labels()
         start_reaper()
         start_updater()
         info["apiRoot"].user.route("PUT", (":id", "use_private_queue"), use_private_queue)
@@ -68,6 +67,10 @@ class GirderPlugin(plugin.GirderPlugin):
         # The job lists show the stop-and-keep-model button from these
         Job().exposeFields(AccessType.READ, constants.JOBCONST_STOP_SUPPORTED)
         Job().exposeFields(AccessType.READ, constants.JOBCONST_STOP_TRAINING)
+        # The admin job list shows who started each job
+        Job().exposeFields(AccessType.SITE_ADMIN, 'userId')
+        events.bind('rest.get.job/all.after', 'dive_job_owner_logins', add_owner_logins)
+        label_girder_tasks()
 
         DIVE_MAIL_TEMPLATES = Path(os.path.realpath(__file__)).parent / 'mail_templates'
         mail_utils.addTemplateDirectory(str(DIVE_MAIL_TEMPLATES))

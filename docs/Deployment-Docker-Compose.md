@@ -120,7 +120,7 @@ Administrators see every user's jobs on the ==Admin== page of the web version, o
 
 Finished jobs are hidden until you add ==Success== to ==Job Statuses==. Use ==Job Types== to narrow the list:
 
-* `girder` jobs are Girder's own background tasks: deleting or copying a folder, and deleting a collection. Remove this type to hide them.
+* `girder` jobs are Girder's own background tasks, such as deleting a trained pipeline from the ==Models== page. Remove this type to hide them.
 * `import` jobs are imports triggered by bucket notifications, one per uploaded object.
 
 Jobs created before these names were added are titled `<unnamed job>` and have the type `celery`.

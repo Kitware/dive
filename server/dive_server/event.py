@@ -356,7 +356,11 @@ def convert_video_recursive(folder, user):
     # never updates the job, so the document stays INACTIVE.
     from dive_tasks.local_tasks import run_batch_postprocess_job
 
-    run_batch_postprocess_job.delay(str(job['_id']))
+    run_batch_postprocess_job.delay(
+        str(job['_id']),
+        girder_job_title='Running batch postprocess',
+        girder_job_type='DIVE Batch Postprocess',
+    )
 
 
 def run_post_assetstore_import(event):
