@@ -4,6 +4,9 @@
 
 Open **Models** in DIVE Web or DIVE Desktop. On desktop, Models is immediately
 beside Training and contains the model management controls previously on Training.
+On web, your own models are listed first, followed by those shared with you.
+
+![Trained Models page on web](images/Models/web-models.png)
 
 - **Import** (top right of Trained Models) accepts a ZIP of `.pipe` files, model
   weights, and supporting files. Imported packs appear in Trained Models and in

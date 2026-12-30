@@ -16,6 +16,7 @@ vi.mock('vue-router', () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock('platform/web-girder/store/useConfig', () => ({
   useConfig: () => ({ getPipelinesEnabled: () => true, getTrainingEnabled: () => true }),
 }));
+vi.mock('platform/web-girder/plugins/girder', () => ({ useGirderRest: () => ({ user: { _id: 'me' } }) }));
 vi.mock('platform/web-girder/api', () => ({ importModelPack: mocks.importModelPack, getUri: vi.fn() }));
 
 const model = {
@@ -32,6 +33,7 @@ beforeEach(() => {
 });
 
 interface ModelsVm extends ComponentPublicInstance {
+  items: { name: string }[];
   headers: { title: string }[];
   archive: File | null;
   importDialog: boolean;
@@ -151,5 +153,20 @@ it('polls until the pack is gone, then toasts and stops', async () => {
   expect(wrapper.vm.toast).toBe(true);
   expect(wrapper.vm.toastMessage).toContain('Deleted "Fish"');
   expect(wrapper.vm.busy).toBe(false);
+  wrapper.unmount();
+});
+
+it('lists your own models before those shared with you', async () => {
+  const pipe = (name: string, ownerId: string, ownerLogin: string) => ({
+    ...model, name, ownerId, ownerLogin,
+  });
+  mocks.getPipelineList.mockResolvedValue({
+    trained: {
+      pipes: [pipe('Zed shared', 'z', 'zed'), pipe('Mine', 'me', 'me'), pipe('Amy shared', 'a', 'amy')],
+    },
+  });
+  const wrapper = mountModels();
+  await vi.waitFor(() => expect(wrapper.vm.items).toHaveLength(3));
+  expect(wrapper.vm.items.map((item) => item.name)).toEqual(['Mine', 'Amy shared', 'Zed shared']);
   wrapper.unmount();
 });
