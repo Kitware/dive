@@ -134,17 +134,6 @@ export default defineComponent({
       }
     }
 
-    /* Only meaningful for the selected row, like feature above */
-    const canRemoveFrame = computed(() => props.selected && cameraStore.canRemoveTrackFrame(
-      props.track.id,
-      frameRef.value,
-      selectedCamera.value,
-    ));
-
-    function removeFrame() {
-      cameraStore.removeTrackFrame(props.track.id, frameRef.value, selectedCamera.value);
-    }
-
     function toggleInterpolation() {
       cameraStore.toggleTrackInterpolation(
         props.track.id,
@@ -189,9 +178,7 @@ export default defineComponent({
       style,
       frame: frameRef,
       keyframeDisabled,
-      canRemoveFrame,
       /* methods */
-      removeFrame,
       gotoNext,
       gotoPrevious,
       toggleInterpolation,
@@ -209,8 +196,6 @@ export default defineComponent({
     v-bind="$props"
     :item-style="style"
     :toggle-keyframe="toggleKeyframe"
-    :can-remove-frame="canRemoveFrame"
-    :remove-frame="removeFrame"
     :toggle-interpolation="toggleInterpolation"
     :toggle-all-interpolation="toggleAllInterpolation"
     @seek="$emit('seek', $event)"
@@ -224,8 +209,6 @@ export default defineComponent({
     :keyframe-disabled="keyframeDisabled"
     :frame="frame"
     :toggle-keyframe="toggleKeyframe"
-    :can-remove-frame="canRemoveFrame"
-    :remove-frame="removeFrame"
     :click-toggle-interpolation="clickToggleInterpolation"
     :toggle-interpolation="toggleInterpolation"
     :toggle-all-interpolation="toggleAllInterpolation"
