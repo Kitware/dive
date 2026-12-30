@@ -2036,6 +2036,38 @@ describe('native.common', () => {
     expect(await fs.pathExists(output)).toBe(false);
   });
 
+  it('warns about exported detections without a box in CSV and COCO, not DIVE JSON', async () => {
+    const id = 'export-warnings';
+    const dir = common.getProjectDir(settings, id);
+    const seed = await common.loadJsonConfig(
+      common.getProjectDir(settings, 'projectid1').datasetFileAbsPath,
+    );
+    await fs.ensureDir(dir.basePath);
+    await fs.writeJSON(dir.datasetFileAbsPath, { ...seed, id });
+    const track = (trackId: number, type: string) => ({
+      id: trackId,
+      begin: 0,
+      end: 0,
+      attributes: {},
+      confidencePairs: [[type, 0.9]],
+      features: [{ frame: 0, bounds: [0, 0, 1, 1] }, { frame: 1, notes: ['lost'] }],
+    });
+    await fs.writeJSON(npath.join(dir.basePath, 'result.json'), {
+      version: AnnotationsCurrentVersion,
+      groups: {},
+      tracks: { 1: track(1, 'shark'), 2: track(2, 'eel') },
+    });
+    const run = (type: 'csv' | 'coco' | 'json', types: string[] = []) => common.exportDataset(settings, {
+      id, path: `/home/user/output/warnings.${type}`, type, exclude: false, typeFilter: new Set(types),
+    });
+
+    const both = [expect.stringMatching(/^Skipped 2 detections .* Tracks: 1, 2\.$/)];
+    expect(await run('csv')).toEqual({ path: '/home/user/output/warnings.csv', warnings: both });
+    expect((await run('coco')).warnings).toEqual(both);
+    expect((await run('csv', ['eel'])).warnings).toEqual([expect.stringMatching(/ Track: 2\.$/)]);
+    expect(await run('json')).toEqual({ path: '/home/user/output/warnings.json', warnings: [] });
+  });
+
   it('loadJsonConfig parses per-camera frame timestamps for multicam datasets', async () => {
     const data = await common.loadConfig(settings, 'stereoDataset', urlMapper);
     expect(data.multiCamMedia).not.toBeNull();

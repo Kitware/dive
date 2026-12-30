@@ -24,7 +24,7 @@ import {
 } from 'dive-common/constants';
 import {
   JsonConfig, DesktopConfig, NvidiaSmiReply,
-  RunPipeline, RunTraining, TrainingStopState, ExportTrainedPipeline, ExportDatasetArgs, ExportConfigurationArgs,
+  RunPipeline, RunTraining, TrainingStopState, ExportTrainedPipeline, ExportDatasetArgs, ExportDatasetResult, ExportConfigurationArgs,
   ExportMulticamEverythingArgs,
   DesktopMediaImportResponse, ConversionArgs, JobType,
   DesktopJob,
@@ -443,7 +443,7 @@ async function convert(args: ConversionArgs): Promise<void> {
   cpuJobQueue.enqueue(args);
 }
 
-async function exportDataset(id: string, exclude: boolean, typeFilter: readonly string[], type?: 'csv' | 'json' | 'coco'): Promise<string> {
+async function exportDataset(id: string, exclude: boolean, typeFilter: readonly string[], type?: 'csv' | 'json' | 'coco'): Promise<ExportDatasetResult> {
   let extension = 'csv';
   if (type === 'json') {
     extension = 'json';
@@ -461,9 +461,9 @@ async function exportDataset(id: string, exclude: boolean, typeFilter: readonly 
     const args: ExportDatasetArgs = {
       id, exclude, path: location.filePath, typeFilter: new Set(typeFilter), type,
     };
-    return invoke<string>('export-dataset', args);
+    return invoke<ExportDatasetResult>('export-dataset', args);
   }
-  return '';
+  return { path: '', warnings: [] };
 }
 
 async function saveScoringExport(
