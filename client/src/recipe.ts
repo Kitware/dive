@@ -52,6 +52,14 @@ interface Recipe {
     key: string,
     mode: EditAnnotationTypes,
   ) => void;
+  /** Delete several points in one edit. Returns false if the shape can't lose that many. */
+  deletePoints?: (
+    frame: number,
+    t: Track,
+    indices: number[],
+    key: string,
+    mode: EditAnnotationTypes,
+  ) => boolean;
   activate: () => unknown;
   mousetrap: () => Mousetrap[];
   deactivate: () => void;

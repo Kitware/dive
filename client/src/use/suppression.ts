@@ -107,7 +107,7 @@ interface RegionMask {
   x0: number; y0: number; cw: number; ch: number;
   cols: number; rows: number; data: Uint8Array;
 }
-interface PreparedRegion { shape: Shape; mask?: RegionMask }
+interface PreparedRegion { shape: Shape; readonly mask?: RegionMask }
 
 function rasterizePoly(poly: Pt[], bbox: Rect): RegionMask | null {
   const [x1, y1, x2, y2] = bbox;
@@ -134,7 +134,7 @@ function rasterizePoly(poly: Pt[], bbox: Rect): RegionMask | null {
     for (let k = 0; k + 1 < xs.length; k += 2) {
       const c0 = Math.max(0, Math.ceil((xs[k] - x1) / cw - 0.5));
       const c1 = Math.min(cols - 1, Math.floor((xs[k + 1] - x1) / cw - 0.5));
-      for (let c = c0; c <= c1; c += 1) data[(iy * cols) + c] = 1;
+      if (c1 >= c0) data.fill(1, (iy * cols) + c0, (iy * cols) + c1 + 1);
     }
   }
   return {
@@ -148,7 +148,16 @@ function prepareRegion(shape: Shape): PreparedRegion {
   if (!shape.poly || shape.poly.length <= 8) {
     return { shape };
   }
-  return { shape, mask: rasterizePoly(shape.poly, shape.bbox) ?? undefined };
+  const { poly, bbox } = shape;
+  let mask: RegionMask | null | undefined;
+  return {
+    shape,
+    // Built on first use: often no detection comes near enough to need it.
+    get mask() {
+      if (mask === undefined) mask = rasterizePoly(poly, bbox);
+      return mask ?? undefined;
+    },
+  };
 }
 
 function pointInRegion(px: number, py: number, region: PreparedRegion): boolean {
@@ -211,8 +220,12 @@ function isShapeSuppressed(
   regions: PreparedRegion[],
   threshold: number,
 ): boolean {
-  if (!shape.poly && bboxCoverUpperBound(shape.bbox, regions) < threshold) {
-    return false;
+  if (!shape.poly) {
+    if (bboxCoverUpperBound(shape.bbox, regions) < threshold) return false;
+    // A box inside a region's box is fully covered: no need to sample it.
+    const [x1, y1, x2, y2] = shape.bbox;
+    if (x2 > x1 && y2 > y1 && regions.some(({ shape: { poly, bbox } }) => (
+      !poly && bbox[0] <= x1 && bbox[1] <= y1 && bbox[2] >= x2 && bbox[3] >= y2))) return true;
   }
   return overlapFraction(shape, regions) >= threshold;
 }
@@ -302,7 +315,7 @@ export function isSuppressedAttributeValue(value: unknown): boolean {
  * and an eye-off tag) and is excluded from its own type's counts.
  */
 export function hasSuppressionAttribute(
-  track: Track,
+  track: Pick<Track, 'attributes' | 'getFeature'>,
   frame: number,
   suppressionType: string | undefined,
 ): boolean {
@@ -320,11 +333,11 @@ export function hasSuppressionAttribute(
  * interval-tree query and shared-cache entry for every candidate frame.
  */
 export function createRegionSuppressionTester(
-  trackStore: BaseAnnotationStore<Track>,
+  trackStore: { annotationMap: ReadonlyMap<AnnotationId, unknown> },
   suppressionType: string | undefined,
   thresholdPercent?: number,
   resolver?: SuppressionTypeResolver,
-): (track: Track, frame: number) => boolean {
+): (track: Pick<Track, 'id' | 'getFeature'>, frame: number) => boolean {
   if (!suppressionType) return () => false;
   const threshold = normalizeSuppressionThreshold(thresholdPercent);
   const displayType = (track: Track) => (

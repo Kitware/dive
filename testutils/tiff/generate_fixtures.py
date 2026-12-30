@@ -9,6 +9,11 @@ a size far larger than its data: the classifiers read tags only and never decode
 
 Run from anywhere: ``uv run testutils/tiff/generate_fixtures.py``. It rewrites the ``*.tif``
 files next to this script; ``expected.json`` lists what each must classify as.
+
+``jpeg_ycbcr.tif`` is the exception: it holds real JPEG tiles, so GDAL wrote it and this script
+leaves it alone. It is 512x512 with one overview, 2x2 chroma subsampling, left half
+RGB (200, 40, 30) and right half RGB (20, 60, 180). To recreate it from such an image:
+``gdal_translate -of COG -co BLOCKSIZE=256 -co COMPRESS=JPEG in.ppm jpeg_ycbcr.tif``.
 """
 from __future__ import annotations
 

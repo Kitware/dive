@@ -115,6 +115,20 @@ class RevisionLogItem(crud.PydanticModel):
             query[SET] = set
         return self.findOne(query, sort=[[REVISION, pymongo.DESCENDING]])
 
+    def exec_time(
+        self,
+        dsFolder: types.GirderModel,
+        revision: Optional[int] = None,
+        set: Optional[str] = None,
+    ) -> Optional[float]:
+        """Seconds the pipeline behind a revision (default latest) of a set ran for, if known"""
+        # The default set is logged as either None or an empty string.
+        query: dict = {DATASET: dsFolder['_id'], SET: set or {'$in': [None, '']}}
+        if revision is not None:
+            query[REVISION] = {'$lte': revision}
+        entry = self.findOne(query, sort=[[REVISION, pymongo.DESCENDING]])
+        return (entry or {}).get('execTime')
+
     def list(
         self,
         dsFolder: types.GirderModel,
@@ -289,6 +303,7 @@ def get_annotation_csv_generator(
             typeFilter=typeFilter,
             revision=revision,
             datasetInfo=datasetInfo,
+            execTime=RevisionLogItem().exec_time(folder, revision=revision, set=set),
         ):
             yield data
 
@@ -324,9 +339,13 @@ def save_annotations(
     description="save",
     overwrite=False,
     set='',
+    exec_time: Optional[float] = None,
 ):
     """
     Annotations are lazy-deleted by marking their staleness property as true.
+
+    :param exec_time: seconds the pipeline that produced the annotations ran for. An edit
+        (``overwrite=False``) that gives none keeps the value of the revision it edits.
     """
     datasetId = dsFolder['_id']
     new_revision = RevisionLogItem().latest(dsFolder) + 1
@@ -409,6 +428,8 @@ def save_annotations(
     deletions = track_deletions + group_deletions
 
     if additions or deletions:
+        if exec_time is None and not overwrite:
+            exec_time = RevisionLogItem().exec_time(dsFolder, set=set)
         # Write the revision to the log
         log_entry = models.RevisionLog(
             dataset=datasetId,
@@ -419,6 +440,7 @@ def save_annotations(
             deletions=deletions,
             description=description,
             set=set,
+            execTime=exec_time,
         )
         RevisionLogItem().create(log_entry)
 
@@ -439,6 +461,7 @@ def clone_annotations(
         upsert_tracks=track_iter,
         upsert_groups=group_iter,
         description="initialize clone",
+        exec_time=RevisionLogItem().exec_time(source, revision=revision),
     )
 
 

@@ -3,7 +3,7 @@ import { h, nextTick } from 'vue';
 import type { NavigationGuard } from 'vue-router';
 import type { DatasetConfig } from 'dive-common/apispec';
 import type { ReviewService } from 'dive-common/use/useReview';
-import { takeReviewSession } from 'dive-common/review/reviewSession';
+import { holdReviewSession, takeReviewSession } from 'dive-common/review/reviewSession';
 import ReviewPage from './ReviewPage.vue';
 
 const mocks = vi.hoisted(() => ({
@@ -33,7 +33,7 @@ vi.mock('dive-common/apispec', () => ({
 }));
 vi.mock('dive-common/vue-utilities/prompt-service', () => ({ usePrompt: () => ({ prompt: vi.fn() }) }));
 vi.mock('dive-common/store/settings', () => ({
-  clientSettings: { autoSaveSettings: { enabled: false, delaySeconds: 60 } },
+  clientSettings: { autoSaveSettings: { enabled: false, delaySeconds: 60 }, typeSettings: {} },
 }));
 vi.mock('dive-common/review/frameSource', () => ({ createFrameSource: () => null }));
 vi.mock('dive-common/components/UserSettingsDialog.vue', () => ({ default: {} }));
@@ -46,7 +46,8 @@ interface PageState {
   review: ReviewService;
   grid: { page: { value: number }; goToPage(page: number): void };
   deleteEntry(entry: ReviewService['entries']['value'][number]): void;
-  view: 'results' | 'datasets';
+  view: 'results' | 'datasets' | 'statistics';
+  setView(view: 'statistics'): void;
   resolveLeave(choice: 'save' | 'discard' | 'cancel'): void;
   leaveDialog: boolean;
 }
@@ -258,4 +259,128 @@ it('repopulates a cleared list when returning from the same sequence that starte
   expect(page.review.datasets.value.map((dataset) => dataset.id)).toEqual(['current']);
   expect(page.view).toBe('results');
   second.unmount();
+});
+
+it('loads queued datasets on Statistics and updates counts after edits, deletion, and removal', async () => {
+  const wrapper = mountPage({ retainSession: false });
+  const page = wrapper.vm as unknown as PageState;
+  await page.review.addDataset('stats', undefined, { defer: true });
+  expect(page.review.statistics.value.trackCount).toBe(0);
+  page.setView('statistics');
+  await page.review.ensureLoaded('stats');
+  expect(page.view).toBe('statistics');
+  expect(page.review.statistics.value.categories[0]).toMatchObject({ name: 'fish', count: 1 });
+  const item = page.review.items.value[0];
+  page.review.assignType(item, 'shark');
+  expect(page.review.statistics.value.categories[0]).toMatchObject({ name: 'shark', count: 1 });
+  page.review.query.threshold = 1;
+  page.review.query.type = 'absent';
+  page.review.runQuery();
+  expect(page.review.statistics.value.trackCount).toBe(1);
+  page.review.deleteTrack(item);
+  expect(page.review.statistics.value.trackCount).toBe(0);
+  page.review.removeDataset('stats');
+  expect(page.review.statistics.value.sequences).toHaveLength(0);
+  wrapper.unmount();
+});
+
+it('opens a sequence from Statistics in a new tab, and from Datasets in place', async () => {
+  const wrapper = mountPage({ retainSession: false });
+  const page = wrapper.vm as unknown as PageState & {
+    openDataset(id: string, frame?: number): void;
+    openFromStatistics(id: string, frame?: number): void;
+  };
+  page.openFromStatistics('stats', 0);
+  page.openFromStatistics('stats');
+  page.openDataset('stats');
+  expect(wrapper.emitted('open-viewer')).toEqual([['stats', { frame: 0 }, true], ['stats', {}, true], ['stats', {}]]);
+  wrapper.unmount();
+});
+
+it('returns to Statistics after visiting a sequence viewer', async () => {
+  const first = mountPage();
+  const page = first.vm as unknown as PageState;
+  await page.review.addDataset('stats');
+  page.setView('statistics');
+  holdReviewSession({
+    review: page.review, view: 'statistics', page: 0, datasetKey: '',
+  });
+  first.unmount();
+  const second = mountPage({ retainSession: false });
+  expect((second.vm as unknown as PageState).view).toBe('statistics');
+  await nextTick();
+  second.unmount();
+});
+
+describe('datasets opened in other tabs', () => {
+  type TabsPage = PageState & {
+    openFromStatistics(id: string): Promise<void>;
+    savedElsewhere: Set<string>;
+  };
+  function mountWithTabs() {
+    let announce: (id: string) => void = () => undefined;
+    const stop = vi.fn();
+    const wrapper = mountPage({
+      retainSession: false,
+      viewerTabs: true,
+      watchOtherSaves: (callback: typeof announce) => { announce = callback; return stop; },
+    });
+    return {
+      wrapper, page: wrapper.vm as unknown as TabsPage, announce: (id: string) => announce(id), stop,
+    };
+  }
+  beforeEach(() => { vi.useFakeTimers(); mocks.saveDetections.mockClear(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('settles unsaved edits before opening a dataset in a new tab', async () => {
+    const { wrapper, page } = mountWithTabs();
+    await page.review.addDataset('a');
+    page.review.assignType(page.review.items.value[0], 'shark');
+
+    const stayed = page.openFromStatistics('a');
+    expect(page.leaveDialog).toBe(true);
+    page.resolveLeave('cancel');
+    await stayed;
+    expect(wrapper.emitted('open-viewer')).toBeUndefined();
+    expect(page.review.pendingCount.value).toBe(1);
+
+    const saved = page.openFromStatistics('a');
+    page.resolveLeave('save');
+    await saved;
+    expect(mocks.saveDetections).toHaveBeenCalledTimes(1);
+    expect(wrapper.emitted('open-viewer')).toEqual([['a', {}, true]]);
+    wrapper.unmount();
+  });
+
+  it('reloads a dataset saved in another tab, and ignores the ones it does not hold', async () => {
+    const {
+      wrapper, page, announce, stop,
+    } = mountWithTabs();
+    await page.review.addDataset('a');
+    mocks.loadDetections.mockClear();
+    announce('unrelated');
+    announce('a');
+    await vi.advanceTimersByTimeAsync(500);
+    expect(mocks.loadDetections.mock.calls).toEqual([['a']]);
+    expect(page.savedElsewhere.size).toBe(0);
+    wrapper.unmount();
+    expect(stop).toHaveBeenCalled();
+  });
+
+  it('keeps unsaved edits when another tab saves, and reloads once they are settled', async () => {
+    const { wrapper, page, announce } = mountWithTabs();
+    await page.review.addDataset('a');
+    page.review.assignType(page.review.items.value[0], 'shark');
+    mocks.loadDetections.mockClear();
+    announce('a');
+    await vi.advanceTimersByTimeAsync(500);
+    expect(mocks.loadDetections).not.toHaveBeenCalled();
+    expect(page.review.pendingCount.value).toBe(1);
+    expect([...page.savedElsewhere]).toEqual(['a']);
+    await page.review.save();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(mocks.loadDetections).toHaveBeenCalledTimes(1);
+    expect(page.savedElsewhere.size).toBe(0);
+    wrapper.unmount();
+  });
 });

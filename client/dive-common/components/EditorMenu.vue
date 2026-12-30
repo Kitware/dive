@@ -12,6 +12,7 @@ import { flatten } from 'lodash';
 import { Mousetrap, SuppressionDisplaySettings } from 'vue-media-annotator/types';
 import { EditAnnotationTypes, VisibleAnnotationTypes } from 'vue-media-annotator/layers';
 import Recipe from 'vue-media-annotator/recipe';
+import { HeadTailEnd, otherEnd } from 'vue-media-annotator/headTail';
 import SegmentationPointClick from 'dive-common/recipes/segmentationpointclick';
 
 import AnnotationVisibilityMenu from './AnnotationVisibilityMenu.vue';
@@ -70,6 +71,16 @@ export default defineComponent({
     recipes: {
       type: Array as PropType<Recipe[]>,
       required: true,
+    },
+    /** The only end of the line being edited, when it has just a head or a tail */
+    loneLinePoint: {
+      type: String as PropType<HeadTailEnd | null>,
+      default: null,
+    },
+    /** The next click places the missing end */
+    placingLinePoint: {
+      type: Boolean,
+      default: false,
     },
     multiSelectActive: {
       type: Boolean,
@@ -269,7 +280,7 @@ export default defineComponent({
       },
       Editing: {
         rectangle: 'Drag vertices to resize the rectangle',
-        Polygon: 'Drag midpoints to create new vertices. Click vertices to select for deletion.',
+        Polygon: 'Drag midpoints to create new vertices. Click vertices, or Alt+drag around them, to select for deletion.',
         LineString: 'Click a vertex to select it for deletion.',
       },
     };
@@ -344,6 +355,10 @@ export default defineComponent({
     };
 
     const editButtonsMenuKey = computed(() => `${props.editingMode}-${editButtons.value.length}-${activeEditButton.value?.id || ''}`);
+
+    /** Editing a finished polygon: the lasso picks its points, not tracks. */
+    const lassoSelectsPoints = computed(() => (
+      props.editingMode === 'Polygon' && props.editingDetails === 'Editing'));
 
     const editingHeader = computed(() => {
       if (props.lassoDrawing) {
@@ -502,6 +517,12 @@ export default defineComponent({
       if (props.editingDetails === 'disabled' || !props.editingMode || typeof props.editingMode !== 'string') {
         return '';
       }
+      if (props.loneLinePoint) {
+        const missing = otherEnd(props.loneLinePoint);
+        return props.placingLinePoint
+          ? `Click to place the ${missing}, or click Done to keep only the ${props.loneLinePoint}.`
+          : `Drag the ${props.loneLinePoint} to move it, or click Add ${missing} to make a line.`;
+      }
       const tips = modeToolTips[props.editingDetails];
       if (!tips) {
         return '';
@@ -523,6 +544,7 @@ export default defineComponent({
 
     return {
       toolsDisabled,
+      lassoSelectsPoints,
       creatingAnnotation,
       toolTitle,
       modeToolTips,
@@ -591,8 +613,15 @@ export default defineComponent({
             style="line-height: 1.22em;"
             :style="{ fontSize: activeSegmentationRecipe ? '12px' : '10px' }"
           >
-            <span v-if="lassoDrawing">
+            <span v-if="lassoDrawing && lassoSelectsPoints">
+              Release the mouse to select the polygon points inside the lasso.
+            </span>
+            <span v-else-if="lassoDrawing">
               Release the mouse to select all tracks inside the lasso.
+            </span>
+            <span v-else-if="lassoModeActive && lassoSelectsPoints">
+              Drag around polygon points to select them, then click DEL.
+              Hold Ctrl while dragging to add to the selection.
             </span>
             <span v-else-if="lassoModeActive">
               Drag around tracks to select them. Release Alt when finished.

@@ -46,10 +46,9 @@ export interface Correspondence extends CorrespondencePoint {
 /**
  * Free-form per-observation quality statistics, written by a producer (the
  * align_cameras pipeline reports numMatches / numInliers / inlierRatio /
- * rmsPx / coverage / textureScore, and `skipped` with a machine-readable
- * reason for rejected candidates). Never interpreted structurally by the
- * store -- preserved verbatim through round trips and surfaced by the
- * review UI.
+ * rmsPx / coverage, and `skipped` with a machine-readable reason for rejected
+ * frames). Never interpreted structurally by the store -- preserved verbatim
+ * through round trips and surfaced by the review UI.
  */
 export type ObservationStats = Record<string, unknown>;
 
@@ -345,11 +344,17 @@ export default class CameraRegistrationStore {
     this.dirty = computed(() => this.registrationSnapshot() !== this.savedSnapshot.value);
   }
 
-  /** Serialize the saved-to-dataset calibration state (observations, transforms, provenance). */
+  /**
+   * Serialize the saved-to-dataset calibration state (observations, transforms,
+   * provenance). A pair whose points were all undone keeps an empty list, which
+   * must compare equal to a pair that was never picked.
+   */
   private registrationSnapshot(): string {
     return JSON.stringify({
       homographies: this.homographies.value,
-      observations: this.observations.value,
+      observations: Object.fromEntries(
+        Object.entries(this.observations.value).filter(([, list]) => list.length > 0),
+      ),
       transformTypes: this.transformTypes.value,
       source: this.source.value,
     });
@@ -379,8 +384,7 @@ export default class CameraRegistrationStore {
   /**
    * True when the saved baseline (last hydrate/save/load) already holds
    * registration data -- i.e. saving now would overwrite a persisted
-   * registration rather than create a fresh one. Empty observation lists
-   * don't count: clearing a pair leaves `[]` behind.
+   * registration rather than create a fresh one.
    */
   hasSavedRegistration(): boolean {
     const saved = this.savedRegistrationValues();
@@ -844,21 +848,26 @@ export default class CameraRegistrationStore {
   }
 
   /**
-   * Drop all observations, the pending point, and any homography
-   * (fitted or file-loaded) for the active pair.
+   * Remove a pair's points, transform (fitted or file-loaded) and transform
+   * type. The keys go too, so saving drops the pair from its file.
    */
-  clearPair() {
-    const key = this.activePairKey();
+  deletePair(key: string) {
+    function without<T>(map: Record<string, T>): Record<string, T> {
+      const next = { ...map };
+      delete next[key];
+      return next;
+    }
+    this.observations.value = without(this.observations.value);
+    this.homographies.value = without(this.homographies.value);
+    this.transformTypes.value = without(this.transformTypes.value);
+    delete this.homographySources[key];
     this.pendingPoint.value = null;
     this.selectedCorrespondenceId.value = null;
-    if (!key) {
-      return;
+    this.fitError.value = null;
+    // With its transform gone the pair can no longer be warped.
+    if (key === this.activePairKey()) {
+      this.alignment.value = { ...this.alignment.value, mode: 'original' };
     }
-    this.setObservationsForPair(key, []);
-    // Clearing is explicit: a file-loaded homography goes too. Dropping the
-    // 'loaded' mark lets maybeFitPair remove it through the normal path.
-    delete this.homographySources[key];
-    this.maybeFitPair(key);
   }
 
   /**

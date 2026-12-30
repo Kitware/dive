@@ -2,7 +2,9 @@ import { ref, Ref } from 'vue';
 import EventBus, { createEventBus } from 'dive-common/utils/eventBus';
 
 import Track from 'vue-media-annotator/track';
-import { headTailFeatures, isHeadTailPoint } from 'vue-media-annotator/headTail';
+import {
+  HeadTailEnd, headTailFeatures, isHeadTailPoint, loneHeadTailPoint,
+} from 'vue-media-annotator/headTail';
 import Recipe, { UpdateResponse } from 'vue-media-annotator/recipe';
 import { EditAnnotationTypes } from 'vue-media-annotator/layers';
 import { Mousetrap } from 'vue-media-annotator/types';
@@ -21,6 +23,8 @@ const PaddingVector: [number, number][] = [
   [1.10, 0.10],
   [-0.10, -0.10],
 ];
+/* Half the size of the box a detection gets while it has only one point */
+const LONE_POINT_PADDING = 5;
 /* Cap how skinny a line's box may get: longer side at most this x the shorter. */
 const MAX_BOX_ASPECT_RATIO = 6;
 
@@ -87,10 +91,24 @@ export default class HeadTail implements Recipe {
     return [{
       type: 'Polygon',
       coordinates: coords.map((p) => ([
-        p.map((c) => c + 5),
-        p.map((c) => c - 5),
+        p.map((c) => c + LONE_POINT_PADDING),
+        p.map((c) => c - LONE_POINT_PADDING),
       ])),
     }];
+  }
+
+  /** True when a box is only the placeholder drawn around a lone point. */
+  private static isLonePointBox(bounds: RectBounds, [x, y]: GeoJSON.Position) {
+    const placeholder = [x - LONE_POINT_PADDING, y - LONE_POINT_PADDING, x + LONE_POINT_PADDING, y + LONE_POINT_PADDING];
+    // Points and boxes are rounded separately when saved.
+    return placeholder.every((v, i) => Math.abs(v - bounds[i]) <= 1);
+  }
+
+  private static lonePoint(track: Track, frame: number): { end: HeadTailEnd; position: GeoJSON.Position } | null {
+    const features = track.getFeatureGeometry(frame, {});
+    const end = loneHeadTailPoint(features);
+    const point = features.find((f) => f.geometry.type === 'Point' && f.properties?.key === end);
+    return end && point ? { end, position: point.geometry.coordinates as GeoJSON.Position } : null;
   }
 
   private static coordsInBounds(bounds: RectBounds, coords: GeoJSON.Position[]) {
@@ -190,6 +208,22 @@ export default class HeadTail implements Recipe {
     data: GeoJSON.Feature<GeoJSON.LineString | GeoJSON.Polygon | GeoJSON.Point>[],
     key?: string,
   ) {
+    const lone = HeadTail.lonePoint(track, frameNum);
+    const point = data.find((d) => d.geometry.type === 'Point') as GeoJSON.Feature<GeoJSON.Point> | undefined;
+    if (point && lone && key === lone.end && mode === 'editing') {
+      // A lone head or tail was dragged. Its placeholder box follows it; a real box only grows.
+      const { bounds } = track.getFeature(frameNum)[0] ?? {};
+      const placeholder = !bounds || HeadTail.isLonePointBox(bounds, lone.position);
+      const { coordinates } = point.geometry;
+      return {
+        ...EmptyResponse,
+        data: { [lone.end]: [{ ...point, properties: {} }] },
+        union: placeholder ? [] : HeadTail.encloseVertices(bounds, [coordinates]),
+        unionWithoutBounds: placeholder
+          ? HeadTail.findBounds({ type: 'LineString', coordinates: [coordinates] }, PaddingVector) : [],
+        done: true,
+      };
+    }
     const linestrings = data.filter((d) => d.geometry.type === 'LineString');
     if (linestrings.length) {
       const linestring = linestrings[0] as GeoJSON.Feature<GeoJSON.LineString>;
@@ -226,7 +260,8 @@ export default class HeadTail implements Recipe {
           } as GeoJSON.LineString;
         }
         if (geom.coordinates.length === 2) {
-          const initialBounds = (this.initialBoundsTarget?.track === track && this.initialBoundsTarget.frame === frameNum) || bounds === null;
+          const initialBounds = (this.initialBoundsTarget?.track === track && this.initialBoundsTarget.frame === frameNum) || bounds === null
+            || (!!lone && HeadTail.isLonePointBox(bounds, lone.position));
           this.initialBoundsTarget = null;
           const union = initialBounds ? [] : HeadTail.encloseVertices(bounds!, geom.coordinates);
           // Both head and tail placed, replace them.
@@ -265,14 +300,14 @@ export default class HeadTail implements Recipe {
           // use unionWithoutBounds to replace interim bounds with 20% expanded box
           return {
             ...EmptyResponse,
-            data: HeadTail.makeGeom(linestring.geometry, true),
+            data: HeadTail.makeGeom(linestring.geometry, lone?.end !== 'tail'),
             unionWithoutBounds: HeadTail.tightBoundsExpanded(linestring.geometry.coordinates, 0.20),
             done: true,
           };
         }
         return {
           ...EmptyResponse,
-          data: HeadTail.makeGeom(linestring.geometry, true),
+          data: HeadTail.makeGeom(linestring.geometry, lone?.end !== 'tail'),
           union: HeadTail.encloseVertices(bounds!, linestring.geometry.coordinates),
           done: true,
         };
@@ -294,11 +329,13 @@ export default class HeadTail implements Recipe {
     }
   }
 
-  // eslint-disable-next-line class-methods-use-this
   deletePoint(frame: number, track: Track, idx: number, key: string, type: EditAnnotationTypes) {
     if (key === HeadTailLineKey && type === 'LineString') {
       const line = track.getFeatureGeometry(frame, { type: 'LineString', key: HeadTailLineKey })[0];
-      if (!line || line.geometry.type !== 'LineString') return;
+      if (!line || line.geometry.type !== 'LineString') {
+        if (HeadTail.lonePoint(track, frame) && idx === 0) this.delete(frame, track, key, type);
+        return;
+      }
       const coordinates = line.geometry.coordinates.map((p) => [...p]);
       if (idx < 0 || idx >= coordinates.length) return;
       if (coordinates.length > 2) {
@@ -313,7 +350,8 @@ export default class HeadTail implements Recipe {
     }
   }
 
-  activate() {
+  /** @param placePoint the end to place next, when the detection has only the other one */
+  activate(placePoint?: HeadTailEnd) {
     this.active.value = true;
     this.icon.value = 'mdi-vector-line';
     this.startWithHead = true;
@@ -321,6 +359,7 @@ export default class HeadTail implements Recipe {
       editing: 'LineString' as EditAnnotationTypes,
       key: HeadTailLineKey,
       recipeName: this.name,
+      placePoint,
     });
   }
 
@@ -330,13 +369,13 @@ export default class HeadTail implements Recipe {
   }
 
   private headfirst() {
-    this.activate();
+    this.activate('head');
     this.startWithHead = true;
     this.icon.value = 'mdi-vector-line';
   }
 
   private tailfirst() {
-    this.activate();
+    this.activate('tail');
     this.startWithHead = false;
     this.icon.value = 'mdi-alpha-t-box-outline';
   }

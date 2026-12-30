@@ -1,6 +1,6 @@
 # Multicamera and Stereo Data
 
-DIVE supports **multicamera** and **stereo** datasets on both the [web version](Web-Version.md) and [DIVE Desktop](Dive-Desktop.md). A multicam dataset groups two or three synchronized camera views under one parent dataset. Stereo datasets are a special two-camera case that also require a calibration file (`.npz`).
+DIVE supports **multicamera** and **stereo** datasets on both the [web version](Web-Version.md) and [DIVE Desktop](Dive-Desktop.md). A multicam dataset groups two or three synchronized camera views under one parent dataset. Stereo datasets are a special two-camera case that also require a calibration file (`.npz`, `.json`, `.cam`, `.yml`, or `.zip`). For measuring lengths on a stereo dataset, see [Stereo Length Measurement](Stereo-Measurement.md).
 
 | Capability | Web | Desktop |
 |------------|-----|---------|
@@ -10,12 +10,13 @@ DIVE supports **multicamera** and **stereo** datasets on both the [web version](
 | Timestamp-aligned multicam playback | ✔️ | ✔️ |
 | View and annotate across cameras | ✔️ | ✔️ |
 | MultiCamera Tools (link/unlink tracks) | ✔️ | ✔️ |
+| [Camera Registration](Camera-Registration.md) and Aligned View | ✔️ | ✔️ |
 | Run stereo / multicam VIAME pipelines | ✔️ | ✔️ |
 | Run single-camera pipelines on one view | ✔️ | ✔️ |
 | Glob / keyword pattern import | ❌ | ✔️ |
 | Stitched stereo import | ✔️ (split on upload) | ✔️ (read in place) |
 | Export full multicam dataset as one `.zip` | ✔️ | ✔️ |
-| Interactive stereo (auto-warp, length recompute) | ❌ | ✔️ |
+| Interactive stereo (auto-warp, length recompute) | ✔️ (runs in the browser) | ✔️ |
 | Interactive point-click segmentation | ❌ | ✔️ |
 
 See [Loading MultiCamera data](#loading-multicamera-data) below for platform-specific import steps. The rest of this page describes behavior that is shared between web and desktop.
@@ -31,19 +32,21 @@ Multicam import is available from the standard upload dialog on [viame.kitware.c
 3. Click ==:material-file-upload: Upload== in the toolbar.
 4. Click the ==:material-chevron-down:== dropdown on either ==Add Image Sequence== or ==Add Video==.
 5. Choose one of:
-    * ==:material-binoculars: Stereoscopic== — exactly 2 cameras and a calibration `.npz` file.
+    * ==:material-binoculars: Stereoscopic== — exactly 2 cameras and a calibration file.
     * ==:material-camera-burst: MultiCam== — 2 or 3 cameras; no calibration file required.
     * ==:material-folder-multiple-image: MultiCam Batch== — import many multicam datasets at once from a folder of **collect** subfolders (image sequences only). See [Batch multicam import](#batch-multicam-import).
 6. In the import dialog, assign a source folder or video file to each camera. All cameras must use the same media type (all image sequences or all videos). By default, every camera must have the same number of frames (or matching video duration). For **image-sequence** imports with capture timestamps in filenames, enable **Infer frame index from filename** to allow unequal per-camera counts — see [Infer frame index from filename](#infer-frame-index-from-filename).
 7. Optionally attach a per-camera annotation file during import.
 8. Optionally attach a **Metadata File** (`.json`, `.txt`, or `.csv`) — for example a flight log used by registration pipelines. This is **not** stereo-only and is independent of the calibration file; matching CSV/TXT rows are also shown as [Frame Metadata](Frame-Metadata.md) for image-sequence and video cameras. See [Metadata File vs Configuration File](Pipeline-Import-Export.md#metadata-file-vs-configuration-file).
-9. Enter a dataset name, choose the default display camera, and click ==Begin Import==.
+9. After selecting each camera source, check the suggested dataset name (for example, `left_right` for two web folders). You can edit it before importing. Choose the default display camera, and click ==Begin Import==.
 10. On Desktop, ==Begin Import== opens the import dialog, whose advanced options hold the
     Configuration File, [Species List](DataFormats.md#kwcoco-species-list), and Metadata File
     fields. A file named to end in `species.json`, `.species.txt`, or `.species.csv` in the folder the cameras share (or beside
     one camera) is pre-filled there; a species list is stored on the dataset, so every camera
     shares the declared types.
-11. When file upload finishes, the upload dialog closes and you return to the data browser. A server job waits for camera postprocess (transcode, stitched split, image conversion) then links the multicam parent. The folder shows a **Processing** state until that job finishes; then **Launch Annotator** appears.
+11. When file upload finishes, the upload dialog closes and you return to the data browser. A server job waits for camera postprocess (transcode, stitched split, image conversion) then links the multicam parent. The folder shows a **Processing** state until that job finishes; then **Launch Annotator** appears. Inside the dataset folder, click **Launch Annotator (all cameras)** in the folder actions to open the views together. The button on each camera row opens that camera alone.
+
+    ![Folder actions for a stereo dataset](images/MultiCam/LaunchAllCameras.png){ width=270px }
 
 !!! note
 
@@ -228,7 +231,7 @@ When a track is selected it will easily show the existing detections and tracks 
 
 ## Import/Export
 
-Importing and exporting of data works similarly to a single dataset except that it occurs on the currently selected camera. Selecting the "Starboard" camera and clicking export will only export the annotations for the "Starboard" camera. Similarly importing annotations will only occur on the selected camera as well.
+Importing and exporting of data works similarly to a single dataset except that it occurs on the currently selected camera. Selecting the "Starboard" camera and clicking export will only export the annotations for the "Starboard" camera. Before importing annotations, check the camera named in the Import menu. Other cameras keep their existing annotations unless you select **Copy to other cameras**. Reopen the menu to see the last file imported into that camera and annotation set. Web checks the 50 most recent revisions. Desktop remembers imports during the current viewer session.
 
 On web, a full dataset export zip (from **Download → Everything**) can be re-imported with the standard zip upload flow; DIVE detects `multiCam.json` and restores each camera folder before finalizing the multicam parent dataset.
 
@@ -258,8 +261,11 @@ There are specific pipelines that can be used on multi-camera or stereo datasets
 
 | Pipeline | Category | Type | Cameras | Description |
 | -------- | -------- | ---- | ------- | ----------- |
-| <pre>gmm</pre> | measurement | stereoscopic | 2 | Stereo pipeline used to compute fish length measurement |
+| <pre>measure current annots …</pre> | stereo | stereoscopic | 2 | Compute lengths from annotations you have already drawn. |
+| <pre>detect and measure …</pre>, <pre>track and measure …</pre> | stereo | stereoscopic | 2 | Detect (and optionally track) fish on both cameras, then compute their lengths. |
 | <pre>X-cam</pre> | X-cam | multicamera | 2 or 3 | Multiple pipelines that can act on either 2 or 3 camera datasets. |
+
+Which stereo pipelines are listed depends on the VIAME add-ons installed. [Stereo Length Measurement](Stereo-Measurement.md#measurement-pipelines) describes what each one needs as input and what it produces.
 
 ## Track 3D Viewer
 
@@ -267,7 +273,7 @@ When a stereo dataset's detections carry 3D positions, in the numeric detection 
 
 ## Interactive Stereo (Desktop)
 
-[DIVE Desktop](Dive-Desktop.md) provides **interactive stereo** tools for real-time annotation assistance on calibrated stereo datasets. These are separate from batch VIAME pipelines like `gmm` above — they run inside the annotator while you work.
+[DIVE Desktop](Dive-Desktop.md) provides **interactive stereo** tools for real-time annotation assistance on calibrated stereo datasets. These are separate from the batch VIAME pipelines above — they run inside the annotator while you work. DIVE Web offers the same settings on stereo datasets, with the matching done in the browser instead of by a local VIAME service.
 
 Open the ==:material-cog:== creation settings menu in the [Track List](UI-Track-List.md) (or bottom panel) and scroll to **Stereo Settings**:
 

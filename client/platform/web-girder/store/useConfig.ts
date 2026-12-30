@@ -11,6 +11,8 @@ export interface ConfigState {
   trainingEnabled: boolean;
   jobsDisabled: boolean;
   jobsDisabledMessage: string;
+  /** A container update is waiting or running, which is why jobs are disabled. */
+  updatePending: boolean;
   maxTrainingHours: number | null;
 }
 
@@ -19,6 +21,7 @@ const pipelinesEnabled = ref(false);
 const trainingEnabled = ref(false);
 const jobsDisabled = ref(false);
 const jobsDisabledMessage = ref(DEFAULT_JOBS_DISABLED_MESSAGE);
+const updatePending = ref(false);
 const maxTrainingHours = ref<number | null>(null);
 
 export function useConfig() {
@@ -72,6 +75,7 @@ export function useConfig() {
     trainingEnabled.value = payload.trainingEnabled ?? false;
     jobsDisabled.value = payload.jobsDisabled ?? false;
     jobsDisabledMessage.value = payload.jobsDisabledMessage || DEFAULT_JOBS_DISABLED_MESSAGE;
+    updatePending.value = payload.updatePending ?? false;
     maxTrainingHours.value = payload.maxTrainingHours ?? null;
   }
 
@@ -83,6 +87,7 @@ export function useConfig() {
       trainingEnabled: !!data.trainingEnabled,
       jobsDisabled: !!data.jobsDisabled,
       jobsDisabledMessage: data.jobsDisabledMessage || DEFAULT_JOBS_DISABLED_MESSAGE,
+      updatePending: !!data.updatePending,
       maxTrainingHours: data.maxTrainingHours ?? null,
     });
   }
@@ -93,6 +98,7 @@ export function useConfig() {
     trainingEnabled,
     jobsDisabled,
     jobsDisabledMessage,
+    updatePending,
     maxTrainingHours,
     setMaxTrainingHours,
     getDistributedWorkerEnabled,

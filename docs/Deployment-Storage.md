@@ -94,6 +94,12 @@ Creating pub/sub notifications is **optional**, but will keep your mount point u
 1. [Create a topic subscription](https://cloud.google.com/pubsub/docs/admin#pubsub_create_pull_subscription-console)
 1. [Set a push delivery method for the subscription](https://cloud.google.com/pubsub/docs/push)
     1. The URL for delivery should be `https://viame.kitware.com/api/v1/bucket_notifications/gcs`
+    1. Check **Enable authentication**, choose a service account, and enter an audience. The delivery URL is a good audience. See [authenticated push](https://cloud.google.com/pubsub/docs/authenticate-push-subscriptions).
+1. Send the service account's email address and the audience to the server operator. On your own deployment, set them as `GCS_PUSH_SERVICE_ACCOUNT` and `GCS_PUSH_AUDIENCE` in `.env` and restart the `girder` service. A server accepts notifications from one service account and audience.
+
+!!! warning
+
+    Notifications without a matching Google token are refused with status 403, including all of them while the two variables are not set. An existing subscription has to be changed to an authenticated one. Pub/Sub keeps retrying refused messages for its retention period (7 days by default), so they are processed once the setup is complete.
 
 Our server will process events from this subscription to keep your data current.
 

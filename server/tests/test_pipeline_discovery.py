@@ -3,6 +3,7 @@ from pathlib import Path
 from dive_tasks.pipeline_discovery import (
     extract_pipe_metadata,
     load_static_pipelines,
+    load_training_configurations,
     parse_pipe_type_and_name,
 )
 
@@ -304,3 +305,34 @@ def test_invalid_conditional_gpu_memory(tmp_path):
     ):
         pipe.write_text(f'# GPU Memory: {value}\n')
         assert extract_pipe_metadata(pipe)['gpuMemoryInvalid']
+
+
+def test_extract_pipe_metadata_name(tmp_path: Path):
+    pipe = _write(
+        tmp_path,
+        'detector_fish_v2.pipe',
+        ['# Description: finds fish', '# in video', '# Name: Reef Fish: v2', '# Input: IMAGE'],
+    )
+    metadata = extract_pipe_metadata(pipe)
+    assert metadata['name'] == 'Reef Fish: v2'
+    assert metadata['description'] == 'finds fish in video'
+
+    # The filename-derived name still identifies the pipe.
+    listed = load_static_pipelines(tmp_path)['detector']['pipes'][0]
+    assert listed['name'] == 'fish v2'
+    assert listed['metadata']['name'] == 'Reef Fish: v2'
+
+
+def test_load_training_configurations_describes_configs(tmp_path: Path):
+    _write(tmp_path, 'train_detector_default.conf', ['# Description: generic'])
+    _write(tmp_path, 'train_yolo.conf', ['# Name: YOLO'])
+    training = load_training_configurations(tmp_path)
+    assert training['default'] == 'train_detector_default.conf'
+    assert sorted(training['configs'], key=lambda c: c['name']) == [
+        {
+            'name': 'train_detector_default.conf',
+            'displayName': None,
+            'description': 'generic',
+        },
+        {'name': 'train_yolo.conf', 'displayName': 'YOLO', 'description': None},
+    ]

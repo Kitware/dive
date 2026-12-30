@@ -154,6 +154,20 @@ function removePoint(data: GeoJSON.Feature<GeoJSON.Polygon | GeoJSON.LineString 
   return false;
 }
 
+/**
+ * Remove several outer-ring vertices from a polygon at once.
+ * Returns false, leaving the polygon unchanged, if fewer than 3 would remain.
+ */
+function removePoints(data: GeoJSON.Feature, indices: number[]): boolean {
+  if (data.geometry.type !== 'Polygon') return false;
+  const removed = new Set(indices);
+  // The closing point repeats the first; drop it here and close the ring again below.
+  const kept = data.geometry.coordinates[0].slice(0, -1).filter((_, i) => !removed.has(i));
+  if (kept.length < 3) return false;
+  data.geometry.coordinates.splice(0, 1, [...kept, [...kept[0]]]);
+  return true;
+}
+
 function updateBounds(
   oldBounds: RectBounds | undefined,
   union: GeoJSON.Polygon[],
@@ -685,6 +699,7 @@ export {
   geojsonToBound,
   updateSubset,
   removePoint,
+  removePoints,
   reOrderBounds,
   reOrdergeoJSON,
   withinBounds,

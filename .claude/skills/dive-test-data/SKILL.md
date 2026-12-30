@@ -1,9 +1,21 @@
 ---
 name: dive-test-data
-description: Add or extend a sample-data generator in samples/scripts/ so a DIVE feature can be tested locally (multicam/stereo, many tracks, attributes, import formats, species lists). Use when a feature or PR needs specific test data.
+description: Load a ready-made sample dataset, or add or extend a sample-data generator in samples/scripts/, so a DIVE feature can be tested locally (multicam/stereo, many tracks, attributes, import formats, species lists). Use when a feature or PR needs specific test data.
 ---
 
-# Generate DIVE test data
+# Get DIVE test data
+
+## Use a sample dataset
+
+Realistic, fixed datasets cover video, image sequences, polygons, multicamera, stereo and large images. Try these first:
+
+1. From the repo root, run `uv run --script samples/scripts/sampleDatasets/findDatasets.py <words for what you're testing>`, e.g. `stereo length measurement`. It prints the best matches with location, credit and import command.
+2. Run the import command it prints. It downloads the archive if needed and prints the dataset id, viewer address, license and attribution. Use `--suffix` for a clean copy if earlier testing changed it.
+3. If its footage appears in a PR, put the printed attribution and license in the PR description.
+
+Generate data only when none of these fit.
+
+## Generate data
 
 1. Look for an existing generator first, and extend it rather than writing a new one:
    - `samples/scripts/assetStoreImport/generateSampleData.py`: videos and image sequences with DIVE JSON, VIAME CSV or COCO annotations, plus species lists.

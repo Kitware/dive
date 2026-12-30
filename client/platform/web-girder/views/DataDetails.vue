@@ -32,6 +32,7 @@ import {
   formatSize,
   formatUsername,
 } from '@girder/components';
+import dataDetailsIcon from './dataDetailsIcon';
 
 /**
  * @type {Array<{
@@ -117,7 +118,7 @@ export default defineComponent({
       return this.value.length === 1 ? this.value[0] : undefined;
     },
     icon() {
-      return this.datum ? `$${this.datum._modelType}` : '$fileMultiple';
+      return dataDetailsIcon(this.datum);
     },
     info() {
       if (this.details) {

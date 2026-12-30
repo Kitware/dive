@@ -5,7 +5,7 @@ import type { AnnotationId } from '../BaseAnnotation';
 
 const MIN_POINT_DISTANCE = 2;
 
-interface GeoPosition {
+export interface GeoPosition {
   x: number;
   y: number;
 }
@@ -20,6 +20,7 @@ interface SearchableFeature {
 /**
  * Freehand lasso selection using GeoJS polygonSearch on annotation features.
  * Alt + left-drag on the viewer; Ctrl+Alt adds to the current multi-selection.
+ * While a polygon is being edited, selectVertices takes the lasso instead of tracks.
  *
  * Implemented with a capture-phase DOM mousedown handler on the GeoJS map
  * node (and document-level mousemove/mouseup) rather than a custom interactor
@@ -53,6 +54,9 @@ export default class LassoSelectionLayer {
 
   private onDrawingChange?: (drawing: boolean) => void;
 
+  /** Returns true if it used the lasso, so no tracks are selected. */
+  private selectVertices?: (ring: GeoPosition[], add: boolean) => boolean;
+
   private boundMouseDown: (evt: MouseEvent) => void;
 
   private boundDocumentMove: (evt: MouseEvent) => void;
@@ -64,11 +68,13 @@ export default class LassoSelectionLayer {
     searchFeatures: () => SearchableFeature[],
     isBlocked: () => boolean,
     onDrawingChange?: (drawing: boolean) => void,
+    selectVertices?: (ring: GeoPosition[], add: boolean) => boolean,
   ) {
     this.annotator = annotator;
     this.searchFeatures = searchFeatures;
     this.isBlocked = isBlocked;
     this.onDrawingChange = onDrawingChange;
+    this.selectVertices = selectVertices;
     this.bus = createEventBus();
     this.boundMouseDown = (evt) => this.onMouseDown(evt);
     this.boundDocumentMove = (evt) => this.onDocumentMouseMove(evt);
@@ -204,7 +210,7 @@ export default class LassoSelectionLayer {
     }
     this.setDrawing(false);
     this.clearLassoDisplay();
-    if (this.points.length >= 3) {
+    if (this.points.length >= 3 && !this.selectVertices?.(this.points, this.ctrlHeld)) {
       const trackIds = this.findTracksInLasso(this.points);
       this.bus.$emit('lasso-selection', trackIds, { ctrl: this.ctrlHeld });
     }

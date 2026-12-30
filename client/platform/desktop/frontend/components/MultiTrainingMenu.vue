@@ -10,6 +10,7 @@ import {
 } from 'dive-common/apispec';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
 import { itemsPerPageOptions, simplifyTrainingName } from 'dive-common/constants';
+import { sortTrainingConfigs, trainingConfigDisplayName } from 'dive-common/pipelineNames';
 import { clientSettings } from 'dive-common/store/settings';
 import DatasetPicker from 'dive-common/components/DatasetPicker.vue';
 import DescribedSelectItem from 'dive-common/components/DescribedSelectItem.vue';
@@ -157,7 +158,13 @@ export default defineComponent({
 
     onBeforeMount(async () => {
       const configs = await getTrainingConfigurations();
-      data.trainingConfigurations = configs;
+      data.trainingConfigurations = {
+        ...configs,
+        training: {
+          ...configs.training,
+          configs: sortTrainingConfigs(configs.training.configs, configs.training.default),
+        },
+      };
       data.selectedTrainingConfig = configs.training.default;
     });
 
@@ -297,6 +304,7 @@ export default defineComponent({
       stageIds,
       unstageIds,
       simplifyTrainingName,
+      trainingConfigDisplayName,
       isReadyToTrain,
       includesMultiCamDataset,
       trainingCameraOptions: TRAINING_CAMERA_OPTIONS,
@@ -376,11 +384,11 @@ export default defineComponent({
                 v-bind="itemProps"
                 :description="item.description"
               >
-                {{ simplifyTrainingName(item.name) }}
+                {{ trainingConfigDisplayName(item) }}
               </DescribedSelectItem>
             </template>
-            <template #selection="{ internalItem }">
-              {{ simplifyTrainingName(internalItem.title) }}
+            <template #selection="{ item }">
+              {{ trainingConfigDisplayName(item) }}
             </template>
           </v-select>
         </v-col>

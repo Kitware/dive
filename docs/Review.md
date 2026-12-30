@@ -17,7 +17,7 @@ Review shows many annotations at once as a grid of cropped image chips, so you c
 
 ## Choosing datasets
 
-The page has two views, toggled with the **Datasets** / **Grid** buttons at the top left; only one is shown at a time to keep the grid uncluttered.
+The page has three views, toggled with the **Results** / **Statistics** / **Datasets** buttons at the top left; only one is shown at a time to keep the grid uncluttered.
 
 The **Datasets** view has the same dataset picker as the Training and Pipelines pages: search the library, add datasets one at a time or with **Select all**, and drop them again with **Remove all** (on the web, **Browse** opens the folder picker instead). The selected datasets are listed underneath with their type, how many tracks they hold and their load state; reload a dataset's annotations or remove it from there. Datasets picked here are only queued: their annotations are read when you switch to **Results**, so picking many costs nothing until you look at them.
 
@@ -57,8 +57,10 @@ Right click an entry (or use its edit action) to adjust the frame it is showing 
 
 Two query modes are available in the toolbar:
 
-* **Type**: pick a type (or *Any type*) and a minimum confidence. The list offers only the types found on the selected datasets at that confidence or above, so every choice has results. Every track whose matching type meets the threshold is listed once.
+* **Type**: pick a type (or *Any type*) and a minimum confidence. The list shows how many entries each type has at that confidence or above, and updates as you move the slider; types with none are left out. Sort it by **Count** (most first, the default) or **Name**; the choice is remembered per browser. A track seen by several cameras counts once. Counts cover the datasets loaded so far. Every track whose matching type meets the threshold is listed once.
 * **Attribute**: pick an attribute key, optionally a value, and whether to look at track attributes, detection (per-frame) attributes, or both. Matches on detection attributes show the frames that carry the attribute.
+
+![Type dropdown with entry counts](images/Review/TypeCounts.png)
 
 Changes to the query take effect as soon as they settle. The grid otherwise keeps its entries, so editing a type never reshuffles the page you are working on.
 
@@ -128,3 +130,64 @@ Type assignment, acceptance, and deletion apply across the entry's cameras. Geom
 edits and adding a missing box affect only the chosen camera. Saves target the
 individual camera folders; if one save fails, its edits remain pending for retry.
 Opening an entry in the viewer opens the whole rig at the selected frame and track.
+
+## Statistics
+
+Choose **Review → Statistics** to summarize every selected sequence. Queued
+sequences load when this tab opens; partial results are labelled while loading
+or if a sequence fails. Retry failed loads on Datasets.
+
+![Category counts](images/Review/StatisticsCategories.png)
+
+**Categories** counts each track once per category whose confidence meets that
+sequence's saved type-specific threshold (or its default threshold). Without
+saved filters, the viewer default of 0.1 applies. Unclassified tracks have their
+own row. A track with multiple qualifying labels can appear in multiple category
+counts. **Attributes** separates track and detection occurrences by name and
+value, including false and zero. Only attributes on qualifying tracks are counted.
+Stereo cameras contribute independently. Search, sorting, and pagination keep
+large category and attribute lists manageable.
+
+Statistics use the current loaded annotations, including unsaved edits, and do
+not inherit the Results tab's type, attribute, or confidence query. Changing the
+selected sequences, editing, deleting, or reloading annotations updates totals.
+
+### Statistics by dataset
+
+Choose **By dataset**, or click a category in the **Categories** table to jump
+there with that type already selected. Each row is one dataset, with its number of
+tracks, its **Max N** (the most tracks visible in one frame), and a chip per type
+reading *tracks : Max N*.
+
+![Statistics by dataset, with one timeline open](images/Review/StatisticsByDataset.png)
+
+* **Filter by type** limits the rows, the counts and the timelines to the chosen
+  types. A track carrying several of them counts once in the row's totals.
+* Click a column heading to reorder the datasets, for example by **Tracks** or
+  **Max N** of the filtered type. Unsorted rows list the newest capture time
+  first, then undated datasets by name. Capture times come from image timestamps
+  or file and dataset names, never from the import date, and are not converted to
+  your time zone.
+* Click a type chip to open the dataset at the frame where that type first reaches
+  its Max N. On the web the dataset opens in a new browser tab; if you have unsaved
+  Review edits, you are asked to save or discard them first. When you save in that tab,
+  Review reloads the dataset, or warns you if it has unsaved edits of its own. DIVE Desktop has one
+  window, so it opens there; the **Review** tab returns to the same table.
+* **Show empty datasets** also lists the datasets with no matching tracks.
+* **Show** in the **Timeline** column opens a chart of the tracks visible over that
+  dataset, one line per type, scaled to the types shown. It is built only when
+  opened. Hover to highlight a line and read its type, count and frame; click to open
+  the dataset at that frame; click a legend entry to hide its line.
+
+A track counts only on frames where it is drawn, so a gap without interpolation is
+not counted. [Suppressed](UI-Suppression.md) detections are left out, as in the
+annotator, and a track with no others is not counted here or under Categories. Attributes
+still list them. Cameras of a rig share one row, aligned by each camera's FPS (by frame
+if any camera lacks FPS), and a track ID in several cameras counts once. The
+Categories and Attributes tables count each camera separately, so their totals can
+be higher.
+
+A dataset longer than 1,000 frames is plotted in 1,000 spans; each shows the most
+tracks visible at once within it, and the tooltip names its frames. A video's plot
+ends at its last annotation because Review does not know the full video length. No
+media is decoded for any of these statistics.

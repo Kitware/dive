@@ -1,6 +1,6 @@
 <script lang="ts">
 import {
-  computed, defineComponent, ref, onBeforeUnmount,
+  computed, defineComponent, ref, onBeforeUnmount, watch,
 } from 'vue';
 import {
   getLocationType, GirderModel,
@@ -18,6 +18,8 @@ import { useLocation } from '../store/useLocation';
 import { useJobs } from '../store/useJobs';
 import Upload from './Upload.vue';
 import eventBus from '../eventBus';
+import { getBrowserPage, setBrowserPage } from '../browserPages';
+import { getRouteFromLocation } from '../utils';
 import { reportHandledPromiseRejection } from '../reportHandledPromiseRejection';
 
 import DiveGirderBrowser from './DiveGirderBrowser.vue';
@@ -34,9 +36,13 @@ export default defineComponent({
     const uploading = ref(false);
     const uploaderDialog = ref(false);
     const {
-      location, selected, locationIsViameFolder, setRouteFromLocation,
+      location, selected, locationIsViameFolder, setRouteFromLocation, setSelected,
     } = useLocation();
     const jobs = useJobs();
+
+    // A new browser for each location, so it opens on the page remembered for that location.
+    const locationKey = computed(() => (location.value ? getRouteFromLocation(location.value) : ''));
+    watch(locationKey, () => setSelected([]));
 
     function setLocation(loc: LocationType) {
       setRouteFromLocation(loc).catch((reason) => {
@@ -94,6 +100,7 @@ export default defineComponent({
       isDatasetProcessing,
       fileManager,
       location,
+      locationKey,
       selected,
       locationIsViameFolder,
       jobs,
@@ -107,6 +114,8 @@ export default defineComponent({
       multiCamSubType,
       multiCamIcon,
       multiCamTooltip,
+      getBrowserPage,
+      setBrowserPage,
       handleNotification,
       setLocation,
       updateUploading,
@@ -117,6 +126,7 @@ export default defineComponent({
 
 <template>
   <DiveGirderBrowser
+    :key="locationKey"
     ref="fileManager"
     v-model="selected"
     v-model:items-per-page="clientSettings.rowsPerPage"
@@ -126,6 +136,8 @@ export default defineComponent({
     "
     :location="location"
     :items-per-page-options="itemsPerPageOptions"
+    :page="getBrowserPage(location)"
+    @update:page="setBrowserPage(location, $event)"
     @update:location="setLocation($event)"
   >
     <template #headerwidget>

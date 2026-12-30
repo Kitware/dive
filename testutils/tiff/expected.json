@@ -5,6 +5,7 @@
   "tiled_no_overviews.tif": { "kind": "frame", "reason": "plain" },
   "bigtiff_plain.tif": { "kind": "frame", "reason": "plain" },
   "cog_overviews.tif": { "kind": "tiled", "reason": "overviews" },
+  "jpeg_ycbcr.tif": { "kind": "tiled", "reason": "overviews" },
   "subifd_pyramid.tif": { "kind": "tiled", "reason": "overviews" },
   "geotiff.tif": { "kind": "tiled", "reason": "georeferenced" },
   "multi_page.tif": { "kind": "tiled", "reason": "multi-page" },

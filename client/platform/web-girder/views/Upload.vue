@@ -55,6 +55,7 @@ import {
 } from 'platform/web-girder/multicamCalibration';
 import { filterByGlob } from 'platform/desktop/sharedUtils';
 import { openFromDisk } from 'platform/web-girder/utils';
+import readFolderSelection from 'platform/web-girder/folderSelection';
 import { filesForCameraSource, scanMultiCamBatchFromFiles } from 'platform/web-girder/scanMultiCamBatch';
 import eventBus from 'platform/web-girder/eventBus';
 import { usePrompt } from 'dive-common/vue-utilities/prompt-service';
@@ -115,6 +116,8 @@ export interface PendingUpload {
 
 interface GirderUpload {
   formatSize: (a: number) => string;
+  /** The fileUploader mixin's current batch, one entry per file. */
+  files: { status: string }[];
   totalProgress: number;
   totalProgressPercent: number;
   totalSize: number;
@@ -141,6 +144,12 @@ const MULTICAM_CAMERA_UPLOAD_WEIGHT = 0.72;
 interface MulticamImportProgress {
   percent: number;
   message: string;
+  /** Concrete count for the current step, e.g. "812 / 2,955 files uploaded". */
+  detail?: string;
+}
+
+function countDetail(current: number, total: number, noun: string): string {
+  return `${current.toLocaleString()} / ${total.toLocaleString()} ${noun}`;
 }
 
 function multicamCameraSlotPercent(
@@ -245,10 +254,11 @@ export default defineComponent({
       }
     };
 
-    const setMulticamImportProgress = (percent: number, message: string) => {
+    const setMulticamImportProgress = (percent: number, message: string, detail?: string) => {
       multicamImportProgress.value = {
         percent: Math.max(0, Math.min(100, Math.round(percent))),
         message,
+        detail,
       };
     };
 
@@ -260,6 +270,8 @@ export default defineComponent({
       clearMulticamUploadProgressTimer();
       multicamUploadProgressTimer = setInterval(() => {
         const uploadPct = girderUpload.value?.totalProgressPercent ?? 0;
+        const files = girderUpload.value?.files ?? [];
+        const done = files.filter((file) => file.status === 'done').length;
         setMulticamImportProgress(
           multicamCameraSlotPercent(
             cameraIndex,
@@ -267,6 +279,8 @@ export default defineComponent({
             (uploadPct / 100) * MULTICAM_CAMERA_UPLOAD_WEIGHT,
           ),
           `Uploading ${cameraName} (${cameraIndex + 1} of ${totalCameras})`,
+          // The mixin empties its file list once post-processing starts.
+          files.length ? countDetail(done, files.length, 'files uploaded') : undefined,
         );
       }, 250);
     };
@@ -349,13 +363,14 @@ export default defineComponent({
       allFiles: File[],
       suggestedFps?: number, // suggested FPS for large/images
       expectedType?: DatasetType,
-      folderHint?: string,
+      folderHint = '',
+      skipped: IgnoredUploadFile[] = [],
     ) => {
       const slots = suggestUploadSlots(allFiles);
       // Validate the media/annotation/config selection so the media type is server-determined.
       const row: PendingUpload = {
         createSubFolders: false,
-        name: '',
+        name: folderHint,
         files: [], //Will be set in the GirderUpload Component
         mediaList: slots.mediaList,
         annotationFile: slots.annotationFile,
@@ -363,8 +378,8 @@ export default defineComponent({
         speciesFile: slots.speciesFile,
         metadataFile: slots.metadataFile,
         uploadFiles: [],
-        unslotted: slots.unslotted,
-        ignored: [...slots.unslotted],
+        unslotted: [...slots.unslotted, ...skipped],
+        ignored: [...slots.unslotted, ...skipped],
         error: null,
         type: expectedType ?? ImageSequenceType,
         fps: suggestedFps || clientSettings.annotationFPS || DefaultVideoFPS,
@@ -398,11 +413,14 @@ export default defineComponent({
     /**
      * Initial opening of file dialog. The complete selection is sent to server
      * validation, which is what classifies the files.
+     *
+     * The default is a multi-file picker, so web uploads an explicit selection; the browser
+     * does not say which folder those files came from. Import > Directory picks a whole folder
+     * instead, and the dataset is named after it.
      */
-    const openImport = async (dstype: DatasetType | 'zip') => {
-      // Multi-file picker (not directory): web uploads an explicit selection. Multi-dot frame
-      // names are kept selectable via getImageSequenceFileAccept() in openFromDisk.
-      const ret = await openFromDisk(dstype);
+    const openImport = async (dstype: DatasetType | 'zip', directory = false) => {
+      // Multi-dot frame names are kept selectable via getImageSequenceFileAccept() in openFromDisk.
+      const ret = await openFromDisk(dstype, directory);
       if (ret.canceled || !ret.fileList || ret.fileList.length === 0) {
         return;
       }
@@ -413,7 +431,16 @@ export default defineComponent({
           addPendingZipUpload(name, ret.fileList);
         } else {
           const suggestedFps = dstype === 'image-sequence' || dstype === 'large-image' ? 1 : undefined;
-          await addPendingUpload(ret.fileList, suggestedFps, dstype);
+          if (directory) {
+            const { folderName, files, skipped } = readFolderSelection(ret.fileList);
+            if (!files.length) {
+              preUploadErrorMessage.value = `"${folderName}" has no files directly inside it. Choose the folder that contains the images.`;
+              return;
+            }
+            await addPendingUpload(files, suggestedFps, dstype, folderName, skipped);
+          } else {
+            await addPendingUpload(ret.fileList, suggestedFps, dstype);
+          }
         }
       } catch (err) {
         preUploadErrorMessage.value = getResponseError(err);
@@ -1067,7 +1094,10 @@ export default defineComponent({
             v-if="multicamImportProgress"
             class="text-body-small mt-1 text-grey-lighten-1"
           >
-            {{ multicamImportProgress.percent }}%
+            <template v-if="multicamImportProgress.detail">
+              {{ multicamImportProgress.detail }} &middot;
+            </template>
+            {{ multicamImportProgress.percent }}% overall
           </div>
         </v-card-title>
       </v-card>
@@ -1400,7 +1430,7 @@ export default defineComponent({
                   :multi-cam-import="true"
                   :batch-multi-cam-import="true"
                   :button-attrs="buttonAttrs"
-                  @open="openImport($event)"
+                  @open="openImport"
                   @multi-cam="openMultiCamDialog"
                   @multi-cam-batch="importMultiCamBatchDialog = true"
                 />

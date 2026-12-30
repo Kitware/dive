@@ -293,7 +293,8 @@ class RpcResource(Resource):
         )
         .param(
             "jobDatasetId",
-            "Optional folder id for job.dataset_id (e.g. multicam parent while cameras convert)",
+            "Optional folder id for job.dataset_id (e.g. multicam parent while cameras convert);"
+            " requires write access to it",
             paramType="formData",
             dataType="string",
             default='',
@@ -311,6 +312,12 @@ class RpcResource(Resource):
         stitchedSide,
         jobDatasetId,
     ):
+        if jobDatasetId:
+            # A running job blocks others on its dataset, so it may only name one the user can run
+            # jobs on.
+            Folder().load(
+                jobDatasetId, level=AccessType.WRITE, user=self.getCurrentUser(), exc=True
+            )
         # Keep Girder form param name ``set``; CRUD uses annotation_set to avoid
         # shadowing the builtin.
         return crud_rpc.postprocess(
@@ -374,9 +381,17 @@ class RpcResource(Resource):
         return ''
 
     def get_marked_for_postprocess(self, folder, user, datasets, limit):
+        """
+        Collect marked folders below ``folder`` that the user may change.
+
+        Folders the user can only read are walked, since something below them may be
+        writable, but not collected: write access to ``folder`` does not extend to them.
+        """
         subFolders = list(Folder().childFolders(folder, 'folder', user))
         for child in subFolders:
-            if child.get('meta', {}).get(MarkForPostProcess, False):
+            if child.get('meta', {}).get(MarkForPostProcess, False) and Folder().hasAccess(
+                child, user, AccessType.WRITE
+            ):
                 if len(datasets) < limit:
                     datasets.append(child)
                 else:
