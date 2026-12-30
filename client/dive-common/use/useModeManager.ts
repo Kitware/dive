@@ -720,6 +720,8 @@ export default function useModeManager({
       // Left pending, it would be reset once another track is selected, which
       // leaves this detection with no frames.
       handleSegmentationConfirmAndExit();
+      // Editing on a camera nothing was drawn on leaves an empty copy there.
+      if (selectedTrackId.value !== null) _removeIfEmpty(selectedTrackId.value);
       creating = false;
       editingTrack.value = false;
     }
@@ -1481,6 +1483,8 @@ export default function useModeManager({
       }
       handleSelectTrack(trackId, editing);
     } else if (cameraStore.getAnyTrack(trackId) !== undefined) {
+      // A detection stays on one frame, so draw its counterpart on that frame too.
+      if (_isDetectionOffFrame(trackId)) seekNearestVisible(trackId);
       //track exists in other cameras we create in the current map using override
       handleAddTrackOrDetection(trackId);
       const camTrack = cameraStore.getPossibleTrack(trackId, selectedCamera.value);

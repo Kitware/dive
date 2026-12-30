@@ -1359,6 +1359,17 @@ describe('a detection drawn in Detection mode', () => {
     clientSettings.trackSettings.newTrackSettings = JSON.parse(JSON.stringify(previous));
   });
 
+  /** Two cameras without mirroring, where seeking moves both. */
+  function makeStereoHarness() {
+    const harness = makeHarness();
+    harness.alignedView.setEnabled(false);
+    harness.aggregateController.value.seekCameraFrame = (_camera, frame) => {
+      harness.perCamera.left.frame.value = frame;
+      harness.perCamera.right.frame.value = frame;
+    };
+    return harness;
+  }
+
   it('stops being edited once the frame moves off it, and stays editable on its own frame', async () => {
     const { modeManager, perCamera } = makeHarness();
     const id = modeManager.handler.trackAdd();
@@ -1403,6 +1414,50 @@ describe('a detection drawn in Detection mode', () => {
     perCamera.left.frame.value = 5;
     await nextTick();
     expect(modeManager.editingTrack.value).toBe(true);
+  });
+
+  it('leaves no empty copy on another camera when the frame changes before drawing there', async () => {
+    const { cameraStore, modeManager, perCamera } = makeStereoHarness();
+    const id = modeManager.handler.trackAdd();
+    modeManager.handler.updateRectBounds(0, 0, [0, 0, 10, 10]);
+    modeManager.selectedCamera.value = 'right';
+    modeManager.handler.trackEdit(id);
+    expect(cameraStore.getPossibleTrack(id, 'right')).toBeDefined();
+    perCamera.left.frame.value = 5;
+    perCamera.right.frame.value = 5;
+    await nextTick();
+    expect(modeManager.editingTrack.value).toBe(false);
+    expect(cameraStore.getPossibleTrack(id, 'right')).toBeUndefined();
+    expect(cameraStore.getTrack(id, 'left').featureIndex).toEqual([0]);
+  });
+
+  it('returns to its own frame when edited on another camera from a different frame', async () => {
+    const { cameraStore, modeManager, perCamera } = makeStereoHarness();
+    const id = modeManager.handler.trackAdd();
+    modeManager.handler.updateRectBounds(0, 0, [0, 0, 10, 10]);
+    perCamera.left.frame.value = 5;
+    perCamera.right.frame.value = 5;
+    await nextTick();
+    modeManager.selectedCamera.value = 'right';
+    modeManager.handler.trackEdit(id);
+    await nextTick();
+    expect(perCamera.right.frame.value).toBe(0);
+    expect(modeManager.editingTrack.value).toBe(true);
+    modeManager.handler.updateRectBounds(perCamera.right.frame.value as number, 0, [0, 0, 10, 10]);
+    expect(cameraStore.getTrack(id, 'left').featureIndex).toEqual([0]);
+    expect(cameraStore.getTrack(id, 'right').featureIndex).toEqual([0]);
+  });
+
+  it('stops being edited when its camera has no image at the current time', async () => {
+    const { modeManager, perCamera } = makeStereoHarness();
+    modeManager.handler.trackAdd();
+    modeManager.handler.updateRectBounds(0, 0, [0, 0, 10, 10]);
+    // An aligned timeline leaves a camera on its last local frame in a gap.
+    perCamera.left.hasFrame.value = false;
+    modeManager.selectedCamera.value = 'right';
+    perCamera.right.frame.value = 5;
+    await nextTick();
+    expect(modeManager.editingTrack.value).toBe(false);
   });
 
   // The viewer also tells the recipe about the new frame, before or after this.
