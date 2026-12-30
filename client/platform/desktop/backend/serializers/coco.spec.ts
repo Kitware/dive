@@ -969,3 +969,16 @@ it('pads shorter centerlines without inventing vertices or missing endpoints', a
   const [missing] = await parseFile('/output/missing.json');
   expect(missing.tracks[3].features[0].geometry!.features.some((g) => g.geometry.type === 'LineString')).toBe(false);
 });
+
+it('exports every track when one has a null feature', async () => {
+  const feature = { frame: 0, bounds: [0, 0, 10, 10] as [number, number, number, number], keyframe: true };
+  const track = (id: number, features: unknown[]) => ({
+    id, begin: 0, end: 0, attributes: {}, confidencePairs: [['fish', 1]], features,
+  });
+  const source = {
+    version: 2, groups: {}, tracks: { 1: track(1, [null, feature]), 2: track(2, [feature]) },
+  } as unknown as AnnotationSchema;
+  await serializeFile('/output/nulls.json', source, imageMeta);
+  const output = await fs.readJSON('/output/nulls.json');
+  expect(output.annotations.map((a: { track_id: number }) => a.track_id)).toEqual([1, 2]);
+});

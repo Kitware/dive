@@ -292,15 +292,24 @@ let atomicWriteCount = 0;
  * temporary name in the same directory first; a full disk or a crash leaves
  * at most a stray .tmp file, and the live file is untouched. The temporary
  * name ends in .tmp so no *.json discovery picks it up.
+ *
+ * Pass a function to stream the contents: it gets the temporary path to write.
  */
-async function writeFileAtomic(absPath: string, contents: string) {
+async function writeFileAtomic(
+  absPath: string,
+  contents: string | ((tempPath: string) => Promise<void>),
+) {
   atomicWriteCount += 1;
   const tempPath = path.join(
     path.dirname(absPath),
     `.${path.basename(absPath)}.${process.pid}.${atomicWriteCount}.tmp`,
   );
   try {
-    await fs.writeFile(tempPath, contents);
+    if (typeof contents === 'string') {
+      await fs.writeFile(tempPath, contents);
+    } else {
+      await contents(tempPath);
+    }
     const fd = await fs.open(tempPath, 'r+');
     try {
       // Push the data to the device before the rename makes it the live file,

@@ -14,7 +14,7 @@ import {
   AnnotationSchema, DatasetInfoFields, MultiGroupRecord, MultiTrackRecord,
 } from 'dive-common/apispec';
 import { JsonConfig } from 'platform/desktop/constants';
-import { splitExt } from 'platform/desktop/backend/native/utils';
+import { splitExt, writeFileAtomic } from 'platform/desktop/backend/native/utils';
 // Imports that involve actual code require relative imports because ts-node barely works
 // https://github.com/TypeStrong/ts-node/issues/422
 import Track, {
@@ -719,8 +719,7 @@ async function serialize(
       }
       resolve();
     });
-    writeHeader(stringify, meta);
-    Object.values(data.tracks).forEach((track) => {
+    const writeTrack = (track: TrackData) => {
       const filters = meta.confidenceFilters || {};
       /* Include only the pairs that exceed the threshold in CSV output */
       const confidencePairs = options.excludeBelowThreshold
@@ -731,12 +730,15 @@ async function serialize(
         : confidencePairs;
       if (filteredPairs.length) {
         const sortedPairs = filteredPairs.sort((a, b) => b[1] - a[1]);
-        track.features.forEach((keyframeFeature, index) => {
+        /* The viewer opens tracks with empty or boxless entries, so skip them here too */
+        const features = track.features.filter((feature) => feature?.bounds);
+        features.forEach((keyframeFeature, index) => {
           const interpolatedFeatures = [keyframeFeature];
 
-          /* If this is not the final keyframe and interpolation is enabled */
-          if (keyframeFeature.interpolate && keyframeFeature.frame < track.end) {
-            const nextFeature = track.features[index + 1];
+          /* If this is not the final keyframe and interpolation is enabled.
+             track.end is not checked: it can be past the last keyframe. */
+          const nextFeature = features[index + 1];
+          if (keyframeFeature.interpolate && nextFeature) {
             /* Interpolate all features (a, b) NOT INCLUDING a or b */
             for (let f = keyframeFeature.frame + 1; f < nextFeature.frame; f += 1) {
               const interpolated = Track.interpolate(f, keyframeFeature, nextFeature);
@@ -821,8 +823,22 @@ async function serialize(
           });
         });
       }
-    });
-    stringify.end();
+    };
+    try {
+      writeHeader(stringify, meta);
+      Object.values(data.tracks).forEach((track) => {
+        try {
+          writeTrack(track);
+        } catch (err) {
+          throw new Error(`Could not export track ${track.id}: ${err instanceof Error ? err.message : err}`);
+        }
+      });
+      stringify.end();
+    } catch (err) {
+      // Fail the pipeline, or the rows already written would end up as a file
+      // that looks complete.
+      stringify.destroy(err as Error);
+    }
   });
 }
 
@@ -836,8 +852,9 @@ async function serializeFile(
     header: true,
   },
 ) {
-  const stream = fs.createWriteStream(path);
-  await serialize(stream, data, meta, typeFilter, options);
+  await writeFileAtomic(path, (tempPath) => (
+    serialize(fs.createWriteStream(tempPath), data, meta, typeFilter, options)
+  ));
   return path;
 }
 
