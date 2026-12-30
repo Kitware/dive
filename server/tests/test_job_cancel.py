@@ -1,6 +1,8 @@
 """Canceling a job in each state it can be in, on the server and in the worker."""
 
 from pathlib import Path
+import socket
+import time
 from unittest.mock import MagicMock
 
 from girder import events
@@ -155,3 +157,26 @@ def test_download_checks_are_spaced_out_and_survive_errors(monkeypatch):
     check()
     check()
     manager.refreshStatus.assert_called_once()
+
+
+def test_status_check_gives_up_on_a_reply_that_never_comes(monkeypatch):
+    monkeypatch.setattr(manager_module, 'STATUS_TIMEOUT_SECONDS', (1, 0.2))
+    with socket.create_server(('127.0.0.1', 0)) as silent:  # Accepts, never answers
+        manager = JobManager(False, f'http://127.0.0.1:{silent.getsockname()[1]}/job/j1')
+        manager.refreshStatus = manager_module._refresh_status.__get__(manager, JobManager)
+        manager.status = JobStatus.RUNNING
+        start = time.monotonic()
+        assert manager_module.is_canceling(manager) is False
+    assert time.monotonic() - start < 5
+    assert manager.status == JobStatus.RUNNING
+
+
+def test_every_job_manager_checks_status_with_the_timeout(monkeypatch):
+    for name in ('_flush', 'updateStatus', 'refreshStatus'):
+        monkeypatch.setattr(JobManager, name, getattr(JobManager, name))
+    manager_module.patch_job_manager_class()
+    manager = JobManager(False, 'http://girder/api/v1/job/j1')
+    manager._session = MagicMock()
+    manager._session.get.return_value.json.return_value = {'status': JobStatus.CANCELING}
+    assert manager.refreshStatus() == JobStatus.CANCELING
+    assert manager._session.get.call_args.kwargs['timeout'] == manager_module.STATUS_TIMEOUT_SECONDS

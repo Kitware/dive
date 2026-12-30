@@ -458,7 +458,7 @@ def run_pipeline(self: Task, params: PipelineJob):
             with gpu_memory_slot(
                 reservation_pipeline,
                 inputs=[(path, reader_key in arg_file_pair) for path, reader_key in camera_inputs],
-                check_canceled=utils.gpu_slot_cancel_check(self, context, manager),
+                check_canceled=utils.gpu_slot_cancel_check(manager),
                 log=manager.write,
             ) as lease_lost:
                 manager.updateStatus(JobStatus.RUNNING)
@@ -662,7 +662,7 @@ def run_pipeline(self: Task, params: PipelineJob):
         with gpu_memory_slot(
             reservation_pipeline,
             inputs=[(single_input_manifest, input_type == constants.VideoType)],
-            check_canceled=utils.gpu_slot_cancel_check(self, context, manager),
+            check_canceled=utils.gpu_slot_cancel_check(manager),
             log=manager.write,
         ) as lease_lost:
             manager.updateStatus(JobStatus.RUNNING)

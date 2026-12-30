@@ -7,6 +7,8 @@ import requests
 RETRY_DELAYS_SECONDS = (1, 2, 5, 10, 20, 30, 60)
 TRANSIENT_HTTP_STATUS = frozenset({408, 429, 502, 503, 504})
 REQUEST_TIMEOUT_SECONDS = (10, 120)
+# Shorter: a status check that gets no reply is simply made again
+STATUS_TIMEOUT_SECONDS = (10, 30)
 MAX_BUFFERED_LOG_BYTES = 1024**2
 # Girder keeps the last ``4 MB // len(chunk)`` log entries on every append, so
 # one large chunk discards most of the stored log. Small pieces keep it.
@@ -104,15 +106,30 @@ def _flush(self):
         send_progress = False
 
 
-def _is_canceling(self) -> bool:
-    """Ask Girder whether the job is being canceled, leaving ``self.status`` as it was."""
-    status = self.status
+def _refresh_status(self):
+    """As girder_worker's, with a timeout: one lost reply would otherwise block forever."""
+    response = self._session.get(
+        self.url, headers=self.headers, allow_redirects=True, timeout=STATUS_TIMEOUT_SECONDS
+    )
+    self.status = response.json()['status']
+    return self.status
+
+
+def is_canceling(manager: JobManager) -> bool:
+    """
+    Ask Girder whether the job is being canceled, leaving ``manager.status`` as it was.
+
+    Every cancel sets the job's status, so this needs no answer from the message broker,
+    which can block or fail for as long as the broker is unreachable. A failed check
+    counts as not canceled: ask again later.
+    """
+    status = manager.status
     try:
-        return self.refreshStatus() in (JobStatus.CANCELING, JobStatus.CANCELED)
-    except (requests.RequestException, ValueError, KeyError):
+        return manager.refreshStatus() in (JobStatus.CANCELING, JobStatus.CANCELED)
+    except Exception:  # noqa: B902 - a failed check must not fail the job
         return False
     finally:
-        self.status = status
+        manager.status = status
 
 
 def _update_status(self, status):
@@ -125,7 +142,7 @@ def _update_status(self, status):
         if err.response is not None and err.response.status_code == 400:
             body = err.response.json()
             if body.get('field') == 'status':
-                if _is_canceling(self):
+                if is_canceling(self):
                     raise CanceledTransitionError(body.get('message'), err)
                 raise StateTransitionException(body.get('message'), err)
         raise
@@ -133,9 +150,10 @@ def _update_status(self, status):
 
 
 def patch_job_manager_class():
-    """Apply the resilient flush and status update to every JobManager."""
+    """Apply the resilient flush, status update and status check to every JobManager."""
     JobManager._flush = _flush
     JobManager.updateStatus = _update_status
+    JobManager.refreshStatus = _refresh_status
 
 
 def patch_manager(manager):

@@ -110,7 +110,7 @@ def export_trained_pipeline(self: Task, params: ExportTrainedPipelineJob):
         with gpu_memory_slot(
             {},
             reserve_all=True,
-            check_canceled=utils.gpu_slot_cancel_check(self, context, manager),
+            check_canceled=utils.gpu_slot_cancel_check(manager),
             log=manager.write,
         ) as lease_lost:
             manager.updateStatus(JobStatus.RUNNING)
@@ -275,7 +275,7 @@ def train_pipeline(self: Task, params: TrainingJob):
         with gpu_memory_slot(
             {},
             reserve_all=True,
-            check_canceled=utils.gpu_slot_cancel_check(self, context, manager),
+            check_canceled=utils.gpu_slot_cancel_check(manager),
             log=manager.write,
         ) as lease_lost:
             manager.updateStatus(JobStatus.RUNNING)

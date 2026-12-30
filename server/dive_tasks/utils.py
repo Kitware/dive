@@ -22,9 +22,8 @@ from urllib.parse import urlencode, urljoin
 from girder_client import GirderClient, HttpError
 from girder_worker.task import Task
 from girder_worker.utils import JobManager, JobStatus
-import requests
 
-from dive_tasks.manager import CanceledError
+from dive_tasks.manager import CanceledError, is_canceling
 from dive_utils import constants, models, multicam_camera_order, tiff_kind
 from dive_utils.type_hierarchy import (
     TypeHierarchyError,
@@ -395,11 +394,7 @@ def download_cancel_check(manager: JobManager) -> Callable[[], None]:
         if now - last_checked < TIMEOUT_CHECK_INTERVAL:
             return
         last_checked = now
-        try:
-            status = manager.refreshStatus()
-        except (requests.RequestException, ValueError, KeyError):
-            return  # A failed check must not fail the download
-        if status not in (JobStatus.CANCELING, JobStatus.CANCELED):
+        if not is_canceling(manager):
             return
         manager.write('\nCanceled while downloading inputs.\n')
         manager.updateStatus(JobStatus.CANCELED)
@@ -417,20 +412,17 @@ def _download_url(url: str, path: Path, check_canceled: Optional[Callable[[], No
     request.urlretrieve(url, filename=path, reporthook=lambda *_: check_canceled())
 
 
-def gpu_slot_cancel_check(task: Task, context: dict, manager: JobManager):
+def gpu_slot_cancel_check(manager: JobManager):
     """Cancel callback for ``gpu_memory_slot`` while a job waits on VRAM."""
     last_checked = [float('-inf')]
 
     def _check() -> bool:
-        # Called every second by the wait loop; throttle the broker/Girder round trips.
+        # Called every second by the wait loop; throttle the Girder round trips.
         now = time.monotonic()
         if now - last_checked[0] < GPU_WAIT_CANCEL_CHECK_SECONDS:
             return False
         last_checked[0] = now
-        # Match stream_subprocess: a UI cancel sets the Girder job to CANCELING
-        # without necessarily flipping the Celery task's canceled flag.
-        manager.refreshStatus()
-        if not (check_canceled(task, context, force=True) or manager.status == JobStatus.CANCELING):
+        if not is_canceling(manager):
             return False
         manager.write('\nCanceled while waiting for GPU memory.\n')
         manager.updateStatus(JobStatus.CANCELED)
@@ -552,7 +544,8 @@ def stream_subprocess(
     """
     Stream live results from process to job manager
 
-    :param task: task to detect cancelation
+    :param task: unused; a cancel is detected from the job's status in Girder
+    :param context: unused
     :param manager: job manager
     :param popen_kwargs: a dict to pass as kwargs to popen.  Must include 'args'
     :param keep_stdout: will return stdout as a string if needed
@@ -610,15 +603,7 @@ def stream_subprocess(
                 abort_requested.set()
                 _kill_process_group(process)
                 return
-            try:
-                manager.refreshStatus()
-                canceled = (
-                    check_canceled(task, context, force=True)
-                    or manager.status == JobStatus.CANCELING
-                )
-            except Exception:  # noqa: B902 - a failed poll must not end cancel monitoring
-                canceled = False
-            if canceled:
+            if is_canceling(manager):
                 cancel_requested.set()
                 _kill_process_group(process)
                 return
@@ -725,7 +710,7 @@ def stream_subprocess(
             except subprocess.TimeoutExpired:
                 if abort_requested.is_set():
                     raise RuntimeError(abort_message)
-                if cancel_requested.is_set() or check_canceled(task, context):
+                if cancel_requested.is_set() or is_canceling(manager):
                     manager.write('\nCanceled during subprocess run.\n')
                     manager.updateStatus(JobStatus.CANCELED)
                     raise CanceledError('Job was canceled')
@@ -743,7 +728,7 @@ def stream_subprocess(
     if abort_requested.is_set():
         raise RuntimeError(abort_message)
 
-    if cancel_requested.is_set() or check_canceled(task, context):
+    if cancel_requested.is_set() or is_canceling(manager):
         manager.write('\nCanceled during subprocess run.\n')
         manager.updateStatus(JobStatus.CANCELED)
         raise CanceledError('Job was canceled')

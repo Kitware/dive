@@ -2,7 +2,7 @@ import os
 import signal
 import threading
 import time
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, PropertyMock
 
 from girder_worker.utils import JobStatus
 import pytest
@@ -95,8 +95,7 @@ wait
     manager.status = None
 
     def flip_cancel(*_args, **_kwargs):
-        task.canceled = True
-        manager.status = JobStatus.CANCELING
+        return JobStatus.CANCELING
 
     # First status refresh arms cancel so the monitor notices quickly.
     manager.refreshStatus.side_effect = flip_cancel
@@ -120,19 +119,16 @@ wait
     assert elapsed < 10
 
 
-def test_cancel_via_task_canceled_flag(monkeypatch):
+def test_cancel_does_not_need_the_message_broker(monkeypatch):
+    """Asking it can block or fail for as long as the broker is unreachable."""
     monkeypatch.setattr(utils, 'CANCEL_MONITOR_INTERVAL', 0.05)
     monkeypatch.setattr(utils, 'CANCEL_TERM_GRACE_SECONDS', 0.5)
 
     task = MagicMock()
-    task.canceled = False
+    broker = PropertyMock(side_effect=OSError('broker unreachable'))
+    type(task).canceled = broker
     manager = MagicMock()
-    manager.status = None
-
-    def flip_cancel(*_args, **_kwargs):
-        task.canceled = True
-
-    manager.refreshStatus.side_effect = flip_cancel
+    manager.refreshStatus.return_value = JobStatus.CANCELING
 
     with pytest.raises(CanceledError, match='canceled'):
         stream_subprocess(
@@ -147,6 +143,7 @@ def test_cancel_via_task_canceled_flag(monkeypatch):
         )
 
     manager.updateStatus.assert_called_with(JobStatus.CANCELED)
+    broker.assert_not_called()
 
 
 def test_abort_event_kills_process_and_raises(monkeypatch):
@@ -203,11 +200,9 @@ def test_normal_exit_with_abort_event_returns_promptly(monkeypatch):
 
 
 def test_gpu_slot_cancel_check_sees_canceling_status(monkeypatch):
-    task = MagicMock()
-    task.canceled = False
     manager = MagicMock()
-    manager.status = JobStatus.CANCELING
-    check = utils.gpu_slot_cancel_check(task, {}, manager)
+    manager.refreshStatus.return_value = JobStatus.CANCELING
+    check = utils.gpu_slot_cancel_check(manager)
     assert check() is True
     manager.updateStatus.assert_called_with(JobStatus.CANCELED)
 
@@ -359,7 +354,7 @@ def test_cancel_monitor_survives_status_poll_errors(monkeypatch):
         calls['n'] += 1
         if calls['n'] < 3:
             raise ValueError('bad gateway')
-        manager.status = JobStatus.CANCELING
+        return JobStatus.CANCELING
 
     manager.refreshStatus.side_effect = refresh
     with pytest.raises(CanceledError):
