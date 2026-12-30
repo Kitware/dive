@@ -68,7 +68,6 @@ def delete_model_pack(user, folder):
         progress=False,
         userId=user_id,
         girder_job_title=f"Deleting {folder['name']} trained pipeline",
-        girder_job_type='girder',
         # The admin job list reads the user from here
         girder_job_other_fields={
             JOBCONST_PARAMS: {'user_id': user_id, 'user_login': user['login']}
