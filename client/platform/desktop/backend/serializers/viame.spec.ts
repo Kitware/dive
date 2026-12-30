@@ -4,8 +4,11 @@ import fs from 'fs-extra';
 import mockfs from 'mock-fs';
 import { Readable, Writable } from 'stream';
 import { AnnotationsCurrentVersion, JsonConfig } from 'platform/desktop/constants';
-import { serialize, parse, parseFile } from 'platform/desktop/backend/serializers/viame';
+import {
+  serialize, serializeFile, parse, parseFile,
+} from 'platform/desktop/backend/serializers/viame';
 import { Attribute } from 'vue-media-annotator/use/AttributeTypes';
+import type { Feature, TrackData } from 'vue-media-annotator/track';
 import processTrackAttributes from 'platform/desktop/backend/native/attributeProcessor';
 import { Console } from 'console';
 
@@ -357,6 +360,66 @@ describe('VIAME serialize testing', () => {
     const output = fs.readFileSync(path).toString().split('\n');
     expect(checkConfidenceOutput(output)).toContain('zero_type');
     expect(checkConfidenceOutput(output)).toContain('0');
+  });
+});
+
+describe('VIAME export of tracks the viewer tolerates', () => {
+  const outPath = '/home/export.csv';
+  const videoMeta = { ...meta, type: 'video', fps: 5 } as JsonConfig;
+
+  const box: Feature['bounds'] = [0, 0, 10, 10];
+  const keyframes = (frames: number[]): Feature[] => frames.map((frame) => ({
+    frame, bounds: box, keyframe: true, interpolate: true,
+  }));
+
+  /** Three tracks, the middle one changed as given. */
+  function makeData(changes: Partial<TrackData>): AnnotationSchema {
+    const tracks: MultiTrackRecord = {};
+    [1, 2, 3].forEach((id) => {
+      tracks[id] = {
+        id,
+        begin: 0,
+        end: 4,
+        attributes: {},
+        confidencePairs: [[`species_${id}`, 1]],
+        features: keyframes([0, 2, 4]),
+        ...(id === 2 ? changes : {}),
+      };
+    });
+    return { version: AnnotationsCurrentVersion, tracks, groups: {} };
+  }
+
+  async function exportedFrames(source: AnnotationSchema) {
+    await serializeFile(outPath, source, videoMeta);
+    const rows = parseSync(fs.readFileSync(outPath), { comment: '#', relaxColumnCount: true }) as string[][];
+    return (id: number) => rows.filter((row) => Number(row[0]) === id).map((row) => Number(row[2]));
+  }
+
+  const all = [0, 1, 2, 3, 4];
+
+  const [first, , last] = keyframes([0, 2, 4]);
+  it.each<[string, Partial<TrackData>, number[]]>([
+    ['ends after its last keyframe', { end: 9 }, all],
+    ['ends before its last keyframe', { end: 0 }, all],
+    ['has a null feature', { features: [first, null as unknown as Feature, last] }, all],
+    ['has a feature without a box', { features: [first, { frame: 2 }, last] }, all],
+    ['has no features', { features: [] }, []],
+  ])('exports every track when one %s', async (_, changes, expected) => {
+    const frames = await exportedFrames(makeData(changes));
+    expect(frames(1)).toEqual(all);
+    expect(frames(2)).toEqual(expected);
+    expect(frames(3)).toEqual(all);
+  });
+
+  it('names the track and keeps the previous file when an export fails', async () => {
+    fs.writeFileSync(outPath, 'previous export');
+    const before = fs.readdirSync('/home');
+    const broken = makeData({
+      features: [{ frame: 0, keyframe: true, bounds: 5 as unknown as Feature['bounds'] }],
+    });
+    await expect(serializeFile(outPath, broken, videoMeta)).rejects.toThrow('Could not export track 2');
+    expect(fs.readFileSync(outPath, 'utf8')).toBe('previous export');
+    expect(fs.readdirSync('/home')).toEqual(before);
   });
 });
 

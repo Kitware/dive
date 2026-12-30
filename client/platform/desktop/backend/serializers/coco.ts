@@ -635,7 +635,7 @@ async function serializeFile(
   },
 ) {
   const featurePoints = (feature: AnnotationSchema['tracks'][number]['features'][number]) => {
-    const geometry = feature.geometry?.features || [];
+    const geometry = feature?.geometry?.features || [];
     const hasLine = geometry.some((f) => f.geometry.type === 'LineString' && f.properties?.key === 'HeadTails');
     return new Map((hasLine ? syncHeadTail(geometry) : geometry)
       .filter((f) => f.geometry.type === 'Point' && f.properties?.key)
@@ -692,7 +692,7 @@ async function serializeFile(
     const prob = categoryNames.map((name) => probabilityByName.get(name) || 0);
 
     track.features.forEach((feature) => {
-      if (!feature.bounds) return;
+      if (!feature?.bounds) return;
       const [x1, y1, x2, y2] = feature.bounds;
       const imageId = feature.frame + 1;
       if (!images.has(imageId)) {
