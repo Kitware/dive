@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import shlex
 import tempfile
-from typing import Any, Dict, List, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from girder_client import GirderClient
 from girder_worker.app import app
@@ -76,7 +76,10 @@ def build_score_args(params: Dict[str, Any], paths: Dict[str, str]) -> List[str]
 
 
 def download_pair_inputs(
-    gc: GirderClient, pairs: List[ScoringPairJob], input_path: Path
+    gc: GirderClient,
+    pairs: List[ScoringPairJob],
+    input_path: Path,
+    check_canceled: Optional[Callable[[], None]] = None,
 ) -> Tuple[Path, Path]:
     """Fetch every pair's CSVs into a computed folder and a truth folder.
 
@@ -94,6 +97,7 @@ def download_pair_inputs(
                 directory / name,
                 revision=source.get('revision'),
                 set=source.get('set'),
+                check_canceled=check_canceled,
             )
     return computed_dir, truth_dir
 
@@ -128,7 +132,9 @@ def run_scoring(self: Task, params: ScoringJob):
         input_path = utils.make_directory(working_directory / 'input')
         output_path = utils.make_directory(working_directory / 'output')
 
-        computed_dir, truth_dir = download_pair_inputs(gc, pairs, input_path)
+        computed_dir, truth_dir = download_pair_inputs(
+            gc, pairs, input_path, utils.download_cancel_check(manager)
+        )
 
         paths = {
             'computed': str(computed_dir),

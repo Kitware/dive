@@ -181,6 +181,7 @@ def train_pipeline(self: Task, params: TrainingJob):
         input_path = utils.make_directory(_working_directory_path / 'input')
         output_path = utils.make_directory(_working_directory_path / 'output')
 
+        check_canceled = utils.download_cancel_check(manager)
         for source_folder_id, revision in dataset_input_list:
             download_path = utils.make_directory(input_path / source_folder_id)
             groundtruth_path = download_path / 'groundtruth.csv'
@@ -188,7 +189,7 @@ def train_pipeline(self: Task, params: TrainingJob):
             utils.download_revision_csv(gc, source_folder_id, revision, groundtruth_path)
             # Download input media
             input_media_list, input_type = utils.download_source_media(
-                gc, source_folder_id, download_path, force_transcoded
+                gc, source_folder_id, download_path, force_transcoded, check_canceled
             )
             if input_type == constants.VideoType:
                 download_path = Path(input_media_list[0])

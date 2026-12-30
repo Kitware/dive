@@ -22,6 +22,7 @@ from urllib.parse import urlencode, urljoin
 from girder_client import GirderClient, HttpError
 from girder_worker.task import Task
 from girder_worker.utils import JobManager, JobStatus
+import requests
 
 from dive_tasks.manager import CanceledError
 from dive_utils import constants, models, multicam_camera_order, tiff_kind
@@ -377,6 +378,43 @@ def check_canceled(task: Task, context: dict, force=True):
                 f"cancellation. {err}"
             )
     return False
+
+
+def download_cancel_check(manager: JobManager) -> Callable[[], None]:
+    """
+    Return a function that raises CanceledError once the job is canceled.
+
+    Call it as often as is convenient while downloading: it asks Girder at most once
+    per ``TIMEOUT_CHECK_INTERVAL``.
+    """
+    last_checked = time.monotonic()
+
+    def _check() -> None:
+        nonlocal last_checked
+        now = time.monotonic()
+        if now - last_checked < TIMEOUT_CHECK_INTERVAL:
+            return
+        last_checked = now
+        try:
+            status = manager.refreshStatus()
+        except (requests.RequestException, ValueError, KeyError):
+            return  # A failed check must not fail the download
+        if status not in (JobStatus.CANCELING, JobStatus.CANCELED):
+            return
+        manager.write('\nCanceled while downloading inputs.\n')
+        manager.updateStatus(JobStatus.CANCELED)
+        raise CanceledError('Job was canceled')
+
+    return _check
+
+
+def _download_url(url: str, path: Path, check_canceled: Optional[Callable[[], None]]) -> None:
+    """Download a URL, calling ``check_canceled`` before it and on every block read."""
+    if check_canceled is None:
+        request.urlretrieve(url, filename=path)
+        return
+    check_canceled()
+    request.urlretrieve(url, filename=path, reporthook=lambda *_: check_canceled())
 
 
 def gpu_slot_cancel_check(task: Task, context: dict, manager: JobManager):
@@ -747,6 +785,7 @@ def download_annotation_csv(
     path: Path,
     revision: Optional[int] = None,
     set: Optional[str] = None,
+    check_canceled: Optional[Callable[[], None]] = None,
 ):
     """Download the VIAME CSV for a dataset at a revision and annotation set.
 
@@ -759,20 +798,28 @@ def download_annotation_csv(
     if set:
         args['set'] = set
     url = urljoin(urljoin(gc.urlBase, 'dive_annotation/export'), f'?{urlencode(args)}')
-    request.urlretrieve(url, filename=path)
+    _download_url(url, path, check_canceled)
 
 
 def download_source_media(
-    girder_client: GirderClient, datasetId: str, dest: Path, force_transcoded=False
+    girder_client: GirderClient,
+    datasetId: str,
+    dest: Path,
+    force_transcoded=False,
+    check_canceled: Optional[Callable[[], None]] = None,
 ) -> Tuple[List[str], str]:
-    """Download media for dataset to dest path"""
+    """
+    Download media for dataset to dest path
+
+    :param check_canceled: called throughout, to stop by raising (see download_cancel_check)
+    """
     media = models.DatasetSourceMedia(**girder_client.get(f'dive_dataset/{datasetId}/media'))
     dataset = models.GirderMetadataStatic(**girder_client.get(f'dive_dataset/{datasetId}'))
     if dataset.type == constants.ImageSequenceType:
         for frameImage in media.imageData:
             destination_path = dest / frameImage.filename
             url = urljoin(girder_client.urlBase, frameImage.url)
-            request.urlretrieve(url, filename=destination_path)
+            _download_url(url, destination_path, check_canceled)
         return [str(dest / image.filename) for image in media.imageData], dataset.type
     elif dataset.type == constants.LargeImageType:
         # These carry a tile-metadata URL in imageData (the viewer renders them
@@ -785,7 +832,7 @@ def download_source_media(
                 girder_client.urlBase,
                 f'dive_dataset/{datasetId}/media/{image.id}/download',
             )
-            request.urlretrieve(url, filename=dest / image.filename)
+            _download_url(url, dest / image.filename, check_canceled)
         return [str(dest / image.filename) for image in media.imageData], dataset.type
     elif dataset.type == constants.VideoType and media.video is not None:
         if media.video and media.sourceVideo and not force_transcoded:
@@ -796,7 +843,7 @@ def download_source_media(
             url = urljoin(girder_client.urlBase, media.sourceVideo.url)
         else:
             url = urljoin(girder_client.urlBase, media.video.url)
-        request.urlretrieve(url, filename=destination_path)
+        _download_url(url, destination_path, check_canceled)
         return [str(destination_path)], dataset.type
     else:
         raise Exception(f"unexpected metadata {str(dataset.model_dump())}")

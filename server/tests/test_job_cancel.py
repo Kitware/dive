@@ -1,5 +1,6 @@
 """Canceling a job in each state it can be in, on the server and in the worker."""
 
+from pathlib import Path
 from unittest.mock import MagicMock
 
 from girder import events
@@ -87,3 +88,70 @@ def test_other_refused_updates_stay_failures(monkeypatch, server_status):
     with pytest.raises(StateTransitionException) as raised:
         manager.updateStatus(JobStatus.RUNNING)
     assert not isinstance(raised.value, utils.CanceledError)
+
+
+def _image_dataset(images):
+    gc = MagicMock(urlBase='http://girder/api/v1/')
+    gc.get.side_effect = lambda path: (
+        {
+            'imageData': [{'id': n, 'url': f'file/{n}', 'filename': n} for n in images],
+            'video': None,
+            'sourceVideo': None,
+        }
+        if path.endswith('/media')
+        else {
+            'id': 'ds1',
+            'name': 'ds',
+            'createdAt': '2026-09-02 16:37:43.583000+00:00',
+            'type': 'image-sequence',
+            'fps': 1.0,
+            'annotate': True,
+            'confidenceFilters': {'default': 0.1},
+        }
+    )
+    return gc
+
+
+def test_cancel_stops_an_image_download_between_files(monkeypatch, tmp_path: Path):
+    monkeypatch.setattr(utils, 'TIMEOUT_CHECK_INTERVAL', 0)
+    fetched = []
+    monkeypatch.setattr(
+        utils.request, 'urlretrieve', lambda url, filename, reporthook: fetched.append(url)
+    )
+    manager = MagicMock()
+    manager.refreshStatus.side_effect = [JobStatus.FETCHING_INPUT, JobStatus.CANCELING]
+    with pytest.raises(utils.CanceledError):
+        utils.download_source_media(
+            _image_dataset(['a.png', 'b.png', 'c.png']),
+            'ds1',
+            tmp_path,
+            check_canceled=utils.download_cancel_check(manager),
+        )
+    assert len(fetched) == 1
+    manager.updateStatus.assert_called_once_with(JobStatus.CANCELED)
+
+
+def test_cancel_stops_a_download_partway_through_a_file(monkeypatch, tmp_path: Path):
+    monkeypatch.setattr(utils, 'TIMEOUT_CHECK_INTERVAL', 0)
+    source, dest = tmp_path / 'video.mp4', tmp_path / 'copy.mp4'
+    source.write_bytes(b'0' * 1024 * 1024)
+    manager = MagicMock()
+    manager.refreshStatus.side_effect = [JobStatus.FETCHING_INPUT] * 5 + [JobStatus.CANCELING]
+    with pytest.raises(utils.CanceledError):
+        utils._download_url(source.as_uri(), dest, utils.download_cancel_check(manager))
+    assert dest.stat().st_size < source.stat().st_size
+
+
+def test_download_checks_are_spaced_out_and_survive_errors(monkeypatch):
+    clock = [0.0]
+    monkeypatch.setattr(utils.time, 'monotonic', lambda: clock[0])
+    manager = MagicMock()
+    manager.refreshStatus.side_effect = requests.ConnectionError('down')
+    check = utils.download_cancel_check(manager)
+    for _ in range(100):
+        check()
+    manager.refreshStatus.assert_not_called()
+    clock[0] += utils.TIMEOUT_CHECK_INTERVAL
+    check()
+    check()
+    manager.refreshStatus.assert_called_once()

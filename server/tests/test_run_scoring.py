@@ -96,7 +96,7 @@ def test_matches_output_omitted_without_a_path():
 def test_pair_inputs_share_a_basename_across_the_two_folders(tmp_path: Path, monkeypatch):
     downloads = []
 
-    def fake_download(gc, dataset_id, path, revision=None, set=None):
+    def fake_download(gc, dataset_id, path, revision=None, set=None, check_canceled=None):
         downloads.append((dataset_id, Path(path), revision, set))
         Path(path).write_text('', encoding='utf-8')
 

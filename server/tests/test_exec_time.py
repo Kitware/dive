@@ -128,6 +128,7 @@ def test_pipeline_job_tags_its_output_with_the_run_time(tmp_path):
         patch(
             f'{job}.utils.download_source_media', return_value=([str(video)], constants.VideoType)
         ),
+        patch(f'{job}.utils.download_cancel_check'),
         patch(f'{job}.utils.stream_subprocess', side_effect=fake_viame),
         patch(f'{job}.time.monotonic', side_effect=[100.0, 112.3456]),
     ):
