@@ -1082,7 +1082,7 @@ describe('continuous detection creation', () => {
     const id = handler.trackAdd();
     handler.setAnnotationState({ editing });
     recipe.active.value = editing === 'Polygon';
-    handler.registerFinalizeCreation(commit);
+    handler.registerFinalizeCreation('left', commit);
     commit();
     expect(commit).toHaveBeenCalledOnce();
     expect(cameraStore.getTrack(id, 'left').features[0].bounds).toBeDefined();
@@ -1095,9 +1095,77 @@ describe('continuous detection creation', () => {
   it('still finalizes a shape in progress when the user starts another detection', () => {
     const { modeManager } = makeHarness();
     const finalize = vi.fn();
-    modeManager.handler.registerFinalizeCreation(finalize);
+    modeManager.handler.registerFinalizeCreation('left', finalize);
     modeManager.handler.trackAdd();
     expect(finalize).toHaveBeenCalledOnce();
+  });
+});
+
+describe('editing a new detection on the other camera', () => {
+  /** Each camera's edit layer commits its shape to its own camera, as the app's do. */
+  function stereoHarness(mountOrder: string[]) {
+    const harness = makeHarness();
+    harness.alignedView.setEnabled(false);
+    const { handler, selectedCamera } = harness.modeManager;
+    const drawn: Record<string, boolean> = {};
+    mountOrder.forEach((camera) => handler.registerFinalizeCreation(camera, () => {
+      if (!drawn[camera]) return;
+      selectedCamera.value = camera;
+      handler.updateRectBounds(0, 0, [0, 0, 10, 10]);
+    }));
+    return { ...harness, drawn };
+  }
+
+  it.each([
+    [['left', 'right']],
+    [['right', 'left']],
+  ])('keeps what was drawn when the cameras mounted as %s', (mountOrder) => {
+    const { cameraStore, modeManager, drawn } = stereoHarness(mountOrder);
+    const id = modeManager.handler.trackAdd();
+    modeManager.handler.updateRectBounds(0, 0, [0, 0, 10, 10]);
+    drawn.left = true;
+    modeManager.selectedCamera.value = 'right';
+    modeManager.handler.trackEdit(id);
+
+    expect(modeManager.selectedCamera.value).toBe('right');
+    expect(modeManager.selectedTrackId.value).toBe(id);
+    expect(modeManager.editingTrack.value).toBe(true);
+    expect(cameraStore.getTrack(id, 'left').featureIndex).toEqual([0]);
+    expect(cameraStore.getTrack(id, 'right').featureIndex).toEqual([]);
+    expect(cameraStore.camMap.value.get('left')!.trackStore.annotationIds.value).toEqual([id]);
+  });
+
+  it('selects a track that is already on the camera instead of adding it again', () => {
+    const { cameraStore, modeManager } = stereoHarness([]);
+    const id = modeManager.handler.trackAdd();
+    modeManager.handler.updateRectBounds(0, 0, [0, 0, 10, 10]);
+    const track = cameraStore.getTrack(id, 'left');
+    expect(modeManager.handler.trackAdd(id)).toBe(id);
+    expect(cameraStore.getTrack(id, 'left')).toBe(track);
+    expect(cameraStore.camMap.value.get('left')!.trackStore.annotationIds.value).toEqual([id]);
+    expect(modeManager.selectedTrackId.value).toBe(id);
+    expect(modeManager.editingTrack.value).toBe(true);
+  });
+
+  it('finishes a half-drawn shape on its own camera and keeps that detection selected', () => {
+    const { cameraStore, modeManager } = stereoHarness([]);
+    const { handler } = modeManager;
+    const other = vi.fn();
+    const id = handler.trackAdd();
+    // As in continuous mode, committing moves on to the next detection.
+    const commit = vi.fn(() => {
+      handler.registerFinalizeCreation('left', () => undefined);
+      handler.updateRectBounds(0, 0, [0, 0, 10, 10]);
+      handler.trackAdd();
+    });
+    handler.registerFinalizeCreation('left', commit);
+    handler.registerFinalizeCreation('right', other);
+    handler.finalizeDrawing();
+    expect(commit).toHaveBeenCalledWith(true);
+    expect(other).not.toHaveBeenCalled();
+    expect(modeManager.selectedTrackId.value).toBe(id);
+    expect(cameraStore.camMap.value.get('left')!.trackStore.annotationIds.value).toEqual([id]);
+    expect(cameraStore.getTrack(id, 'left').featureIndex).toEqual([0]);
   });
 });
 

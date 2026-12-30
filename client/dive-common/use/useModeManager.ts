@@ -132,6 +132,9 @@ export type StereoSegmentationFinalizeParams = {
   frameNums: number[];
 };
 
+/** Commits the shape on a camera's edit layer; drawingOnly skips finished shapes. */
+type FinalizeCreation = (drawingOnly: boolean) => void;
+
 /**
  * The point of this composition function is to define and manage the transition betwee
  * different UI states within the program.  States and state transitions can be modified
@@ -258,7 +261,8 @@ export default function useModeManager({
    * Callback that the LayerManager registers to finalize in-progress shapes
    * (e.g., an incomplete polygon) before switching tracks or creating new ones.
    */
-  let finalizeCreationCallback: (() => void) | null = null;
+  // One per camera: each has its own edit layer, and they mount in any order.
+  const finalizeCreationCallbacks = new Map<string, FinalizeCreation>();
 
   // Track Multi-select state
   const multiSelectList = ref([] as AnnotationId[]);
@@ -638,8 +642,8 @@ export default function useModeManager({
     // Finalize any in-progress shape (e.g., incomplete polygon) before
     // escaping and creating a new track. This commits the shape if valid
     // (3+ polygon vertices) or discards it otherwise.
-    if (finalizeInProgress && finalizeCreationCallback) {
-      finalizeCreationCallback();
+    if (finalizeInProgress) {
+      finalizeCreationCallbacks.get(selectedCamera.value)?.(false);
     }
     // Handles adding a new track with the NewTrack Settings
     handleEscapeMode();
@@ -657,6 +661,11 @@ export default function useModeManager({
       overrideTrackId = cameraStore.getNewTrackId();
     }
     const trackStore = cameraStore.camMap.value.get(selectedCamera.value)?.trackStore;
+    if (trackStore?.getPossible(overrideTrackId)) {
+      // Adding it again would replace what is already drawn on this camera.
+      selectTrack(overrideTrackId, true);
+      return overrideTrackId;
+    }
     if (trackStore) {
       const newTrack = trackStore.add(
         frame,
@@ -2146,8 +2155,21 @@ export default function useModeManager({
    * Register a callback to finalize in-progress creation shapes.
    * Called by LayerManager to connect the edit layer's finalize method.
    */
-  function registerFinalizeCreation(cb: () => void) {
-    finalizeCreationCallback = cb;
+  function registerFinalizeCreation(camera: string, cb: FinalizeCreation) {
+    finalizeCreationCallbacks.set(camera, cb);
+  }
+
+  /**
+   * Commit a half-drawn shape on the selected camera (or discard it if it has
+   * too few points) before switching to another one. The detection it belongs
+   * to stays selected, even in continuous mode.
+   */
+  function finalizeDrawing() {
+    const trackId = selectedTrackId.value;
+    finalizeCreationCallbacks.get(selectedCamera.value)?.(true);
+    if (trackId !== null && selectedTrackId.value !== trackId) {
+      handleSelectTrack(trackId, true);
+    }
   }
 
   /* Subscribe to recipe activation events */
@@ -2241,6 +2263,7 @@ export default function useModeManager({
       finishLinePoint: handleFinishLinePoint,
       cancelCreation: handleCancelCreation,
       registerFinalizeCreation,
+      finalizeDrawing,
     },
   };
 }
