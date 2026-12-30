@@ -48,9 +48,14 @@ Click ==Confirm :material-check:== next to the reset button to keep the polygon 
 
 ### Multi-frame and video
 
+In **Track** mode, or when editing a track that already spans several frames:
+
 * Points are tracked **per frame**. Switching frames saves the current frame's points and shows only the active frame's prompt dots.
 * Confirming commits all frames that have valid polygons.
-* On video datasets, the service receives the frame timestamp so models can seek the correct frame.
+
+In **Detection** mode a new detection stays on the frame it was drawn on. Changing frame keeps its mask, even if you have not confirmed it, and turns the segmentation tool off. Pick the tool again to segment an object on the new frame.
+
+On video datasets, the service receives the frame timestamp so models can seek the correct frame.
 
 ### Continuous detection mode
 

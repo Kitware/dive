@@ -4,7 +4,7 @@
  * track on one camera while the aligned view is active re-projects the
  * geometry onto every other aligned camera under the same track id.
  */
-import { ref, shallowRef } from 'vue';
+import { nextTick, ref, shallowRef } from 'vue';
 import CameraStore from 'vue-media-annotator/CameraStore';
 import { AnnotationHistory } from 'dive-common/use/annotationUndo';
 import AlignedViewStore from 'vue-media-annotator/alignedView/AlignedViewStore';
@@ -1082,7 +1082,7 @@ describe('continuous detection creation', () => {
     const id = handler.trackAdd();
     handler.setAnnotationState({ editing });
     recipe.active.value = editing === 'Polygon';
-    handler.registerFinalizeCreation(commit);
+    handler.registerFinalizeCreation('left', commit);
     commit();
     expect(commit).toHaveBeenCalledOnce();
     expect(cameraStore.getTrack(id, 'left').features[0].bounds).toBeDefined();
@@ -1095,9 +1095,77 @@ describe('continuous detection creation', () => {
   it('still finalizes a shape in progress when the user starts another detection', () => {
     const { modeManager } = makeHarness();
     const finalize = vi.fn();
-    modeManager.handler.registerFinalizeCreation(finalize);
+    modeManager.handler.registerFinalizeCreation('left', finalize);
     modeManager.handler.trackAdd();
     expect(finalize).toHaveBeenCalledOnce();
+  });
+});
+
+describe('editing a new detection on the other camera', () => {
+  /** Each camera's edit layer commits its shape to its own camera, as the app's do. */
+  function stereoHarness(mountOrder: string[]) {
+    const harness = makeHarness();
+    harness.alignedView.setEnabled(false);
+    const { handler, selectedCamera } = harness.modeManager;
+    const drawn: Record<string, boolean> = {};
+    mountOrder.forEach((camera) => handler.registerFinalizeCreation(camera, () => {
+      if (!drawn[camera]) return;
+      selectedCamera.value = camera;
+      handler.updateRectBounds(0, 0, [0, 0, 10, 10]);
+    }));
+    return { ...harness, drawn };
+  }
+
+  it.each([
+    [['left', 'right']],
+    [['right', 'left']],
+  ])('keeps what was drawn when the cameras mounted as %s', (mountOrder) => {
+    const { cameraStore, modeManager, drawn } = stereoHarness(mountOrder);
+    const id = modeManager.handler.trackAdd();
+    modeManager.handler.updateRectBounds(0, 0, [0, 0, 10, 10]);
+    drawn.left = true;
+    modeManager.selectedCamera.value = 'right';
+    modeManager.handler.trackEdit(id);
+
+    expect(modeManager.selectedCamera.value).toBe('right');
+    expect(modeManager.selectedTrackId.value).toBe(id);
+    expect(modeManager.editingTrack.value).toBe(true);
+    expect(cameraStore.getTrack(id, 'left').featureIndex).toEqual([0]);
+    expect(cameraStore.getTrack(id, 'right').featureIndex).toEqual([]);
+    expect(cameraStore.camMap.value.get('left')!.trackStore.annotationIds.value).toEqual([id]);
+  });
+
+  it('selects a track that is already on the camera instead of adding it again', () => {
+    const { cameraStore, modeManager } = stereoHarness([]);
+    const id = modeManager.handler.trackAdd();
+    modeManager.handler.updateRectBounds(0, 0, [0, 0, 10, 10]);
+    const track = cameraStore.getTrack(id, 'left');
+    expect(modeManager.handler.trackAdd(id)).toBe(id);
+    expect(cameraStore.getTrack(id, 'left')).toBe(track);
+    expect(cameraStore.camMap.value.get('left')!.trackStore.annotationIds.value).toEqual([id]);
+    expect(modeManager.selectedTrackId.value).toBe(id);
+    expect(modeManager.editingTrack.value).toBe(true);
+  });
+
+  it('finishes a half-drawn shape on its own camera and keeps that detection selected', () => {
+    const { cameraStore, modeManager } = stereoHarness([]);
+    const { handler } = modeManager;
+    const other = vi.fn();
+    const id = handler.trackAdd();
+    // As in continuous mode, committing moves on to the next detection.
+    const commit = vi.fn(() => {
+      handler.registerFinalizeCreation('left', () => undefined);
+      handler.updateRectBounds(0, 0, [0, 0, 10, 10]);
+      handler.trackAdd();
+    });
+    handler.registerFinalizeCreation('left', commit);
+    handler.registerFinalizeCreation('right', other);
+    handler.finalizeDrawing();
+    expect(commit).toHaveBeenCalledWith(true);
+    expect(other).not.toHaveBeenCalled();
+    expect(modeManager.selectedTrackId.value).toBe(id);
+    expect(cameraStore.camMap.value.get('left')!.trackStore.annotationIds.value).toEqual([id]);
+    expect(cameraStore.getTrack(id, 'left').featureIndex).toEqual([0]);
   });
 });
 
@@ -1280,6 +1348,163 @@ it.each([true, false])('keeps an interpolation toggle when a pending mask is app
   } finally {
     clientSettings.trackSettings.newTrackSettings = previous;
   }
+});
+
+describe('a detection drawn in Detection mode', () => {
+  const previous = JSON.parse(JSON.stringify(clientSettings.trackSettings.newTrackSettings));
+  beforeEach(() => {
+    clientSettings.trackSettings.newTrackSettings.mode = 'Detection';
+  });
+  afterEach(() => {
+    clientSettings.trackSettings.newTrackSettings = JSON.parse(JSON.stringify(previous));
+  });
+
+  /** Two cameras without mirroring, where seeking moves both. */
+  function makeStereoHarness() {
+    const harness = makeHarness();
+    harness.alignedView.setEnabled(false);
+    harness.aggregateController.value.seekCameraFrame = (_camera, frame) => {
+      harness.perCamera.left.frame.value = frame;
+      harness.perCamera.right.frame.value = frame;
+    };
+    return harness;
+  }
+
+  it('stops being edited once the frame moves off it, and stays editable on its own frame', async () => {
+    const { modeManager, perCamera } = makeHarness();
+    const id = modeManager.handler.trackAdd();
+    modeManager.handler.updateRectBounds(0, 0, [0, 0, 10, 10]);
+    expect(modeManager.editingTrack.value).toBe(true);
+    perCamera.left.frame.value = 5;
+    perCamera.right.frame.value = 5;
+    await nextTick();
+    expect(modeManager.selectedTrackId.value).toBe(id);
+    expect(modeManager.editingTrack.value).toBe(false);
+  });
+
+  it('is not extended by a tool picked on another frame, which starts a new detection', async () => {
+    const { cameraStore, modeManager, perCamera } = makeHarness();
+    const id = modeManager.handler.trackAdd();
+    modeManager.handler.updateRectBounds(0, 0, [0, 0, 10, 10]);
+    perCamera.left.frame.value = 5;
+    perCamera.right.frame.value = 5;
+    await nextTick();
+    modeManager.handler.setAnnotationState({ editing: 'rectangle' });
+    const second = modeManager.selectedTrackId.value!;
+    expect(second).not.toBe(id);
+    modeManager.handler.updateRectBounds(5, 0, [20, 20, 30, 30]);
+    expect(cameraStore.getTrack(id, 'left').featureIndex).toEqual([0]);
+    expect(cameraStore.getTrack(second, 'left').featureIndex).toEqual([5]);
+  });
+
+  it('leaves a new detection with nothing drawn yet in edit mode across frames', async () => {
+    const { modeManager, perCamera } = makeHarness();
+    modeManager.handler.trackAdd();
+    perCamera.left.frame.value = 5;
+    await nextTick();
+    expect(modeManager.editingTrack.value).toBe(true);
+  });
+
+  it('leaves an existing multi-frame track in edit mode across frames', async () => {
+    const { cameraStore, modeManager, perCamera } = makeHarness();
+    const id = modeManager.handler.trackAdd();
+    modeManager.handler.updateRectBounds(0, 0, [0, 0, 10, 10]);
+    cameraStore.getTrack(id, 'left').setFeature({ frame: 2, bounds: [0, 0, 10, 10], keyframe: true });
+    modeManager.handler.trackSelect(id, true);
+    perCamera.left.frame.value = 5;
+    await nextTick();
+    expect(modeManager.editingTrack.value).toBe(true);
+  });
+
+  it('leaves no empty copy on another camera when the frame changes before drawing there', async () => {
+    const { cameraStore, modeManager, perCamera } = makeStereoHarness();
+    const id = modeManager.handler.trackAdd();
+    modeManager.handler.updateRectBounds(0, 0, [0, 0, 10, 10]);
+    modeManager.selectedCamera.value = 'right';
+    modeManager.handler.trackEdit(id);
+    expect(cameraStore.getPossibleTrack(id, 'right')).toBeDefined();
+    perCamera.left.frame.value = 5;
+    perCamera.right.frame.value = 5;
+    await nextTick();
+    expect(modeManager.editingTrack.value).toBe(false);
+    expect(cameraStore.getPossibleTrack(id, 'right')).toBeUndefined();
+    expect(cameraStore.getTrack(id, 'left').featureIndex).toEqual([0]);
+  });
+
+  it('returns to its own frame when edited on another camera from a different frame', async () => {
+    const { cameraStore, modeManager, perCamera } = makeStereoHarness();
+    const id = modeManager.handler.trackAdd();
+    modeManager.handler.updateRectBounds(0, 0, [0, 0, 10, 10]);
+    perCamera.left.frame.value = 5;
+    perCamera.right.frame.value = 5;
+    await nextTick();
+    modeManager.selectedCamera.value = 'right';
+    modeManager.handler.trackEdit(id);
+    await nextTick();
+    expect(perCamera.right.frame.value).toBe(0);
+    expect(modeManager.editingTrack.value).toBe(true);
+    modeManager.handler.updateRectBounds(perCamera.right.frame.value as number, 0, [0, 0, 10, 10]);
+    expect(cameraStore.getTrack(id, 'left').featureIndex).toEqual([0]);
+    expect(cameraStore.getTrack(id, 'right').featureIndex).toEqual([0]);
+  });
+
+  it('stops being edited when its camera has no image at the current time', async () => {
+    const { modeManager, perCamera } = makeStereoHarness();
+    modeManager.handler.trackAdd();
+    modeManager.handler.updateRectBounds(0, 0, [0, 0, 10, 10]);
+    // An aligned timeline leaves a camera on its last local frame in a gap.
+    perCamera.left.hasFrame.value = false;
+    modeManager.selectedCamera.value = 'right';
+    perCamera.right.frame.value = 5;
+    await nextTick();
+    expect(modeManager.editingTrack.value).toBe(false);
+  });
+
+  // The viewer also tells the recipe about the new frame, before or after this.
+  it.each(['before', 'after'])('keeps an unconfirmed mask when the frame changes (recipe told %s)', async (order) => {
+    const recipe = new SegmentationPointClick();
+    recipe.initialize({
+      predictFn: async () => ({
+        success: true, polygon: [[0, 0], [10, 0], [10, 10]], bounds: [0, 0, 10, 10],
+      }),
+      getImagePath: () => 'frame.png',
+    });
+    const { cameraStore, modeManager, perCamera } = makeHarness(undefined, [recipe]);
+    const other = modeManager.handler.trackAdd();
+    modeManager.handler.updateRectBounds(0, 0, [50, 50, 60, 60]);
+    const id = modeManager.handler.trackAdd();
+    recipe.activate();
+    const track = cameraStore.getTrack(id, 'left');
+    const ready = new Promise((resolve) => { recipe.bus.$once('prediction-ready', resolve); });
+    recipe.update('editing', 0, track, [{
+      type: 'Feature', geometry: { type: 'Point', coordinates: [5, 5] }, properties: {},
+    }]);
+    await ready;
+    expect(recipe.hasPendingPrediction()).toBe(true);
+
+    if (order === 'before') recipe.handleFrameChange(5);
+    perCamera.left.frame.value = 5;
+    perCamera.right.frame.value = 5;
+    await nextTick();
+    if (order === 'after') recipe.handleFrameChange(5);
+
+    expect(modeManager.selectedTrackId.value).toBe(id);
+    expect(modeManager.editingTrack.value).toBe(false);
+    expect(recipe.active.value).toBe(false);
+
+    modeManager.handler.trackSelect(other, false);
+    expect(track.featureIndex).toEqual([0]);
+    expect(track.getPolygonFeatures(0)).toHaveLength(1);
+  });
+});
+
+it('keeps editing across frames in Track mode', async () => {
+  const { modeManager, perCamera } = makeHarness();
+  modeManager.handler.trackAdd();
+  modeManager.handler.updateRectBounds(0, 0, [0, 0, 10, 10]);
+  perCamera.left.frame.value = 5;
+  await nextTick();
+  expect(modeManager.editingTrack.value).toBe(true);
 });
 
 describe('going to a track with gaps between keyframes', () => {

@@ -346,3 +346,18 @@ it('hands a point-mode right-click on another camera to the move instead of conf
   expect(held.defaultPrevented).toBe(true);
   h.layer.destroy(); own.remove(); other.remove();
 });
+
+it('finishes only a half-drawn shape when asked for drawings, not one open for editing', async () => {
+  const h = harness(); await h.reopen();
+  expect(h.layer.finalizeInProgress(true)).toBe(false);
+  expect(h.update).not.toHaveBeenCalled();
+
+  const commit = vi.fn();
+  h.layer.bus.$off('update:geojson', h.update);
+  h.layer.bus.$on('update:geojson', commit);
+  h.layer.setType('Polygon');
+  vi.spyOn(h.layer, 'getMode').mockReturnValue('creation');
+  h.layer.shapeInProgress = { type: 'Polygon', coordinates: [[[0, 0], [10, 0], [10, 10]]] };
+  expect(h.layer.finalizeInProgress(true)).toBe(true);
+  expect(commit).toHaveBeenCalledOnce();
+});

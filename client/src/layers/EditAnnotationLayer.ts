@@ -695,9 +695,10 @@ export default class EditAnnotationLayer extends BaseLayer<GeoJSON.Feature> {
    * - Polygon with 3+ vertices tracked in shapeInProgress
    * - GeoJS-managed annotations (rectangles) in creation/done state
    * - Discards invalid partial shapes (polygon < 3 vertices, line with 1 point)
+   * With drawingOnly, a finished shape that is merely open for editing is left alone.
    * Returns true if a shape was finalized.
    */
-  finalizeInProgress(): boolean {
+  finalizeInProgress(drawingOnly = false): boolean {
     // Handle shapeInProgress (polygon/line tracked manually)
     if (this.shapeInProgress && this.getMode() === 'creation') {
       if (this.shapeInProgress.type === 'Polygon') {
@@ -732,6 +733,7 @@ export default class EditAnnotationLayer extends BaseLayer<GeoJSON.Feature> {
       this.shapeInProgress = null;
       return false;
     }
+    if (drawingOnly) return false;
 
     // Handle GeoJS-managed annotations (rectangles, completed shapes)
     // Skip Point mode — segmentation manages its own polygon via the recipe,

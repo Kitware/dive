@@ -203,8 +203,8 @@ export default function useAnnotationClickHandling(options: {
         if (selectedCamera.value === camera) handler.confirmRecipe();
       });
     });
-    handler.registerFinalizeCreation(() => {
-      editAnnotationLayer.finalizeInProgress();
+    handler.registerFinalizeCreation(camera, (drawingOnly) => {
+      editAnnotationLayer.finalizeInProgress(drawingOnly);
     });
 
     rectAnnotationLayer.bus.$on('annotation-clicked', clicked);
