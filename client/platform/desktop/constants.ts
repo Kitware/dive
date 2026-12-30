@@ -394,6 +394,13 @@ export interface ExportDatasetArgs {
     type?: 'csv' | 'json' | 'coco';
   }
 
+export interface ExportDatasetResult {
+  /** Where the file was written; empty when the user canceled. */
+  path: string;
+  /** Stored annotations the exported format could not hold. */
+  warnings: string[];
+}
+
 export interface ExportConfigurationArgs {
     id: string;
    path: string;

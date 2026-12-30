@@ -49,6 +49,7 @@ export default defineComponent({
       err: null as unknown,
       meta: null as JsonConfig | null,
       outPath: '',
+      warnings: [] as string[],
     });
     const savePrompt = ref(false);
     const pendingExportType = ref<ExportType>('dataset');
@@ -66,6 +67,7 @@ export default defineComponent({
       } else {
         data.err = null;
         data.outPath = '';
+        data.warnings = [];
       }
     });
 
@@ -122,6 +124,7 @@ export default defineComponent({
       if (location.canceled || !location.filePath) return;
       try {
         data.err = null;
+        data.warnings = [];
         const { exportedPath } = await exportCameraRegistration(
           parentId.value,
           location.filePath,
@@ -143,6 +146,7 @@ export default defineComponent({
       if (location.canceled || !location.filePath) return;
       try {
         data.err = null;
+        data.warnings = [];
         await exportCalibrationFile(parentId.value, location.filePath);
         data.outPath = location.filePath;
       } catch (err) {
@@ -162,15 +166,13 @@ export default defineComponent({
       }
       try {
         const typeFilter = data.excludeUncheckedTypes ? checkedTypes.value : [];
-        if (type === 'dataset') {
+        data.warnings = [];
+        if (type === 'dataset' || type === 'trackJSON' || type === 'coco') {
           data.err = null;
-          data.outPath = await exportDataset(props.id, data.excludeBelowThreshold, typeFilter);
-        } else if (type === 'trackJSON') {
-          data.err = null;
-          data.outPath = await exportDataset(props.id, data.excludeBelowThreshold, typeFilter, 'json');
-        } else if (type === 'coco') {
-          data.err = null;
-          data.outPath = await exportDataset(props.id, data.excludeBelowThreshold, typeFilter, 'coco');
+          const format = ({ dataset: 'csv', trackJSON: 'json', coco: 'coco' } as const)[type];
+          const result = await exportDataset(props.id, data.excludeBelowThreshold, typeFilter, format);
+          data.outPath = result.path;
+          data.warnings = result.warnings;
         } else if (type === 'configuration') {
           data.outPath = await exportConfiguration(props.id);
         } else if (type === 'everything') {
@@ -292,6 +294,16 @@ export default defineComponent({
           type="success"
         >
           Export succeeded.
+        </v-alert>
+        <v-alert
+          v-for="warning in data.warnings"
+          :key="warning"
+          density="compact"
+          class="text-body-small mt-2"
+          type="warning"
+          data-testid="desktop-export-warning"
+        >
+          {{ warning }}
         </v-alert>
         <v-alert
           v-if="isMulticamDataset && activeCameraName"

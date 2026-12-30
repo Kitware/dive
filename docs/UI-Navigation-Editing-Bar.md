@@ -15,6 +15,8 @@ The navigation bar is the row of controls at the very top of the window.
     * **Checked Types Only** - filters stored confidence pairs by their raw type names and removes
       unchecked pairs from exported tracks. This export boundary intentionally does not substitute
       the hierarchy-resolved display type.
+    * **Skipped detections** (Desktop) - VIAME CSV and COCO need a box for every detection. If any exported track has
+      detections without one, the export leaves them out and shows a warning with their count and track IDs. DIVE JSON keeps them.
     * **Web-specific options** are documented in the [web download section](Web-Version.md#download-or-export-data)
 * ==:material-content-copy: Clone== is documented in the [web clone section](Web-Version.md#dataset-clones).
 * ==:material-help-circle: Help== provides mouse/keyboard shortcuts as well as a link to this documentation.

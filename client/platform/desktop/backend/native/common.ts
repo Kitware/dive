@@ -48,6 +48,7 @@ import * as viameSerializers from 'platform/desktop/backend/serializers/viame';
 import * as nistSerializers from 'platform/desktop/backend/serializers/nist';
 import * as dive from 'platform/desktop/backend/serializers/dive';
 import * as coco from 'platform/desktop/backend/serializers/coco';
+import skippedDetectionsWarnings from 'platform/desktop/backend/serializers/exportWarnings';
 import kpf from 'platform/desktop/backend/serializers/kpf';
 // TODO:  Check to Refactor this
 import { checkMedia } from 'platform/desktop/backend/native/mediaJobs';
@@ -57,7 +58,7 @@ import {
 } from 'dive-common/constants';
 import {
   JsonConfig, Settings, JsonConfigCurrentVersion, DesktopConfig,
-  RunTraining, ExportDatasetArgs, DesktopMediaImportResponse,
+  RunTraining, ExportDatasetArgs, ExportDatasetResult, DesktopMediaImportResponse,
   ExportConfigurationArgs, JobsFolderName, JobsOutputFolderName, ProjectsFolderName,
   PipelinesFolderName, ConversionArgs,
   JobType, DesktopJob, DesktopRevision, AnnotationsCurrentVersion,
@@ -3485,7 +3486,7 @@ async function getDisplayImagePath(
   }
 }
 
-async function exportDataset(settings: Settings, args: ExportDatasetArgs) {
+async function exportDataset(settings: Settings, args: ExportDatasetArgs): Promise<ExportDatasetResult> {
   const projectDirInfo = await getValidatedProjectDir(settings, args.id);
   const meta = await loadJsonConfig(projectDirInfo.datasetFileAbsPath);
   const data = await loadAnnotationFile(projectDirInfo.trackFileAbsPath);
@@ -3499,11 +3500,17 @@ async function exportDataset(settings: Settings, args: ExportDatasetArgs) {
     }
   }
   if (args.type === 'json') {
-    return dive.serializeFile(args.path, data, meta, args.typeFilter, {
+    await dive.serializeFile(args.path, data, meta, args.typeFilter, {
       excludeBelowThreshold: args.exclude,
       header: true,
     });
+    return { path: args.path, warnings: [] };
   }
+  const { tracks } = dive.filterTracks(data, meta, args.typeFilter, {
+    excludeBelowThreshold: args.exclude,
+    header: true,
+  });
+  const warnings = skippedDetectionsWarnings(tracks);
   if (args.type === 'coco') {
     const hierarchy = normalizedHierarchyForExport(meta, 'COCO file');
     if (hierarchy) {
@@ -3511,14 +3518,16 @@ async function exportDataset(settings: Settings, args: ExportDatasetArgs) {
     } else {
       delete meta.typeHierarchy;
     }
-    return coco.serializeFile(args.path, data, meta, args.typeFilter, {
+    await coco.serializeFile(args.path, data, meta, args.typeFilter, {
       excludeBelowThreshold: args.exclude,
     });
+    return { path: args.path, warnings };
   }
-  return viameSerializers.serializeFile(args.path, data, meta, args.typeFilter, {
+  await viameSerializers.serializeFile(args.path, data, meta, args.typeFilter, {
     excludeBelowThreshold: args.exclude,
     header: true,
   });
+  return { path: args.path, warnings };
 }
 
 /**
