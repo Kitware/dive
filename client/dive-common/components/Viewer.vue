@@ -1860,6 +1860,9 @@ export default defineComponent({
       // the new camera. No-op when nothing is pending.
       if (selectedCamera.value !== camera) {
         handler.segmentationFinalizePending();
+        // Likewise finish a half-drawn polygon on the camera it was drawn on.
+        // Mid-draw continuations (preserveSelection) must not be interrupted.
+        if (editMode && !preserveSelection) handler.finalizeDrawing();
       }
       // EditTrack is set false by the LayerMap before executing this.
       // Skip during cross-camera continuation (preserveSelection): the source

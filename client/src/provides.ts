@@ -246,8 +246,10 @@ export interface Handler {
   addPolygon(): void;
   /* Cancel any in-progress creation mode (hole or polygon addition) */
   cancelCreation(): void;
-  /* Register callback to finalize in-progress shapes (used by LayerManager) */
-  registerFinalizeCreation(cb: () => void): void;
+  /* Register a camera's callback to finalize in-progress shapes (used by LayerManager) */
+  registerFinalizeCreation(camera: string, cb: (drawingOnly: boolean) => void): void;
+  /* Commit or discard a half-drawn shape on the selected camera */
+  finalizeDrawing(): void;
 
 }
 const HandlerSymbol = Symbol('handler');
@@ -299,6 +301,7 @@ function dummyHandler(handle: (name: string, args: unknown[]) => void): Handler 
     addPolygon(...args) { handle('addPolygon', args); },
     cancelCreation(...args) { handle('cancelCreation', args); },
     registerFinalizeCreation(...args) { handle('registerFinalizeCreation', args); },
+    finalizeDrawing(...args) { handle('finalizeDrawing', args); },
   };
 }
 
