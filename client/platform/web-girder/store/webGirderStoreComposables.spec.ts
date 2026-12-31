@@ -42,7 +42,6 @@ function resetAllStoreState() {
 
   const config = useConfig();
   config.setCapabilities({
-    distributedWorkerEnabled: false,
     pipelinesEnabled: false,
     trainingEnabled: false,
     jobsDisabled: false,
@@ -116,7 +115,6 @@ describe('web-girder store composables', () => {
     it('setCapabilities maps API flags', async () => {
       vi.spyOn(configurationService, 'getConfig').mockResolvedValue({
         data: {
-          distributedWorker: true,
           pipelinesEnabled: true,
           trainingEnabled: false,
           jobsDisabled: true,
@@ -124,7 +122,6 @@ describe('web-girder store composables', () => {
         },
       } as never);
       await useConfig().loadConfig();
-      expect(useConfig().getDistributedWorkerEnabled()).toBe(true);
       expect(useConfig().getPipelinesEnabled()).toBe(true);
       expect(useConfig().getTrainingEnabled()).toBe(false);
       expect(useConfig().getJobsDisabled()).toBe(true);

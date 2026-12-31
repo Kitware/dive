@@ -35,16 +35,6 @@ function getCollectionOrUser(id: string, modelType: 'collection' | 'user') {
   return girderRest.get<GirderModel>(`${modelType}/${id}`);
 }
 
-function setUsePrivateQueue(userId: string, value = false) {
-  return girderRest.put<{
-    user_private_queue_enabled: boolean;
-  }>(`user/${userId}/use_private_queue`, null, {
-    params: {
-      privateQueueEnabled: value,
-    },
-  });
-}
-
 async function getSharedWithMeFolders(
   limit?: number,
   offset?: number,
@@ -74,6 +64,5 @@ export {
   getItemsInFolder,
   getFolder,
   getCollectionOrUser,
-  setUsePrivateQueue,
   getSharedWithMeFolders,
 };
