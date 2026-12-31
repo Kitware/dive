@@ -24,6 +24,9 @@ services:
   traefik:
     image: traefik:v3.7.4
     container_name: traefik
+    networks:
+      - default
+      - backend
     command: >
       --providers.docker=true
       --providers.docker.exposedByDefault=false
@@ -37,8 +40,8 @@ services:
   rabbit:
     image: rabbitmq:4.2-management
     environment:
-      - RABBITMQ_DEFAULT_USER=${RABBITMQ_DEFAULT_USER:-guest}
-      - RABBITMQ_DEFAULT_PASS=${RABBITMQ_DEFAULT_PASS:-guest}
+      - RABBITMQ_DEFAULT_USER=${RABBITMQ_DEFAULT_USER:?Set RABBITMQ_DEFAULT_USER in .env}
+      - RABBITMQ_DEFAULT_PASS=${RABBITMQ_DEFAULT_PASS:?Set RABBITMQ_DEFAULT_PASS in .env}
       - RABBITMQ_DEFAULT_VHOST=${RABBITMQ_DEFAULT_VHOST:-default}
       - RABBITMQ_DISTRIBUTED_WORKER=${RABBITMQ_DISTRIBUTED_WORKER:-0}
       # No delivery acknowledgement timeout: tasks are acked late, and a training
@@ -49,12 +52,14 @@ services:
 
   mongo:
     image: mongo:5.0
+    networks:
+      - backend
     volumes:
       # Use env config path, default to docker volume
       - ${MONGO_DB_PATH:-mongo_db}:/data/db
   redis:
     image: redis:latest
-    command: ["redis-server", "--maxmemory", "8192MB", "--maxmemory-policy", "volatile-lru"]
+    command: ["redis-server", "--maxmemory", "8192MB", "--maxmemory-policy", "volatile-lru", "--requirepass", "${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}"]
     volumes:
       - redis_data:/data
 
@@ -69,6 +74,15 @@ services:
     depends_on:
       - mongo
     entrypoint: celery -A girder_worker.app worker -Q local
+    # Runs as root, because the girder service's assetstore files are readable only by their
+    # owner, but without root's privileges: it cannot write to files owned by anyone else.
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - default
+      - backend
     labels:
       - "com.centurylinklabs.watchtower.enable=true"
     volumes:
@@ -76,15 +90,16 @@ services:
       - girder_assetstore:/home/assetstore
     environment:
       - "WORKER_WATCHING_QUEUES=local"
-      - "GIRDER_WORKER_BROKER=${GIRDER_WORKER_BROKER:-amqp://guest:guest@rabbit/default}"
+      - "GIRDER_WORKER_BROKER=${GIRDER_WORKER_BROKER:-amqp://${RABBITMQ_DEFAULT_USER:?Set RABBITMQ_DEFAULT_USER in .env}:${RABBITMQ_DEFAULT_PASS:?Set RABBITMQ_DEFAULT_PASS in .env}@rabbit/${RABBITMQ_DEFAULT_VHOST:-default}}"
       - "GIRDER_WORKER_BACKEND=${GIRDER_WORKER_BACKEND:-rpc://guest:guest@localhost/}"
       - "GIRDER_MONGO_URI=mongodb://mongo:27017/girder"
-      - "GIRDER_NOTIFICATION_REDIS_URL=redis://redis:6379"
-      - "C_FORCE_ROOT=1"
+      - "GIRDER_NOTIFICATION_REDIS_URL=redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}@redis:6379"
 
 # Memcache is used for caching girder-large-images, should auto configure with it being present
   memcached:
     image: memcached
+    networks:
+      - backend
     command: -m 4096 --max-item-size 8M
     restart: unless-stopped
   girder:
@@ -93,6 +108,9 @@ services:
       dockerfile: docker/girder.Dockerfile
     image: kitware/viame-web:${TAG:-latest}
     init: true
+    networks:
+      - default
+      - backend
     command: ["--mode", "production"]
     depends_on:
       - mongo
@@ -112,20 +130,20 @@ services:
       - "GIRDER_MONGO_URI=mongodb://mongo:27017/girder"
       - "GIRDER_ADMIN_USER=${GIRDER_ADMIN_USER:-admin}"
       - "GIRDER_ADMIN_PASS=${GIRDER_ADMIN_PASS:-letmein}"
-      - "GIRDER_WORKER_BROKER=${GIRDER_WORKER_BROKER:-amqp://guest:guest@rabbit/default}"
+      - "GIRDER_WORKER_BROKER=${GIRDER_WORKER_BROKER:-amqp://${RABBITMQ_DEFAULT_USER:?Set RABBITMQ_DEFAULT_USER in .env}:${RABBITMQ_DEFAULT_PASS:?Set RABBITMQ_DEFAULT_PASS in .env}@rabbit/${RABBITMQ_DEFAULT_VHOST:-default}}"
       - "GIRDER_WORKER_BACKEND=${GIRDER_WORKER_BACKEND:-rpc://guest:guest@localhost/}"
       - "GIRDER_SETTING_WORKER_API_URL=${GIRDER_SETTING_WORKER_API_URL:-http://girder:8080/api/v1}"
       - "GIRDER_STATIC_ROOT_DIR=/opt/dive/clients/girder"
-      - "GIRDER_NOTIFICATION_REDIS_URL=redis://redis:6379"
+      - "GIRDER_NOTIFICATION_REDIS_URL=redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}@redis:6379"
       - "DIVE_MODEL_CACHE_DIR=/tmp/dive_models"
 
       # Rabbitmq management variables
-      - "RABBITMQ_MANAGEMENT_USERNAME=${RABBITMQ_MANAGEMENT_USERNAME:-guest}"
-      - "RABBITMQ_MANAGEMENT_PASSWORD=${RABBITMQ_MANAGEMENT_PASSWORD:-guest}"
-      - "RABBITMQ_MANAGEMENT_VHOST=${RABBITMQ_MANAGEMENT_VHOST:-default}"
+      - "RABBITMQ_MANAGEMENT_USERNAME=${RABBITMQ_MANAGEMENT_USERNAME:-${RABBITMQ_DEFAULT_USER:?Set RABBITMQ_DEFAULT_USER in .env}}"
+      - "RABBITMQ_MANAGEMENT_PASSWORD=${RABBITMQ_MANAGEMENT_PASSWORD:-${RABBITMQ_DEFAULT_PASS:?Set RABBITMQ_DEFAULT_PASS in .env}}"
+      - "RABBITMQ_MANAGEMENT_VHOST=${RABBITMQ_MANAGEMENT_VHOST:-${RABBITMQ_DEFAULT_VHOST:-default}}"
       - "RABBITMQ_MANAGEMENT_URL=${RABBITMQ_MANAGEMENT_URL:-http://rabbit:15672/}"
       - "RABBITMQ_MANAGEMENT_BROKER_URL_TEMPLATE=${RABBITMQ_MANAGEMENT_BROKER_URL_TEMPLATE}"
-      - "WATCHTOWER_API_TOKEN=${WATCHTOWER_API_TOKEN:-mytoken}"
+      - "WATCHTOWER_API_TOKEN=${WATCHTOWER_API_TOKEN:-}"
       # Google Cloud Storage notifications are refused unless both are set
       - "GCS_PUSH_SERVICE_ACCOUNT=${GCS_PUSH_SERVICE_ACCOUNT:-}"
       - "GCS_PUSH_AUDIENCE=${GCS_PUSH_AUDIENCE:-}"
@@ -152,7 +170,7 @@ services:
     environment:
       - "WORKER_WATCHING_QUEUES=celery"
       - "WORKER_CONCURRENCY=${DEFAULT_WORKER_CONCURRENCY:-3}"
-      - "GIRDER_WORKER_BROKER=${GIRDER_WORKER_BROKER:-amqp://guest:guest@rabbit/default}"
+      - "GIRDER_WORKER_BROKER=${GIRDER_WORKER_BROKER:-amqp://${RABBITMQ_DEFAULT_USER:?Set RABBITMQ_DEFAULT_USER in .env}:${RABBITMQ_DEFAULT_PASS:?Set RABBITMQ_DEFAULT_PASS in .env}@rabbit/${RABBITMQ_DEFAULT_VHOST:-default}}"
       - "GIRDER_WORKER_BACKEND=${GIRDER_WORKER_BACKEND:-rpc://guest:guest@localhost/}"
       - "GIRDER_SETTING_WORKER_API_URL=${GIRDER_SETTING_WORKER_API_URL:-http://girder:8080/api/v1}"
 
@@ -180,14 +198,14 @@ services:
       - "WORKER_WATCHING_QUEUES=pipelines"
       - "WORKER_CONCURRENCY=${PIPELINE_WORKER_CONCURRENCY:-1}"
       - "WORKER_GPU_UUID=${PIPELINE_GPU_UUID}"
-      - "GIRDER_WORKER_BROKER=${GIRDER_WORKER_BROKER:-amqp://guest:guest@rabbit/default}"
-      - "CELERY_BROKER_URL=${CELERY_BROKER_URL:-amqp://guest:guest@rabbit/default}"
+      - "GIRDER_WORKER_BROKER=${GIRDER_WORKER_BROKER:-amqp://${RABBITMQ_DEFAULT_USER:?Set RABBITMQ_DEFAULT_USER in .env}:${RABBITMQ_DEFAULT_PASS:?Set RABBITMQ_DEFAULT_PASS in .env}@rabbit/${RABBITMQ_DEFAULT_VHOST:-default}}"
+      - "CELERY_BROKER_URL=${CELERY_BROKER_URL:-amqp://${RABBITMQ_DEFAULT_USER:?Set RABBITMQ_DEFAULT_USER in .env}:${RABBITMQ_DEFAULT_PASS:?Set RABBITMQ_DEFAULT_PASS in .env}@rabbit/${RABBITMQ_DEFAULT_VHOST:-default}}"
       - "GIRDER_WORKER_BACKEND=${GIRDER_WORKER_BACKEND:-rpc://guest:guest@localhost/}"
       - "GIRDER_SETTING_WORKER_API_URL=${GIRDER_SETTING_WORKER_API_URL:-http://girder:8080/api/v1}"
-      - "GIRDER_MONGO_URI=mongodb://mongo:27017/girder"
-      - "GIRDER_NOTIFICATION_REDIS_URL=redis://redis:6379"
+      - "GIRDER_NOTIFICATION_REDIS_URL=redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}@redis:6379"
     healthcheck:
-      test: ["CMD", "nvidia-smi"]
+      # Without the container's credentials, which a job could read from the process
+      test: ["CMD", "env", "-i", "/usr/bin/nvidia-smi"]
       interval: 15m
       timeout: 10s
       retries: 1
@@ -218,13 +236,14 @@ services:
       - "WORKER_WATCHING_QUEUES=training"
       - "WORKER_CONCURRENCY=${TRAINING_WORKER_CONCURRENCY:-1}"
       - "WORKER_GPU_UUID=${TRAINING_GPU_UUID}"
-      - "GIRDER_NOTIFICATION_REDIS_URL=redis://redis:6379"
-      - "GIRDER_WORKER_BROKER=${GIRDER_WORKER_BROKER:-amqp://guest:guest@rabbit/default}"
-      - "CELERY_BROKER_URL=${CELERY_BROKER_URL:-amqp://guest:guest@rabbit/default}"
+      - "GIRDER_NOTIFICATION_REDIS_URL=redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}@redis:6379"
+      - "GIRDER_WORKER_BROKER=${GIRDER_WORKER_BROKER:-amqp://${RABBITMQ_DEFAULT_USER:?Set RABBITMQ_DEFAULT_USER in .env}:${RABBITMQ_DEFAULT_PASS:?Set RABBITMQ_DEFAULT_PASS in .env}@rabbit/${RABBITMQ_DEFAULT_VHOST:-default}}"
+      - "CELERY_BROKER_URL=${CELERY_BROKER_URL:-amqp://${RABBITMQ_DEFAULT_USER:?Set RABBITMQ_DEFAULT_USER in .env}:${RABBITMQ_DEFAULT_PASS:?Set RABBITMQ_DEFAULT_PASS in .env}@rabbit/${RABBITMQ_DEFAULT_VHOST:-default}}"
       - "GIRDER_WORKER_BACKEND=${GIRDER_WORKER_BACKEND:-rpc://guest:guest@localhost/}"
       - "GIRDER_SETTING_WORKER_API_URL=${GIRDER_SETTING_WORKER_API_URL:-http://girder:8080/api/v1}"
     healthcheck:
-      test: ["CMD", "nvidia-smi"]
+      # Without the container's credentials, which a job could read from the process
+      test: ["CMD", "env", "-i", "/usr/bin/nvidia-smi"]
       interval: 15m
       timeout: 10s
       retries: 1
@@ -247,6 +266,13 @@ services:
       - "${SOCK_PATH:-/var/run/docker.sock}:/var/run/docker.sock"
     labels:
       - "com.centurylinklabs.watchtower.enable=false"
+
+# Services without a password (mongo, memcached) are only on the backend network. The workers
+# that run pipelines are not on it, because a pipeline can be a user's upload.
+networks:
+  default:
+  backend:
+
 volumes:
   addons:
   mongo_db:
