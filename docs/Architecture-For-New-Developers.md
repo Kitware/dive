@@ -94,14 +94,12 @@ Girder is the **data management and REST API** layer. DIVE does not use legacy `
 [project.entry-points."girder.plugin"]
 dive_server = "dive_server:GirderPlugin"
 bucket_notifications = "bucket_notifications:GirderPlugin"
-rabbit_user_queues = "rabbitmq_user_queues:GirderPlugin"
 ```
 
 | Plugin | Package | Role |
 |--------|---------|------|
 | **`dive_server`** | `server/dive_server/` | Core DIVE API, models, static client, route extensions |
 | **`bucket_notifications`** | `server/bucket_notifications/` | GCS bucket notifications → assetstore import |
-| **`rabbit_user_queues`** | `server/rabbitmq_user_queues/` | Per-user private Celery/RabbitMQ queues (requires a public RabbitMQ server and not currently used) |
 
 ### Girder Worker plugin
 
@@ -126,7 +124,7 @@ In `dive_server/__init__.py`, the plugin typically:
 
 - Registers custom Girder models (`trackItem`, `groupItem`, `revisionLogItem`)
 - Mounts REST resources: datasets, annotations, configuration, RPC (job launch)
-- Extends Girder routes (jobs, shared folders, private-queue flags)
+- Extends Girder routes (jobs, shared folders)
 - Serves the built Vue app at `/` and Girder’s UI at `/girder`
 
 ### REST layout (mental model)
@@ -286,7 +284,6 @@ server/
 ├── dive_tasks/        # Celery / Girder Worker plugin
 ├── dive_utils/        # Shared models, constants, serializers
 ├── bucket_notifications/
-├── rabbitmq_user_queues/
 ├── scripts/           # CLI: dive, diveutils
 ├── pyproject.toml     # deps + entry points
 └── tox.ini            # lint, mypy, pytest, docs
@@ -310,7 +307,6 @@ Dependency management: **[uv](https://astral.sh/uv/)** (`uv sync` locally; Docke
 | **`pipelines`** | `girder_worker_pipelines` | Run VIAME detection/tracking/analysis pipelines on a dataset |
 | **`training`** | `girder_worker_training` | VIAME training jobs |
 | **`local`** | `localworker` | Batch postprocess, async assetstore import |
-| **`{login}@private`** | User’s own worker (optional) | Same tasks, routed per-user when private queue is enabled |
 
 Worker entry: `python -m dive_tasks` (see `dive_tasks/__main__.py`, `dive_tasks/celeryconfig.py`).
 
@@ -456,7 +452,6 @@ flowchart LR
 | Area | Location |
 |------|----------|
 | GCS import rules | `server/bucket_notifications/` |
-| Private user queues | `server/rabbitmq_user_queues/` |
 | User documentation | `docs/` + `mkdocs.yml` |
 | Deployment playbooks | `devops/` |
 | CLI utilities | `server/scripts/` (`dive`, `diveutils`) |

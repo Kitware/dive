@@ -43,7 +43,6 @@ services:
       - RABBITMQ_DEFAULT_USER=${RABBITMQ_DEFAULT_USER:?Set RABBITMQ_DEFAULT_USER in .env}
       - RABBITMQ_DEFAULT_PASS=${RABBITMQ_DEFAULT_PASS:?Set RABBITMQ_DEFAULT_PASS in .env}
       - RABBITMQ_DEFAULT_VHOST=${RABBITMQ_DEFAULT_VHOST:-default}
-      - RABBITMQ_DISTRIBUTED_WORKER=${RABBITMQ_DISTRIBUTED_WORKER:-0}
       # No delivery acknowledgement timeout: tasks are acked late, and a training
       # run can last weeks. With a timeout, a task outliving it has its channel
       # closed, which stops the worker's consumer and queues the task to run
@@ -142,7 +141,6 @@ services:
       - "RABBITMQ_MANAGEMENT_PASSWORD=${RABBITMQ_MANAGEMENT_PASSWORD:-${RABBITMQ_DEFAULT_PASS:?Set RABBITMQ_DEFAULT_PASS in .env}}"
       - "RABBITMQ_MANAGEMENT_VHOST=${RABBITMQ_MANAGEMENT_VHOST:-${RABBITMQ_DEFAULT_VHOST:-default}}"
       - "RABBITMQ_MANAGEMENT_URL=${RABBITMQ_MANAGEMENT_URL:-http://rabbit:15672/}"
-      - "RABBITMQ_MANAGEMENT_BROKER_URL_TEMPLATE=${RABBITMQ_MANAGEMENT_BROKER_URL_TEMPLATE}"
       - "WATCHTOWER_API_TOKEN=${WATCHTOWER_API_TOKEN:-}"
       # Google Cloud Storage notifications are refused unless both are set
       - "GCS_PUSH_SERVICE_ACCOUNT=${GCS_PUSH_SERVICE_ACCOUNT:-}"

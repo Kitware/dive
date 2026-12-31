@@ -1,5 +1,4 @@
 import os
-import time
 
 import cherrypy
 from dive_utils import constants
@@ -38,29 +37,6 @@ def migrate():
     print('Migrations up to date!')
 
 
-def refreshPrivateQueuePermissions(attempts=10, delay=3):
-    """Re-apply RabbitMQ permissions, which existing private queue accounts keep until set again"""
-    from rabbitmq_user_queues.constants import UserQueueMarker
-    from rabbitmq_user_queues.views import refresh_all_permissions
-
-    if User().findOne({UserQueueMarker: {'$exists': True}}) is None:
-        return
-    for attempt in range(1, attempts + 1):
-        try:
-            count = refresh_all_permissions()
-            print(f'Private queues: refreshed RabbitMQ permissions of {count} users')
-            return
-        except Exception as err:
-            # RabbitMQ may still be starting
-            print(f'Private queues: attempt {attempt} of {attempts} failed: {err}')
-            if attempt < attempts:
-                time.sleep(delay)
-    print(
-        'WARNING: RabbitMQ permissions of existing private queue users were NOT refreshed. '
-        'Restart this service once RabbitMQ is reachable.'
-    )
-
-
 def createInitialUser():
     try:
         User().createUser(
@@ -97,4 +73,3 @@ if __name__ == '__main__':
     createAssetstore()
     configure()
     migrate()
-    refreshPrivateQueuePermissions()
