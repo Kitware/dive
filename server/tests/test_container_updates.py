@@ -60,7 +60,7 @@ class Server:
         self.queues = {
             'celery@cpu.example': ['celery'],
             'celery@gpu': ['pipelines'],
-            'celery@home': ['ann@private'],
+            'celery@other': ['unrelated'],
         }
         self.control = MagicMock()
         inspect = self.control.inspect.return_value
@@ -133,11 +133,11 @@ def test_update_waits_for_running_jobs_and_holds_queued_ones(server):
     updates.tick()
     assert server.phase == updates.WAITING
     assert '/v1/update' not in server.calls
-    # Shared workers take no more jobs; a user's own worker is left alone
+    # DIVE's workers take no more jobs; queues that are not DIVE's are left alone
     assert server.queues == {
         'celery@cpu.example': [],
         'celery@gpu': [],
-        'celery@home': ['ann@private'],
+        'celery@other': ['unrelated'],
     }
 
     server.jobs = []

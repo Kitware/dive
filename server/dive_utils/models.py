@@ -393,11 +393,6 @@ class DatasetSourceMedia(DiveModel):
     sourceVideo: Optional[MediaResource] = None
 
 
-class PrivateQueueEnabledResponse(DiveModel):
-    enabled: bool
-    token: Optional[dict] = None
-
-
 class CocoMetadata(DiveModel):
     categories: Dict[int, dict]
     keypoint_categories: Dict[int, dict]

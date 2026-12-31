@@ -48,7 +48,6 @@ dependencies = [
   "girder_worker_utils>=0.9.0,<1",
   "pydantic==2.14.4",
   "pydantic-settings>=2.14.0",
-  "pyrabbit2==1.0.7",
   "typing-extensions>=4.2.0",
   "GPUtil>=1.4.0",
   "requests>=2.27.1",
@@ -95,7 +94,6 @@ dive = "scripts.entrypoint_main:cli"
 [project.entry-points."girder.plugin"]
 dive_server = "dive_server:GirderPlugin"
 bucket_notifications = "bucket_notifications:GirderPlugin"
-rabbit_user_queues = "rabbitmq_user_queues:GirderPlugin"
 
 [project.entry-points."girder_worker_plugins"]
 dive_tasks = "dive_tasks:DIVEPlugin"
@@ -105,7 +103,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["bucket_notifications", "dive_server", "dive_tasks", "dive_utils", "rabbitmq_user_queues"]
+packages = ["bucket_notifications", "dive_server", "dive_tasks", "dive_utils"]
 include = ["**/*.mako"]
 
 [tool.hatch.build.targets.sdist]
@@ -114,7 +112,6 @@ include = [
   "dive_server/",
   "dive_tasks/",
   "dive_utils/",
-  "rabbitmq_user_queues/",
   "scripts/",
   "README.md",
   "**/*.mako",
