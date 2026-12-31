@@ -52,7 +52,7 @@ def _multicam_folder(camera_folder_ids):
 def pipeline_run_env():
     """Patch everything run_pipeline touches except the metadata attachment resolution."""
     with (
-        patch('dive_server.crud_rpc.verify_pipe'),
+        patch('dive_server.crud_rpc.verify_pipe', side_effect=lambda user, pipeline: pipeline),
         patch('dive_server.crud_rpc.crud.getCloneRoot'),
         patch('dive_server.crud_rpc.crud.get_multicam_parent_folder') as multicam_parent,
         patch('dive_server.crud_rpc.crud.get_multicam_camera_name') as camera_name,
