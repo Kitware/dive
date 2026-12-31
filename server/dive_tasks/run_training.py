@@ -9,12 +9,15 @@ from girder_worker.app import app
 from girder_worker.task import Task
 from girder_worker.utils import JobManager, JobStatus
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
 from dive_tasks import utils
 from dive_tasks.gpu_slots import LEASE_LOST_MESSAGE, gpu_memory_slot
-from dive_tasks.manager import patch_manager
+from dive_tasks.manager import REQUEST_TIMEOUT_SECONDS, TRANSIENT_HTTP_STATUS, patch_manager
 from dive_tasks.viame_config import Config
 from dive_utils import constants
+from dive_utils.trained_files import describe_files
 from dive_utils.types import ExportTrainedPipelineJob, TrainingJob
 
 
@@ -52,6 +55,44 @@ class TrainingStopRelay:
         )
 
 
+def record_training_output(
+    request, manager: JobManager, gc: GirderClient, folder_id: str, results_path: Path
+):
+    """
+    Tell the server which files this job is about to upload, so that users may run them.
+
+    By content and before the upload, so nothing can be swapped in between.
+    """
+    key = getattr(request, constants.OUTPUT_KEY_HEADER, None)
+    if not key:
+        # Queued by a server from before output keys, which records the files when it restarts
+        return
+    # The job URL is <api root>/job/<job id>
+    api_url, _, job_id = str(manager.url).rstrip('/').rpartition('/job/')
+    session = requests.Session()
+    retry = Retry(
+        total=6,
+        backoff_factor=2,
+        status_forcelist=sorted(TRANSIENT_HTTP_STATUS),
+        allowed_methods=None,
+        raise_on_status=False,
+    )
+    session.mount('http://', HTTPAdapter(max_retries=retry))
+    session.mount('https://', HTTPAdapter(max_retries=retry))
+    with session:
+        response = session.post(
+            f'{api_url}/dive_rpc/train/{job_id}/output',
+            headers=dict(manager.headers or {}),
+            json={
+                'key': key,
+                'folderId': str(folder_id),
+                'files': describe_files(results_path, gc.transformFilename),
+            },
+            timeout=REQUEST_TIMEOUT_SECONDS,
+        )
+    response.raise_for_status()
+
+
 @app.task(bind=True, acks_late=True, ignore_results=True)
 def export_trained_pipeline(self: Task, params: ExportTrainedPipelineJob):
     conf = Config()
@@ -78,7 +119,9 @@ def export_trained_pipeline(self: Task, params: ExportTrainedPipelineJob):
         onnx_path = output_path / output_name
         convert_to_onnx_pipeline_path = conf.viame_pipeline_path / "convert_model_to_onnx.pipe"
 
-        gc.downloadFolderRecursive(input_folder_id, str(trained_pipeline_path))
+        utils.download_trained_pipeline(
+            gc, input_folder_id, trained_pipeline_path, params.get('trained_files')
+        )
         extensions = ['*.weights', '*.ckpt', '*.pth']
         model_file = None
 
@@ -250,7 +293,9 @@ def train_pipeline(self: Task, params: TrainingJob):
                 trained_pipeline_path = utils.make_directory(
                     _working_directory_path / 'trained_pipeline'
                 )
-                gc.downloadFolderRecursive(model["folderId"], str(trained_pipeline_path))
+                utils.download_trained_pipeline(
+                    gc, model["folderId"], trained_pipeline_path, params.get('trained_files')
+                )
                 model_path = trained_pipeline_path / model["name"]
             elif model.get('path', False):
                 model_path = model['path']
@@ -303,5 +348,8 @@ def train_pipeline(self: Task, params: TrainingJob):
                 constants.TrainedPipelineMarker: True,
                 "trained_on": dataset_input_list,
             },
+        )
+        record_training_output(
+            self.request, manager, gc, girder_output_folder['_id'], training_results_path
         )
         gc.upload(f"{training_results_path}/*", girder_output_folder["_id"])

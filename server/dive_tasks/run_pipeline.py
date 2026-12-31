@@ -35,6 +35,7 @@ from dive_tasks.registration_output import ingest_registration_output
 from dive_tasks.single_camera_pipeline import csv_rows, finish_single_camera_run
 from dive_tasks.viame_config import Config
 from dive_utils import constants, fromMeta
+from dive_utils.trained_files import TrainedFile
 from dive_utils.types import GirderModel, MulticamCameraJob, MulticamPipelineJob, PipelineJob
 
 
@@ -103,9 +104,12 @@ def _resolve_pipeline_path(
     gc: GirderClient,
     pipeline: dict,
     trained_pipeline_path: Path,
+    trained_files: Optional[List[TrainedFile]] = None,
 ) -> Path:
     if pipeline["type"] == constants.TrainedPipelineCategory:
-        gc.downloadFolderRecursive(pipeline["folderId"], str(trained_pipeline_path))
+        utils.download_trained_pipeline(
+            gc, pipeline["folderId"], trained_pipeline_path, trained_files
+        )
         return trained_pipeline_path / pipeline["pipe"]
     return conf.get_extracted_pipeline_path() / pipeline["pipe"]
 
@@ -291,7 +295,9 @@ def run_pipeline(self: Task, params: PipelineJob):
         img_list_path = input_path / 'img_list_file.txt'
 
         check_canceled = utils.download_cancel_check(manager)
-        pipeline_path = _resolve_pipeline_path(conf, gc, pipeline, trained_pipeline_path)
+        pipeline_path = _resolve_pipeline_path(
+            conf, gc, pipeline, trained_pipeline_path, params.get('trained_files')
+        )
 
         assert pipeline_path.exists(), (
             "Requested pipeline could not be found."

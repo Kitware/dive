@@ -4,6 +4,7 @@ from pydantic import ConfigDict
 from typing_extensions import NotRequired, TypedDict
 
 from dive_utils.base_model import DiveModel
+from dive_utils.trained_files import TrainedFile
 
 __all__ = [
     "Attributes",
@@ -132,6 +133,8 @@ class PipelineDescription(TypedDict):
     # Trained packs only: the folder's `requires_input` metadata. The client uses it
     # to offer saving pending edits before the run.
     requiresInput: NotRequired[Optional[bool]]
+    # Trained packs only: whether the current user may run it. See dive_server.trained_pipelines.
+    runnable: NotRequired[bool]
 
 
 class PipelineRuntimeParams(TypedDict, total=False):
@@ -184,6 +187,8 @@ class PipelineJob(TypedDict):
     # target declared by the pipe's `# Metadata File:` header.
     metadata_file_item_id: NotRequired[Optional[str]]
     metadata_file_key: NotRequired[Optional[str]]
+    # Trained pipelines: the only files of the pack the job may use; None or absent for any.
+    trained_files: NotRequired[Optional[List[TrainedFile]]]
     # Set when a single-camera pipeline runs on one camera folder of a multicam parent.
     camera_name: NotRequired[Optional[str]]
     # Name for a sibling dataset created from filter/transcode/disparity media output.
@@ -224,6 +229,8 @@ class TrainingJob(TypedDict):
     annotated_frames_only: bool  # Train on only the annotated frames
     label_txt: Optional[str]  # Contents of a labels.txt to include in training
     model: Optional[TrainingModelTuneArgs]  # Model for fine-tune training
+    # The only files of the fine-tune model's pack the job may use; None or absent for any
+    trained_files: NotRequired[Optional[List[TrainedFile]]]
     timeout_seconds: NotRequired[Optional[int]]  # Stop and keep the best model after this long
     user_id: str  # user id who started the job
     user_login: str  # login of user who started the kjob
@@ -264,6 +271,8 @@ class ExportTrainedPipelineJob(TypedDict):
     input_folder: str  # Where the model to export is
     output_folder: str  # Where to upload results
     output_name: str  # Name of the exported file
+    # The only files of the pack the job may use; None or absent for any
+    trained_files: NotRequired[Optional[List[TrainedFile]]]
     user_id: str  # user id who started the job
     user_login: str  # login of user who started the job
 
