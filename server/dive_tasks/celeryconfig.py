@@ -3,6 +3,7 @@ import os
 
 from girder_client import GirderClient
 
+from dive_tasks.message_format import ACCEPT_CONTENT
 from dive_utils.constants import UserPrivateQueueEnabledMarker
 from dive_utils.private_queue import private_control_exchange, private_queue_name
 
@@ -47,8 +48,8 @@ if broker_url is None:
 
 worker_send_task_events = False
 
-# DIVE and Girder send only these. Pickle is left out because loading it can run any code.
-accept_content = ['json', 'girder_io']
+# DIVE and Girder send only these. dive_tasks.message_format limits what they can hold.
+accept_content = ACCEPT_CONTENT
 
 # https://docs.celeryproject.org/en/stable/userguide/configuration.html#std-setting-worker_prefetch_multiplier
 worker_prefetch_multiplier = 1

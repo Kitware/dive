@@ -24,7 +24,7 @@ Update your `.env` (and any external orchestration) to use Girder 5 names:
 | `WORKER_API_URL` | `GIRDER_SETTING_WORKER_API_URL` | Server-side Girder setting `worker.api_url` stamped into jobs at schedule time (e.g. `http://girder:8080/api/v1`). |
 | *(not used)* | `GIRDER_WORKER_API_URL` | Optional **worker-side** override of the stamped API URL for callbacks. Set on remote workers that cannot reach the server-stamped URL. |
 | *(not used)* | `GIRDER_WORKER_BACKEND` | Celery result backend (Compose default: `rpc://guest:guest@localhost/`). |
-| *(not used)* | `GIRDER_NOTIFICATION_REDIS_URL` | Redis URL for Girder notification fan-out (e.g. `redis://redis:6379`). |
+| *(not used)* | `GIRDER_NOTIFICATION_REDIS_URL` | Redis URL for Girder notification fan-out (e.g. `redis://:PASSWORD@redis:6379`). |
 | *(not used)* | `GIRDER_STATIC_ROOT_DIR` | Path to built web client inside the Girder container (set in Compose). |
 
 `GIRDER_WORKER_BACKEND` is **not** a replacement for `WORKER_API_URL`. Do not point it at `http://…/api/v1`.
@@ -34,7 +34,7 @@ Use `GIRDER_SETTING_WORKER_API_URL` on the **web server** (what gets stamped int
 ## Recommended upgrade steps
 
 1. **Back up** MongoDB and any asset store data before upgrading.
-2. **Merge or checkout** the Girder 5 branch and copy `.env.default` changes into your `.env`.
+2. **Merge or checkout** the Girder 5 branch and copy `.env.default` changes into your `.env`, including the [required passwords](Deployment-Docker-Compose.md#passwords).
 3. **Set image tag** if needed (for example `TAG=latest` in `.env`), then pull images.
 4. **Add Redis** — use the `redis` service from `docker-compose.yml` or an external Redis instance and set `GIRDER_NOTIFICATION_REDIS_URL` on `girder` and all worker services.
 5. **Rename variables** in `.env` per the table above.

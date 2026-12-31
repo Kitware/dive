@@ -9,7 +9,9 @@ class DIVEPlugin(GirderWorkerPluginABC):
     def __init__(self, app, *args, **kwargs):
         self.app = app
         from dive_tasks.manager import patch_job_manager_class
+        from dive_tasks.message_format import restrict_message_formats
 
+        restrict_message_formats()
         patch_job_manager_class()
 
     def task_imports(self):

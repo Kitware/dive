@@ -59,6 +59,8 @@ services:
   watchtower:
     image: nickfedor/watchtower:1
     container_name: watchtower
+    networks:
+      - backend
     restart: always
     command: >
       --rolling-restart
@@ -68,7 +70,7 @@ services:
       - "TZ=${TIMEZONE:-America/New_York}"
       # The port is not published: only other containers reach it, and Girder limits it to admins
       - WATCHTOWER_HTTP_API_ENDPOINTS=update,check,containers,history
-      - "WATCHTOWER_HTTP_API_TOKEN=${WATCHTOWER_API_TOKEN:-mytoken}"
+      - "WATCHTOWER_HTTP_API_TOKEN=${WATCHTOWER_API_TOKEN:?Set WATCHTOWER_API_TOKEN in .env}"
       # The GPU worker image is several GB; keep in step with UPDATE_TIMEOUT in container_updates.py
       - WATCHTOWER_HTTP_API_UPDATE_TIMEOUT=2h
       # Watchtower refuses rolling restarts of containers that depend on each other
@@ -81,6 +83,8 @@ services:
   duplicati:
     image: linuxserver/duplicati:latest
     container_name: duplicati
+    networks:
+      - backend
     restart: always
     ports:
       - "8200:8200" # Port is not exposed outside vpn

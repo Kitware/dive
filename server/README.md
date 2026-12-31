@@ -36,7 +36,7 @@ uv sync --group dev
 ### Running in development with docker
 
 ```bash
-# Copy .env.default and make any changes
+# Copy .env.default, then replace the placeholder passwords and make any changes
 cp .env.default .env
 
 # Option 1) Build the project from source

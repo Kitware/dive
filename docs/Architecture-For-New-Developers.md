@@ -203,7 +203,8 @@ Configuration for Compose and containers is driven by a **`.env`** file in the r
 
 ```bash
 cp .env.default .env
-# edit .env — see inline comments in .env.default
+# replace every userchangeme and passchangeme
+# edit the rest of .env — see inline comments in .env.default
 ```
 
 Common variables (see [Running with Docker Compose](Deployment-Docker-Compose.md) for the full list):
@@ -237,7 +238,7 @@ By default, each GPU worker container receives **`WORKER_GPU_UUID`** from the en
 
 The same variables also pick the device Docker gives each container: `device_ids` in `docker-compose.yml` is `${PIPELINE_GPU_UUID:-0}` / `${TRAINING_GPU_UUID:-0}`. So a container only sees the GPU its UUID names, and the two workers can run on separate GPUs. If a UUID is **unset**, the container gets GPU `0`. If a UUID is wrong, Docker refuses to start the container.
 
-Inside the container, `get_gpu_environment()` in `server/dive_tasks/viame_config.py` matches **`WORKER_GPU_UUID`** against the visible GPUs (via GPUtil). On a match it sets **`CUDA_VISIBLE_DEVICES`** so VIAME/Kwiver uses that device. GPU memory scheduling (`server/dive_tasks/gpu_slots.py`) reads that device's VRAM with `nvidia-smi`. If the UUID matches no visible GPU, the scheduler falls back to the smallest visible GPU and writes a warning to the job log.
+Inside the container, `get_gpu_environment()` in `server/dive_tasks/viame_config.py` matches **`WORKER_GPU_UUID`** against the visible GPUs (via `nvidia-smi`). On a match it sets **`CUDA_VISIBLE_DEVICES`** so VIAME/Kwiver uses that device. GPU memory scheduling (`server/dive_tasks/gpu_slots.py`) reads that device's VRAM with `nvidia-smi`. If the UUID matches no visible GPU, the scheduler falls back to the smallest visible GPU and writes a warning to the job log.
 
 List GPU UUIDs on the host (for example):
 
@@ -271,7 +272,7 @@ Set different UUIDs in `.env` to dedicate **one physical GPU to pipelines** and 
 | **Development** | `cd client && npm run serve` (Vite proxies API to `:8010`) | Girder hot-reloads via override; **workers must be restarted** for Celery changes |
 | **Production** | `npm run build:web` baked into image | Single container serves API + static files |
 
-Quick start: `cp .env.default .env` → edit `.env` if needed → `docker compose up -d` → http://localhost:8010
+Quick start: `cp .env.default .env` → replace the placeholder usernames and passwords in `.env` → `docker compose up -d` → http://localhost:8010
 
 More detail: [Running with Docker Compose](Deployment-Docker-Compose.md).
 

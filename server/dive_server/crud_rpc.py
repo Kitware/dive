@@ -2033,7 +2033,7 @@ def _postprocess(
             newjob = tasks.convert_images.apply_async(
                 queue=_get_queue_name(user),
                 kwargs=dict(
-                    folderId=dsFolder["_id"],
+                    folderId=str(dsFolder["_id"]),
                     user_id=str(user["_id"]),
                     user_login=str(user["login"]),
                     import_annotations=defer_annotation_import,
@@ -2202,7 +2202,7 @@ def convert_large_image(
         newjob = tasks.convert_large_images.apply_async(
             queue=_get_queue_name(user),
             kwargs=dict(
-                folderId=dsFolder["_id"],
+                folderId=str(dsFolder["_id"]),
                 user_id=str(user["_id"]),
                 user_login=str(user["login"]),
                 girder_client_token=str(token["_id"]),

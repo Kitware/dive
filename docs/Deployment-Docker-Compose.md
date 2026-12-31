@@ -34,7 +34,7 @@ SSH into the target server and install these system dependencies.
 * Install NVIDIA Driver ([version specified in VIAME](https://github.com/VIAME/VIAME#installations))
     * `sudo ubuntu-drivers install` usually works.
 * Install `docker` version **19.03+** [guide](https://docs.docker.com/engine/install/ubuntu/)
-* Install `docker-compose` version **1.28.0+** [guide](https://docs.docker.com/compose/install/)
+* Install `docker-compose` version **2.20+** [guide](https://docs.docker.com/compose/install/)
 * Install [nvidia-container-toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/install-guide.html#docker)
 
 ## Basic deployment
@@ -52,6 +52,7 @@ cd /opt/dive
 cp .env.default .env
 
 # Edit the .env file
+# Replace every userchangeme and passchangeme: see Passwords below
 # See configuration options below and inline comments
 nano .env
 
@@ -63,7 +64,35 @@ docker-compose pull
 docker-compose -f docker-compose.yml up -d
 ```
 
-VIAME server will be running at [http://localhost:8010](http://localhost:8010/). You should see a page that looks like this. The default username and password is `admin:letmein`.
+VIAME server will be running at [http://localhost:8010](http://localhost:8010/). You should see a page that looks like this. Log in with the `GIRDER_ADMIN_USER` and `GIRDER_ADMIN_PASS` from your `.env`.
+
+### Passwords
+
+`.env.default` sets every username to `userchangeme` and every password to `passchangeme`. These values are public, so replace all of them. The web server refuses to start while any of them is still a placeholder or a default from an earlier version (`admin`, `letmein`, `guest`, `mytoken`), and its log (`docker-compose logs girder`) names the ones to change. Only a development server, which uses `docker-compose.override.yml`, starts with them.
+
+| Variable | Used for |
+|----------|----------|
+| GIRDER_ADMIN_USER, GIRDER_ADMIN_PASS | The first admin account, created when the database is empty. Changing them later does not change an existing account. |
+| RABBITMQ_DEFAULT_USER, RABBITMQ_DEFAULT_PASS | RabbitMQ. Docker Compose does not start without them. |
+| REDIS_PASSWORD | Redis. Docker Compose does not start without it. |
+| WATCHTOWER_API_TOKEN | Container updates. `docker-compose.prod.yml` does not start without it. |
+
+Generate each password with this command. The RabbitMQ and Redis values become part of URLs, so use only letters and digits.
+
+``` bash
+openssl rand -hex 24
+```
+
+These passwords matter because users can upload and run their own pipelines, and a pipeline can run any code inside the worker container. DIVE keeps the passwords out of a pipeline's environment, and keeps MongoDB and memcached, which have no password, on a separate `backend` network that the pipeline workers cannot reach. This limits what an uploaded pipeline can do, but it isn't a sandbox: only give accounts to people you trust to run code on the workers.
+
+!!! warning "Upgrading from a version without these passwords"
+
+    1. Let all queued and running jobs finish. Recreating the RabbitMQ container empties its queues.
+    2. Get the new files with `git pull`, then add `GIRDER_ADMIN_USER`, `GIRDER_ADMIN_PASS`, `RABBITMQ_DEFAULT_USER`, `RABBITMQ_DEFAULT_PASS` and `REDIS_PASSWORD` to your `.env`, and `WATCHTOWER_API_TOKEN` if you use `docker-compose.prod.yml`. Your existing admin account and its password stay the same. If no account uses the email `admin@admin.com` any more, a second admin account is created from the new values.
+    3. If your `.env` sets `GIRDER_WORKER_BROKER`, `CELERY_BROKER_URL` or a `RABBITMQ_MANAGEMENT_` variable with `guest:guest`, remove it or update it.
+    4. Run `docker-compose pull`, then `docker-compose up -d`, with the same `-f` options as usual.
+
+    If you mounted your own directory as the assetstore, its files must belong to root. The `localworker` service can no longer read files that only another user can access.
 
 ### Docker Compose profile behavior
 
@@ -191,16 +220,16 @@ The web VM runs RabbitMQ, Redis, and Mongo as Compose services and should keep i
 
 On the worker VM, uncomment and set these to point at `WEB_HOST`:
 
-* `GIRDER_WORKER_BROKER` — RabbitMQ URL on the web VM (e.g. `amqp://guest:guest@WEB_HOST/default`)
+* `GIRDER_WORKER_BROKER` — RabbitMQ URL on the web VM (e.g. `amqp://RABBITMQ_USER:RABBITMQ_PASSWORD@WEB_HOST/default`)
 * `GIRDER_WORKER_API_URL` — Girder API URL reachable from this worker (e.g. `http://WEB_HOST:8010/api/v1`)
-* `GIRDER_NOTIFICATION_REDIS_URL` — Redis URL on the web VM (e.g. `redis://WEB_HOST:6379`); required so workers can publish job/UI status notifications
+* `GIRDER_NOTIFICATION_REDIS_URL` — Redis URL on the web VM (e.g. `redis://:REDIS_PASSWORD@WEB_HOST:6379`); required so workers can publish job/UI status notifications
 
 Example:
 
 ```
-GIRDER_WORKER_BROKER=amqp://guest:guest@WEB_HOST/default
+GIRDER_WORKER_BROKER=amqp://RABBITMQ_USER:RABBITMQ_PASSWORD@WEB_HOST/default
 GIRDER_WORKER_API_URL=http://WEB_HOST:8010/api/v1
-GIRDER_NOTIFICATION_REDIS_URL=redis://WEB_HOST:6379
+GIRDER_NOTIFICATION_REDIS_URL=redis://:REDIS_PASSWORD@WEB_HOST:6379
 ```
 
 ### Required connectivity
@@ -301,12 +330,12 @@ This image contains both the backend and client.
 | Variable | Default | Description |
 |----------|---------|-------------|
 | GIRDER_MONGO_URI | `mongodb://mongo:27017/girder` | a mongodb connection string |
-| GIRDER_ADMIN_USER | `admin` | admin username |
-| GIRDER_ADMIN_PASS | `letmein` | admin password |
-| GIRDER_WORKER_BROKER | `amqp://guest:guest@rabbit/default` | RabbitMQ connection string (Celery broker) |
+| GIRDER_ADMIN_USER | none that is accepted outside development | admin username |
+| GIRDER_ADMIN_PASS | none that is accepted outside development | admin password |
+| GIRDER_WORKER_BROKER | `amqp://<RABBITMQ_DEFAULT_USER>:<RABBITMQ_DEFAULT_PASS>@rabbit/default` | RabbitMQ connection string (Celery broker) |
 | GIRDER_WORKER_BACKEND | `rpc://guest:guest@localhost/` | Celery result backend (RPC) |
 | GIRDER_SETTING_WORKER_API_URL | `http://girder:8080/api/v1` | Girder system setting `worker.api_url` stamped into jobs at schedule time. Default is correct for single-node and for `localworker` on the Compose network. See [Worker API URL settings](#worker-api-url-settings). |
-| GIRDER_NOTIFICATION_REDIS_URL | `redis://redis:6379` | Redis URL for notification fan-out |
+| GIRDER_NOTIFICATION_REDIS_URL | `redis://:<REDIS_PASSWORD>@redis:6379` | Redis URL for notification fan-out |
 | GIRDER_STATIC_ROOT_DIR | `/opt/dive/clients/girder` | Built web client static files (set in image/Compose) |
 
 There is additional configuration for the RabbitMQ Management plugin. It only matters if you intend to allow individual users to configure private job runners in standalone mode, and can otherwise be ignored.
@@ -315,8 +344,8 @@ There is additional configuration for the RabbitMQ Management plugin. It only ma
 |----------|---------|-------------|
 | GCS_PUSH_SERVICE_ACCOUNT | null | Service account of the Pub/Sub subscription allowed to send [bucket notifications](Deployment-Storage.md#pubsub-notifications) |
 | GCS_PUSH_AUDIENCE | null | Audience of that subscription. Notifications are refused unless both are set |
-| RABBITMQ_MANAGEMENT_USERNAME | `guest` | Management API username |
-| RABBITMQ_MANAGEMENT_PASSWORD | `guest` | Management API password |
+| RABBITMQ_MANAGEMENT_USERNAME | `RABBITMQ_DEFAULT_USER` | Management API username |
+| RABBITMQ_MANAGEMENT_PASSWORD | `RABBITMQ_DEFAULT_PASS` | Management API password |
 | RABBITMQ_MANAGEMENT_VHOST | `default` | Virtual host should match `GIRDER_WORKER_BROKER` |
 | RABBITMQ_MANAGEMENT_URL | `http://rabbit:15672/` | Management API Url |
 
@@ -333,10 +362,10 @@ This image contains a celery worker to run VIAME pipelines and transcoding jobs.
 | WORKER_WATCHING_QUEUES | null | one of `celery`, `pipelines`, `training`.  Ignored in standalone mode. |
 | WORKER_CONCURRENCY | `# of CPU cores` | max concurrnet jobs. **Lower this if you run training** |
 | WORKER_GPU_UUID | null | leave empty to use all visible GPUs.  Specify a UUID (from `nvidia-smi -L`) to use a specific device. In Compose, set `PIPELINE_GPU_UUID` / `TRAINING_GPU_UUID` in `.env` instead: they set both this variable and the device Docker gives the container. |
-| GIRDER_WORKER_BROKER | `amqp://guest:guest@rabbit/default` | RabbitMQ connection string. Ignored in standalone mode. |
+| GIRDER_WORKER_BROKER | `amqp://<RABBITMQ_DEFAULT_USER>:<RABBITMQ_DEFAULT_PASS>@rabbit/default` | RabbitMQ connection string. Ignored in standalone mode. |
 | GIRDER_WORKER_API_URL | unset | Optional per-worker override of the Girder API base URL used for callbacks. Set on remote/external workers that cannot reach the URL stamped by the server (e.g. `http://WEB_HOST:8010/api/v1`). See [Worker API URL settings](#worker-api-url-settings). Ignored in standalone mode when using `DIVE_API_URL`. |
 | GIRDER_SETTING_WORKER_API_URL | `http://girder:8080/api/v1` | Only meaningful on the **web server** (stamped at schedule time). Setting it on a worker process does not override callback URLs at runtime — use `GIRDER_WORKER_API_URL` instead. |
-| GIRDER_NOTIFICATION_REDIS_URL | `redis://redis:6379` | Redis for notifications when running workers in Compose |
+| GIRDER_NOTIFICATION_REDIS_URL | `redis://:<REDIS_PASSWORD>@redis:6379` | Redis for notifications when running workers in Compose |
 | KWIVER_DEFAULT_LOG_LEVEL | `warn` | Log level for VIAME pipeline jobs (env name unchanged; used by the Kwiver logging stack) |
 | DIVE_USERNAME | null | Username to start private queue processor. Providing this enables standalone mode. |
 | DIVE_PASSWORD | null | Password for private queue processor. Providing this enables standalone mode. |

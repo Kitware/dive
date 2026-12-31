@@ -9,6 +9,7 @@ import shlex
 import subprocess
 from typing import Callable, Dict, List, Optional, Tuple
 
+from dive_tasks.job_environment import job_environment
 from dive_tasks.pipeline_creates_dataset import is_disparity_image_pipeline
 from dive_utils import constants
 from dive_utils.types import MulticamCameraJob, MulticamRegistrationJob, PipelineDescription
@@ -93,6 +94,7 @@ def extract_video_frames(
             capture_output=True,
             text=True,
             check=False,
+            env=job_environment(),
         )
         # stderr is ffmpeg's own banner/progress logging even on success; the
         # exit code and the output file are the actual success signal.
