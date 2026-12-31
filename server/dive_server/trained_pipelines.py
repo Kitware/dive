@@ -13,6 +13,7 @@ its Girder job token is not enough, since the job's owner can read that from the
 from datetime import datetime, timezone
 import hashlib
 import hmac
+import logging
 import secrets
 from typing import Dict, List, Optional, Tuple
 
@@ -30,6 +31,8 @@ from typing_extensions import Annotated
 from dive_utils import TRUTHY_META_VALUES, constants, types
 from dive_utils.base_model import DiveModel
 from dive_utils.trained_files import CHUNK_BYTES, TrainedFile
+
+logger = logging.getLogger(__name__)
 
 UPLOAD_REFUSED = (
     'This pipeline was uploaded or changed after training. '
@@ -138,7 +141,7 @@ def _store_files(folder: types.GirderModel, files: List[TrainedFile]):
     Folder().update({'_id': folder['_id']}, {'$set': {constants.TrainedFilesField: files}})
 
 
-def record_earlier_training() -> Tuple[int, int]:
+def record_earlier_training() -> Tuple[int, int, int]:
     """
     Record the files of pipelines trained before DIVE kept lists. Safe to run repeatedly.
 
@@ -146,22 +149,32 @@ def record_earlier_training() -> Tuple[int, int]:
     Replacing a file's content also renews that date. Jobs that have an output key are left out:
     they record their own files, and a user could time an upload to match them.
 
-    Returns how many pipelines were recorded, and how many were left as uploads.
+    This runs while the server starts, so a pipeline that cannot be read must not stop it. It
+    counts as an upload until a later start can read it.
+
+    Returns how many pipelines were recorded, were left as uploads, and could not be read.
     """
-    recorded = skipped = 0
+    recorded = skipped = failed = 0
     query = {
         f'meta.{constants.TrainedPipelineMarker}': {'$in': TRUTHY_META_VALUES},
         constants.TrainedFilesField: {'$exists': False},
     }
     for folder in list(Folder().find(query)):
-        window = _upload_window(folder)
-        files = _files_stored_during(folder, *window) if window else []
+        try:
+            window = _upload_window(folder)
+            files = _files_stored_during(folder, *window) if window else []
+        except Exception:
+            logger.exception(
+                'Could not read trained pipeline %s (%s)', folder['name'], folder['_id']
+            )
+            failed += 1
+            continue
         _store_files(folder, files)
         if files:
             recorded += 1
         else:
             skipped += 1
-    return recorded, skipped
+    return recorded, skipped, failed
 
 
 def _utc(value: datetime) -> datetime:

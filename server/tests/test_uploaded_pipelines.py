@@ -164,11 +164,31 @@ class TestEarlierTraining:
 
     def test_only_files_stored_by_the_job_count(self):
         files = [('detector.pipe', 1), ('swapped.pth', 60)]
-        assert self._run(self._job(), *files) == ((1, 0), ['detector.pipe'])
+        assert self._run(self._job(), *files) == ((1, 0, 0), ['detector.pipe'])
 
     def test_folder_without_its_job_stays_an_upload(self):
-        assert self._run(None, ('detector.pipe', 1)) == ((0, 1), [])
-        assert self._run(self._job(parent='elsewhere'), ('detector.pipe', 1)) == ((0, 1), [])
+        assert self._run(None, ('detector.pipe', 1)) == ((0, 1, 0), [])
+        assert self._run(self._job(parent='elsewhere'), ('detector.pipe', 1)) == ((0, 1, 0), [])
+
+    def test_unreadable_pipeline_does_not_stop_the_others(self):
+        broken, good = _folder(name='Broken'), {**_folder(name='Good'), '_id': 'good'}
+
+        def files_stored(folder, *window):
+            if folder is broken:
+                raise OSError('missing from the assetstore')
+            return [PIPE]
+
+        with (
+            patch('dive_server.trained_pipelines.Folder') as folders,
+            patch('dive_server.trained_pipelines._upload_window', return_value=(1, 2)),
+            patch('dive_server.trained_pipelines._files_stored_during', side_effect=files_stored),
+        ):
+            folders.return_value.find.return_value = [broken, good]
+            assert trained_pipelines.record_earlier_training() == (1, 0, 1)
+        # The broken one keeps no list, so that the next start tries it again
+        folders.return_value.update.assert_called_once_with(
+            {'_id': 'good'}, {'$set': {constants.TrainedFilesField: [PIPE]}}
+        )
 
 
 class TestWorker:

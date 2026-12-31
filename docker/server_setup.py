@@ -37,10 +37,11 @@ def migrate():
         print('Migration: Rename annotationItem to trackItem: skipped')
 
     # Pipelines trained by earlier versions have no list of the files their job produced
-    recorded, skipped = record_earlier_training()
+    recorded, skipped, failed = record_earlier_training()
     print(
         f'Migration: Trained pipelines: recorded {recorded}, '
-        f'treated {skipped} without a matching training job as uploads'
+        f'treated {skipped} without a matching training job as uploads, '
+        f'could not read {failed} (tried again at the next start)'
     )
     print('Migrations up to date!')
 
