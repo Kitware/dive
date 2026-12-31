@@ -1,5 +1,5 @@
 ---
-- name: Install VIAME Worker with Nvidia Docker
+- name: Prepare a host for VIAME Web or the VIAME CLI
   hosts: all
   become: yes
   vars:
@@ -49,16 +49,7 @@
       args:
         executable: /bin/bash
 
-    - name: Install Python 3
-      apt:
-        name: python3-pip
-
-    - name: Install Docker SDK for Python 3
-      pip:
-        name: "docker" 
-
     - name: Restart docker daemon for config changes
       ansible.builtin.systemd:
         state: restarted
         name: docker
-

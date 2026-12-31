@@ -31,7 +31,7 @@ To run the provisioning tools below, you need the following installed on your ow
 
 !!! note
 
-    Google Cloud worker provisioning can **only be done** from an Ubuntu Linux 18.04+ host.  Ansible and terraform should work on Windows Subsystem for Linux (WSL) if you only have a windows host.  You could also use a cheap CPU-only cloud instance to run these tools.
+    Google Cloud provisioning can **only be done** from an Ubuntu Linux 18.04+ host.  Ansible and terraform should work on Windows Subsystem for Linux (WSL) if you only have a windows host.  You could also use a cheap CPU-only cloud instance to run these tools.
 
 * [Install Google Cloud SDK](https://cloud.google.com/sdk/docs/install)
 * [Install Terraform](https://learn.hashicorp.com/tutorials/terraform/install-cli)
@@ -90,7 +90,7 @@ terraform destroy -var "project_name=<GCloud-Project-Id>"
 
 ## Configure with Ansible
 
-This step will prepare the new host to run a VIAME worker by installing nvidia drivers, docker, and downloading VIAME and all optional addons.
+This step prepares the new host. It installs the NVIDIA driver, then docker for scenario 1, or VIAME and all optional addons for scenario 2.
 
 !!! warning
 
