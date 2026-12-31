@@ -154,6 +154,8 @@ export interface DiveConfiguration {
   updatePending?: boolean;
   /** Admin-set maximum for a training job's time limit, in hours; null for no maximum. */
   maxTrainingHours?: number | null;
+  /** The current user is in the group that may import and run uploaded pipelines. */
+  canRunUploadedPipelines?: boolean;
 }
 
 export interface JobsDisabledConfig {
@@ -224,6 +226,23 @@ function putMaxTrainingHours(maxTrainingHours: number | null) {
     'dive_configuration/max_training_hours',
     { maxTrainingHours },
   );
+}
+
+/** The group whose members may run uploaded pipelines, or null when nobody may. */
+function getUploadedPipelinesGroup() {
+  return girderRest.get<{ groupId: string | null }>('dive_configuration/uploaded_pipelines_group');
+}
+
+function putUploadedPipelinesGroup(groupId: string | null) {
+  return girderRest.put<{ groupId: string | null }>(
+    'dive_configuration/uploaded_pipelines_group',
+    { groupId },
+  );
+}
+
+/** Every group, for an administrator to choose from. */
+function getGroups() {
+  return girderRest.get<{ _id: string; name: string }[]>('group', { params: { limit: 0 } });
 }
 
 function getPipelineList() {
@@ -318,6 +337,9 @@ export {
   putBrandData,
   putJobsDisabled,
   putMaxTrainingHours,
+  getUploadedPipelinesGroup,
+  putUploadedPipelinesGroup,
+  getGroups,
   getPipelineList,
   getTrainingConfigurations,
   getAddons,

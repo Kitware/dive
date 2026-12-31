@@ -167,6 +167,8 @@ interface Pipe {
   onnxConvertible?: boolean;
   /** Web trained packs: the pack's `requires_input` setting. Read it through `pipelineRequiresInput`. */
   requiresInput?: boolean;
+  /** Web trained packs: false for an upload that the current user may not run. */
+  runnable?: boolean;
 }
 
 interface Category {

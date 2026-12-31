@@ -36,6 +36,23 @@ describe('pipelineMenuFilters', () => {
     expect(filtered.detector).toBeDefined();
   });
 
+  it('leaves out uploads the user may not run', () => {
+    const trained = {
+      description: '',
+      pipes: [
+        {
+          name: 'trained here', type: 'trained', pipe: 'a.pipe', runnable: true,
+        },
+        {
+          name: 'uploaded', type: 'trained', pipe: 'b.pipe', runnable: false,
+        },
+      ],
+    };
+    const filtered = filterPipelinesForDatasets({ ...samplePipelines, trained }, [], [1]);
+    expect(filtered.trained.pipes.map((pipe) => pipe.name)).toEqual(['trained here']);
+    expect(filtered.detector.pipes).toHaveLength(1);
+  });
+
   it('shows stereo only for all-stereo selection', () => {
     const filtered = filterPipelinesForDatasets(samplePipelines, ['stereo'], [2]);
     expect(filtered.stereo).toBeDefined();

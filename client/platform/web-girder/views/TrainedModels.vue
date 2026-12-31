@@ -39,7 +39,9 @@ export default defineComponent({
     const { prompt } = usePrompt();
     const router = useRouter();
     const girderRest = useGirderRest();
-    const { getPipelinesEnabled, getTrainingEnabled } = useConfig();
+    const {
+      getPipelinesEnabled, getTrainingEnabled, canRunUploadedPipelines, loadConfig,
+    } = useConfig();
 
     const unsortedPipelines = ref({} as Pipelines);
     const search = ref('');
@@ -137,7 +139,9 @@ export default defineComponent({
         router.push(defaultHomeRoute());
         return;
       }
-      unsortedPipelines.value = await getPipelineList();
+      // The config loaded with the page can predate a login or a group change
+      const [pipelines] = await Promise.all([getPipelineList(), loadConfig()]);
+      unsortedPipelines.value = pipelines;
     });
 
     const trainedModels = computed(() => {
@@ -197,8 +201,12 @@ export default defineComponent({
       }
     }
 
+    function canConvert(item: Pipe) {
+      return !!item.onnxConvertible && item.runnable !== false;
+    }
+
     async function exportModel(item: Pipe) {
-      if (!item.onnxConvertible) return;
+      if (!canConvert(item)) return;
       try {
         await exportTrainedPipeline(item.folderId!, item);
         router.push('/jobs');
@@ -216,6 +224,9 @@ export default defineComponent({
     }
 
     function onnxTooltip(item: Pipe) {
+      if (item.runnable === false) {
+        return 'Uploaded models can only be converted by members of the group your administrator chose';
+      }
       return item.onnxConvertible
         ? 'Convert to ONNX'
         : 'ONNX conversion requires a .weights, .ckpt, or .pth file in the model pack';
@@ -278,6 +289,8 @@ export default defineComponent({
       exportModel,
       browseModel,
       onnxTooltip,
+      canConvert,
+      canRunUploadedPipelines,
       items: trainedModels,
       headers: trainedHeadersTmpl,
       search,
@@ -301,7 +314,12 @@ export default defineComponent({
       <v-card-title>
         Trained Models
         <v-spacer />
-        <v-btn color="primary" :disabled="busy" @click="openFilePicker">
+        <v-btn
+          v-if="canRunUploadedPipelines"
+          color="primary"
+          :disabled="busy"
+          @click="openFilePicker"
+        >
           <v-icon start>
             mdi-import
           </v-icon>
@@ -375,6 +393,19 @@ export default defineComponent({
         no-data-text="You don't have any trained model"
         :search="search"
       >
+        <template #[`item.name`]="{ item }">
+          {{ item.name }}
+          <v-chip
+            v-if="item.runnable === false"
+            size="small"
+            color="warning"
+            class="ml-2"
+            title="Uploaded or changed after training. Only members of the group your administrator chose can run it."
+          >
+            Uploaded, can't run
+          </v-chip>
+        </template>
+
         <template #[`item.browse`]="{ item }">
           <v-btn
             :key="item.name"
@@ -404,7 +435,7 @@ export default defineComponent({
                   :key="item.name"
                   color="info"
                   size="small"
-                  :disabled="busy || !item.onnxConvertible"
+                  :disabled="busy || !canConvert(item)"
                   aria-label="Convert to ONNX"
                   @click="exportModel(item)"
                 >

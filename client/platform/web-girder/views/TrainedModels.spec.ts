@@ -9,12 +9,18 @@ const mocks = vi.hoisted(() => ({
   importModelPack: vi.fn(),
   prompt: vi.fn(),
   push: vi.fn(),
+  canRunUploadedPipelines: { value: true, __v_isRef: true },
 }));
 vi.mock('dive-common/apispec', () => ({ useApi: () => mocks }));
 vi.mock('dive-common/vue-utilities/prompt-service', () => ({ usePrompt: () => ({ prompt: mocks.prompt }) }));
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock('platform/web-girder/store/useConfig', () => ({
-  useConfig: () => ({ getPipelinesEnabled: () => true, getTrainingEnabled: () => true }),
+  useConfig: () => ({
+    getPipelinesEnabled: () => true,
+    getTrainingEnabled: () => true,
+    canRunUploadedPipelines: mocks.canRunUploadedPipelines,
+    loadConfig: async () => {},
+  }),
 }));
 vi.mock('platform/web-girder/plugins/girder', () => ({ useGirderRest: () => ({ user: { _id: 'me' } }) }));
 vi.mock('platform/web-girder/api', () => ({ importModelPack: mocks.importModelPack, getUri: vi.fn() }));
@@ -25,6 +31,7 @@ const model = {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.useRealTimers();
+  mocks.canRunUploadedPipelines.value = true;
   mocks.getPipelineList.mockResolvedValue({ trained: { pipes: [model] } });
   mocks.importModelPack.mockImplementation(async (_file: File, onProgress?: (loaded: number, total?: number) => void) => {
     onProgress?.(50, 100);
@@ -137,6 +144,17 @@ it('does not start ONNX conversion when the pack is not convertible', async () =
   await wrapper.vm.exportModel({ ...model, onnxConvertible: false });
   expect(mocks.exportTrainedPipeline).not.toHaveBeenCalled();
   expect(mocks.push).not.toHaveBeenCalled();
+  wrapper.unmount();
+});
+
+it('does not offer importing or converting uploads to users who may not run them', async () => {
+  mocks.canRunUploadedPipelines.value = false;
+  const wrapper = mountModels();
+  expect(wrapper.text()).not.toContain('Import');
+  const upload = { ...model, runnable: false };
+  await wrapper.vm.exportModel(upload);
+  expect(mocks.exportTrainedPipeline).not.toHaveBeenCalled();
+  expect(wrapper.vm.onnxTooltip(upload)).toContain('administrator');
   wrapper.unmount();
 });
 
