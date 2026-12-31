@@ -16,7 +16,8 @@ if [ -n "$WORKER_CONCURRENCY" ]; then
     CONCURRENCY_ARGUMENT="--concurrency $WORKER_CONCURRENCY"
 fi
 
-exec uv run --no-sync python \
+# Not through `uv run`, which stays alive with the credentials in its environment
+exec python \
     -m dive_tasks \
     -l info \
     --without-gossip --without-mingle \

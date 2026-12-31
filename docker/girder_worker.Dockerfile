@@ -27,7 +27,8 @@ RUN apt-get update && \
   apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # use distro-provided tini binary for current architecture
-RUN ln -sf /usr/bin/tini /tini
+# Not readable, so that a job cannot read the credentials in its environment through /proc
+RUN chmod 0711 /usr/bin/tini && ln -sf /usr/bin/tini /tini
 
 
 
@@ -55,17 +56,18 @@ COPY server/ /opt/dive/src/
 RUN useradd --create-home --uid 1099 --shell=/bin/bash dive
 # Create a directory for VIAME Addons
 RUN install -g dive -o dive -d /tmp/addons
-RUN chown -R dive /opt/dive/local/
-
-# Switch to the new user
-USER dive
+# Installed as root, so that a job, which runs as dive, cannot change the worker's own code
 RUN uv sync --frozen --no-dev
 
 # Copy BtbN ffmpeg/ffprobe into the path used by entrypoint_worker.sh
 RUN install -d /opt/dive/local/ffmpeg
 COPY --from=ffmpeg-builder /tmp/ffextracted/bin/ffmpeg /tmp/ffextracted/bin/ffprobe /opt/dive/local/ffmpeg/
 # Copy provision scripts
-COPY --chown=dive:dive docker/entrypoint_worker.sh /
+COPY docker/entrypoint_worker.sh /
 
-ENTRYPOINT ["/tini", "--"]
+# Switch to the new user
+USER dive
+
+# Started from a shell, because tini is only hidden from jobs when dive, not Docker, executes it
+ENTRYPOINT ["/bin/sh", "-c", "exec /tini -- \"$@\"", "sh"]
 CMD ["/entrypoint_worker.sh"]

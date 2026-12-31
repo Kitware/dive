@@ -23,6 +23,7 @@ from girder_client import GirderClient, HttpError
 from girder_worker.task import Task
 from girder_worker.utils import JobManager, JobStatus
 
+from dive_tasks.job_environment import job_environment
 from dive_tasks.manager import CanceledError, is_canceling
 from dive_utils import constants, models, multicam_camera_order, tiff_kind
 from dive_utils.type_hierarchy import (
@@ -568,7 +569,7 @@ def stream_subprocess(
     # kill the full process tree (shell + VIAME children).
     launch_kwargs = dict(popen_kwargs)
     launch_kwargs.setdefault('start_new_session', True)
-    env = dict(launch_kwargs.get('env') or os.environ)
+    env = job_environment(launch_kwargs.get('env'))
     env.setdefault('PYTHONUNBUFFERED', '1')
     launch_kwargs['env'] = env
 

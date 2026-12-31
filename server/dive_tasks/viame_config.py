@@ -5,6 +5,7 @@ from typing import Dict
 from GPUtil import getGPUs
 
 from dive_tasks import utils
+from dive_tasks.job_environment import job_environment
 from dive_utils.types import AvailableJobSchema
 
 EMPTY_JOB_SCHEMA: AvailableJobSchema = {
@@ -19,9 +20,9 @@ EMPTY_JOB_SCHEMA: AvailableJobSchema = {
 
 def get_gpu_environment() -> Dict[str, str]:
     """Get environment variables for using CUDA enabled GPUs."""
-    env = os.environ.copy()
+    env = job_environment()
 
-    gpu_uuid = env.get("WORKER_GPU_UUID")
+    gpu_uuid = os.environ.get("WORKER_GPU_UUID")
     gpus = [gpu.id for gpu in getGPUs() if gpu.uuid == gpu_uuid]
 
     # Only set this env var if WORKER_GPU_UUID was supplied,

@@ -26,7 +26,8 @@ FROM kitware/viame:gpu-algorithms-web AS worker
 # install tini init system
 ENV TINI_VERSION=v0.19.0
 ADD https://github.com/krallin/tini/releases/download/${TINI_VERSION}/tini /tini
-RUN chmod +x /tini
+# Not readable, so that a job cannot read the credentials in its environment through /proc
+RUN chmod 0711 /tini
 
 
 
@@ -58,17 +59,18 @@ COPY server/ /opt/dive/src/
 RUN useradd --create-home --uid 1099 --shell=/bin/bash dive
 # Create a directory for VIAME Addons
 RUN install -g dive -o dive -d /tmp/addons
-RUN chown -R dive /opt/dive/local/
-
-# Switch to the new user
-USER dive
+# Installed as root, so that a job, which runs as dive, cannot change the worker's own code
 RUN uv sync --frozen --no-dev
 
 # Copy the built python installation
 # Copy ffmpeg (BtbN layout: bin/ffmpeg, bin/ffprobe)
 COPY --from=ffmpeg-builder /tmp/ffextracted/bin/ffmpeg /tmp/ffextracted/bin/ffprobe /opt/dive/local/ffmpeg/
 # Copy provision scripts
-COPY --chown=dive:dive docker/entrypoint_worker.sh /
+COPY docker/entrypoint_worker.sh /
 
-ENTRYPOINT ["/tini", "--"]
+# Switch to the new user
+USER dive
+
+# Started from a shell, because tini is only hidden from jobs when dive, not Docker, executes it
+ENTRYPOINT ["/bin/sh", "-c", "exec /tini -- \"$@\"", "sh"]
 CMD ["/entrypoint_worker.sh"]
