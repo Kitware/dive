@@ -87,7 +87,7 @@ These passwords matter because some users can upload and run their own pipelines
 
 !!! warning "Upgrading from a version where everyone could run uploads"
 
-    Until an administrator chooses a group, nobody can run uploaded pipelines. Update the web server and the workers together, or new models can't be run by users outside the group.
+    Until an administrator chooses a group, nobody can run uploaded pipelines. Let queued and running training finish first, because a model from training that finishes after the upgrade counts as an upload. Update the web server and the workers together, or new models can't be run by users outside the group.
 
     When the web server starts, it looks for the training job of each existing model and keeps the files that the job stored. Models whose job record was deleted, and files replaced since training, count as uploads. The `girder` log shows how many there were of each.
 

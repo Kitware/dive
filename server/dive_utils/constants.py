@@ -14,6 +14,8 @@ MAX_TRAINING_HOURS_CONFIG = 'max_training_hours_config'
 DEFAULT_MAX_TRAINING_HOURS = 120.0  # 5 days
 # Admin setting: the group whose members may run pipelines and models that users uploaded
 UPLOADED_PIPELINES_GROUP_CONFIG = 'uploaded_pipelines_group_config'
+# When this server first recorded the files of earlier trained pipelines. Not shown to admins.
+TRAINED_FILES_START_CONFIG = 'trained_files_start_config'
 # Largest training time limit that fits a 32-bit integer in the trainer, about 68 years
 MAX_TRAINING_TIMEOUT_SECONDS = 2**31 - 1
 

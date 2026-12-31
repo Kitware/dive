@@ -128,6 +128,11 @@ class TestRecordTrainingOutput:
 class TestEarlierTraining:
     PUSHED = datetime(2026, 1, 1, 12, tzinfo=timezone.utc)
 
+    @pytest.fixture(autouse=True)
+    def first_run(self, group):
+        group.return_value = (self.PUSHED + timedelta(days=1)).isoformat()
+        return group
+
     def _run(self, job, *files):
         """Record a folder holding one item per (name, minutes after the upload began)."""
         stored = {
@@ -169,6 +174,18 @@ class TestEarlierTraining:
     def test_folder_without_its_job_stays_an_upload(self):
         assert self._run(None, ('detector.pipe', 1)) == ((0, 1, 0), [])
         assert self._run(self._job(parent='elsewhere'), ('detector.pipe', 1)) == ((0, 1, 0), [])
+
+    def test_job_that_finished_after_the_first_run_does_not_count(self, first_run):
+        # Its owner could have set the status to match an upload
+        first_run.return_value = (self.PUSHED + timedelta(minutes=4)).isoformat()
+        assert self._run(self._job(), ('detector.pipe', 1)) == ((0, 1, 0), [])
+
+    def test_first_run_is_remembered(self, first_run):
+        first_run.return_value = None
+        assert self._run(self._job(), ('detector.pipe', 1)) == ((1, 0, 0), ['detector.pipe'])
+        key, stored = trained_pipelines.Setting.return_value.set.call_args.args
+        assert key == constants.TRAINED_FILES_START_CONFIG
+        assert datetime.fromisoformat(stored).tzinfo is not None
 
     def test_unreadable_pipeline_does_not_stop_the_others(self):
         broken, good = _folder(name='Broken'), {**_folder(name='Good'), '_id': 'good'}

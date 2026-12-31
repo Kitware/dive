@@ -65,7 +65,7 @@ def record_training_output(
     """
     key = getattr(request, constants.OUTPUT_KEY_HEADER, None)
     if not key:
-        # Queued by a server from before output keys, which records the files when it restarts
+        # Queued before the server had output keys: the result counts as an upload
         return
     # The job URL is <api root>/job/<job id>
     api_url, _, job_id = str(manager.url).rstrip('/').rpartition('/job/')

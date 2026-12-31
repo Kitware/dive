@@ -146,14 +146,16 @@ def record_earlier_training() -> Tuple[int, int, int]:
     Record the files of pipelines trained before DIVE kept lists. Safe to run repeatedly.
 
     A file counts if Girder stored it while its successful training job was uploading results.
-    Replacing a file's content also renews that date. Jobs that have an output key are left out:
-    they record their own files, and a user could time an upload to match them.
+    Replacing a file's content also renews that date. Users can change the status of their own
+    jobs, and so could time an upload to match one. Only jobs that finished before the first run
+    count, which is before anyone had a reason to. Later jobs record their own files.
 
     This runs while the server starts, so a pipeline that cannot be read must not stop it. It
     counts as an upload until a later start can read it.
 
     Returns how many pipelines were recorded, were left as uploads, and could not be read.
     """
+    before = _first_run()
     recorded = skipped = failed = 0
     query = {
         f'meta.{constants.TrainedPipelineMarker}': {'$in': TRUTHY_META_VALUES},
@@ -161,7 +163,7 @@ def record_earlier_training() -> Tuple[int, int, int]:
     }
     for folder in list(Folder().find(query)):
         try:
-            window = _upload_window(folder)
+            window = _upload_window(folder, before)
             files = _files_stored_during(folder, *window) if window else []
         except Exception:
             logger.exception(
@@ -177,12 +179,24 @@ def record_earlier_training() -> Tuple[int, int, int]:
     return recorded, skipped, failed
 
 
+def _first_run() -> datetime:
+    """When this server first recorded earlier training, which is now if it has not yet."""
+    stored = Setting().get(constants.TRAINED_FILES_START_CONFIG)
+    if stored:
+        return datetime.fromisoformat(stored)
+    now = datetime.now(timezone.utc)
+    Setting().set(constants.TRAINED_FILES_START_CONFIG, now.isoformat())
+    return now
+
+
 def _utc(value: datetime) -> datetime:
     return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
 
 
-def _upload_window(folder: types.GirderModel) -> Optional[Tuple[datetime, datetime]]:
-    """When the job that made this folder uploaded its results."""
+def _upload_window(
+    folder: types.GirderModel, before: datetime
+) -> Optional[Tuple[datetime, datetime]]:
+    """When the job that made this folder uploaded its results, if it finished in time."""
     created = _utc(folder['created'])
     for job in Job().find(
         {
@@ -197,7 +211,7 @@ def _upload_window(folder: types.GirderModel) -> Optional[Tuple[datetime, dateti
         times = {entry['status']: _utc(entry['time']) for entry in job.get('timestamps') or []}
         start = times.get(CustomJobStatus.PUSHING_OUTPUT)
         end = times.get(JobStatus.SUCCESS)
-        if start and end and start <= created <= end:
+        if start and end and start <= created <= end <= before:
             return start, end
     return None
 

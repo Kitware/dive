@@ -7,7 +7,7 @@ from girder.api import access
 from girder.api.describe import Description, autoDescribeRoute
 from girder.api.rest import Resource, setRawResponse, setResponseHeader
 from girder.constants import AccessType
-from girder.exceptions import RestException
+from girder.exceptions import RestException, ValidationException
 from girder.models.folder import Folder
 from girder.models.group import Group
 from girder.models.setting import Setting
@@ -75,6 +75,16 @@ def validateUploadedPipelinesGroupConfig(doc):
     val = doc['value']
     if val is not None:
         crud.get_validated_model(models.UploadedPipelinesGroupConfig, **val)
+
+
+@setting_utilities.validator({constants.TRAINED_FILES_START_CONFIG})
+def validateTrainedFilesStartConfig(doc):
+    try:
+        started = datetime.fromisoformat(doc['value'])
+    except (TypeError, ValueError):
+        started = None
+    if started is None or started.tzinfo is None:
+        raise ValidationException('The start time must be an ISO 8601 date with a time zone.')
 
 
 class ConfigurationResource(Resource):
