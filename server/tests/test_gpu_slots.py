@@ -66,7 +66,7 @@ def test_late_renew_failure_after_success_does_not_raise(monkeypatch):
         lost.set()
 
 
-def test_standalone_worker_yields_unset_event(monkeypatch):
+def test_worker_without_redis_yields_unset_event(monkeypatch):
     monkeypatch.setattr(gpu_slots, '_redis_client', lambda: None)
     with gpu_memory_slot({}) as lost:
         assert isinstance(lost, threading.Event)
@@ -144,14 +144,14 @@ def test_acquire_times_out_while_waiting(monkeypatch):
             pass
 
 
-def test_standalone_worker_runs_whole_gpu_task_uncoordinated(monkeypatch):
+def test_worker_without_redis_runs_whole_gpu_task_uncoordinated(monkeypatch):
     """Training (reserve_all) must still run on workers without Redis."""
     monkeypatch.setattr(gpu_slots, '_redis_client', lambda: None)
     with gpu_memory_slot({}, reserve_all=True) as lost:
         assert not lost.is_set()
 
 
-def test_standalone_worker_rejects_declared_pipe(monkeypatch):
+def test_worker_without_redis_rejects_declared_pipe(monkeypatch):
     monkeypatch.setattr(gpu_slots, '_redis_client', lambda: None)
     with pytest.raises(RuntimeError, match='GIRDER_NOTIFICATION_REDIS_URL'):
         with gpu_memory_slot({'metadata': {'gpuMemoryExclusive': True, 'gpuMemoryDeclared': True}}):
