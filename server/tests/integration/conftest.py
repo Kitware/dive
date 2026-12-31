@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 import time
 from typing import Any, Dict, List
@@ -280,7 +281,10 @@ def getTestFolder(client: GirderClient):
 @pytest.fixture(scope="module")
 def admin_client() -> GirderClient:
     gc = GirderClient(apiUrl='http://localhost:8010/api/v1')
-    gc.authenticate(username='admin', password='letmein')
+    gc.authenticate(
+        username=os.environ.get('GIRDER_ADMIN_USER', 'admin'),
+        password=os.environ.get('GIRDER_ADMIN_PASS', 'letmein'),
+    )
     return gc
 
 
