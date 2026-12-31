@@ -11,6 +11,8 @@ On web, your own models are listed first, followed by those shared with you.
 - **Import** (top right of Trained Models) accepts a ZIP of `.pipe` files, model
   weights, and supporting files. Imported packs appear in Trained Models and in
   the Trained pipeline list. Web imports belong to the current user and are private.
+  On web, only [members of the uploaded pipelines group](#who-can-run-uploaded-pipelines-web)
+  see this button.
 - **Export to ZIP** downloads or saves all files in the selected model pack,
   including other pipelines and nested model folders. The ZIP can be imported
   into either DIVE Web or Desktop.
@@ -18,6 +20,42 @@ On web, your own models are listed first, followed by those shared with you.
   from exporting the complete pack.
 - **Delete** removes the whole pack, including its pipelines and weights. If a
   pack has multiple pipelines listed, deleting any one of them removes the pack.
+
+### Who can run uploaded pipelines (web)
+
+A pipeline can run any code on the server's workers, so DIVE Web separates what it
+trained from what users uploaded:
+
+| | Everyone | Uploaded pipelines group |
+| --- | --- | --- |
+| Run installed (VIAME and addon) pipelines | Yes | Yes |
+| Run, fine-tune from or convert models trained on this server, including shared ones | Yes | Yes |
+| Import a model pack | No | Yes |
+| Run, fine-tune from or convert an uploaded model | No | Yes |
+| Override pipeline settings that the pipeline does not offer (API only) | No | Yes |
+
+Uploading images, videos and annotations, and running pipelines or training on them,
+is not affected.
+
+Changing a trained model counts as uploading: a replaced file stops the model from
+running, and files added to its folder are ignored. Models you can't run are marked
+**Uploaded, can't run** in Trained Models and are left out of the Run Pipeline menu and
+the fine-tuning list. You can still browse, download and delete them.
+
+![Trained Models with uploads that can't run](images/Models/web-uploaded-models.png)
+
+An administrator chooses the group under **Admin → Jobs → Uploaded Pipelines**:
+
+1. Create a group in the Girder interface (**Groups**) and add the users to it. Girder
+   makes whoever creates a group its first member.
+2. Select it on the Admin page and click **Save Group**.
+
+![Uploaded Pipelines on the Admin page](images/Admin/uploaded-pipelines-group.png)
+
+Until a group is chosen, nobody can run uploads. Administrators need to be members too.
+Anyone who manages the group can add members, so choose one that only administrators manage.
+
+On desktop, everyone can import and run pipelines.
 
 ### Accepted ZIP layouts
 
@@ -51,7 +89,7 @@ If your pipe must accept input, set the **pipeline folder** metadata property `r
 
 ### Including base pipelines
 
-User-uploaded pipelines may depend on any pipe already installed from the base image or an addon using `include <pipename>.pipe` . Depending on other user-uploaded pipes is not supported.
+Uploaded pipelines may depend on any pipe already installed from the base image or an addon using `include <pipename>.pipe` . Depending on other user-uploaded pipes is not supported.
 
 !!! tip
 

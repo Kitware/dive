@@ -162,7 +162,7 @@ DIVE asks for confirmation first.  Once confirmed, a stop can't be taken back.  
 
 ## Pipeline Import and Export
 
-Pipelines created outside of VIAME Web can be upload and shared with other users.  See [Pipeline Import and Export](Pipeline-Import-Export.md) for upload steps and [pipe file headers](Pipeline-Import-Export.md#pipe-file-headers) (including `# Metadata File:` and `# Image List Keys:`).
+Members of the [uploaded pipelines group](Pipeline-Import-Export.md#who-can-run-uploaded-pipelines-web) can upload and run pipelines created outside of VIAME Web.  See [Pipeline Import and Export](Pipeline-Import-Export.md) for upload steps and [pipe file headers](Pipeline-Import-Export.md#pipe-file-headers) (including `# Metadata File:` and `# Image List Keys:`).
 
 ## Unsaved changes
 

@@ -7,8 +7,9 @@ from girder.api import access
 from girder.api.describe import Description, autoDescribeRoute
 from girder.api.rest import Resource, setRawResponse, setResponseHeader
 from girder.constants import AccessType
-from girder.exceptions import RestException
+from girder.exceptions import RestException, ValidationException
 from girder.models.folder import Folder
+from girder.models.group import Group
 from girder.models.setting import Setting
 from girder.models.token import Token
 from girder.models.user import User
@@ -16,7 +17,7 @@ from girder.utility import setting_utilities
 from girder_jobs.models.job import Job
 import requests
 
-from dive_server import container_updates, crud, crud_rpc, worker_capabilities
+from dive_server import container_updates, crud, crud_rpc, trained_pipelines, worker_capabilities
 from dive_tasks import tasks
 from dive_utils import TRUTHY_META_VALUES, addons, constants, models, stereo_models, types
 
@@ -69,6 +70,23 @@ def validateMaxTrainingHoursConfig(doc):
         crud.get_validated_model(models.MaxTrainingHoursConfig, **val)
 
 
+@setting_utilities.validator({constants.UPLOADED_PIPELINES_GROUP_CONFIG})
+def validateUploadedPipelinesGroupConfig(doc):
+    val = doc['value']
+    if val is not None:
+        crud.get_validated_model(models.UploadedPipelinesGroupConfig, **val)
+
+
+@setting_utilities.validator({constants.TRAINED_FILES_START_CONFIG})
+def validateTrainedFilesStartConfig(doc):
+    try:
+        started = datetime.fromisoformat(doc['value'])
+    except (TypeError, ValueError):
+        started = None
+    if started is None or started.tzinfo is None:
+        raise ValidationException('The start time must be an ISO 8601 date with a time zone.')
+
+
 class ConfigurationResource(Resource):
     """Configuration resource handles get/set of global configuration"""
 
@@ -91,6 +109,8 @@ class ConfigurationResource(Resource):
         self.route("PUT", ("installed_addons",), self.update_installed_addons)
         self.route("PUT", ("jobs_disabled",), self.update_jobs_disabled)
         self.route("PUT", ("max_training_hours",), self.update_max_training_hours)
+        self.route("GET", ("uploaded_pipelines_group",), self.get_uploaded_pipelines_group)
+        self.route("PUT", ("uploaded_pipelines_group",), self.update_uploaded_pipelines_group)
         self.route("POST", ("upgrade_pipelines",), self.upgrade_pipelines)
         self.route("GET", ("update_containers",), self.get_container_updates)
         self.route("GET", ("update_containers", "check"), self.check_container_updates)
@@ -111,6 +131,7 @@ class ConfigurationResource(Resource):
             'jobsDisabledMessage': jobs_disabled['message'],
             'updatePending': container_updates.is_pending(),
             'maxTrainingHours': worker_capabilities.get_max_training_hours(),
+            'canRunUploadedPipelines': trained_pipelines.can_run_uploads(self.getCurrentUser()),
         }
 
     @access.public
@@ -269,6 +290,33 @@ class ConfigurationResource(Resource):
         validated = crud.get_validated_model(models.MaxTrainingHoursConfig, **data)
         Setting().set(constants.MAX_TRAINING_HOURS_CONFIG, validated.model_dump())
         return {'maxTrainingHours': worker_capabilities.get_max_training_hours()}
+
+    @access.admin
+    @autoDescribeRoute(
+        Description("Get the group whose members may run uploaded pipelines and models")
+    )
+    def get_uploaded_pipelines_group(self):
+        return {'groupId': trained_pipelines.get_uploaders_group_id()}
+
+    @access.admin
+    @autoDescribeRoute(
+        Description("Set the group whose members may run uploaded pipelines and models")
+        .jsonParam(
+            "data",
+            'JSON object with groupId: a group ID, or null to let nobody run them',
+            paramType='body',
+            requireObject=True,
+            required=True,
+        )
+        .errorResponse("There is no such group.")
+        .errorResponse("The user is not an administrator.", 403)
+    )
+    def update_uploaded_pipelines_group(self, data):
+        validated = crud.get_validated_model(models.UploadedPipelinesGroupConfig, **data)
+        if validated.groupId is not None:
+            Group().load(validated.groupId, force=True, exc=True)
+        Setting().set(constants.UPLOADED_PIPELINES_GROUP_CONFIG, validated.model_dump())
+        return {'groupId': trained_pipelines.get_uploaders_group_id()}
 
     # https://github.com/VIAME/VIAME/raw/main/cmake/download_viame_addons.csv - CSV URL
     @access.admin

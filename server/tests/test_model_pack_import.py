@@ -7,8 +7,13 @@ from zipfile import ZipFile
 from girder.exceptions import RestException
 import pytest
 
-from dive_server import crud_rpc, model_pack
-from dive_utils.constants import TrainedPipelineMarker
+from dive_server import crud_rpc, model_pack, trained_pipelines
+from dive_utils.constants import TrainedFilesField, TrainedPipelineMarker
+
+
+@pytest.fixture(autouse=True)
+def may_run_uploads(monkeypatch):
+    monkeypatch.setattr(trained_pipelines, 'can_run_uploads', lambda user: True)
 
 
 def archive():
@@ -122,8 +127,39 @@ def test_dynamic_models_mark_onnx_convertible_when_weights_present(monkeypatch):
             'ownerId': 'user',
             'onnxConvertible': True,
             'requiresInput': False,
+            'runnable': True,
         }
     ]
+
+
+def test_uploads_are_listed_as_not_runnable_and_not_offered_for_training(monkeypatch):
+    monkeypatch.setattr(trained_pipelines, 'can_run_uploads', lambda user: False)
+    folders = MagicMock()
+    trained = [
+        {'path': 'detector.pipe', 'size': 4, 'sha512': 'a'},
+        {'path': 'fish.pth', 'size': 7, 'sha512': 'b'},
+    ]
+    folder = {'_id': 'pack', 'name': 'Fish', 'ownerLogin': 'owner', 'creatorId': 'user'}
+    folder[TrainedFilesField] = trained
+    folders.collection.aggregate.side_effect = lambda _: iter([{'results': [folder]}])
+    folders.findWithPermissions.return_value = [folder]
+    folders.filter.side_effect = lambda doc, **kwargs: doc
+    folders.childItems.return_value = [
+        {'name': 'detector.pipe', 'size': 4},
+        {'name': 'added.pipe', 'size': 4},
+        {'name': 'fish.pth', 'size': 7},
+    ]
+    monkeypatch.setattr(crud_rpc, 'Folder', lambda: folders)
+
+    def runnable():
+        pipes = crud_rpc._load_dynamic_pipelines({'_id': 'user'})['trained']['pipes']
+        return {pipe['pipe']: pipe['runnable'] for pipe in pipes}
+
+    assert runnable() == {'detector.pipe': True, 'added.pipe': False}
+    assert crud_rpc._load_dynamic_models({'_id': 'user'})['Fish']['name'] == 'Fish - fish.pth'
+    folder[TrainedFilesField] = []
+    assert runnable() == {'detector.pipe': False, 'added.pipe': False}
+    assert crud_rpc._load_dynamic_models({'_id': 'user'}) == {}
 
 
 @pytest.mark.parametrize(('value', 'expected'), [('true', True), (True, True), ('false', False)])

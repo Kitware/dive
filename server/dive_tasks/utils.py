@@ -26,6 +26,7 @@ from girder_worker.utils import JobManager, JobStatus
 from dive_tasks.job_environment import job_environment
 from dive_tasks.manager import CanceledError, is_canceling
 from dive_utils import constants, models, multicam_camera_order, tiff_kind
+from dive_utils.trained_files import TrainedFile, keep_only_trained_files
 from dive_utils.type_hierarchy import (
     TypeHierarchyError,
     apply_hierarchy_write,
@@ -786,6 +787,22 @@ def download_annotation_csv(
         args['set'] = set
     url = urljoin(urljoin(gc.urlBase, 'dive_annotation/export'), f'?{urlencode(args)}')
     _download_url(url, path, check_canceled)
+
+
+def download_trained_pipeline(
+    gc: GirderClient, folder_id: str, path: Path, trained_files: Optional[List[TrainedFile]]
+):
+    """
+    Download a trained pipeline, keeping only ``trained_files`` unless that is None.
+
+    The server checked the user when the job was queued; this covers changes made since then.
+    """
+    gc.downloadFolderRecursive(folder_id, str(path))
+    if trained_files is None:
+        return
+    removed = keep_only_trained_files(path, trained_files)
+    if removed:
+        print(f'Ignoring files that training did not produce: {", ".join(removed)}')
 
 
 def download_source_media(

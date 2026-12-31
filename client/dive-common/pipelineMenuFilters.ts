@@ -100,6 +100,7 @@ export function excludePipelinesMatchingTerms(
  * - stereo: only when every selected dataset is stereoscopic
  * - 2-cam / 3-cam: only when every selected dataset is multicam and all share that camera count
  * - other categories: always shown (except the special categories above when not applicable)
+ * - pipes the user may not run (uploads on web) are left out
  */
 export function filterPipelinesForDatasets(
   pipelines: Pipelines,
@@ -112,7 +113,10 @@ export function filterPipelinesForDatasets(
   const allStereo = subTypeList.length > 0 && subTypeList.every((item) => item === 'stereo');
 
   Object.entries(pipelines).forEach(([name, unsortedCategory]) => {
-    const category = { ...unsortedCategory, pipes: sortPipes(unsortedCategory.pipes) };
+    const category = {
+      ...unsortedCategory,
+      pipes: sortPipes(unsortedCategory.pipes.filter((pipe) => pipe.runnable !== false)),
+    };
 
     if (allStereo && name === stereoPipelineMarker) {
       sortedPipelines[name] = category;

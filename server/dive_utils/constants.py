@@ -12,6 +12,10 @@ DEFAULT_JOBS_DISABLED_MESSAGE = (
 # Admin setting: maximum hours a training job may run once it starts
 MAX_TRAINING_HOURS_CONFIG = 'max_training_hours_config'
 DEFAULT_MAX_TRAINING_HOURS = 120.0  # 5 days
+# Admin setting: the group whose members may run pipelines and models that users uploaded
+UPLOADED_PIPELINES_GROUP_CONFIG = 'uploaded_pipelines_group_config'
+# When this server first recorded the files of earlier trained pipelines. Not shown to admins.
+TRAINED_FILES_START_CONFIG = 'trained_files_start_config'
 # Largest training time limit that fits a 32-bit integer in the trainer, about 68 years
 MAX_TRAINING_TIMEOUT_SECONDS = 2**31 - 1
 
@@ -138,6 +142,8 @@ SharedMarker = "shared"
 ProcessedMarker = "processed"
 ForeignMediaIdMarker = "foreign_media_id"
 TrainedPipelineMarker = "trained_pipeline"
+# Folder field, not metadata: the files a training job produced (dive_server.trained_pipelines)
+TrainedFilesField = "dive_trained_files"
 TypeMarker = "type"
 SubTypeMarker = "subType"
 MultiCamMarker = "multiCam"
@@ -195,6 +201,10 @@ JOBCONST_PARAMS = 'params'
 JOBCONST_STOP_TRAINING = 'dive_stop_training'
 # Set by the worker once the job's trainer reports that it honours a stop request
 JOBCONST_STOP_SUPPORTED = 'dive_stop_supported'
+# Hash of the key a training job needs to record the files it produced
+JOBCONST_OUTPUT_KEY_HASH = 'dive_output_key_hash'
+# Task message header that carries the key itself to the worker
+OUTPUT_KEY_HEADER = 'dive_output_key'
 # Where `viame train` works, relative to its cwd, and the file that stops it
 TrainingDirectoryName = 'deep_training'
 TrainingStopFileName = 'stop_training'

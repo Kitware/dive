@@ -20,7 +20,7 @@ from dive_utils.constants import (
 )
 from dive_utils.types import PipelineDescription, PipelineParams, TrainingModelTuneArgs
 
-from . import crud, crud_rpc, model_pack, worker_capabilities
+from . import crud, crud_rpc, model_pack, trained_pipelines, worker_capabilities
 
 
 class RpcResource(Resource):
@@ -37,6 +37,7 @@ class RpcResource(Resource):
         self.route("POST", ("train",), self.run_training)
         self.route("PUT", ("train", ":id", "stop"), self.stop_training)
         self.route("PUT", ("train", ":id", "stop_supported"), self.set_stop_supported)
+        self.route("POST", ("train", ":id", "output"), self.record_training_output)
         self.route("POST", ("score",), self.run_scoring)
         self.route("POST", ("postprocess", ":id"), self.postprocess)
         self.route("POST", ("convert_dive", ":id"), self.convert_dive)
@@ -45,11 +46,12 @@ class RpcResource(Resource):
 
     @access.user
     @autoDescribeRoute(
-        Description("Import a ZIP containing pipelines and model weights").param(
-            "archive", "Model pack ZIP", dataType="file", required=True
-        )
+        Description("Import a ZIP containing pipelines and model weights")
+        .param("archive", "Model pack ZIP", dataType="file", required=True)
+        .errorResponse("The user is not in the uploaded pipelines group.", 403)
     )
     def import_model_pack(self, archive):
+        trained_pipelines.require_can_run_uploads(self.getCurrentUser())
         if not getattr(archive, 'file', None):
             raise RestException('A model ZIP file is required.', code=400)
         return model_pack.import_model_pack(
@@ -223,6 +225,26 @@ class RpcResource(Resource):
     def set_stop_supported(self, job):
         Token().requireScope(self.getCurrentToken(), 'jobs.job_' + str(job['_id']))
         return crud_rpc.set_training_stop_supported(job)
+
+    @access.token
+    @autoDescribeRoute(
+        Description(
+            "Called by the worker to record which files a training job produced, so that users"
+            " may run them"
+        )
+        .notes(
+            'Requires the "jobs.job_<id>" token scope, and the key that only the job\'s task'
+            ' message holds.'
+        )
+        .modelParam("id", "Training job ID", model=Job, force=True, includeLog=False)
+        .jsonParam("body", "schema: TrainingOutputArgs", paramType="body", requireObject=True)
+        .errorResponse("The folder is not the output of the job.")
+        .errorResponse("The token or key is not the job's own, or the job has finished.", 403)
+    )
+    def record_training_output(self, job, body):
+        Token().requireScope(self.getCurrentToken(), 'jobs.job_' + str(job['_id']))
+        output = crud.get_validated_model(trained_pipelines.TrainingOutputArgs, **body)
+        trained_pipelines.record_training_output(job, output)
 
     @access.user
     @autoDescribeRoute(

@@ -438,6 +438,13 @@ class MaxTrainingHoursConfig(DiveModel):
     model_config = ConfigDict(extra='forbid')
 
 
+class UploadedPipelinesGroupConfig(DiveModel):
+    # Required, so that no group (None) is always asked for explicitly
+    groupId: Optional[str]
+
+    model_config = ConfigDict(extra='forbid')
+
+
 # interpolate all features [a, b)
 def interpolate(a: Feature, b: Feature) -> List[Feature]:
     if a.interpolate is False:

@@ -13,6 +13,8 @@ export interface ConfigState {
   /** A container update is waiting or running, which is why jobs are disabled. */
   updatePending: boolean;
   maxTrainingHours: number | null;
+  /** The current user is in the group that may import and run uploaded pipelines. */
+  canRunUploadedPipelines: boolean;
 }
 
 const pipelinesEnabled = ref(false);
@@ -21,6 +23,7 @@ const jobsDisabled = ref(false);
 const jobsDisabledMessage = ref(DEFAULT_JOBS_DISABLED_MESSAGE);
 const updatePending = ref(false);
 const maxTrainingHours = ref<number | null>(null);
+const canRunUploadedPipelines = ref(false);
 
 export function useConfig() {
   function getPipelinesEnabled(): boolean {
@@ -66,6 +69,7 @@ export function useConfig() {
     jobsDisabledMessage.value = payload.jobsDisabledMessage || DEFAULT_JOBS_DISABLED_MESSAGE;
     updatePending.value = payload.updatePending ?? false;
     maxTrainingHours.value = payload.maxTrainingHours ?? null;
+    canRunUploadedPipelines.value = payload.canRunUploadedPipelines ?? false;
   }
 
   async function loadConfig(): Promise<void> {
@@ -77,6 +81,7 @@ export function useConfig() {
       jobsDisabledMessage: data.jobsDisabledMessage || DEFAULT_JOBS_DISABLED_MESSAGE,
       updatePending: !!data.updatePending,
       maxTrainingHours: data.maxTrainingHours ?? null,
+      canRunUploadedPipelines: !!data.canRunUploadedPipelines,
     });
   }
 
@@ -87,6 +92,7 @@ export function useConfig() {
     jobsDisabledMessage,
     updatePending,
     maxTrainingHours,
+    canRunUploadedPipelines,
     setMaxTrainingHours,
     getPipelinesEnabled,
     setPipelinesEnabled,

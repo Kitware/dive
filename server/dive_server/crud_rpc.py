@@ -18,7 +18,7 @@ from pydantic import ConfigDict, Field
 import pymongo
 from typing_extensions import NotRequired
 
-from dive_server import crud, crud_annotation, crud_dataset, worker_capabilities
+from dive_server import crud, crud_annotation, crud_dataset, trained_pipelines, worker_capabilities
 from dive_server.job_liveness import renew_job_tokens
 from dive_tasks import tasks
 from dive_tasks.multicam_pipeline import (
@@ -43,6 +43,7 @@ from dive_utils.base_model import DiveModel, LaxInt
 from dive_utils.constants import TrainingModelExtensions
 from dive_utils.scoring import DEFAULT_SCORING_PARAMS
 from dive_utils.serializers import dive, kpf, kwcoco, species, viame
+from dive_utils.trained_files import TrainedFile
 from dive_utils.type_hierarchy import (
     HierarchyWrite,
     TypeHierarchyError,
@@ -190,11 +191,20 @@ def _load_dynamic_pipelines(user: types.GirderUserModel) -> Dict[str, types.Pipe
         },
     ]
     response = next(Folder().collection.aggregate(models))
-    folders = [Folder().filter(doc, additionalKeys=['ownerLogin']) for doc in response['results']]
+    folders = [
+        Folder().filter(doc, additionalKeys=['ownerLogin', constants.TrainedFilesField])
+        for doc in response['results']
+    ]
+    can_run_uploads = trained_pipelines.can_run_uploads(user)
 
     onnx_weight_extensions = ('.weights', '.ckpt', '.pth')
     for folder in folders:
         folder_items = list(Folder().childItems(folder))
+        runnable_names = {
+            item['name']
+            for item in folder_items
+            if can_run_uploads or trained_pipelines.is_trained_item(folder, item)
+        }
         pipe_items = [
             item
             for item in folder_items
@@ -203,6 +213,7 @@ def _load_dynamic_pipelines(user: types.GirderUserModel) -> Dict[str, types.Pipe
         onnx_convertible = any(
             item['name'].lower().endswith(ext)
             for item in folder_items
+            if item['name'] in runnable_names
             for ext in onnx_weight_extensions
         )
         for item in pipe_items:
@@ -224,6 +235,7 @@ def _load_dynamic_pipelines(user: types.GirderUserModel) -> Dict[str, types.Pipe
                     "ownerId": folder["creatorId"],
                     "onnxConvertible": onnx_convertible,
                     "requiresInput": asbool(fromMeta(folder, "requires_input")),
+                    "runnable": pipename in runnable_names,
                 }
             )
     return pipelines
@@ -232,11 +244,14 @@ def _load_dynamic_pipelines(user: types.GirderUserModel) -> Dict[str, types.Pipe
 def _load_dynamic_models(user: types.GirderUserModel) -> Dict[str, types.TrainingModelDescription]:
     """Add any additional dynamic models to the existing training models list."""
     training_models: Dict[str, types.TrainingModelDescription] = {}
+    can_run_uploads = trained_pipelines.can_run_uploads(user)
     for folder in Folder().findWithPermissions(
         query={f"meta.{constants.TrainedPipelineMarker}": {'$in': TRUTHY_META_VALUES}},
         user=user,
     ):
         for item in Folder().childItems(folder):
+            if not can_run_uploads and not trained_pipelines.is_trained_item(folder, item):
+                continue
             is_training_model = False
             match = None
             match = next(
@@ -280,8 +295,15 @@ def load_training_configs(user: types.GirderUserModel) -> Dict[str, types.Traini
     return static_models
 
 
-def verify_pipe(user: types.GirderUserModel, pipeline: types.PipelineDescription):
-    """Verify a pipeline exists and is runnable"""
+def verify_pipe(
+    user: types.GirderUserModel, pipeline: types.PipelineDescription
+) -> types.PipelineDescription:
+    """
+    Verify a pipeline exists and is runnable, and return the server's own description of it.
+
+    Its metadata names settings that receive the paths of uploaded files, so a job must not use
+    the copy that came with the request.
+    """
     missing_exception = RestException(
         (
             f'No such pipeline exists for type={pipeline["type"]} pipe={pipeline["pipe"]}. '
@@ -305,6 +327,48 @@ def verify_pipe(user: types.GirderUserModel, pipeline: types.PipelineDescription
             raise missing_exception
     except KeyError:
         raise missing_exception
+    match = matchs[0]
+    if match['type'] != constants.TrainedPipelineCategory:
+        return match
+    if not match['runnable']:
+        raise RestException(trained_pipelines.UPLOAD_REFUSED, code=403)
+    # Not all of it: a task message holds plain data only
+    return {
+        'name': match['name'],
+        'type': match['type'],
+        'pipe': match['pipe'],
+        'metadata': None,
+        'folderId': match['folderId'],
+        'requiresInput': match['requiresInput'],
+    }
+
+
+# Settings of the Auto Register pipelines that DIVE itself fills in
+_REGISTER_PARAMS = frozenset({'register:max_frames', 'register:min_inliers'})
+
+
+def verify_kwiver_params(
+    user: types.GirderUserModel,
+    pipeline: types.PipelineDescription,
+    kwiver_params: Optional[Dict[str, str]],
+):
+    """
+    Refuse overrides of settings that the pipeline does not offer.
+
+    Any other setting could replace the model of an installed pipeline with an uploaded file.
+    """
+    if not kwiver_params or trained_pipelines.can_run_uploads(user):
+        return
+    offered = {param['key'] for param in (pipeline.get('metadata') or {}).get('diveParams') or []}
+    if 'align_cameras' in pipeline['pipe']:
+        offered |= _REGISTER_PARAMS
+    refused = sorted(set(kwiver_params) - offered)
+    if refused:
+        raise RestException(
+            f'{pipeline["pipe"]} does not offer these settings: {", ".join(refused)}. '
+            'Only members of the uploaded pipelines group can change them.',
+            code=403,
+        )
 
 
 def run_pipeline(
@@ -322,7 +386,8 @@ def run_pipeline(
     :param force_transcoded: Force transcoding input.
     :param pipeline_params: Grouped pipeline params for runtime and KWIVER settings.
     """
-    verify_pipe(user, pipeline)
+    pipeline = verify_pipe(user, pipeline)
+    verify_kwiver_params(user, pipeline, (pipeline_params or {}).get('kwiverParams'))
     crud.getCloneRoot(user, folder)
     folder_id_str = str(folder["_id"])
 
@@ -365,9 +430,11 @@ def run_pipeline(
 
     input_revision = None  # include CSV input for pipe
     multicam_requires_input = False
+    trained_files = None
     if pipeline["type"] == constants.TrainedPipelineCategory:
         # Verify that the user has READ access to the pipe they want to run
-        pipeFolder = Folder().load(pipeline["folderId"], level=AccessType.READ, user=user)
+        pipeFolder = trained_pipelines.load_model_folder(user, pipeline["folderId"])
+        trained_files = trained_pipelines.files_to_enforce(user, pipeFolder, pipeline["pipe"])
         if asbool(fromMeta(pipeFolder, "requires_input")):
             input_revision = crud_annotation.RevisionLogItem().latest(folder)
     elif pipeline_requires_input(pipeline) and dataset_type != constants.MultiType:
@@ -475,6 +542,7 @@ def run_pipeline(
         'force_transcoded': force_transcoded,
         'runtime_params': runtime_params,
         'kwiver_params': kwiver_params,
+        'trained_files': trained_files,
     }
     if output_dataset_name:
         params['output_dataset_name'] = output_dataset_name
@@ -617,12 +685,14 @@ def export_trained_pipeline(
 ) -> types.GirderModel:
     model_folder_id_str = str(model_folder["_id"])
     export_folder_id_str = str(export_folder['_id'])
+    trained_files = trained_pipelines.files_to_enforce(user, model_folder)
     token = Token().createToken(user=user, days=constants.JOB_TOKEN_LEASE_DAYS)
 
     params: types.PipelineJob = {
         "input_folder": model_folder_id_str,
         "output_folder": export_folder_id_str,
         "output_name": "model.onnx",
+        "trained_files": trained_files,
         'user_id': str(user.get('_id', 'unknown')),
         'user_login': user.get('login', 'unknown'),
     }
@@ -692,6 +762,36 @@ def resolve_training_time_limit(
     return max(1, int(hours * 3600)) if hours is not None else None
 
 
+def resolve_training_config(config: str) -> str:
+    """Allow only installed configurations: the worker reads the file at this path."""
+    static_job_configs = Setting().get(constants.SETTINGS_CONST_JOBS_CONFIGS) or {}
+    configs = (static_job_configs.get('training') or {}).get('configs') or []
+    # Servers that have not rescanned their pipelines still list bare filenames
+    if config not in [entry if isinstance(entry, str) else entry['name'] for entry in configs]:
+        raise RestException(f'No such training configuration: {config}')
+    return config
+
+
+def resolve_fine_tune_model(
+    user: types.GirderUserModel, model: types.TrainingModelTuneArgs
+) -> Tuple[dict, Optional[List[TrainedFile]]]:
+    """
+    The model to start training from, as the worker needs it, and the files it may use.
+
+    Models in Girder are listed as "<folder name> - <file name>"; the worker needs the file name.
+    """
+    if model.folderId:
+        folder = trained_pipelines.load_model_folder(user, model.folderId)
+        filename = model.name.removeprefix(f"{folder['name']} - ")
+        files = trained_pipelines.files_to_enforce(user, folder, filename)
+        return {**model.model_dump(), 'name': filename, 'path': None}, files
+    static_job_configs = Setting().get(constants.SETTINGS_CONST_JOBS_CONFIGS) or {}
+    for installed in (static_job_configs.get('models') or {}).values():
+        if installed.get('path') == model.path and model.path:
+            return model.model_dump(), None
+    raise RestException(f'No such model to train from: {model.name}')
+
+
 def run_training(
     user: types.GirderUserModel,
     token: types.GirderModel,
@@ -738,6 +838,13 @@ def run_training(
             'at least one must be available for training'
         )
 
+    config = resolve_training_config(config)
+    # Use a plain dict for model so serialization (Celery/MongoDB) never sees a Pydantic model
+    fineTuneModel = None
+    trained_files = None
+    if bodyParams.fineTuneModel:
+        fineTuneModel, trained_files = resolve_fine_tune_model(user, bodyParams.fineTuneModel)
+
     timeout_seconds = resolve_training_time_limit(
         bodyParams.timeLimitHours, worker_capabilities.get_max_training_hours()
     )
@@ -748,11 +855,7 @@ def run_training(
         raise RestException(
             f'Output pipeline "{pipelineName}" already exists, please choose a different name'
         )
-    # Use a plain dict for model so serialization (Celery/MongoDB) never sees a Pydantic model
-    fineTuneModel = None
-    if bodyParams.fineTuneModel:
-        fineTuneModel = bodyParams.fineTuneModel.model_dump()
-
+    output_key, output_key_hash = trained_pipelines.new_output_key()
     params: types.TrainingJob = {
         'results_folder_id': results_folder['_id'],
         'dataset_input_list': dataset_input_list,
@@ -762,6 +865,7 @@ def run_training(
         'annotated_frames_only': annotatedFramesOnly,
         'label_txt': bodyParams.labelText,
         'model': fineTuneModel,
+        'trained_files': trained_files,
         'timeout_seconds': timeout_seconds,
         'user_id': user.get('_id', 'unknown'),
         'user_login': user.get('login', 'unknown'),
@@ -774,7 +878,10 @@ def run_training(
             girder_client_token=str(token["_id"]),
             girder_job_title=(f"Training to create {pipelineName} pipeline"),
             girder_job_type="training",
+            girder_job_other_fields={constants.JOBCONST_OUTPUT_KEY_HASH: output_key_hash},
         ),
+        # A header, because task arguments are stored on the job
+        headers={constants.OUTPUT_KEY_HEADER: output_key},
     )
     return _persist_async_job_metadata(
         newjob,
