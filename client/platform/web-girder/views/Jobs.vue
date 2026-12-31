@@ -129,24 +129,19 @@ export default defineComponent({
       </template>
     </GirderJobList>
     <v-card
-      class="mt-4 pa-6"
-      data-testid="girder-jobs-runner-info"
+      class="mt-4"
+      data-testid="girder-jobs-shared-runner"
     >
-      <v-card
-        border
-        data-testid="girder-jobs-shared-runner"
-      >
-        <v-card-title>
-          Shared Job Runner
-        </v-card-title>
-        <v-card-text>
-          <p class="text-white">
-            The job runner is shared between all users of this system and has
-            limited GPU capacity. Jobs in queue will be processed in the order in
-            which they are received.
-          </p>
-        </v-card-text>
-      </v-card>
+      <v-card-title>
+        Shared Job Runner
+      </v-card-title>
+      <v-card-text>
+        <p class="text-white">
+          The job runner is shared between all users of this system and has
+          limited GPU capacity. Jobs in queue will be processed in the order in
+          which they are received.
+        </p>
+      </v-card-text>
     </v-card>
   </v-container>
 </template>
