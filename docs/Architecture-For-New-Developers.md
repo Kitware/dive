@@ -203,7 +203,8 @@ Configuration for Compose and containers is driven by a **`.env`** file in the r
 
 ```bash
 cp .env.default .env
-# edit .env — see inline comments in .env.default
+# replace every userchangeme and passchangeme
+# edit the rest of .env — see inline comments in .env.default
 ```
 
 Common variables (see [Running with Docker Compose](Deployment-Docker-Compose.md) for the full list):
@@ -271,7 +272,7 @@ Set different UUIDs in `.env` to dedicate **one physical GPU to pipelines** and 
 | **Development** | `cd client && npm run serve` (Vite proxies API to `:8010`) | Girder hot-reloads via override; **workers must be restarted** for Celery changes |
 | **Production** | `npm run build:web` baked into image | Single container serves API + static files |
 
-Quick start: `cp .env.default .env` → edit `.env` if needed → `docker compose up -d` → http://localhost:8010
+Quick start: `cp .env.default .env` → replace the placeholder usernames and passwords in `.env` → `docker compose up -d` → http://localhost:8010
 
 More detail: [Running with Docker Compose](Deployment-Docker-Compose.md).
 
