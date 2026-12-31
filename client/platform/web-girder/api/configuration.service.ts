@@ -146,7 +146,6 @@ export interface AnnotationStatsJobResponse {
 export type AddOns = [string, string, string, boolean, boolean][];
 
 export interface DiveConfiguration {
-  distributedWorker?: string;
   pipelinesEnabled?: boolean;
   trainingEnabled?: boolean;
   jobsDisabled?: boolean;

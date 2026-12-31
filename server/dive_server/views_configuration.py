@@ -1,6 +1,5 @@
 from datetime import datetime, timedelta, timezone
 import logging
-import os
 from pathlib import Path
 from typing import Dict, List
 
@@ -104,12 +103,9 @@ class ConfigurationResource(Resource):
     @access.public
     @autoDescribeRoute(Description("Get Configuration Information"))
     def get_config(self):
-        env = os.environ.copy()
-        distributed_worker = env.get("RABBITMQ_DISTRIBUTED_WORKER")
         capabilities = worker_capabilities.get_worker_capabilities()
         jobs_disabled = worker_capabilities.get_jobs_disabled_config()
         return {
-            'distributedWorker': distributed_worker,
             **capabilities,
             'jobsDisabled': jobs_disabled['disabled'],
             'jobsDisabledMessage': jobs_disabled['message'],

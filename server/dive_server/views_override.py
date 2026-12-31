@@ -5,37 +5,10 @@ from girder.api.describe import Description, autoDescribeRoute
 from girder.api.rest import Resource, boundHandler
 from girder.constants import AccessType, SortDir
 from girder.models.folder import Folder
-from girder.models.user import User
 from girder_jobs.models import job
 from girder_worker.utils import JobStatus
 
-from dive_utils import constants
-
 from . import crud_override
-
-
-@access.user
-@boundHandler
-@autoDescribeRoute(
-    Description('Set user use private queue')
-    .modelParam("id", description='user id', model=User, level=AccessType.ADMIN)
-    .param(
-        "privateQueueEnabled",
-        description="Set private queue enabled",
-        paramType='query',
-        dataType='boolean',
-        default=None,
-    )
-)
-def use_private_queue(self, user: dict, privateQueueEnabled: bool):
-    if privateQueueEnabled is not None:
-        user[constants.UserPrivateQueueEnabledMarker] = privateQueueEnabled
-        User().save(user)
-    return {
-        constants.UserPrivateQueueEnabledMarker: user.get(
-            constants.UserPrivateQueueEnabledMarker, False
-        ),
-    }
 
 
 @access.user

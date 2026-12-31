@@ -16,8 +16,6 @@ SECRETS = {
     'GIRDER_WORKER_BROKER': 'amqp://dive:hidden@rabbit/default',
     'GIRDER_NOTIFICATION_REDIS_URL': 'redis://:hidden@redis:6379',
     'CELERY_BROKER_URL': 'amqp://dive:hidden@rabbit/default',
-    'DIVE_USERNAME': 'someone',
-    'DIVE_PASSWORD': 'hidden',
     'REDIS_PASSWORD': 'hidden',
     'AWS_SECRET_ACCESS_KEY': 'hidden',
     'HF_TOKEN': 'hidden',

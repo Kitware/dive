@@ -6,7 +6,6 @@ import {
 } from 'platform/web-girder/api/configuration.service';
 
 export interface ConfigState {
-  distributedWorkerEnabled: boolean;
   pipelinesEnabled: boolean;
   trainingEnabled: boolean;
   jobsDisabled: boolean;
@@ -16,7 +15,6 @@ export interface ConfigState {
   maxTrainingHours: number | null;
 }
 
-const distributedWorkerEnabled = ref(false);
 const pipelinesEnabled = ref(false);
 const trainingEnabled = ref(false);
 const jobsDisabled = ref(false);
@@ -25,14 +23,6 @@ const updatePending = ref(false);
 const maxTrainingHours = ref<number | null>(null);
 
 export function useConfig() {
-  function getDistributedWorkerEnabled(): boolean {
-    return distributedWorkerEnabled.value;
-  }
-
-  function setDistributedWorkerEnabled(value: boolean): void {
-    distributedWorkerEnabled.value = value;
-  }
-
   function getPipelinesEnabled(): boolean {
     return pipelinesEnabled.value;
   }
@@ -70,7 +60,6 @@ export function useConfig() {
   }
 
   function setCapabilities(payload: Partial<ConfigState>): void {
-    distributedWorkerEnabled.value = payload.distributedWorkerEnabled ?? false;
     pipelinesEnabled.value = payload.pipelinesEnabled ?? false;
     trainingEnabled.value = payload.trainingEnabled ?? false;
     jobsDisabled.value = payload.jobsDisabled ?? false;
@@ -82,7 +71,6 @@ export function useConfig() {
   async function loadConfig(): Promise<void> {
     const { data } = await getConfig();
     setCapabilities({
-      distributedWorkerEnabled: !!data.distributedWorker,
       pipelinesEnabled: !!data.pipelinesEnabled,
       trainingEnabled: !!data.trainingEnabled,
       jobsDisabled: !!data.jobsDisabled,
@@ -93,7 +81,6 @@ export function useConfig() {
   }
 
   return {
-    distributedWorkerEnabled,
     pipelinesEnabled,
     trainingEnabled,
     jobsDisabled,
@@ -101,8 +88,6 @@ export function useConfig() {
     updatePending,
     maxTrainingHours,
     setMaxTrainingHours,
-    getDistributedWorkerEnabled,
-    setDistributedWorkerEnabled,
     getPipelinesEnabled,
     setPipelinesEnabled,
     getTrainingEnabled,

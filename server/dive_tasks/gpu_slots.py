@@ -271,7 +271,7 @@ def gpu_memory_slot(
                 'GIRDER_NOTIFICATION_REDIS_URL to coordinate GPU access across workers'
             )
         # Unmarked pipes and internal whole-GPU tasks (training, export) keep
-        # their historical uncoordinated behavior on standalone workers.
+        # their historical uncoordinated behavior on workers without Redis.
         yield lease_lost
         return
 

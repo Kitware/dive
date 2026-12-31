@@ -32,7 +32,6 @@ from dive_utils import (
     types,
 )
 from dive_utils.base_model import DiveModel
-from dive_utils.private_queue import private_queue_name
 from dive_utils.serializers import kwcoco
 from dive_utils.stereo3d import has_stereo3d_attributes, with_stereo3d_attributes
 from dive_utils.type_hierarchy import (
@@ -2301,17 +2300,14 @@ def enqueue_calibration_conversion(
     Kick off a background worker job to convert a calibrationFile item to a separate
     jsonCalibrationFile JSON camera-rig item for display.
     """
-    job_is_private = user.get(constants.UserPrivateQueueEnabledMarker, False)
-    # the VIAME convert tool lives on pipeline workers (VIAME image), not celery workers.
-    queue = private_queue_name(user['login']) if job_is_private else 'pipelines'
     token = Token().createToken(user=user, days=constants.JOB_TOKEN_LEASE_DAYS)
     title = f"Converting calibration {item_name}"
-    job_type = "private" if job_is_private else "pipelines"
     task_kwargs = dict(itemId=item_id, girder_client_token=str(token["_id"]))
     if cherrypy.request.app is not None:
         tasks.convert_calibration.apply_async(
-            queue=queue,
-            kwargs=dict(**task_kwargs, girder_job_title=title, girder_job_type=job_type),
+            # The VIAME convert tool lives on pipeline workers (VIAME image), not celery workers
+            queue='pipelines',
+            kwargs=dict(**task_kwargs, girder_job_title=title, girder_job_type="pipelines"),
         )
         return
     # Off-request (multicam finalize on localworker), girder_worker would create the
@@ -2323,14 +2319,14 @@ def enqueue_calibration_conversion(
     task_id = str(uuid.uuid4())
     job = Job().createJob(
         title=title,
-        type=job_type,
+        type='pipelines',
         handler='celery_handler',
         user=user,
         kwargs={'itemId': item_id},
         otherFields={'celeryTaskId': task_id},
     )
     tasks.convert_calibration.apply_async(
-        queue=queue,
+        queue='pipelines',
         task_id=task_id,
         kwargs=task_kwargs,
         headers={'jobInfoSpec': jobInfoSpec(job)},

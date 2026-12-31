@@ -54,8 +54,7 @@ UPDATE_TIMEOUT = 2 * 60 * 60 + 5 * 60
 # A process that was to call Watchtower and has not by now was stopped before it could
 TRIGGER_TIMEOUT = 2 * LEASE_SECONDS
 
-# Queues of the workers in docker-compose.yml. Users' private workers run elsewhere, so an
-# update does not touch them.
+# Queues of the workers in docker-compose.yml
 SHARED_QUEUES = {'celery', 'pipelines', 'training', 'local'}
 
 PENDING_MESSAGE = 'The server is about to be updated. New jobs can be started after the update.'
@@ -159,7 +158,6 @@ def running_jobs() -> List[Dict[str, Any]]:
     jobs = Job().find(
         {
             'status': {'$in': LIVE_STATUSES},
-            constants.JOBCONST_PRIVATE_QUEUE: {'$ne': True},
         },
         fields=['title', 'type', 'status', 'created'],
         sort=[('created', 1)],
@@ -180,7 +178,6 @@ def queued_job_count() -> int:
         .find(
             {
                 'status': {'$in': [JobStatus.INACTIVE, JobStatus.QUEUED]},
-                constants.JOBCONST_PRIVATE_QUEUE: {'$ne': True},
             },
             fields=['_id'],
         )

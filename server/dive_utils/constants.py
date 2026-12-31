@@ -200,11 +200,7 @@ TrainingDirectoryName = 'deep_training'
 TrainingStopFileName = 'stop_training'
 # Written by trainers that watch for the stop file
 TrainingStopSupportedFileName = 'stop_training_supported'
-JOBCONST_PRIVATE_QUEUE = 'private_queue'
 JOBCONST_CREATOR = 'creator'
-
-# User queue constants
-UserPrivateQueueEnabledMarker = 'user_private_queue_enabled'
 
 
 AddonsListURL = 'https://github.com/VIAME/VIAME/raw/main/cmake/download_viame_addons.csv'

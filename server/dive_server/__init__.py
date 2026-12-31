@@ -4,7 +4,6 @@ from pathlib import Path
 
 from girder import events, plugin
 from girder.constants import AccessType
-from girder.models.user import User
 from girder.plugin import getPlugin
 from girder.settings import SettingDefault
 from girder.utility import mail_utils
@@ -22,12 +21,7 @@ from .job_liveness import job_heartbeat, start_reaper
 from .views_annotation import AnnotationResource
 from .views_configuration import ConfigurationResource
 from .views_dataset import DatasetResource
-from .views_override import (
-    countJobs,
-    get_root_path_or_relative,
-    list_shared_folders,
-    use_private_queue,
-)
+from .views_override import countJobs, get_root_path_or_relative, list_shared_folders
 from .views_rpc import RpcResource
 from .views_scoring import ScoringResource
 
@@ -55,12 +49,10 @@ class GirderPlugin(plugin.GirderPlugin):
         info['apiRoot'].job.route("PUT", (":id", "dive_heartbeat"), job_heartbeat)
         start_reaper()
         start_updater()
-        info["apiRoot"].user.route("PUT", (":id", "use_private_queue"), use_private_queue)
         info["apiRoot"].folder.route("GET", ("shared-folders",), list_shared_folders)
         info["apiRoot"].folder.route(
             "GET", (":id", "rootpath_or_relative"), get_root_path_or_relative
         )
-        User().exposeFields(AccessType.READ, constants.UserPrivateQueueEnabledMarker)
 
         # Expose Job dataset association and params (login, input_folder, etc.)
         Job().exposeFields(AccessType.READ, constants.JOBCONST_DATASET_ID)

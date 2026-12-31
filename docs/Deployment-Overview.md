@@ -7,7 +7,6 @@ The goal of this page is to provide an overview of the ways to run VIAME or VIAM
 * [Using our deployment of VIAME Web](#using-our-public-server)
 * [Running your own instance of VIAME Web](#running-your-own-instance)
 * [Using the VIAME command line and project folders in a cloud environment](#viame-cli-with-project-folders)
-* [Hybrid options for using local or cloud compute resources with an existing deployment](#hybrid-options-for-compute)
 * [Hybrid options for integrating data from cloud storage such as GCP Buckets or S3 into an existing deployment](#hybrid-options-for-storage)
 
 ## Our server vs running your own
@@ -20,7 +19,7 @@ One shared environment for everyone | Your organization has full control over ac
 Our team monitors this service for errors and can respond to issues proactively | Support requires logs, screenshots, and other error information if applicable
 Our team can provide guidance on annotation and training because we have direct access to your data | Support usually requires example data and annotations
 Having user data in our environment helps us understand user needs and improve the product | Feedback is always appreciated.
-Limited shared compute resources (2 GPUs) available to process jobs. Can be mitigated by hybrid compute options | As much compute as you pay for
+Limited shared compute resources (2 GPUs) available to process jobs. | As much compute as you pay for
 
 ## NOAA Google Cloud Computing resources
 For deploying an instance in NOAA Fisheries GCP environment please use the following repository for reference:
@@ -52,22 +51,6 @@ You may not want to use the web annotator and job orchestration at all, and inst
 **Local server** | This is a standard VIAME install.  See the [VIAME documentation install instructions](https://github.com/VIAME/VIAME).
 **Google&nbsp;Cloud** | Continue to the [Provisioning Google Cloud](Deployment-Provision.md) page for `Scenario 2` |
 **AWS / Azure** | Create a server through the cloud management console, then [proceed to the VIAME documentation install instructions](https://github.com/VIAME/VIAME).
-
-## Hybrid options for compute
-
-Instead of running the whole web stack, it's possible to deploy a worker by itself to process compute-intensive jobs.  This is referred to in the docs as **standalone mode**. For example, you could:
-
-* Upload and annotate at viame.kitware.com, but run your own **private** worker on a lab workstation
-* Deploy your own web server to a local lab workstation, but process your jobs in an ephemeral Google Cloud VM.
-
-**How it works**
-
-* You must [toggle your private queue](https://viame.kitware.com/#jobs)
-* When you launch jobs (like transcoding, pipelines, or training), they go into a special queue just for your user account.
-* You are responsible for running a worker.  Your worker is a Celery process that will connect to our public RabbitMQ server.
-* Jobs submitted through the interface at viame.kitware.com will run on your compute resources.  This involves automatically downloading the video or images and annotation files, running a VIAME pipeline (via the `viame` CLI), and uploading the results.
-
-To set up a private worker, continue to the [Provisioning Google Cloud](Deployment-Provision.md) page for `Scenario 3`.
 
 ## Hybrid options for storage
 

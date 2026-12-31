@@ -5,10 +5,8 @@ import {
 import { useDiveDisplay } from 'vue-media-annotator/use/useDiveVuetify';
 import { GirderJobList } from 'platform/web-girder/components/job';
 import StopTrainingButton from 'platform/web-girder/components/job/StopTrainingButton.vue';
-import { setUsePrivateQueue } from 'platform/web-girder/api';
 import eventBus from 'platform/web-girder/eventBus';
 import { useGirderRest } from 'platform/web-girder/plugins/girder';
-import { useConfig } from '../store/useConfig';
 import { useJobs } from '../store/useJobs';
 
 export default defineComponent({
@@ -16,10 +14,7 @@ export default defineComponent({
   components: { GirderJobList, StopTrainingButton },
   setup() {
     const { mdAndDown } = useDiveDisplay();
-    const privateQueueEnabled = ref(false);
-    const loading = ref(true);
     const restClient = useGirderRest();
-    const { distributedWorkerEnabled } = useConfig();
     const { runningJobIds } = useJobs();
     const outstandingJobs = ref(0);
     const jobList = ref<{ refreshJobList:() => void } | null>(null);
@@ -35,32 +30,16 @@ export default defineComponent({
       });
     });
 
-    async function setPrivateQueueEnabled(value: boolean | null) {
-      loading.value = true;
-      const resp = await setUsePrivateQueue(restClient.user._id, !!value);
-      privateQueueEnabled.value = resp.data.user_private_queue_enabled;
-      loading.value = false;
-    }
-
-    restClient.fetchUser()
-      .then((user) => {
-        privateQueueEnabled.value = user.user_private_queue_enabled;
-        loading.value = false;
-      });
     restClient.get('job/queued').then(({ data }) => {
       outstandingJobs.value = data.outstanding;
     });
 
     return {
       mdAndDown,
-      privateQueueEnabled,
-      distributedWorkerEnabled,
-      loading,
       outstandingJobs,
       jobList,
       /* methods */
       refreshJobList,
-      setPrivateQueueEnabled,
     };
   },
 });
@@ -150,102 +129,19 @@ export default defineComponent({
       </template>
     </GirderJobList>
     <v-card
-      class="mt-4 pa-6"
-      data-testid="girder-jobs-runner-info"
+      class="mt-4"
+      data-testid="girder-jobs-shared-runner"
     >
-      <v-card
-        border
-        class="mb-6"
-        data-testid="girder-jobs-shared-runner"
-      >
-        <v-card-title>
-          Shared Job Runner
-        </v-card-title>
-        <v-card-text>
-          <p class="text-white">
-            The job runner is shared between all users of this system and has
-            limited GPU capacity. Jobs in queue will be processed in the order in
-            which they are received.
-          </p>
-        </v-card-text>
-      </v-card>
-      <v-card
-        v-if="distributedWorkerEnabled"
-        border
-        data-testid="girder-jobs-private-runner"
-      >
-        <v-card-title>
-          Private Job runner
-        </v-card-title>
-        <v-card-text>
-          <p class="text-white">
-            You can run your own personal, dedicated job runner anywhere you have
-            compute resources. This could be a lab workstation or a cloud environment like
-            Google Cloud. You'll need a local installation of VIAME.
-          </p>
-          <v-switch
-            :model-value="privateQueueEnabled"
-            :loading="loading"
-            :disabled="loading"
-            label="Enable private runner queue"
-            hide-details
-            @update:model-value="setPrivateQueueEnabled"
-          />
-          <v-alert
-            v-if="privateQueueEnabled"
-            type="warning"
-            class="my-5"
-            variant="outlined"
-          >
-            You have enabled the private queue. Jobs created by your user
-            account must be processed by a private runner, and will remain
-            queued until you configure one.
-          </v-alert>
-        </v-card-text>
-        <v-card-title>
-          Complete documentation
-        </v-card-title>
-        <v-card-text>
-          <v-btn
-            variant="flat"
-            class="mr-3"
-            href="https://kitware.github.io/dive/Deployment-Overview/"
-          >
-            Deployment documentation
-          </v-btn>
-          <v-btn
-            variant="flat"
-            href="https://kitware.github.io/dive/Deployment-Docker-Compose/"
-          >
-            Docker docs
-          </v-btn>
-        </v-card-text>
-        <v-card-title>
-          Docker Quickstart
-        </v-card-title>
-        <v-card-text>
-          <p class="text-white">
-            Run the worker container under nvidia-docker.
-          </p>
-          <pre class="code-container">docker run --rm --name dive_worker \
-      --gpus all \
-      --ipc host \
-      --volume "/opt/noaa/viame:/tmp/addons/extracted:ro" \
-      -e "WORKER_CONCURRENCY=2" \
-      -e "DIVE_USERNAME=username" \
-      -e "DIVE_PASSWORD=CHANGEME" \
-      -e "DIVE_API_URL=https://viame.kitware.com/api/v1" \
-      kitware/viame-worker:gpu</pre>
-        </v-card-text>
-      </v-card>
+      <v-card-title>
+        Shared Job Runner
+      </v-card-title>
+      <v-card-text>
+        <p class="text-white">
+          The job runner is shared between all users of this system and has
+          limited GPU capacity. Jobs in queue will be processed in the order in
+          which they are received.
+        </p>
+      </v-card-text>
     </v-card>
   </v-container>
 </template>
-
-<style lang="scss" scoped>
-.code-container {
-  background-color: black;
-  padding: 10px;
-  border-radius: 5px;
-}
-</style>

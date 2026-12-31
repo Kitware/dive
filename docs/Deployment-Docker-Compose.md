@@ -155,7 +155,7 @@ Administrators update a production deployment from the ==Admin== page, on the ==
 
 ![An update that waits for a running job](images/Admin/container-update-waiting.png)
 
-Queued jobs, including uploads that still have to be converted, run after the update. Jobs on users' [private workers](#running-the-gpu-job-runner-in-standalone-mode) are not waited for, since the update doesn't touch those.
+Queued jobs, including uploads that still have to be converted, run after the update.
 
 Things to know:
 
@@ -338,7 +338,7 @@ This image contains both the backend and client.
 | GIRDER_NOTIFICATION_REDIS_URL | `redis://:<REDIS_PASSWORD>@redis:6379` | Redis URL for notification fan-out |
 | GIRDER_STATIC_ROOT_DIR | `/opt/dive/clients/girder` | Built web client static files (set in image/Compose) |
 
-There is additional configuration for the RabbitMQ Management plugin. It only matters if you intend to allow individual users to configure private job runners in standalone mode, and can otherwise be ignored.
+DIVE uses the RabbitMQ management API to check whether pipeline and training workers are running. Set the `RABBITMQ_MANAGEMENT_` variables only if it isn't at the default address, or needs a different account.
 
 | Variable | Default | Description |
 |----------|---------|-------------|
@@ -355,53 +355,16 @@ You can also pass [girder configuration](https://girder.readthedocs.io/en/latest
 
 This image contains a celery worker to run VIAME pipelines and transcoding jobs.
 
-> **Note**: Either a broker url or DIVE credentials must be supplied.
-
 | Variable | Default | Description |
 |----------|---------|-------------|
-| WORKER_WATCHING_QUEUES | null | one of `celery`, `pipelines`, `training`.  Ignored in standalone mode. |
+| WORKER_WATCHING_QUEUES | null | one of `celery`, `pipelines`, `training`. |
 | WORKER_CONCURRENCY | `# of CPU cores` | max concurrnet jobs. **Lower this if you run training** |
 | WORKER_GPU_UUID | null | leave empty to use all visible GPUs.  Specify a UUID (from `nvidia-smi -L`) to use a specific device. In Compose, set `PIPELINE_GPU_UUID` / `TRAINING_GPU_UUID` in `.env` instead: they set both this variable and the device Docker gives the container. |
-| GIRDER_WORKER_BROKER | `amqp://<RABBITMQ_DEFAULT_USER>:<RABBITMQ_DEFAULT_PASS>@rabbit/default` | RabbitMQ connection string. Ignored in standalone mode. |
-| GIRDER_WORKER_API_URL | unset | Optional per-worker override of the Girder API base URL used for callbacks. Set on remote/external workers that cannot reach the URL stamped by the server (e.g. `http://WEB_HOST:8010/api/v1`). See [Worker API URL settings](#worker-api-url-settings). Ignored in standalone mode when using `DIVE_API_URL`. |
+| GIRDER_WORKER_BROKER | `amqp://<RABBITMQ_DEFAULT_USER>:<RABBITMQ_DEFAULT_PASS>@rabbit/default` | RabbitMQ connection string. |
+| GIRDER_WORKER_API_URL | unset | Optional per-worker override of the Girder API base URL used for callbacks. Set on remote/external workers that cannot reach the URL stamped by the server (e.g. `http://WEB_HOST:8010/api/v1`). See [Worker API URL settings](#worker-api-url-settings). |
 | GIRDER_SETTING_WORKER_API_URL | `http://girder:8080/api/v1` | Only meaningful on the **web server** (stamped at schedule time). Setting it on a worker process does not override callback URLs at runtime — use `GIRDER_WORKER_API_URL` instead. |
 | GIRDER_NOTIFICATION_REDIS_URL | `redis://:<REDIS_PASSWORD>@redis:6379` | Redis for notifications when running workers in Compose |
 | KWIVER_DEFAULT_LOG_LEVEL | `warn` | Log level for VIAME pipeline jobs (env name unchanged; used by the Kwiver logging stack) |
-| DIVE_USERNAME | null | Username to start private queue processor. Providing this enables standalone mode. |
-| DIVE_PASSWORD | null | Password for private queue processor. Providing this enables standalone mode. |
-| DIVE_API_URL  | `https://viame.kitware.com/api/v1` | Remote URL to authenticate against |
 
 You can also pass [regular celery configuration variables](https://docs.celeryproject.org/en/stable/userguide/configuration.html#std-setting-broker_connection_timeout).
-
-## Running the GPU Job Runner in standalone mode
-
-**Linux Only.**
-
-Individual users can run a standalone worker to process private jobs from VIAME Web.
-
-* Install VIAME from [the github page](https://github.com/VIAME/VIAME) to `/opt/noaa/viame`.
-* Activate the install with `source setup_viame.sh`.
-* Install VIAME pipeline addons by running `cd bin && download_viame_addons.sh` from the VIAME install directory.
-* Enable the private user queue for your jobs by visiting [the jobs page](https://viame.kitware.com/#/jobs)
-* Run a worker using the docker command below
-
-> **Note**: The `--volume` mount maps to the host installation.  You may need to change the source from `/opt/noaa/viame` depending on your install location, but **you should not** change the destination from `/tmp/addons/extracted`.
-
-``` bash
-docker run --rm --name dive_worker \
-  --gpus all \
-  --ipc host \
-  --volume "/opt/noaa/viame/:/tmp/addons/extracted:ro" \
-  -e "WORKER_CONCURRENCY=2" \
-  -e "DIVE_USERNAME=CHANGEME" \
-  -e "DIVE_PASSWORD=CHANGEME" \
-  -e "DIVE_API_URL=https://viame.kitware.com/api/v1" \
-  kitware/viame-worker:latest
-```
-
-A standalone worker can only reach its own user's queue and control channel in RabbitMQ.
-
-!!! warning "Update standalone workers together with the server"
-
-    Worker images from before this restriction use the control channel shared by all workers, which the server no longer allows. Run `docker pull kitware/viame-worker` and restart the worker after the server is updated. The server applies the restriction to existing accounts each time it starts; check its log for `Private queues:`.
 

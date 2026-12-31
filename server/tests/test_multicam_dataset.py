@@ -152,7 +152,6 @@ class TestRunTrainingMultiCam:
             patch('dive_server.crud_rpc.training_output_folder', return_value={'_id': 'results'}),
             patch('dive_server.crud_rpc.tasks.train_pipeline.apply_async', side_effect=apply_async),
             patch('dive_server.crud_rpc._persist_async_job_metadata'),
-            patch('dive_server.crud_rpc._get_queue_name', return_value='training'),
             patch('dive_server.worker_capabilities.Setting') as setting,
         ):
             setting.return_value.get.return_value = None

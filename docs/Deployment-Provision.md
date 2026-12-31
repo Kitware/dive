@@ -6,7 +6,6 @@
 
 * **Scenario 1**: Deploy your own instance of VIAME Web to GCP Compute Engine.
 * **Scenario 2**: Run VIAME pipelines on a GCP Compute Engine VM from the command line.
-* **Scenario 3**: Run a Private GPU worker in GCP to process jobs from any VIAME Web instance including viame.kitware.com (standalone mode)
 
 The terraform section is the same for all scenarios.  The Ansible section will have differences.
 
@@ -32,7 +31,7 @@ To run the provisioning tools below, you need the following installed on your ow
 
 !!! note
 
-    Google Cloud worker provisioning can **only be done** from an Ubuntu Linux 18.04+ host.  Ansible and terraform should work on Windows Subsystem for Linux (WSL) if you only have a windows host.  You could also use a cheap CPU-only cloud instance to run these tools.
+    Google Cloud provisioning can **only be done** from an Ubuntu Linux 18.04+ host.  Ansible and terraform should work on Windows Subsystem for Linux (WSL) if you only have a windows host.  You could also use a cheap CPU-only cloud instance to run these tools.
 
 * [Install Google Cloud SDK](https://cloud.google.com/sdk/docs/install)
 * [Install Terraform](https://learn.hashicorp.com/tutorials/terraform/install-cli)
@@ -91,7 +90,7 @@ terraform destroy -var "project_name=<GCloud-Project-Id>"
 
 ## Configure with Ansible
 
-This step will prepare the new host to run a VIAME worker by installing nvidia drivers, docker, and downloading VIAME and all optional addons.
+This step prepares the new host. It installs the NVIDIA driver, then docker for scenario 1, or VIAME and all optional addons for scenario 2.
 
 !!! warning
 
@@ -105,14 +104,8 @@ These are all the variables that can be provided with `--extra-vars`.
 |----------|---------|-------------|
 | run_server | `no` | Set `run_server=yes` for scenario 1 (Web Instance) (Fastest option) |
 | run_viame_cli | `no` | Set `run_viame_cli=yes` for scenario 2 (VIAME CLI) |
-| run_worker_container | `no` | Set `run_worker_container=yes` for scenario 3 (Standalone Worker) |
 | install_nvidia_driver | `yes` | Optional for all scenarios. Set `install_nvidia_driver=no` if the host already has a working NVIDIA driver, or if its driver is managed separately (e.g. a hardened VM image) |
-| viame_bundle_url | latest bundle url | Optional for scenario 2 & 3.  Change to install a different version of VIAME.  This should be a link to the latest Ubuntu Desktop (18/20) binaries from viame.kitware.com (Mirror 1) |
-| DIVE_USERNAME | null | Required for scenario 3. Username to start private queue processor |
-| DIVE_PASSWORD | null | Required for scenario 3. Password for private queue processor |
-| WORKER_CONCURRENCY | `2` | Optional for scenario 3. Max concurrnet jobs. **Change this to 1 if you run training** |
-| DIVE_API_URL  | `https://viame.kitware.com/api/v1` | Optional for scenario 3. Remote URL to authenticate against. |
-| KWIVER_DEFAULT_LOG_LEVEL | `warn` | Optional for scenario 3. Log level for VIAME pipeline jobs (same env name as the Kwiver stack) |
+| viame_bundle_url | latest bundle url | Optional for scenario 2.  Change to install a different version of VIAME.  This should be a link to the latest Ubuntu Desktop (18/20) binaries from viame.kitware.com (Mirror 1) |
 
 ### Run Ansible
 
@@ -130,14 +123,9 @@ ansible-playbook -i inventory ansible/playbook.yml --extra-vars "run_server=yes"
 # Scenario 2 (VIAME CLI) Example
 ansible-playbook -i inventory ansible/playbook.yml --extra-vars "run_viame_cli=yes"
 
-# Scenario 3 (Standalone Worker) Example
-ansible-playbook -i inventory ansible/playbook.yml --extra-vars "run_worker_container=yes DIVE_USERNAME=username DIVE_PASSWORD=changeme"
-
 # Any scenario, on a host that already has an NVIDIA driver
 ansible-playbook -i inventory ansible/playbook.yml --extra-vars "run_server=yes install_nvidia_driver=no"
 ```
-
-Once provisioning is complete, jobs should begin processing from the job queue.  You can check [viame.kitware.com/#/jobs](https://viame.kitware.com/#/jobs) to see queue progress and logs.
 
 !!! tip
     This Ansible playbook is runnable from any Ubuntu 18.04+ host to any Ubuntu 18.04+ target.  To run it locally, use the `inventory.local` file instead.  If you already have the NVIDIA driver installed, set `install_nvidia_driver=no`.  If you already have docker installed, you can comment out its role in the playbook.
@@ -179,23 +167,16 @@ docker run --gpus=all --rm nvidia/cuda:11.0-base nvidia-smi
 # Test regular nvidia runtime
 nvidia-smi
 
-# For Scenario 2 and 3, check that the VIAME CLI is available (DIVE jobs use `viame run` / `viame train`)
+# For Scenario 2, check that the VIAME CLI is available (DIVE jobs use `viame run` / `viame train`)
 cd /opt/noaa/viame
 source setup_viame.sh
 viame --help
-
-# For Scenario 3, you can check to see if the worker is started
-# You should see "celery@identifier ready." in the logs
-sudo docker logs -f worker
 ```
-
-You can [enable your private queue on the jobs page](https://viame.kitware.com/#jobs) and begin running jobs.
 
 ## Next Steps
 
 * **Scenario 1**: Proceed to [Docker Compose Deployment](Deployment-Docker-Compose.md).
 * **Scenario 2**: Setup is complete.  Proceed to the [VIAME Documentation](https://github.com/VIAME/VIAME#documentation).
-* **Scenario 3**: Setup is complete.  Make sure your private queue is enabled.
 
 ## Troubleshooting
 

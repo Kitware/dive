@@ -41,7 +41,6 @@ from dive_utils import (
 )
 from dive_utils.base_model import DiveModel, LaxInt
 from dive_utils.constants import TrainingModelExtensions
-from dive_utils.private_queue import private_queue_name
 from dive_utils.scoring import DEFAULT_SCORING_PARAMS
 from dive_utils.serializers import dive, kpf, kwcoco, species, viame
 from dive_utils.type_hierarchy import (
@@ -104,12 +103,6 @@ class RunScoringArgs(DiveModel):
     pairs: List[ScoringPairModel] = Field(..., min_length=1)
     params: ScoringParamsModel = Field(default_factory=ScoringParamsModel)
     title: Optional[str] = None
-
-
-def _get_queue_name(user: types.GirderUserModel, default="celery") -> str:
-    if user.get(constants.UserPrivateQueueEnabledMarker, False):
-        return private_queue_name(user['login'])
-    return default
 
 
 def _persist_async_job_metadata(
@@ -382,8 +375,6 @@ def run_pipeline(
     elif pipeline_requires_input(pipeline) and dataset_type == constants.MultiType:
         multicam_requires_input = True
 
-    job_is_private = user.get(constants.UserPrivateQueueEnabledMarker, False)
-
     runtime_params = (pipeline_params or {}).get("runtimeParams")
     kwiver_params = (pipeline_params or {}).get("kwiverParams")
     output_dataset_name = (pipeline_params or {}).get("outputDatasetName")
@@ -582,19 +573,18 @@ def run_pipeline(
         )
 
     newjob = tasks.run_pipeline.apply_async(
-        queue=_get_queue_name(user, "pipelines"),
+        queue="pipelines",
         kwargs=dict(
             params=params,
             girder_job_title=job_title,
             girder_client_token=str(token["_id"]),
-            girder_job_type="private" if job_is_private else "pipelines",
+            girder_job_type="pipelines",
         ),
     )
     job = _persist_async_job_metadata(
         newjob,
         access_source=folder,
         **{
-            constants.JOBCONST_PRIVATE_QUEUE: job_is_private,
             constants.JOBCONST_DATASET_ID: job_dataset_id,
             constants.JOBCONST_PARAMS: params,
             constants.JOBCONST_CREATOR: str(user['_id']),
@@ -629,8 +619,6 @@ def export_trained_pipeline(
     export_folder_id_str = str(export_folder['_id'])
     token = Token().createToken(user=user, days=constants.JOB_TOKEN_LEASE_DAYS)
 
-    job_is_private = user.get(constants.UserPrivateQueueEnabledMarker, False)
-
     params: types.PipelineJob = {
         "input_folder": model_folder_id_str,
         "output_folder": export_folder_id_str,
@@ -639,12 +627,12 @@ def export_trained_pipeline(
         'user_login': user.get('login', 'unknown'),
     }
     newjob = tasks.export_trained_pipeline.apply_async(
-        queue=_get_queue_name(user, "pipelines"),
+        queue="pipelines",
         kwargs=dict(
             params=params,
             girder_job_title=f"Exporting {str(model_folder['name'])} to ONNX",
             girder_client_token=str(token["_id"]),
-            girder_job_type="private" if job_is_private else "export",
+            girder_job_type="export",
         ),
     )
 
@@ -652,7 +640,6 @@ def export_trained_pipeline(
         newjob,
         access_source=model_folder,
         **{
-            constants.JOBCONST_PRIVATE_QUEUE: job_is_private,
             constants.JOBCONST_PARAMS: params,
             constants.JOBCONST_CREATOR: str(user['_id']),
         },
@@ -780,20 +767,18 @@ def run_training(
         'user_login': user.get('login', 'unknown'),
         'force_transcoded': force_transcoded,
     }
-    job_is_private = user.get(constants.UserPrivateQueueEnabledMarker, False)
     newjob = tasks.train_pipeline.apply_async(
-        queue=_get_queue_name(user, "training"),
+        queue="training",
         kwargs=dict(
             params=params,
             girder_client_token=str(token["_id"]),
             girder_job_title=(f"Training to create {pipelineName} pipeline"),
-            girder_job_type="private" if job_is_private else "training",
+            girder_job_type="training",
         ),
     )
     return _persist_async_job_metadata(
         newjob,
         **{
-            constants.JOBCONST_PRIVATE_QUEUE: job_is_private,
             constants.JOBCONST_PARAMS: params,
             constants.JOBCONST_CREATOR: str(user['_id']),
         },
@@ -929,21 +914,19 @@ def run_scoring(
         'user_id': str(user['_id']),
         'user_login': user.get('login', 'unknown'),
     }
-    job_is_private = user.get(constants.UserPrivateQueueEnabledMarker, False)
     newjob = tasks.run_scoring.apply_async(
-        queue=_get_queue_name(user, "pipelines"),
+        queue="pipelines",
         kwargs=dict(
             params=params,
             girder_job_title=f"Scoring {title}",
             girder_client_token=str(token["_id"]),
-            girder_job_type="private" if job_is_private else "scoring",
+            girder_job_type="scoring",
         ),
     )
     job = _persist_async_job_metadata(
         newjob,
         access_source=storage_folder,
         **{
-            constants.JOBCONST_PRIVATE_QUEUE: job_is_private,
             constants.JOBCONST_DATASET_ID: job_dataset_id,
             constants.JOBCONST_PARAMS: params,
             constants.JOBCONST_CREATOR: str(user['_id']),
@@ -1807,7 +1790,6 @@ def _postprocess(
     Returns:
         dict: Contains 'folder' (the processed folder) and 'job_ids' (list of created job IDs)
     """
-    job_is_private = user.get(constants.UserPrivateQueueEnabledMarker, False)
     isClone = dsFolder.get(constants.ForeignMediaIdMarker, None) is not None
     # Track job IDs for batch processing
     created_job_ids = []
@@ -1869,7 +1851,7 @@ def _postprocess(
                 'input_folder': str(dsFolder["_id"]),
             }
             newjob = tasks.extract_zip.apply_async(
-                queue=_get_queue_name(user),
+                queue="celery",
                 kwargs=dict(
                     folderId=str(item["folderId"]),
                     itemId=str(item["_id"]),
@@ -1878,13 +1860,12 @@ def _postprocess(
                     additive=additive,
                     girder_job_title=(f"Extracting {item['name']} to folder {dsFolder['name']}"),
                     girder_client_token=str(token["_id"]),
-                    girder_job_type="private" if job_is_private else "convert",
+                    girder_job_type="convert",
                 ),
             )
             job = _persist_async_job_metadata(
                 newjob,
                 **{
-                    constants.JOBCONST_PRIVATE_QUEUE: job_is_private,
                     constants.JOBCONST_DATASET_ID: job_dataset_id,
                     constants.JOBCONST_PARAMS: convert_params,
                     constants.JOBCONST_CREATOR: str(user['_id']),
@@ -1907,7 +1888,7 @@ def _postprocess(
                 'stitched_side': stitchedSide,
             }
             newjob = tasks.split_stitched_media.apply_async(
-                queue=_get_queue_name(user),
+                queue="celery",
                 kwargs=dict(
                     folderId=str(dsFolder["_id"]),
                     side=stitchedSide,
@@ -1917,13 +1898,12 @@ def _postprocess(
                     girder_job_title=(
                         f"Splitting stitched stereo {dsFolder['name']} ({stitchedSide})"
                     ),
-                    girder_job_type="private" if job_is_private else "convert",
+                    girder_job_type="convert",
                 ),
             )
             job = _persist_async_job_metadata(
                 newjob,
                 **{
-                    constants.JOBCONST_PRIVATE_QUEUE: job_is_private,
                     constants.JOBCONST_DATASET_ID: job_dataset_id,
                     constants.JOBCONST_PARAMS: split_params,
                     constants.JOBCONST_CREATOR: str(user['_id']),
@@ -1947,7 +1927,7 @@ def _postprocess(
                 'input_folder': str(dsFolder["_id"]),
             }
             newjob = tasks.convert_video.apply_async(
-                queue=_get_queue_name(user),
+                queue="celery",
                 kwargs=dict(
                     folderId=str(item["folderId"]),
                     itemId=str(item["_id"]),
@@ -1956,13 +1936,12 @@ def _postprocess(
                     skip_transcoding=skipTranscoding,
                     girder_job_title=(f"Converting {dsFolder['name']} to a web friendly format"),
                     girder_client_token=str(token["_id"]),
-                    girder_job_type="private" if job_is_private else "convert",
+                    girder_job_type="convert",
                 ),
             )
             job = _persist_async_job_metadata(
                 newjob,
                 **{
-                    constants.JOBCONST_PRIVATE_QUEUE: job_is_private,
                     constants.JOBCONST_DATASET_ID: job_dataset_id,
                     constants.JOBCONST_PARAMS: convert_params,
                     constants.JOBCONST_CREATOR: str(user['_id']),
@@ -2031,7 +2010,7 @@ def _postprocess(
             if defer_annotation_import:
                 configuration_plan['unprocessed_items'] = []
             newjob = tasks.convert_images.apply_async(
-                queue=_get_queue_name(user),
+                queue="celery",
                 kwargs=dict(
                     folderId=str(dsFolder["_id"]),
                     user_id=str(user["_id"]),
@@ -2042,13 +2021,12 @@ def _postprocess(
                     set=annotation_set,
                     girder_client_token=str(token["_id"]),
                     girder_job_title=(f"Converting {dsFolder['name']} to a web friendly format"),
-                    girder_job_type="private" if job_is_private else "convert",
+                    girder_job_type="convert",
                 ),
             )
             job = _persist_async_job_metadata(
                 newjob,
                 **{
-                    constants.JOBCONST_PRIVATE_QUEUE: job_is_private,
                     constants.JOBCONST_DATASET_ID: job_dataset_id,
                     constants.JOBCONST_PARAMS: convert_params,
                     constants.JOBCONST_CREATOR: str(user['_id']),
@@ -2064,20 +2042,19 @@ def _postprocess(
                 'input_folder': str(dsFolder["_id"]),
             }
             newjob = tasks.create_large_image_tiles.apply_async(
-                queue=_get_queue_name(user),
+                queue="celery",
                 kwargs=dict(
                     folderId=str(dsFolder["_id"]),
                     user_id=str(user["_id"]),
                     user_login=str(user["login"]),
                     girder_client_token=str(token["_id"]),
                     girder_job_title=f"Preparing {dsFolder['name']} large images for viewing",
-                    girder_job_type="private" if job_is_private else "convert",
+                    girder_job_type="convert",
                 ),
             )
             job = _persist_async_job_metadata(
                 newjob,
                 **{
-                    constants.JOBCONST_PRIVATE_QUEUE: job_is_private,
                     constants.JOBCONST_DATASET_ID: job_dataset_id,
                     constants.JOBCONST_PARAMS: tiles_params,
                     constants.JOBCONST_CREATOR: str(user['_id']),
@@ -2150,7 +2127,7 @@ def _postprocess(
             'rle_items': sorted(rle_item_ids),
         }
         newjob = tasks.import_coco_annotations.apply_async(
-            queue=_get_queue_name(user),
+            queue="celery",
             kwargs=dict(
                 folderId=str(dsFolder["_id"]),
                 user_id=str(user["_id"]),
@@ -2163,13 +2140,12 @@ def _postprocess(
                     f"Importing COCO RLE masks for {dsFolder['name']}"
                     + (f" ({', '.join(rle_names)})" if rle_names else '')
                 ),
-                girder_job_type="private" if job_is_private else "convert",
+                girder_job_type="convert",
             ),
         )
         job = _persist_async_job_metadata(
             newjob,
             **{
-                constants.JOBCONST_PRIVATE_QUEUE: job_is_private,
                 constants.JOBCONST_DATASET_ID: job_dataset_id,
                 constants.JOBCONST_PARAMS: convert_params,
                 constants.JOBCONST_CREATOR: str(user['_id']),
@@ -2189,7 +2165,6 @@ def convert_large_image(
     user: types.GirderUserModel,
     dsFolder: types.GirderModel,
 ):
-    job_is_private = user.get(constants.UserPrivateQueueEnabledMarker, False)
     isClone = dsFolder.get(constants.ForeignMediaIdMarker, None) is not None
 
     if not isClone:
@@ -2200,20 +2175,19 @@ def convert_large_image(
             'input_folder': str(dsFolder["_id"]),
         }
         newjob = tasks.convert_large_images.apply_async(
-            queue=_get_queue_name(user),
+            queue="celery",
             kwargs=dict(
                 folderId=str(dsFolder["_id"]),
                 user_id=str(user["_id"]),
                 user_login=str(user["login"]),
                 girder_client_token=str(token["_id"]),
                 girder_job_title=(f"Converting {dsFolder['name']} to a web friendly format"),
-                girder_job_type="private" if job_is_private else "convert",
+                girder_job_type="convert",
             ),
         )
         job = _persist_async_job_metadata(
             newjob,
             **{
-                constants.JOBCONST_PRIVATE_QUEUE: job_is_private,
                 constants.JOBCONST_DATASET_ID: dsFolder["_id"],
                 constants.JOBCONST_PARAMS: convert_params,
                 constants.JOBCONST_CREATOR: str(user['_id']),
