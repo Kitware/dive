@@ -79,7 +79,7 @@ These are remote procedural calls to run jobs or perform actions that may be a b
 
 #### `dive_rpc/pipeline`
 - **Method:** POST
-- **Usage:** This endpoint is used to execute a specified pipeline on a dataset, which can include tasks like object detection, tracking, and classification.
+- **Usage:** This endpoint is used to execute a specified pipeline on a dataset, which can include tasks like object detection, tracking, and classification. Uploaded pipelines, and `kwiverParams` that the pipeline doesn't offer, return a 403 error unless you are in the [uploaded pipelines group](../Pipeline-Import-Export.md#who-can-run-uploaded-pipelines-web).
 
 ####  `dive_rpc/train`
 - **Method:** POST
@@ -93,6 +93,10 @@ These are remote procedural calls to run jobs or perform actions that may be a b
 #### `dive_rpc/train/{id}/stop_supported`
 - **Method:** PUT
 - **Usage:** Used by the training worker, while the job's trainer can stop early, to report that and to check for a stop request. Returns `stopRequested`. It accepts only the job's own token, so it can't be called with a user login or API key.
+
+#### `dive_rpc/train/{id}/output`
+- **Method:** POST
+- **Usage:** Used by the training worker to record which files the job produced, so that everyone with access can run the model. It accepts only the job's own token and key, so it can't be called with a user login or API key.
 
 #### `dive_rpc/score`
 - **Method:** POST

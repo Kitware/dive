@@ -83,7 +83,13 @@ Generate each password with this command. The RabbitMQ and Redis values become p
 openssl rand -hex 24
 ```
 
-These passwords matter because users can upload and run their own pipelines, and a pipeline can run any code inside the worker container. DIVE keeps the passwords out of a pipeline's environment, and keeps MongoDB and memcached, which have no password, on a separate `backend` network that the pipeline workers cannot reach. This limits what an uploaded pipeline can do, but it isn't a sandbox: only give accounts to people you trust to run code on the workers.
+These passwords matter because some users can upload and run their own pipelines, and a pipeline can run any code inside the worker container. DIVE keeps the passwords out of a pipeline's environment, and keeps MongoDB and memcached, which have no password, on a separate `backend` network that the pipeline workers cannot reach. This limits what an uploaded pipeline can do, but it isn't a sandbox: only add people you trust to run code on the workers to the [uploaded pipelines group](Pipeline-Import-Export.md#who-can-run-uploaded-pipelines-web).
+
+!!! warning "Upgrading from a version where everyone could run uploads"
+
+    Until an administrator chooses a group, nobody can run uploaded pipelines. Update the web server and the workers together, or new models can't be run by users outside the group.
+
+    When the web server starts, it looks for the training job of each existing model and keeps the files that the job stored. Models whose job record was deleted, and files replaced since training, count as uploads. The `girder` log shows how many there were of each.
 
 !!! warning "Upgrading from a version without these passwords"
 
