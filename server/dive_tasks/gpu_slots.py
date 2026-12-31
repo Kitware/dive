@@ -14,6 +14,7 @@ import uuid
 from PIL import Image
 from redis import Redis
 
+from dive_tasks.job_environment import job_environment
 from dive_tasks.utils import CanceledError
 
 _DEFAULT_PIPELINE_MEMORY_GB = 8.0
@@ -95,8 +96,7 @@ class GpuDetectionError(RuntimeError):
 def _query_gpu_memory() -> list[tuple[str, float]]:
     """Return ``(uuid, total MiB)`` for every GPU nvidia-smi can see.
 
-    Queried directly instead of through GPUtil, which swallows every
-    nvidia-smi failure and returns an empty list, hiding why detection failed.
+    A failure is raised with its reason, so the job log says why detection failed.
     """
     try:
         result = subprocess.run(
@@ -104,6 +104,7 @@ def _query_gpu_memory() -> list[tuple[str, float]]:
             capture_output=True,
             text=True,
             timeout=30,
+            env=job_environment(),
         )
     except FileNotFoundError:
         raise GpuDetectionError('nvidia-smi was not found on the worker PATH') from None
@@ -177,6 +178,7 @@ def _largest_input_size(
                     text=True,
                     timeout=15,
                     check=True,
+                    env=job_environment(),
                 )
                 stream = json.loads(probe.stdout)['streams'][0]
                 width, height = int(stream['width']), int(stream['height'])

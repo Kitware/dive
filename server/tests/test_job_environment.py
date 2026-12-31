@@ -6,7 +6,10 @@ import sys
 
 import pytest
 
+from dive_tasks import utils
+from dive_tasks.gpu_slots import _largest_input_size, _query_gpu_memory
 from dive_tasks.job_environment import job_environment
+from dive_tasks.multicam_pipeline import extract_video_frames
 from dive_tasks.viame_config import get_gpu_environment
 
 SECRETS = {
@@ -40,6 +43,53 @@ def test_gpu_environment_has_no_credentials(monkeypatch):
     for name, value in SECRETS.items():
         monkeypatch.setenv(name, value)
     assert not set(SECRETS) & set(get_gpu_environment())
+
+
+def _extract_frame(tmp_path):
+    # The stand-in ffmpeg writes no image, which is reported after it has run
+    with pytest.raises(ValueError, match='Could not extract frame'):
+        extract_video_frames('video.mp4', [1], 30, tmp_path / 'frames', 'left')
+
+
+@pytest.mark.parametrize(
+    'program, output, start',
+    [
+        ('nvidia-smi', '3, GPU-1', lambda _: get_gpu_environment()),
+        ('nvidia-smi', 'GPU-1, 8192', lambda _: _query_gpu_memory()),
+        ('ffprobe', '{}', lambda _: _largest_input_size([('video.mp4', True)], None)),
+        ('ffprobe', '', lambda _: utils.ffprobe_supports_option_from_file.__wrapped__()),
+        ('ffmpeg', '', _extract_frame),
+    ],
+)
+def test_helper_programs_get_no_credentials(monkeypatch, tmp_path, program, output, start):
+    # A process left behind by a job can read the environment of any program the worker starts
+    seen = tmp_path / 'environment'
+    stand_in = tmp_path / program
+    stand_in.write_text(f"#!/bin/sh\nenv > '{seen}'\necho '{output}'\n")
+    stand_in.chmod(0o755)
+    monkeypatch.setenv('PATH', f'{tmp_path}{os.pathsep}{os.environ["PATH"]}')
+    monkeypatch.setenv('WORKER_GPU_UUID', 'GPU-1')
+    for name, value in SECRETS.items():
+        monkeypatch.setenv(name, value)
+    start(tmp_path)
+    names = {line.partition('=')[0] for line in seen.read_text().splitlines()}
+    assert 'PATH' in names
+    assert not set(SECRETS) & names
+
+
+@pytest.mark.parametrize(
+    'gpu_uuid, expected', [('GPU-1', '3'), ('GPU-10', '4'), ('GPU-missing', None), (None, None)]
+)
+def test_the_configured_gpu_is_selected_by_index(monkeypatch, tmp_path, gpu_uuid, expected):
+    stand_in = tmp_path / 'nvidia-smi'
+    stand_in.write_text("#!/bin/sh\nprintf '3, GPU-1\\n4, GPU-10\\n'\n")
+    stand_in.chmod(0o755)
+    monkeypatch.setenv('PATH', f'{tmp_path}{os.pathsep}{os.environ["PATH"]}')
+    monkeypatch.delenv('CUDA_VISIBLE_DEVICES', raising=False)
+    monkeypatch.delenv('WORKER_GPU_UUID', raising=False)
+    if gpu_uuid:
+        monkeypatch.setenv('WORKER_GPU_UUID', gpu_uuid)
+    assert get_gpu_environment().get('CUDA_VISIBLE_DEVICES') == expected
 
 
 @pytest.mark.skipif(

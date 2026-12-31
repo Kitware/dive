@@ -200,6 +200,7 @@ def ffprobe_supports_option_from_file() -> bool:
             text=True,
             timeout=15,
             check=False,
+            env=job_environment(),
         )
         combined = f'{completed.stdout or ""}{completed.stderr or ""}'
         # FFmpeg 4.x reports: Failed to set value '...' for option '/headers': Option not found

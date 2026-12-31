@@ -1,8 +1,7 @@
 import os
 from pathlib import Path
-from typing import Dict
-
-from GPUtil import getGPUs
+import subprocess
+from typing import Dict, Optional
 
 from dive_tasks import utils
 from dive_tasks.job_environment import job_environment
@@ -18,17 +17,36 @@ EMPTY_JOB_SCHEMA: AvailableJobSchema = {
 }
 
 
+def _gpu_index(gpu_uuid: str) -> Optional[str]:
+    """Index of an installed GPU, or None if nvidia-smi does not list it."""
+    try:
+        result = subprocess.run(
+            ['nvidia-smi', '--query-gpu=index,uuid', '--format=csv,noheader'],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            env=job_environment(),
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    for line in result.stdout.splitlines():
+        index, _, listed_uuid = line.partition(',')
+        if listed_uuid.strip() == gpu_uuid:
+            return index.strip()
+    return None
+
+
 def get_gpu_environment() -> Dict[str, str]:
     """Get environment variables for using CUDA enabled GPUs."""
     env = job_environment()
 
     gpu_uuid = os.environ.get("WORKER_GPU_UUID")
-    gpus = [gpu.id for gpu in getGPUs() if gpu.uuid == gpu_uuid]
+    gpu_index = _gpu_index(gpu_uuid) if gpu_uuid else None
 
     # Only set this env var if WORKER_GPU_UUID was supplied,
     # and it matches an installed GPU
-    if gpus:
-        env["CUDA_VISIBLE_DEVICES"] = str(gpus[0])
+    if gpu_index is not None:
+        env["CUDA_VISIBLE_DEVICES"] = gpu_index
     # Support for NOAA python3.10 means removing the local venv from the path
     env["PATH"] = env.get("PATH").replace("/opt/dive/local/venv/bin", "")
     # VIAME ships its own python, and kwiver prepends $VIRTUAL_ENV's
